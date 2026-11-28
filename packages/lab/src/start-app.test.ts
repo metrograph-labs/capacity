@@ -18,6 +18,7 @@ import {
   readTreeApp,
   runParts,
   seedAmountsOf,
+  seedsCase,
   loadOf,
   loadVariables,
   serviceValues,
@@ -134,6 +135,34 @@ describe("appCaseProblems", () => {
     expect(codes(appCaseProblems({ ...APP_CASE, points }, [tree()]))).toEqual(["point points[0].at.shapes"]);
     // The seeder still needs each variable of its own contract, in its range.
     expect(codes(appCaseProblems({ ...APP_CASE, points: [{ id: "big", at: { log: { value: 2, unit: "MiB" } } }] }, [{ ...tree(), tree: "seeder" }]))).toEqual(["point points[0].at.log"]);
+  });
+
+  it("asks the level variables of the tree that seeds only, and lets an arm ignore a variable that another tree has (CAP-111)", () => {
+    const { app } = tree();
+    const tail = { id: "tail", title: "The events after the snapshot", kind: "level", unit: "{event}", min: 0, max: 1000, scale: "linear" } as const;
+    const seed = { ...app.start.seed!, argv: [...app.start.seed!.argv, "{variable.tail}"] };
+    const tailed = (id: string): TreeApp => ({ ...changed({ variables: [...app.variables, tail], start: { ...app.start, seed } }), tree: id });
+    const old = (id: string): TreeApp => ({ ...tree(), tree: id });
+    const log = { log: { value: 1, unit: "KiB" } };
+    const named = [{ id: "tail", at: { ...log, tail: { value: 10, unit: "{event}" } } }];
+    const unnamed = [{ id: "plain", at: log }];
+    // The seeder is a third commit. Neither arm seeds.
+    const apart = { ...APP_CASE, seeder: "c".repeat(40) };
+    const at = (value: StartCase, trees: readonly TreeApp[]): readonly string[] => codes(appCaseProblems(value, trees));
+    // A head with the level and a seeder from before it: the point does not name the level, and the head does not need it.
+    expect(at({ ...apart, points: unnamed }, [old("base"), tailed("new"), old("seeder")])).toEqual([]);
+    // A new seeder: the point names the level, and the base from before it ignores the name that the other trees have.
+    expect(at({ ...apart, points: named }, [old("base"), tailed("new"), tailed("seeder")])).toEqual([]);
+    // The tree that seeds needs its level.
+    expect(at({ ...apart, points: unnamed }, [old("base"), tailed("new"), tailed("seeder")])).toEqual(["point points[0].at"]);
+    // The base arm at the commit of the seeder seeds, thus it needs its level too.
+    expect(at({ ...APP_CASE, points: unnamed }, [tailed("base"), tailed("new")])).toEqual(["point points[0].at"]);
+    // A name that no tree has is a problem of each arm.
+    const typo = [{ id: "typo", at: { ...log, tails: { value: 10, unit: "{event}" } } }];
+    expect(at({ ...apart, points: typo }, [old("base"), tailed("new"), tailed("seeder")])).toEqual(["point points[0].at.tails", "point points[0].at.tails", "point points[0].at"]);
+    expect(seedsCase(APP_CASE, "base")).toBe(true);
+    expect(seedsCase(APP_CASE, "new")).toBe(false);
+    expect(seedsCase(apart, "seeder")).toBe(true);
   });
 
   it("examines each tree: a problem of the seeder tree has its id", () => {
