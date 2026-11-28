@@ -396,11 +396,13 @@ The plan is `alerts-start-log`. The variable is `log`, from 2 MiB to 382 MiB, th
 | `peak` | 272 MB | 330 MB | 357 MB |
 | `watch-peak` | 291 MB | 333 MB | 345 MB |
 | `watch-heap-peak` | 116 MB | 121 MB | 126 MB |
+| `watch-cores` | 0.021 core | 0.029 core | 0.031 core |
 
 - The log does not stop a start on the 1 GB target: each start of each rung was ready.
 - The memory of the process in the watch grows as the logarithm of the log, but the used heap stays almost level. Thus the memory of the log is outside the heap.
-- The compositions of alerts add the laws `watch-peak` and `watch-heap-peak` as terms with a base of 16 MiB.
-- The plan of the log has no measure `watchCores`, thus the CPU has no law of the log. CAP-96 adds it.
+- The CPU of the watch also grows as the logarithm of the log: 7.4 millicores more at 188 MiB than at 16 MiB (CAP-96). A second start from the snapshot uses a constant 0.016 core.
+- The compositions of alerts add the laws `watch-peak`, `watch-heap-peak` and `watch-cores` as terms with a base of 16 MiB.
+- The law `watch-cores` comes from the Lab runs of CAP-107. The other laws of a first start come from older runs, which have no measure `watchCores`. Each law names its runs in `noise.runs`.
 
 ### The laws of the open incidents of alerts
 
@@ -790,13 +792,13 @@ A test reads each composition file with `readComposition`. The id of each compos
 
 | Composition | Its terms |
 | --- | --- |
-| `alerts-runtime/xeon-6975p-c/cpu` | The law `watch-cores` of the plans `alerts-start-event`, `alerts-start-persons` and `alerts-start-feeds`, over the instance |
-| `alerts-runtime/xeon-6975p-c/memory` | The law `watch-peak` of the three plans and of the plan `alerts-start-log`, over the instance |
-| `alerts-runtime/xeon-6975p-c/heap` | The law `watch-heap-peak` of the three plans and of the plan `alerts-start-log`, over the instance |
+| `alerts-runtime/xeon-6975p-c/cpu` | The law `watch-cores` of the plans `alerts-start-event`, `alerts-start-persons`, `alerts-start-feeds`, `alerts-start-log` and `alerts-start-incidents`, over the instance |
+| `alerts-runtime/xeon-6975p-c/memory` | The law `watch-peak` of the same five plans, over the instance |
+| `alerts-runtime/xeon-6975p-c/heap` | The law `watch-heap-peak` of the same five plans, over the instance |
 
 - The law of the events gives the whole value. Its variable `event` is a level of the demand, in `{event}/s`.
 - The laws of the persons and the feeds are terms with a base: 10 persons and 10 feeds, the base point of the ladders.
-- The laws of the log are terms with a base of 16 MiB. The CPU has no term of the log yet (CAP-96).
+- The laws of the log are terms with a base of 16 MiB, for the memory, the heap and the CPU.
 - A demand of alerts is `{ classes: [], levels: { event, persons, feeds, log } }`. A scale of the demand scales each level in it.
 - A level that does not grow with the load goes in the option `given` of the query. An example is 2 persons when the events grow.
 - A demand with only `event` gives the values of the compositions before CAP-37.
