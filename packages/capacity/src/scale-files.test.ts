@@ -166,6 +166,26 @@ describe("the scale rule of alerts", () => {
     expect(watch("first") - watch("second")).toBeLessThan(48);
   }, QUERY_TIME);
 
+  it("adds the CPU of the watch over the log: 7.4 millicores more at the live log than at the base log of 16 MiB", () => {
+    // The CPU of the watch of a first start grows as the logarithm of the log (CAP-96). The law ends at 382 MiB.
+    const idle: Demand = { classes: [], levels: { event: { value: 0.01, unit: "{event}/s" } } };
+    const live: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 5, unit: "{feed}" } };
+    const cpuAt = (log?: Amounts["log"]) => {
+      const value = compositionValue(ALERTS.find((each) => each.measure.id === "cpu")!, { laws, compositions }, idle, { given: log === undefined ? live : { ...live, log } });
+      if (value.tag !== "ok") throw new Error(value.error.message);
+      return value.value;
+    };
+    const base = cpuAt().value;
+    expect(cpuAt({ value: 16, unit: "MiB" }).value).toBeCloseTo(base, 9);
+    const atLive = cpuAt({ value: 197_156_864, unit: "B" });
+    expect((atLive.value - base) * 1000).toBeGreaterThan(6);
+    expect((atLive.value - base) * 1000).toBeLessThan(9);
+    const atEnd = cpuAt({ value: 382.1875, unit: "MiB" });
+    expect(atEnd.extrapolated).toBe(false);
+    expect(atEnd.value).toBeGreaterThan(atLive.value);
+    expect(atEnd.value).toBeLessThan(0.025);
+  }, QUERY_TIME);
+
   it("holds 1000 open incidents at the live setup with no events on the small cloud machine", () => {
     // The incidents law ends at 1000. The memory there is 408 MB. The CPU of the watch binds first, past the end of the law.
     const live: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 5, unit: "{feed}" }, log: { value: 197_156_864, unit: "B" }, event: { value: 0, unit: "{event}/s" } };
