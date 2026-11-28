@@ -39,11 +39,15 @@ export interface StartLimitMeasure {
  * - `start.peak` is the peak of the resident set at ready (VmHWM).
  * - `start.readiness` is the time from the start of the process to the ready signal, less the copy of the store and the
  *   ballasts. The ready probe of a live start measures from the start of the process. Thus it sees this time, and not `ready`.
+ * - `start.longest` is the longest block of the event loop from the start of the process to ready (CAP-59).
+ * - `watch.longest` is the longest block of the event loop in the watch after ready. A liveness probe sees these blocks.
  */
 export const START_LIMIT_MEASURES: readonly StartLimitMeasure[] = [
   { id: "start.live", reading: "live", unit: START_MEASURES.live, title: "The used heap after a full GC at ready" },
   { id: "start.peak", reading: "peak", unit: START_MEASURES.peak, title: "The peak of the resident set at ready (VmHWM)" },
   { id: "start.readiness", reading: "readiness", unit: START_MEASURES.readiness, title: "The time from the start of the process to the ready signal" },
+  { id: "start.longest", reading: "startLongest", unit: START_MEASURES.startLongest, title: "The longest block of the event loop from the start of the process to ready" },
+  { id: "watch.longest", reading: "watchLongest", unit: START_MEASURES.watchLongest, title: "The longest block of the event loop in the watch after ready" },
 ];
 
 /** A start limit run is one CI job of the plan: one runner, one start record. */

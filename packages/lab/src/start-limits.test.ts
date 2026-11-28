@@ -130,7 +130,7 @@ describe("the command of the start limits", () => {
       const result = spawnSync(process.execPath, [COMMAND, "limits", "--runs", join(folder, "runs"), "--out", out], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
       expect(result.stderr).toBe("");
       expect(result.status).toBe(0);
-      expect(result.stdout).toContain("The limits of alerts-start-gate/main on 4615e74 come from 5 runs.");
+      expect(result.stdout).toContain("The limits of alerts-start-gate/main on aabc434 come from 5 runs.");
       const written = readStartLimits(out);
       expect(written).toEqual(JSON.parse(JSON.stringify(startLimitsOf(PLAN, limitJobsOf()))));
       expect(readStartLimits(join(folder, "none.json"))).toBeUndefined();

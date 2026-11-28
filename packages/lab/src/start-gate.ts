@@ -21,7 +21,7 @@ export const START_BASE_ARM = "base";
  *
  * - `start.live` has the limit 1.02. In 30 A/A runs at alerts `4615e74`, the SD of the ratio of two equal builds is 0.4 to
  *   0.6 %. In 1000 draws of 5 of these runs, the claim is `within` at 1.02 in each draw. At 1.01 it is `within` in 54 %.
- * - `start.peak` and `start.readiness` have no claim. Their SD is 6 to 10 %, and 5 runs cannot decide a ratio of 1.1.
+ * - `start.peak`, `start.readiness`, `start.longest` and `watch.longest` have no claim. Their SD is 6 to 10 %, and 5 runs cannot decide a ratio of 1.1.
  */
 export const START_PAIRED_LIMITS: Readonly<Record<string, number>> = { "start.live": 1.02 };
 
