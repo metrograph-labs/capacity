@@ -758,8 +758,8 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
   const setupOf =
     (id: string) =>
     async (dir: string): Promise<void> => {
-      apps.set(id, readTreeApp(id, dir));
-      const tree = appOf(id);
+      const tree = readTreeApp(id, dir);
+      apps.set(id, tree);
       const { install } = tree.app.start;
       if (install === undefined) return;
       const host = hostCommand(fillCommand(install, {}), dir);
@@ -771,8 +771,8 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
   const seeder = treeOf(seederId);
   if (plain === undefined) trees.push(await makeTree(start, repository, SEEDER_TREE, value.seeder, seeder, setupOf(SEEDER_TREE)));
   // The case check reads the contracts of all the trees: an arm ignores a variable that another tree has (CAP-111).
-  const problems = appCaseProblems(value, [...apps.values()]);
-  if (problems.length > 0) throw new RangeError(`The start case "${value.id}" has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
+  const appProblems = appCaseProblems(value, [...apps.values()]);
+  if (appProblems.length > 0) throw new RangeError(`The start case "${value.id}" has problems: ${appProblems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
 
   const storeOf = (id: string): string => join(options.work, "stores", id);
   const points: SeededPoint[] = [];
