@@ -47,8 +47,8 @@ describe("the limits of a start gate", () => {
     expect(limits.runs.map((each) => each.id)).toEqual(["50/1/1", "50/2/1", "50/3/1", "51/4/1", "51/5/1"]);
     expect(limits.runs[0]).toEqual({ id: "50/1/1", url: runOf(50).url, job: "1", attempt: 1, cpu: EPYC });
     const [live, knee] = limits.points;
-    expect(live?.derivations["start.live"]).toEqual({ limit: 108_002_500, worst: 104_002_500, spread: 4_000_000, values: [100_002_500, 101_002_500, 102_002_500, 103_002_500, 104_002_500], unit: "B" });
-    expect(knee?.derivations["start.live"]?.limit).toBe(118_002_500);
+    expect(live?.derivations["start.live"]).toEqual({ limit: 108_002_000, worst: 104_002_000, spread: 4_000_000, values: [100_002_000, 101_002_000, 102_002_000, 103_002_000, 104_002_000], unit: "B" });
+    expect(knee?.derivations["start.live"]?.limit).toBe(118_002_000);
     expect(live?.derivations["start.peak"]).toMatchObject({ limit: 316_000_002, worst: 308_000_002, spread: 8_000_000 });
     // The time rounds up to a whole ms: 20420.4 + 400 is 20820.4, and the limit is 20821.
     expect(live?.derivations["start.readiness"]).toMatchObject({ limit: 20_821, worst: 20_420.4, unit: "ms" });
@@ -61,7 +61,7 @@ describe("the limits of a start gate", () => {
         limits.measures.map((measure) => [measure.id, { kind: "amount", amount: quantity(point.derivations[measure.id]!.limit, measure.unit) }, 0]),
       );
     }
-    expect(startLimitsSummaryOf(limits)).toContain("- live-1844 start.live: 108002500 B, the worst value 104002500 plus the spread 4000000.");
+    expect(startLimitsSummaryOf(limits)).toContain("- live-1844 start.live: 108002000 B, the worst value 104002000 plus the spread 4000000.");
   });
 
   it("reads only the jobs of the plan, and refuses fewer than 5 runs, jobs of one CI run, or one run two times", () => {

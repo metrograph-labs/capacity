@@ -2,7 +2,7 @@
  * These fixtures are the jobs of the plan `alerts-start-gate` for the tests of the start limits and of the start gate.
  * Each job starts the arm main, its A/A copy and the arm base at each point in each round. The base has the readings of main.
  * The order of the children turns each round: main, base, main~aa in an even round, and the reverse in an odd round.
- * The value of a job at a point is its largest reading:
+ * The value of a job at a point (`startValueOf`) is the reading of main in round 2. One reading does not move it.
  *
  * - live: 100 MB + 1 MB for each job + 10 MB for each point, + 1 kB for each round, + 500 B for the A/A copy.
  * - peak: 300 MB + 2 MB for each job, + 1 B for each round.

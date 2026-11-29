@@ -5,6 +5,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { quantity, valueIn } from "@mark1russell7/quantity";
 import { runLimit, type RunLimit } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { quantile } from "@mark1russell7/rigor-statistics";
 import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import { START_MEASURES, startRecordProblems, type StartMeasure, type StartRecord } from "./start-measure.ts";
@@ -126,22 +127,39 @@ export const startLimitRunOf = (job: LawJob, record: StartRecord): StartLimitRun
 };
 
 /**
+ * This share is the share of the readings of a value that reach the value (CAP-112). The value of 6 readings is their second
+ * largest reading, and the value of 3 readings is their largest reading.
+ *
+ * The largest of 6 readings follows the noise of the runner. On alerts PR 684, it blocked a head with no change of the start
+ * path. One long block of 6 does not move the value. A long block in 2 of 6 readings moves it, as the fault of AL-222 does.
+ */
+export const START_VALUE_SHARE = 1 / 3;
+
+/**
  * This function gives the value of one start record at one point for one measure, in the unit of the measure. The value is
- * the largest reading of the arm and its A/A copy, over the rounds. It gives undefined for a point with no reading, and for
- * a reading with no value. The limits and the gate of a start case read each value with this function.
+ * the reading that `START_VALUE_SHARE` of the readings of the arm and its A/A copy reach, over the rounds. It is the quantile
+ * `1 - START_VALUE_SHARE` of the method `higher` of `@mark1russell7/rigor-statistics`.
+ *
+ * It gives undefined for a point with no reading, and for a reading with no value. A record from before a measure has no
+ * value of it, thus the gate gives no read and does not throw. The limits and the gate of a start case
+ * read each value with this function.
  */
 export const startValueOf = (record: StartRecord, point: string, arm: string, measure: StartLimitMeasure): number | undefined => {
   const children = new Set([arm, `${arm}~aa`]);
   const each = record.readings.filter((reading) => reading.point === point && children.has(reading.arm)).map((reading) => reading.measures[measure.reading]);
-  if (each.length === 0 || each.some((amount) => amount === null)) return undefined;
-  return Math.max(...each.map((amount) => valueIn(amount!, measure.unit)));
+  if (each.length === 0 || each.some((amount) => amount === null || amount === undefined)) return undefined;
+  return quantile(
+    each.map((amount) => valueIn(amount!, measure.unit)),
+    1 - START_VALUE_SHARE,
+    "higher",
+  );
 };
 
 /**
  * This function gives the limits of a start gate from the CI jobs of a plan, with `runLimit` of `@mark1russell7/rigor-bench`.
  * The jobs come from `readJobs`. The function ignores a job of another plan.
  *
- * - The value of a job at a point is the largest reading of the first arm and its A/A copy, over its rounds.
+ * - The value of a job at a point is the value of `startValueOf` for the first arm and its A/A copy, over its rounds.
  * - The limit is the worst value of the jobs plus their spread. The function rounds it up to a whole number of its unit.
  *
  * It throws an `Error` for fewer than `START_LIMIT_RUNS` jobs, and for a record of another version of the case.

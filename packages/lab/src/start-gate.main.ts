@@ -12,6 +12,7 @@
  * - `--commit` is the commit of the arm of the limits that the runs measured: the head. `--count` is the fewest runs. The default is 5.
  * - `--base` is the commit of the arm `base` that the runs measured. The default is the commit of the arm in the plan.
  * - `--accept true` accepts a change of the start: a limit that the head passes does not block. The default is false.
+ * - In CI, the try of the gate is `GITHUB_RUN_ATTEMPT`. The summary tells each record of an earlier try.
  * - The command writes the summary into `GITHUB_STEP_SUMMARY`. A block, a no read or a problem gives the exit code 1.
  */
 import { appendFileSync } from "node:fs";
@@ -44,11 +45,14 @@ const gate = (args: readonly string[]): void => {
   const plan = plans.find((each) => each.id === limits.plan);
   if (plan === undefined) throw new Error(`The plan "${limits.plan}" of the limits has no plan file.`);
   if (values.accept !== "true" && values.accept !== "false") throw new Error(`--accept is not true or false: ${values.accept}\n${USAGE}`);
+  const found = Number(process.env["GITHUB_RUN_ATTEMPT"]);
+  const attempt = Number.isSafeInteger(found) && found > 0 ? found : undefined;
   const options = {
     commit,
     accept: values.accept === "true",
     ...(values.base === undefined || values.base === "" ? {} : { base: values.base }),
     ...(values.count === undefined ? {} : { runs: Number(values.count) }),
+    ...(attempt === undefined ? {} : { attempt }),
   };
   const result = startGateOf(limits, plan, folders.flatMap((folder) => readJobs(folder, { latest: true })), options);
   const summary = startGateSummaryOf(result);

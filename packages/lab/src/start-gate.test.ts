@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { quantity } from "@mark1russell7/quantity";
+import { random, type Random } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { armCommitOf, matrixOf, planMinutes, withArmCommit } from "./plan.ts";
@@ -37,10 +38,10 @@ const scaled = (record: StartRecord, arms: readonly string[], point: string | nu
   }),
 });
 
-/** This function gives the record with the reading `measure` of the arm main at the point `point` in round 0 at `value`. */
+/** This function gives the record with the reading `measure` at `value` at the point `point` in round 0. It changes main and its A/A copy: 2 of 6 readings. */
 const withReading = (record: StartRecord, point: string, measure: "live" | "readiness", value: ReturnType<typeof quantity> | null): StartRecord => ({
   ...record,
-  readings: record.readings.map((each) => (each.point === point && each.arm === "main" && each.round === 0 ? { ...each, measures: { ...each.measures, [measure]: value } } : each)),
+  readings: record.readings.map((each) => (each.point === point && (each.arm === "main" || each.arm === "main~aa") && each.round === 0 ? { ...each, measures: { ...each.measures, [measure]: value } } : each)),
 });
 
 describe("the arm commit of a plan", () => {
@@ -70,7 +71,7 @@ describe("the start gate", () => {
     expect(gate.uses).toHaveLength(5 * CASE.points.length * 2 * START_LIMIT_MEASURES.length);
     expect(gate.uses.every((each) => each.use.holds)).toBe(true);
     const worst = gate.uses.find((each) => each.run === "60/5/1" && each.arm === "main" && each.point === "live-1844" && each.use.measure === "start.live");
-    expect(worst?.use).toMatchObject({ value: quantity(104_002_500, "B"), amount: quantity(108_002_500, "B") });
+    expect(worst?.use).toMatchObject({ value: quantity(104_002_000, "B"), amount: quantity(108_002_000, "B") });
     expect(START_PAIRED_LIMITS).toEqual({ "start.live": 1.02 });
     expect(gate.pairs).toHaveLength(1);
     expect(gate.pairs[0]).toMatchObject({ measure: "start.live", limit: 1.02, outcome: "within" });
@@ -79,8 +80,8 @@ describe("the start gate", () => {
     const summary = startGateSummaryOf(gate);
     expect(summary).toContain("The head aaaaaaa in the arm main and its base aabc434, against the limits of aabc434, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
     expect(summary).toContain(`| ${escapeMarkdown("start.live")} | ${escapeMarkdown("live-1844")} | 1.0000 | 1.0000 | 1.02 | within |`);
-    expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | main | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002500 B | 108002500 B | 0.963 |`);
-    expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | base | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002500 B | 0.963 |`);
+    expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | main | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
+    expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | base | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
   });
 
   it("gives a drift and no block for a ceiling that the base passes too, and blocks when the base holds it", () => {
@@ -151,8 +152,8 @@ describe("the start gate", () => {
   it("blocks on a value above its ceiling, and on a child that did not fit the target", () => {
     const high = startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (job === 2 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)), { commit: HEAD });
     expect(high.outcome).toBe("block");
-    expect(high.findings).toEqual([{ kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002500 B (use 1.852), and the base holds it." }]);
-    expect(startGateSummaryOf(high)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002500 B (use 1.852), and the base holds it.")}`);
+    expect(high.findings).toEqual([{ kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." }]);
+    expect(startGateSummaryOf(high)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")}`);
     const failed = startGateOf(
       LIMITS,
       PLAN,
@@ -180,7 +181,7 @@ describe("the start gate", () => {
   it("gives no read for a point with no value, and a block wins over a no read", () => {
     const lost = startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (job === 1 ? withReading(record, "knee-192", "readiness", null) : record)), { commit: HEAD });
     expect(lost.outcome).toBe("no-read");
-    expect(lost.findings.filter((each) => each.run === "60/2/1")).toEqual([{ kind: "no-read", run: "60/2/1", point: null, message: "The record has problems: alerts-start-gate/main: main on knee-192: The reading has no readiness." }]);
+    expect(lost.findings.filter((each) => each.run === "60/2/1")).toEqual([{ kind: "no-read", run: "60/2/1", point: null, message: "The record has problems: alerts-start-gate/main: main on knee-192: The reading has no readiness. alerts-start-gate/main: main~aa on knee-192: The reading has no readiness." }]);
     const both = startGateOf(
       LIMITS,
       PLAN,
@@ -190,12 +191,82 @@ describe("the start gate", () => {
     expect(both.outcome).toBe("block");
   });
 
+  // The runs of a branch with an old pin of capacity have no watch block. The gate threw on them (CAP-112).
+  it("gives no read for a record from before a measure, and does not throw", () => {
+    const old = headJobsOf(5, (record) => ({ ...record, readings: record.readings.map(({ measures: { watchLongest: _, ...rest }, ...each }) => ({ ...each, measures: rest as typeof record.readings[number]["measures"] })) }));
+    const gate = startGateOf(LIMITS, PLAN, old, { commit: HEAD });
+    expect(gate.outcome).toBe("no-read");
+    expect(gate.findings.some((each) => each.kind === "no-read" && each.message === "The arm main has no reading of watchLongest.")).toBe(true);
+  });
+
   it("refuses limits of another plan or of another version of the case", () => {
     expect(() => startGateOf({ ...LIMITS, plan: "other" }, PLAN, [], { commit: HEAD })).toThrow('The limits are the limits of the plan "other", not of the plan "alerts-start-gate".');
     expect(() => startGateOf({ ...LIMITS, seeder: HEAD }, PLAN, [], { commit: HEAD })).toThrow('The case "alerts-start-gate/main" of the plan is not the case of the limits.');
     expect(() => startGateOf({ ...LIMITS, points: LIMITS.points.slice(1) }, PLAN, [], { commit: HEAD })).toThrow("Derive the limits again with start-limits.main.ts.");
     const alone = { ...PLAN, cases: [{ ...CASE, arms: CASE.arms.slice(0, 1) }] };
     expect(() => startGateOf(LIMITS, alone, [], { commit: HEAD })).toThrow('The case "alerts-start-gate/main" has no arm "base". A start gate compares the head with its base in the same job.');
+  });
+});
+
+// This law of the longest block of a watch comes from the 270 readings of each light point of the fit at aabc434 (CAP-106).
+// The median is 100 ms. Each runner has its own factor. A spike of 4 to 9 times comes in 2 of approximately 250 readings.
+const BLOCKS = { median: 100, sd: 0.3, runner: 0.15, spike: 0.008, low: 4, high: 9 };
+
+/** This function gives a change of a record: each reading of the watch block from the law. The arms `faulty` get 10 times the block with the chance `fault`. */
+const blocksOf =
+  (r: Random, faulty: readonly string[], fault: number) =>
+  (record: StartRecord): StartRecord => {
+    const runner = Math.exp(r.normal(0, BLOCKS.runner));
+    return {
+      ...record,
+      readings: record.readings.map((each) => {
+        let ms = BLOCKS.median * runner * Math.exp(r.normal(0, BLOCKS.sd));
+        if (r.chance(BLOCKS.spike)) ms *= r.range(BLOCKS.low, BLOCKS.high);
+        if (faulty.includes(each.arm) && r.chance(fault)) ms *= 10;
+        return { ...each, measures: { ...each.measures, watchLongest: quantity(ms, "ms") } };
+      }),
+    };
+  };
+
+/** This function gives the count of gates that block on `watch.longest` in `draws` draws. Each draw derives its limits from 30 jobs, as CAP-106 did. */
+const watchBlocksOf = (seed: string, draws: number, fault: number): number => {
+  let blocks = 0;
+  for (let draw = 0; draw < draws; draw += 1) {
+    const r = random(`${seed}/${draw}`);
+    const limits = startLimitsOf(PLAN, startJobsOf(30, 50, blocksOf(r.fork("limits"), [], 0), 25));
+    const gate = startGateOf(limits, PLAN, headJobsOf(5, blocksOf(r.fork("head"), ["main", "main~aa"], fault)), { commit: HEAD });
+    if (gate.findings.some((each) => each.kind === "block" && each.message.startsWith("watch.longest"))) blocks += 1;
+  }
+  return blocks;
+};
+
+describe("the value of a cell under a law of the watch block with spikes (CAP-112)", () => {
+  // The value was the largest of 6 readings. One spike of a runner then blocked a head with no change, as on alerts PR 684.
+  // In 400 draws of this law, the largest reading gave 62 blocks, and the upper third gives 5. The median gave 0.
+  it("blocks a head that is equal to its base in 2% of draws or fewer", { timeout: 60_000 }, () => {
+    expect(watchBlocksOf("cap112-equal", 400, 0)).toBeLessThanOrEqual(8);
+  });
+
+  // The fault of AL-222 comes in some starts, not in all. A long block in 2 or more of 6 readings moves the value.
+  // The median of the readings blocked only 127 of 200 heads with the fault in a sixth of their readings.
+  it("blocks a head with 10 times the block in a third or a sixth of its readings in 90% of draws or more", { timeout: 60_000 }, () => {
+    expect(watchBlocksOf("cap112-third", 100, 1 / 3)).toBeGreaterThanOrEqual(95);
+    expect(watchBlocksOf("cap112-sixth", 100, 1 / 6)).toBeGreaterThanOrEqual(90);
+  });
+});
+
+describe("the records of an earlier attempt", () => {
+  it("give the finding earlier and the same outcome, and the summary tells it first", () => {
+    const fresh = startGateOf(LIMITS, PLAN, headJobsOf(), { commit: HEAD, attempt: 1 });
+    expect(fresh.findings.filter((each) => each.kind === "earlier")).toEqual([]);
+    const again = startGateOf(LIMITS, PLAN, headJobsOf(), { commit: HEAD, attempt: 2 });
+    expect(again.outcome).toBe(fresh.outcome);
+    const [earlier] = again.findings.filter((each) => each.kind === "earlier");
+    expect(earlier?.message).toContain("The records of 5 runs come from an earlier try than try 2 of the gate");
+    expect(earlier?.message).toContain("To measure again, rerun all jobs.");
+    const summary = startGateSummaryOf(again);
+    expect(summary.indexOf("**Earlier try:**")).toBeGreaterThan(0);
+    expect(summary.indexOf("**Earlier try:**")).toBeLessThan(summary.indexOf("| Measure |"));
   });
 });
 

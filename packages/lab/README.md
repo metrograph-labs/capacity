@@ -791,7 +791,7 @@ gh run download <run> -R metrograph-labs/capacity -D runs
 node src/start-limits.main.ts limits --runs runs --out ../capacity/limits/alerts-start-gate.limits.json
 ```
 
-- **The value of a run.** At a point, it is the largest reading of `main` and `main~aa`, over the rounds of the run. The limits do not read the arm `base`.
+- **The value of a run.** At a point, it is the upper third of the readings of `main` and `main~aa`, over the rounds of the run (CAP-112). Thus the value of 6 readings is their second largest reading. The limits do not read the arm `base`.
 - **The limit.** It is `runLimit` of `@mark1russell7/rigor-bench`: the worst value of the runs plus their spread, rounded up to a whole unit.
 - **The refusals.** The command refuses fewer than 5 runs, a record of another version of the case, and a record with a problem.
 - **Two CI runs or more.** The command also refuses runs that all come from one CI run. The runners of one CI run can be quieter than usual. On 2026-11-25, one CI run of 10 runs gave a readiness SD of 0.4 s, and three others gave 0.8 to 1.6 s.
@@ -827,6 +827,18 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 - **The limits.** `start.live` is 86.1 MB at `live-1844`, 85.2 MB at `knee-192` and 148.2 MB at `routes-40000`. Each limit is 2.5 to 3.2 MB above the mean of its runs.
 - **The 30 runs.** The limits come from 3 CI runs of 10 runs each (45883174945, 45883204132 and 45883223392), at alerts `4615e74` with the seeder `3195eba`. Each of the 540 starts was ready. The limits before them came from 30 runs at alerts `a1709b9` (45826996960, 45843984727 and 45861568833). The limits before those came from 30 runs at alerts `bfb3dae`.
 - **The step of AL-184.** AL-184 of alerts (client and peer 0.68.12, service 0.12.4) increased `start.live` by approximately 0.9 MB. The heads before it have a job mean of 81.2 to 81.5 MB, and the heads after it have 82.1 to 82.9 MB. The limits from `a1709b9` blocked 3 PRs of alerts that did not change the start. Thus the limits came again from runs after AL-184.
+- **The longest block of the watch (CAP-112).** The t law did not see the tail of `watch.longest`. Its median is approximately 100 ms, and 2 of 270 readings at `live-1844` were above 613 ms. On alerts PR 684, a head with no change of the start had 952 ms and 739 ms at `knee-192`, and blocked.
+- **The cause of that block.** The value was the largest reading. The head has 6 readings and the base has 3. Thus one spike of a runner blocked the head, and the base held the ceiling.
+- **The upper third.** `START_VALUE_SHARE` is 1/3, the quantile `higher` of `@mark1russell7/rigor-statistics`. One spike does not move the value. A long block in 2 or more of 6 readings moves it.
+- **The seeded draws.** The tests draw the block from a law of the fit at `aabc434`, with spikes of 4 to 9 times. The table gives the blocks of the gate in each case.
+
+| Value of a run | A head equal to its base (400 draws) | 10 times the block in a third of the readings (200 draws) | 10 times the block in a sixth of the readings (200 draws) |
+| --- | --- | --- | --- |
+| The largest reading (before CAP-112) | 62 | | |
+| The upper third | 5 | 198 | 194 |
+| The median | 0 | 199 | 127 |
+
+- **The limits of the upper third.** The limits came again from the same 30 runs at `aabc434`. `watch.longest` is 729 ms at `live-1844` (before: 1545), 460 ms at `knee-192` (before: 613) and 8206 ms at `routes-40000` (before: 8795).
 - **The check against the gate runs of alerts.** The 16 gate runs of alerts on 2026-11-26 use 0.990 of a new limit at most. The run 45866774641 of a branch with more growth uses 0.991.
 - **A limit at one commit.** An accepted change of the app moves the limits. Thus the gate compares the head with its base in the same job (CAP-105).
 - **The lock file update (CAP-106).** The limits come from 30 runs in 3 CI runs (46189246886, 46189276570 and 46189297049) at alerts `aabc434`. The job mean of `start.live` at `live-1844` decreased from 82.9 MB to 81.6 MB. The limit is 84.1 MB at `live-1844`, 83.8 MB at `knee-192` and 147.0 MB at `routes-40000`. Each of the 540 starts was ready.
@@ -874,7 +886,7 @@ start-gate:
 - **The levels of AL-160.** The points give `gdelt`, `score` and `chain` the value 0. That is the old config of alerts, the config of the limits.
 - **The commit of capacity.** A called workflow runs in the context of its caller. Thus the input `capacity` names the commit that the jobs check out. Give the commit of the `uses` line.
 - **The runs.** The job plan gives one job for each run (the input `runs`, 5 by default). The option `--arm` of `timed.main.ts plan` adds the tree of the new commit to the time limit of a job.
-- **The value of a run.** It is the value of the limits: `startValueOf`, the largest reading of the arm and its A/A copy at the point. The base has the value of its own readings.
+- **The value of a run.** It is the value of the limits: `startValueOf`, the upper third of the readings of the arm and its A/A copy at the point. The head has 6 readings, and the base has 3. The base has the value of its own readings.
 - **The verdict.** `startGateOf` calls `limitUses` of `@mark1russell7/capacity` for each arm of each run at each point. `start-gate.main.ts` writes the use of each limit into the summary.
 
 The gate compares the head with its base in the same job (CAP-105). The limits came from one commit of the app. After AL-184 added 0.9 MB of `start.live`, the limits from `a1709b9` blocked 3 PRs of alerts that did not change the start. A base on the same runner shows if the change comes from the head.
@@ -893,7 +905,7 @@ The gate compares the head with its base in the same job (CAP-105). The limits c
 | `block` | The head is above a ceiling that its base holds, the head is `beyond` a paired limit, or a child did not fit the target. | It fails. |
 | `no-read` | A run measured another commit or another version of the case, a record has a problem, a point has no value, a paired claim cannot decide, or fewer runs have a record than the input `runs`. | It fails. A no read is not a pass. |
 
-The job gate reads the latest try of each job. Thus a rerun of a lost runner gives a read. A person starts the gate by hand, for example the proof run at the commit of the limits:
+The job gate reads the latest try of each job. Thus a rerun of a lost runner gives a read. A rerun of the failed jobs of a gate reruns only the gate, and the gate reads the same records. Then the finding `earlier` names the runs of an earlier try, and the summary tells it first. It does not change the outcome. To measure again, rerun all jobs. A person starts the gate by hand, for example the proof run at the commit of the limits:
 
 ```sh
 gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=<app commit>
