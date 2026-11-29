@@ -133,7 +133,7 @@ export const startLimitRunOf = (job: LawJob, record: StartRecord): StartLimitRun
  * The largest of 6 readings follows the noise of the runner. On alerts PR 684, it blocked a head with no change of the start
  * path. One long block of 6 does not move the value. A long block in 2 of 6 readings moves it, as the fault of AL-222 does.
  */
-export const START_VALUE_SHARE = 1 / 3;
+export const START_VALUE_SHARE: number = 1 / 3;
 
 /**
  * This function gives the value of one start record at one point for one measure, in the unit of the measure. The value is
