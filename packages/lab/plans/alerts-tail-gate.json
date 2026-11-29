@@ -1,6 +1,6 @@
 {
   "format": "capacity-plan/1",
-  "id": "alerts-start-gate-tail",
+  "id": "alerts-tail-gate",
   "title": "The start gate of alerts after an old snapshot: the start of the head and its base with a tail of 53790 events, and their second start, on the 1 GB target",
   "check": null,
   "triggers": [],
@@ -8,7 +8,7 @@
   "cases": [
     {
       "format": "capacity-start/1",
-      "id": "alerts-start-gate-tail/main",
+      "id": "alerts-tail-gate/main",
       "title": "The start gate of alerts after an old snapshot: a first start that folds the last 53790 events of the live log, and a second start of the same home",
       "subject": "alerts-runtime",
       "app": "https://github.com/metrograph-labs/alerts.git",
