@@ -803,18 +803,24 @@ A false fail is a block of the gate when the app did not change (CAP-100). The g
 
 The estimate uses the t law of the runs at one commit. The chance that one more run is above the limit comes from the mean, the standard deviation and the count of the runs.
 
-| Point | Measure | Limits from 5 runs | Limits from 10 runs (before AL-172) | Limits from 30 runs in 3 CI runs | Limits with `routes-40000` (CAP-99) | Limits after AL-184 (CAP-99) |
-| --- | --- | --- | --- | --- | --- | --- |
-| `live-1844` | `start.live` | 2.1 % | 1.4 % | below 0.01 % | below 0.01 % | below 0.01 % |
-| `live-1844` | `start.peak` | 0.6 % | 0.6 % | below 0.01 % | below 0.01 % | below 0.01 % |
-| `live-1844` | `start.readiness` | 0.8 % | 0.8 % | below 0.01 % | below 0.01 % | below 0.01 % |
-| `knee-192` | `start.live` | 8.4 % | 1.8 % | below 0.01 % | below 0.01 % | below 0.01 % |
-| `knee-192` | `start.peak` | 0.3 % | 0.3 % | below 0.01 % | 0.04 % | below 0.01 % |
-| `knee-192` | `start.readiness` | 1.7 % | 0.3 % | below 0.01 % | below 0.01 % | below 0.01 % |
-| `routes-40000` | `start.live` | | | | below 0.01 % | below 0.01 % |
-| `routes-40000` | `start.peak` | | | | below 0.01 % | below 0.01 % |
-| `routes-40000` | `start.readiness` | | | | below 0.01 % | below 0.01 % |
-| All | All | 13 % | 5 % | below 0.01 % | 0.04 % | below 0.01 % |
+| Point | Measure | Limits from 5 runs | Limits from 10 runs (before AL-172) | Limits from 30 runs in 3 CI runs | Limits with `routes-40000` (CAP-99) | Limits after AL-184 (CAP-99) | Limits after the lock file update (CAP-106) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `live-1844` | `start.live` | 2.1 % | 1.4 % | below 0.01 % | below 0.01 % | below 0.01 % | below 0.01 % |
+| `live-1844` | `start.peak` | 0.6 % | 0.6 % | below 0.01 % | below 0.01 % | below 0.01 % | below 0.01 % |
+| `live-1844` | `start.readiness` | 0.8 % | 0.8 % | below 0.01 % | below 0.01 % | below 0.01 % | below 0.01 % |
+| `knee-192` | `start.live` | 8.4 % | 1.8 % | below 0.01 % | below 0.01 % | below 0.01 % | below 0.01 % |
+| `knee-192` | `start.peak` | 0.3 % | 0.3 % | below 0.01 % | 0.04 % | below 0.01 % | below 0.01 % |
+| `knee-192` | `start.readiness` | 1.7 % | 0.3 % | below 0.01 % | below 0.01 % | below 0.01 % | below 0.01 % |
+| `routes-40000` | `start.live` | | | | below 0.01 % | below 0.01 % | below 0.01 % |
+| `routes-40000` | `start.peak` | | | | below 0.01 % | below 0.01 % | below 0.01 % |
+| `routes-40000` | `start.readiness` | | | | below 0.01 % | below 0.01 % | below 0.01 % |
+| `live-1844` | `start.longest` | | | | | | below 0.01 % |
+| `live-1844` | `watch.longest` | | | | | | below 0.01 % |
+| `knee-192` | `start.longest` | | | | | | below 0.01 % |
+| `knee-192` | `watch.longest` | | | | | | below 0.01 % |
+| `routes-40000` | `start.longest` | | | | | | below 0.01 % |
+| `routes-40000` | `watch.longest` | | | | | | below 0.01 % |
+| All | All | 13 % | 5 % | below 0.01 % | 0.04 % | below 0.01 % | 0.04 % |
 
 - **The cause.** The spread of `start.live` is small: 0.4 to 0.7 MB. Thus 5 runs give a limit only 2.5 standard deviations above the mean.
 - **The change of the app.** AL-172 of alerts decreased `start.live` from 177 MB to 81 MB. The old limits (179 MB) did not hold the gain. Thus the limits came again from runs at alerts `bfb3dae`, after AL-172.
@@ -822,7 +828,10 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 - **The 30 runs.** The limits come from 3 CI runs of 10 runs each (45883174945, 45883204132 and 45883223392), at alerts `4615e74` with the seeder `3195eba`. Each of the 540 starts was ready. The limits before them came from 30 runs at alerts `a1709b9` (45826996960, 45843984727 and 45861568833). The limits before those came from 30 runs at alerts `bfb3dae`.
 - **The step of AL-184.** AL-184 of alerts (client and peer 0.68.12, service 0.12.4) increased `start.live` by approximately 0.9 MB. The heads before it have a job mean of 81.2 to 81.5 MB, and the heads after it have 82.1 to 82.9 MB. The limits from `a1709b9` blocked 3 PRs of alerts that did not change the start. Thus the limits came again from runs after AL-184.
 - **The check against the gate runs of alerts.** The 16 gate runs of alerts on 2026-11-26 use 0.990 of a new limit at most. The run 45866774641 of a branch with more growth uses 0.991.
-- **A limit at one commit.** An accepted change of the app moves the limits. Thus the gate compares the head with its base in the same job (CAP-105). CAP-106 fits the limits again after the lock file update of alerts.
+- **A limit at one commit.** An accepted change of the app moves the limits. Thus the gate compares the head with its base in the same job (CAP-105).
+- **The lock file update (CAP-106).** The limits come from 30 runs in 3 CI runs (46189246886, 46189276570 and 46189297049) at alerts `aabc434`. The job mean of `start.live` at `live-1844` decreased from 82.9 MB to 81.6 MB. The limit is 84.1 MB at `live-1844`, 83.8 MB at `knee-192` and 147.0 MB at `routes-40000`. Each of the 540 starts was ready.
+- **The blocks of the event loop (CAP-59).** The limits also hold `start.longest` and `watch.longest`. One block of the start is 3.1 to 7.6 s at each point, before the ready line. At `routes-40000`, one block of the watch is 2.8 to 6.0 s, after the ready line. A liveness probe that waits less than that block stops the process. The limits are 9.3 s, 9.9 s and 12.0 s for the start, and 1.5 s, 0.6 s and 8.8 s for the watch.
+- **A long tail.** `watch.longest` at `live-1844` has a median of 99 ms and one value of 820 ms. The t law does not fit such a tail, thus the estimate of its false fails is too low.
 - **The runners of one CI run.** The spread of `start.readiness` changes between the CI runs: 0.4 s, 0.9 s and 1.5 s at `live-1844`. A limit from the quiet CI run alone blocks 4 of 16 PR gates of alerts. Thus the limits command refuses runs of fewer than 2 CI runs.
 - **The direct count.** The 16 PR gates of alerts at the commits from `8230423` to `18f3086` reached 15.5 s and 82.2 MB at most. Each one is below the new limits.
 - **The gate of the margin.** A test puts each limit above the t bound of one more run, at the tail 0.005. A limit from 5 runs does not pass it.
@@ -839,7 +848,7 @@ The limits file has the format `capacity-start-limits/1`. `readStartLimits` read
 | `arm`, `commit`, `seeder` | The arm of the values, the commit of the arm, and the commit of the seed |
 | `target` | The target of the case: the image, the memory, the swap, the CPUs and the heap limit |
 | `runs` | The runs, in the order of the values. Each run has its `id` (`<CI run>/<job>/<attempt>`), `url`, `job`, `attempt` and `cpu`. |
-| `measures` | The measures of the limits: `start.live` and `start.peak` in B, and `start.readiness` in ms. Each one has its reading and its title. |
+| `measures` | The measures of the limits: `start.live` and `start.peak` in B, and `start.readiness`, `start.longest` and `watch.longest` in ms. Each one has its reading and its title. |
 | `points` | One entry for each point: its `id`, its amounts `at`, its `limits` and its `derivations` |
 | `points[].limits` | A limit set of the format `capacity-limits/1`, with the id `<case>/<point>`. Each limit has an amount ceiling and the headroom 0. |
 | `points[].derivations` | The result of `runLimit` for each measure: `limit`, `worst`, `spread`, the `values` of the runs, and the `unit` |

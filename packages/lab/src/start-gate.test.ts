@@ -77,7 +77,7 @@ describe("the start gate", () => {
     expect(gate.pairs[0]?.points.map((each) => [each.point, each.outcome])).toEqual(CASE.points.map((point) => [point.id, "within"]));
     for (const each of gate.pairs[0]?.points ?? []) expect(each.ratio).toBeCloseTo(1, 9);
     const summary = startGateSummaryOf(gate);
-    expect(summary).toContain("The head aaaaaaa in the arm main and its base 4615e74, against the limits of 4615e74, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
+    expect(summary).toContain("The head aaaaaaa in the arm main and its base aabc434, against the limits of aabc434, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
     expect(summary).toContain(`| ${escapeMarkdown("start.live")} | ${escapeMarkdown("live-1844")} | 1.0000 | 1.0000 | 1.02 | within |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | main | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002500 B | 108002500 B | 0.963 |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | base | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002500 B | 0.963 |`);
