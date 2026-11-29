@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-start-routes-limit-mid",
-  "title": "The start of alerts in a container of 4 GiB between 100000 and 400000 routes, with the laws of the routes for the routes line (CAP-114)",
+  "title": "The start of alerts in a container of 2 GiB between 100000 and 400000 routes, with the laws of the routes for the routes line (CAP-114)",
   "check": null,
   "triggers": [],
   "jobs": 5,
@@ -9,7 +9,7 @@
     {
       "format": "capacity-start/1",
       "id": "alerts-start-routes-limit-mid/grid",
-      "title": "The start of alerts at each point in a container of 4 GiB, with the default heap limit of Node v24.21.0. The middle heap limit between the cloud target and the home target gives a third point of the routes line.",
+      "title": "The start of alerts at each point in a container of 2 GiB, with the default heap limit of Node v24.21.0. A container of 4 GiB gets the heap limit of 8 GiB (2348810240 B), thus 2 GiB gives the middle limit between the cloud target and the home target.",
       "subject": "alerts-runtime",
       "app": "https://github.com/metrograph-labs/alerts.git",
       "arms": [
@@ -33,7 +33,7 @@
         "image": "node:24.21.0-bookworm-slim",
         "node": "v24.21.0",
         "memory": {
-          "value": 4294967296,
+          "value": 2147483648,
           "unit": "B"
         },
         "swap": {

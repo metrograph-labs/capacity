@@ -961,10 +961,11 @@ The routes line of a copy of alerts is the routes where its heap peak reaches 0.
 | Plan | Target | Heap limit | Points |
 | --- | --- | --- | --- |
 | `alerts-start-routes-limit` | The cloud target | 556 MB | 20000 to 71000 routes, in two shapes |
-| `alerts-start-routes-limit-mid` | A container of 4 GiB | The default of Node | 101000 to 401000 routes, and 201000 in the other shape |
+| `alerts-start-routes-limit-mid` | A container of 2 GiB | The default of Node | 101000 to 401000 routes, and 201000 in the other shape |
 | `alerts-start-routes-limit-home` | A container of 8 GiB | 2.35 GB | 101000 to 801000 routes, and 601000 in the other shape |
 
 - **One commit.** The three plans start alerts at `fda7d62`. A change of the heap of alerts after it moves the line.
+- **The default heap.** A container of 4 GiB gets the heap limit of a container of 8 GiB, 2348810240 B. Thus the middle target is a container of 2 GiB.
 - **The laws.** Each plan has a start law set over the routes, with the law `live-peak`. Each law has the heap limit of its target in its conditions.
 - **The line.** For each heap limit, the line is the routes where the law `heap-peak` reaches 0.8 of the limit. A fit of the three lines gives the line at each heap limit.
 
