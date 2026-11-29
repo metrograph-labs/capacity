@@ -15,14 +15,14 @@
       "arms": [
         {
           "id": "main",
-          "commit": "ddcf5108e76ea7a7a772caf7afd0a59080a63c7a"
+          "commit": "aabc4344837084dfd4f3bc13bfc4748d3fc02a60"
         },
         {
           "id": "base",
-          "commit": "ddcf5108e76ea7a7a772caf7afd0a59080a63c7a"
+          "commit": "aabc4344837084dfd4f3bc13bfc4748d3fc02a60"
         }
       ],
-      "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
+      "seeder": "3195eba112180267f72b34cfbeb035cd411ded4b",
       "seed": "al126",
       "rounds": 3,
       "watch": {
@@ -92,10 +92,6 @@
             "chain": {
               "value": 0,
               "unit": "{stack}"
-            },
-            "tail": {
-              "value": 0,
-              "unit": "{event}"
             }
           }
         },
@@ -129,10 +125,6 @@
             "chain": {
               "value": 0,
               "unit": "{stack}"
-            },
-            "tail": {
-              "value": 0,
-              "unit": "{event}"
             }
           }
         },
@@ -166,87 +158,8 @@
             "chain": {
               "value": 0,
               "unit": "{stack}"
-            },
-            "tail": {
-              "value": 0,
-              "unit": "{event}"
             }
           }
-        },
-        {
-          "id": "tail-53790",
-          "at": {
-            "log": {
-              "value": 197156864,
-              "unit": "B"
-            },
-            "feeds": {
-              "value": 10,
-              "unit": "{feed}"
-            },
-            "persons": {
-              "value": 10,
-              "unit": "{person}"
-            },
-            "incidents": {
-              "value": 10,
-              "unit": "{incident}"
-            },
-            "gdelt": {
-              "value": 0,
-              "unit": "{place}"
-            },
-            "score": {
-              "value": 0,
-              "unit": "{person}"
-            },
-            "chain": {
-              "value": 0,
-              "unit": "{stack}"
-            },
-            "tail": {
-              "value": 53790,
-              "unit": "{event}"
-            }
-          }
-        },
-        {
-          "id": "tail-53790-again",
-          "at": {
-            "log": {
-              "value": 197156864,
-              "unit": "B"
-            },
-            "feeds": {
-              "value": 10,
-              "unit": "{feed}"
-            },
-            "persons": {
-              "value": 10,
-              "unit": "{person}"
-            },
-            "incidents": {
-              "value": 10,
-              "unit": "{incident}"
-            },
-            "gdelt": {
-              "value": 0,
-              "unit": "{place}"
-            },
-            "score": {
-              "value": 0,
-              "unit": "{person}"
-            },
-            "chain": {
-              "value": 0,
-              "unit": "{stack}"
-            },
-            "tail": {
-              "value": 53790,
-              "unit": "{event}"
-            }
-          },
-          "after": "tail-53790"
         }
       ]
     }
