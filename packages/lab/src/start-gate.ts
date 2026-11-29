@@ -49,9 +49,11 @@ export interface StartGateUse {
  * - `drift` tells that the base also passes a ceiling. Then the ceiling cannot tell the change of the head, and the limits
  *   need a new derivation at the new main. A drift does not block, and a paired claim still holds the change of the head.
  * - `accepted` tells a block that the option `accept` removed: the app accepts this change of its start.
+ * - `earlier` tells that records come from an earlier try of the CI run than the gate. A rerun of the failed jobs
+ *   reads the same records, thus it does not measure again. It does not change the outcome (CAP-112).
  */
 export interface StartGateFinding {
-  readonly kind: "block" | "no-read" | "drift" | "accepted";
+  readonly kind: "block" | "no-read" | "drift" | "accepted" | "earlier";
   readonly run: string | null;
   readonly point: string | null;
   readonly message: string;
@@ -110,6 +112,8 @@ export interface StartGateOptions {
   readonly runs?: number;
   /** This flag accepts a change of the start: a ceiling or a paired limit that the head passes does not block. The default is false. */
   readonly accept?: boolean;
+  /** This number is the try of the CI run of the gate. A record of an earlier try gives the finding `earlier`. */
+  readonly attempt?: number;
 }
 
 /** The ceilings of the limits are amounts, thus the instance of the gate has no resource. */
@@ -223,6 +227,10 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
       }
     }
   }
+  const earlier = options.attempt === undefined ? [] : read.filter(({ run }) => run.attempt !== null && run.attempt < options.attempt!).map(({ run }) => run.id);
+  if (earlier.length > 0) {
+    add("earlier", null, null, `The records of ${earlier.length} runs come from an earlier try than try ${options.attempt} of the gate: ${earlier.join(", ")}. A rerun of the failed jobs reads the same records. To measure again, rerun all jobs.`);
+  }
   if (read.length < need) add("no-read", null, null, `The gate needs the records of ${need} or more runs, and ${read.length} runs have a record that it reads.`);
   // A ceiling that the base passes in a run cannot tell the change of the head: main moved, and the limits need a new derivation.
   const over = (arm: string): readonly StartGateUse[] => uses.filter((each) => each.arm === arm && !each.use.holds);
@@ -265,7 +273,7 @@ const OUTCOME_WORDS: Readonly<Record<StartGateOutcome, string>> = {
 };
 
 /** These words start the line of each kind of finding in the summary. */
-const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = { block: "Block", "no-read": "No read", drift: "Drift", accepted: "Accepted" };
+const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = { block: "Block", "no-read": "No read", drift: "Drift", accepted: "Accepted", earlier: "Earlier try" };
 
 /**
  * This function gives the summary of a start gate: the outcome, the paired claims, the use of each limit and each finding.
@@ -278,6 +286,7 @@ export const startGateSummaryOf = (gate: StartGate): string => {
     `The head ${gate.commit.slice(0, 7)} in the arm ${escapeMarkdown(gate.arm)} and its base ${gate.base.slice(0, 7)}, against the limits of ${gate.limitsCommit.slice(0, 7)}, in ${gate.runs.length} runs: ${OUTCOME_WORDS[gate.outcome]}.`,
     "",
   ];
+  for (const finding of gate.findings.filter((each) => each.kind === "earlier")) lines.push(`**${FINDING_WORDS.earlier}:** ${escapeMarkdown(finding.message)}`, "");
   if (gate.accept) lines.push("The app accepts a change of its start in this head. Thus a limit that the head passes does not block.", "");
   if (gate.pairs.length > 0) {
     lines.push("| Measure | Point | Head / base | Bound | Limit | Outcome |", "| --- | --- | --- | --- | --- | --- |");
