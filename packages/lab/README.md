@@ -849,6 +849,15 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 - **The gate of the margin.** A test puts each limit above the t bound of one more run, at the tail 0.005. A limit from 5 runs does not pass it.
 - **What the estimate does not tell.** The t law takes the 30 runs as one law. The runners of a CI run change the law, thus the real rate is higher. The direct count of the PR gates is the better measure.
 - **The time.** The limit of the time uses `readiness`, and not `ready`. The ready probe of a live start measures from the start of the process.
+- **The new main (CAP-113).** Main of alerts moved after `aabc434`, and the bases of the PR gates came near the ceiling of `start.live`. The limits come again from 30 runs in 3 CI runs (46257520706, 46271316155 and 46285400735) at alerts `9ca6928`. Each of the 810 starts was ready.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `live-1844` | 85.6 MB (before: 82.9) | 450.2 MB (476.3) | 17386 ms (17197) | 10425 ms (9398) | 647 ms (729) |
+| `knee-192` | 85.5 MB (83.8) | 459.1 MB (470.7) | 17622 ms (17191) | 10619 ms (9792) | 476 ms (460) |
+| `routes-40000` | 148.4 MB (144.9) | 624.8 MB (618.5) | 21318 ms (22390) | 8250 ms (8845) | 7153 ms (8206) |
+
+- **The drift.** Each limit is 0.87 to 1.11 of its value at `aabc434`. `start.live` grew 2 to 3 %, and `start.longest` grew 8 to 11 % at the two light points.
 
 The limits file has the format `capacity-start-limits/1`. `readStartLimits` reads it.
 
@@ -940,6 +949,26 @@ The plan `alerts-start-routes` starts alerts on a grid of the persons and the op
 
 - A start law set from the run accepts points that move more than one variable. No point sets the routes.
 - The job of the plan has a time limit of 224 minutes.
+
+#### The routes of a start at home
+
+The plan `alerts-start-routes-limit-home` starts alerts at 100000, 200000 and 400000 routes, in the two shapes of the grid (CAP-108). Its target is a container of 8 GiB. Node v24.21.0 sizes its heap from the memory of the cgroup, thus the heap limit is 2.35 GB.
+
+- **The result.** In 5 jobs of Lab run 46295784403, each of the 60 starts was ready. No start failed at 400000 routes.
+- **The margin at 400000 routes.** The heap peak was 1.62 GB or less, 0.69 of the limit. The start was ready in 46.8 s or less, 0.52 of the ready window of 90 s.
+- **The cost of a route.** The live peak goes from 479 MB at 200000 routes to 972 MB at 400000 routes, approximately 2.4 KB for each route.
+- **The next limit.** At that rate, the heap and the ready window both bind near 800000 routes. CAP-114 measures it.
+
+| Routes | Shape | Ready | Heap peak | Live peak |
+| --- | --- | --- | --- | --- |
+| 100000 | 100 persons, 1000 incidents | 15.8 s | 0.77 GB | 314 MB |
+| 100000 | 1000 persons, 100 incidents | 20.0 s | 0.81 GB | 343 MB |
+| 200000 | 200 persons, 1000 incidents | 24.8 s | 1.32 GB | 479 MB |
+| 200000 | 1000 persons, 200 incidents | 27.3 s | 1.34 GB | 463 MB |
+| 400000 | 400 persons, 1000 incidents | 42.8 s | 1.61 GB | 962 MB |
+| 400000 | 1000 persons, 400 incidents | 46.8 s | 1.62 GB | 972 MB |
+
+Each value is the largest of the 10 readings at the point: 5 jobs, and the arm with its A/A copy.
 
 ### The machine model
 
