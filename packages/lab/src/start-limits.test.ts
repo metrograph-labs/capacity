@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,10 +9,11 @@ import { quantity } from "@mark1russell7/quantity";
 import { mean, sd, tQuantile } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
 import { EPYC, runOf } from "./law-fixtures.ts";
-import { planMinutes } from "./plan.ts";
+import { planMinutes, readPlans } from "./plan.ts";
 import { START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf as jobsOf, startLimitJobsOf as limitJobsOf, startRecordOf as recordOf, writeStartJobs } from "./start-fixtures.ts";
 import { START_LIMITS_FORMAT, START_LIMIT_RUNS, readStartLimits, startLimitsOf, startLimitsSummaryOf } from "./start-limits.ts";
 import { startRecordProblems } from "./start-measure.ts";
+import type { StartCase } from "./start.ts";
 
 // The jobs of the tests are 5 jobs of one CI run of the plan alerts-start-gate, from `start-fixtures.ts`.
 
@@ -85,16 +86,40 @@ describe("the limits of a start gate", () => {
   });
 });
 
-describe("the limits file of the start gate of alerts", () => {
-  const LIMITS = fileURLToPath(new URL("../../capacity/limits/alerts-start-gate.limits.json", import.meta.url));
+// Each start limits file of the capacity package: the start gate of alerts (alerts-start-gate) and its tail gate (alerts-tail-gate, CAP-111).
+const LIMITS_FOLDER = fileURLToPath(new URL("../../capacity/limits/", import.meta.url));
+const LIMIT_FILES = readdirSync(LIMITS_FOLDER).filter((name) => name.endsWith(".limits.json") && name !== "alerts-scale.limits.json");
+const PLANS = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans;
+
+describe("the start limits files", () => {
+  it("are the files of the start gate and of the tail gate of alerts", () => {
+    expect(LIMIT_FILES).toContain("alerts-start-gate.limits.json");
+  });
+
+  // The start gate workflow downloads the records of its plan with the pattern lab-<plan>-*. Thus the id of a gate plan
+  // is not the start of the id of another plan and a dash: else the gate also downloads the records of that plan.
+  it("name gate plans whose id is not the start of the id of another plan", () => {
+    for (const name of LIMIT_FILES) {
+      const limits = readStartLimits(join(LIMITS_FOLDER, name))!;
+      expect(PLANS.filter((each) => each.id.startsWith(`${limits.plan}-`)).map((each) => each.id), name).toEqual([]);
+    }
+  });
+});
+
+describe.each(LIMIT_FILES)("the limits file %s", (name) => {
+  const LIMITS = join(LIMITS_FOLDER, name);
 
   it("reads, comes from 5 runs of the plan at the commit of its arm, and has a limit for each measure at each point", () => {
     const limits = readStartLimits(LIMITS);
     expect(limits).toBeDefined();
     if (limits === undefined) return;
-    expect([limits.plan, limits.case, limits.arm, limits.commit]).toEqual([PLAN.id, CASE.id, "main", ARM]);
+    const plan = PLANS.find((each) => each.id === limits.plan);
+    const start = plan?.cases.find((each) => each.id === limits.case) as StartCase | undefined;
+    expect(start, `the case ${limits.case} of the plan ${limits.plan}`).toBeDefined();
+    if (start === undefined) return;
+    expect([limits.arm, limits.commit, limits.seeder]).toEqual(["main", start.arms.find((each) => each.id === "main")?.commit, start.seeder]);
     expect(new Set(limits.runs.map((each) => each.id)).size).toBeGreaterThanOrEqual(START_LIMIT_RUNS);
-    expect(limits.points.map((each) => each.id)).toEqual(CASE.points.map((each) => each.id));
+    expect(limits.points.map((each) => each.id)).toEqual(start.points.map((each) => each.id));
     for (const point of limits.points) {
       expect(point.limits.limits.map((each) => each.measure).sort()).toEqual(limits.measures.map((each) => each.id).sort());
       for (const [measure, derivation] of Object.entries(point.derivations)) {
@@ -118,6 +143,13 @@ describe("the limits file of the start gate of alerts", () => {
         expect(limit, `${point.id} ${measure}`).toBeGreaterThanOrEqual(bound);
       }
     }
+  });
+});
+
+describe("the limits file of the start gate of alerts", () => {
+  it("is the limits of the plan alerts-start-gate at the commit of its arm", () => {
+    const limits = readStartLimits(join(LIMITS_FOLDER, "alerts-start-gate.limits.json"))!;
+    expect([limits.plan, limits.case, limits.arm, limits.commit]).toEqual([PLAN.id, CASE.id, "main", ARM]);
   });
 });
 

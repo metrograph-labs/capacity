@@ -920,6 +920,22 @@ The job gate reads the latest try of each job. Thus a rerun of a lost runner giv
 gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=<app commit>
 ```
 
+##### The tail gate of alerts
+
+The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
+
+- **The points.** `tail-53790` starts alerts from an old snapshot with a tail of 53790 events. `tail-53790-again` then starts the same home again.
+- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `ddcf510` with the seeder `96862f9`.
+- **The limits.** `alerts-tail-gate.limits.json` comes from 15 jobs in 3 CI runs (46242927847, 46285448775 and 46291309770). Each start was ready.
+- **The caller.** The input `limits` of `start-gate.yml` names the file. Alerts runs the tail gate each night, and for a pull request that changes a file of the start path.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `tail-53790` | 86.3 MB | 456.2 MB | 14986 ms | 8031 ms | 241 ms |
+| `tail-53790-again` | 85.2 MB | 307.2 MB | 3691 ms | 2118 ms | 288 ms |
+
+The first start blocks the event loop for up to 5.2 s while it folds the tail. The second start reads the new snapshot, thus it is ready in 2.6 s or less.
+
 #### The grid of the routes
 
 The plan `alerts-start-routes` starts alerts on a grid of the persons and the open incidents (CAP-67). Its start law set reads the routes from the line `amounts` of the run, with `from: "run"`.
