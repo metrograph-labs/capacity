@@ -9,7 +9,7 @@
     {
       "format": "capacity-start/1",
       "id": "alerts-start-routes-limit-home/grid",
-      "title": "The start of alerts at each point on the home target: the default heap limit of Node v24.21.0 on a host with 28 GB of memory. A point of k persons with 1000 incidents and a point of 1000 persons with k incidents give the same routes by different paths.",
+      "title": "The start of alerts at each point on the home target: the default heap limit of Node v24.21.0 (4.50 GB) in a container of 8 GiB. A point of k persons with 1000 incidents and a point of 1000 persons with k incidents give the same routes by different paths.",
       "subject": "alerts-runtime",
       "app": "https://github.com/metrograph-labs/alerts.git",
       "arms": [
