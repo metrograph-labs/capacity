@@ -1,11 +1,12 @@
 /**
  * This module gives the ceiling line of an app from its start brackets (CAP-114). A start bracket holds the starts of the
- * points of a start case at one heap limit. For each point, it has the starts, the failures, the largest value of a measure
- * and the amount of a variable, for example the routes of alerts.
+ * points of a start case at one heap limit. For each point, it has the starts and the failures. It also has the largest
+ * value of a measure and the amount of a variable, for example the routes of alerts.
  *
- * The line gives the hold of each heap limit: the largest amount where each start of each measured point held, below a share
- * of the limit. A failed start gives no amount. Thus the hold compares the points by their inputs: a point with each input
- * equal or larger, and one input larger, has a larger amount. A smooth law does not see the failure, thus the line uses no law.
+ * The line gives the hold of each heap limit. The hold is the largest amount where each start of each point held, below a
+ * share of the limit. A failed start gives no amount. Thus the hold compares the points by their inputs. A point with each
+ * input equal or larger, and one input larger, has a larger amount. A smooth law does not see the failure. Thus the line
+ * uses no law.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,7 +32,7 @@ export const BRACKET_SUFFIX = ".bracket.json";
 /** This suffix is the suffix of a line file. The name of the file is the id of its line and the suffix. */
 export const LINE_SUFFIX = ".line.json";
 
-/** A start bracket point is one point of a start case, with the children of the arm and its A/A copy over the jobs and the rounds. */
+/** A start bracket point is one point of a start case. It has the children of the arm and its A/A copy over the jobs and the rounds. */
 export interface StartBracketPoint {
   readonly id: string;
   readonly at: Amounts;
@@ -47,7 +48,7 @@ export interface StartBracketPoint {
   readonly amount: number | null;
 }
 
-/** A start bracket holds the starts of each point of a start case at the heap limit of its target, from the jobs of 5 or more CI runs. */
+/** A start bracket holds the starts of each point of a start case at the heap limit of its target. They come from 5 or more CI runs. */
 export interface StartBracket {
   readonly format: typeof START_BRACKET_FORMAT;
   readonly plan: string;
@@ -80,8 +81,8 @@ export interface StartBracketOptions {
  * This function gives the start bracket of a start case from the CI jobs of its plan. The jobs come from `readJobs`, and
  * `startRunsOf` reads their records. A failed child is a fact of the bracket, not a problem.
  *
- * It throws an `Error` for a case with no heap limit, for a reading with no value of the measure or no amount of the
- * variable, and for two amounts of the variable at one point.
+ * It throws an `Error` for a case with no heap limit. It also throws for a reading with no value of the measure or no
+ * amount of the variable, and for two amounts of the variable at one point.
  */
 export const startBracketOf = (plan: Plan, jobs: readonly LawJob[], options: StartBracketOptions): StartBracket => {
   const value = startCaseOf(plan, options.case);
@@ -174,11 +175,11 @@ const isBelow = (low: StartBracketPoint, high: StartBracketPoint, inputs: readon
  * This function gives the hold of a bracket at a headroom. A point holds when it has a start, no child failed, and its worst
  * value is not above `(1 - headroom)` times the ceiling. The hold is the largest amount of a point that holds, such that:
  *
- * - each point with an amount that does not hold has a larger amount;
- * - each point with no amount that does not hold is above a point with an equal or larger amount.
+ * - Each point with an amount that does not hold has a larger amount.
+ * - Each point with no amount that does not hold is above a point with an equal or larger amount.
  *
- * It throws an `Error` for a headroom out of the range, for a ceiling that does not convert to the unit of the measure, and
- * for a bracket with no hold. Then the plan needs a smaller point.
+ * It throws a `RangeError` for a headroom out of the range. It throws an `Error` for a ceiling that does not convert to
+ * the unit of the measure, and for a bracket with no hold. Then the plan needs a smaller point.
  */
 export const bracketHoldOf = (bracket: StartBracket, headroom: number): BracketHold => {
   if (!Number.isFinite(headroom) || headroom < 0 || headroom >= 1) throw new RangeError(`The headroom ${headroom} is not in the range from 0 to 1, with 1 not in the range.`);
@@ -227,7 +228,7 @@ export interface StartLinePoint extends BracketHold {
   readonly cpus: readonly string[];
 }
 
-/** A line file is a line spec with the hold of each bracket, in the order of the ceilings. The line comes from the brackets, never by hand. */
+/** A line file is a line spec with the hold of each bracket, in the order of the ceilings. The line comes from the brackets, not by hand. */
 export interface StartLine extends StartLineSpec {
   readonly variable: { readonly id: string; readonly unit: string };
   readonly measure: { readonly id: string; readonly unit: string };
@@ -241,9 +242,9 @@ export interface StartLine extends StartLineSpec {
  * This function gives the line of a spec from its brackets and the limit sets. The headroom comes from the limit of the spec,
  * thus the line and the scale rule of a service use one headroom.
  *
- * It throws an `Error` for a bracket or a limit that is not there, for brackets of another variable or measure, for a
- * ceiling that does not convert, for two brackets with one ceiling, and for brackets that do not agree. A smaller ceiling
- * that holds an amount that a larger ceiling does not hold is a disagreement.
+ * It throws an `Error` for a bracket or a limit that is not there, and for brackets of another variable or measure. It
+ * also throws for a ceiling that does not convert, for two brackets with one ceiling, and for brackets that do not agree.
+ * A smaller ceiling that holds an amount that a larger ceiling does not hold is a disagreement.
  */
 export const startLineOf = (spec: StartLineSpec, brackets: readonly StartBracket[], limits: readonly LimitSet[]): StartLine => {
   const limit = limits.find((each) => each.id === spec.limits)?.limits.find((each) => each.id === spec.limit);

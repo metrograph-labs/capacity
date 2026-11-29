@@ -52,7 +52,7 @@ const routesOf = (at: StartCase["points"][number]["at"]): number => (at["persons
  * This function gives the start record of one job. A point of 1000 persons fails above 100 incidents. The point of 200
  * persons and 1000 incidents fails on the first two jobs, and it gives a heap peak of 800 MB on the others.
  */
-const recordOf = (job: number): StartRecord => {
+const jobRecordOf = (job: number): StartRecord => {
   const readings: StartReading[] = [];
   const failures: { arm: string; case: string; round: number; reason: string; kind: string }[] = [];
   for (const point of CASE.points) {
@@ -84,7 +84,7 @@ const recordOf = (job: number): StartRecord => {
 
 const jobsOf = (count = 5): LawJob[] =>
   Array.from({ length: count }, (_, job) => {
-    const record = recordOf(job);
+    const record = jobRecordOf(job);
     return { timed: timedOf(MID.id, runOf(job < 3 ? 60 : 61), record.machine.cpu, `2026-11-29T20:${String(job).padStart(2, "0")}:00Z`), records: [], starts: [record] };
   });
 
@@ -131,7 +131,7 @@ const SPEC: StartLineSpec = { format: START_LINE_FORMAT, id: "alerts-routes", ti
 
 const BRACKETS: readonly StartBracket[] = [
   bracketOf("home", HOME, [pointOf(100, {}), pointOf(400, {}), pointOf(600, FAILED)]),
-  bracketOf("cloud", CLOUD, [pointOf(20, {}), pointOf(40, FAILED)]),
+  bracketOf("cloud", CLOUD, [pointOf(20, { worst: 400 * MB }), pointOf(40, FAILED)]),
   bracketOf("mid", LIMIT, [pointOf(100, {}), pointOf(200, FAILED), pointOf(1000, { failures: 6, kinds: ["heap"], worst: 808 * MB }, 200)]),
 ];
 

@@ -968,7 +968,7 @@ The routes line of a copy of alerts gives the routes that its heap limit holds (
 - **The default heap.** A container of 4 GiB gets the heap limit of a container of 8 GiB, 2348810240 B. Thus the middle target is a container of 2 GiB.
 - **No law.** In a container of 2 GiB, the heap peak at 108000 routes was 0.5 of the limit. Each start at 208000 routes failed. A smooth law does not show this step. Thus the line uses the starts.
 - **The shape.** At 201600 routes, 200 persons with 1000 incidents started on 4 of 10 children. 1000 persons with 200 incidents started on none. Thus the routes alone do not give the heap.
-- **The bracket.** `start-line.main.ts bracket` writes the start bracket of a plan from the jobs of 5 or more CI runs: the starts, the failures, the worst heap peak and the routes of each point.
+- **The bracket.** `start-line.main.ts bracket` writes the start bracket of a plan from 5 or more CI runs. For each point, it has the starts, the failures, the worst heap peak and the routes.
 - **The hold.** A point holds when no start failed and its worst heap peak is not above 0.8 of the limit. The headroom of 0.2 comes from `alerts-scale.limits.json`.
 - **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
 - **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
