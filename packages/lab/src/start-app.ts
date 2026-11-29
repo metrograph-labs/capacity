@@ -244,14 +244,22 @@ const runProblems = (tree: string, app: AppContract): readonly StartProblem[] =>
   return problems;
 };
 
+/** This function tells if the tree `tree` of a case runs the seed: the tree `seeder`, or the arm at the commit of the seeder. */
+export const seedsCase = (value: StartCase, tree: string): boolean =>
+  tree === SEEDER_TREE || value.arms.some((arm) => arm.id === tree && arm.commit === value.seeder);
+
 /**
  * This function examines an app case with the contract of each of its trees. A case with no problem gives an empty list.
  *
  * - Each contract has the id of the subject and the repository of the field `app`.
  * - The run starts `node`, because the program `app-start` imports the script of the run in its own process.
  * - The run has a script, and its options of Node hold no placeholder.
- * - The variables of the points are the store variables of each contract, and the level variables of its seed.
- *   The tree `seeder` is not an arm. Its contract can come from an older commit, thus it ignores a variable that it does not have.
+ * - Each point names the store variables of each contract. It also names the level variables of the tree that seeds.
+ *   That tree is the tree `seeder`, or the arm at the commit of the seeder (`seedsCase`). An arm that does not seed runs no seed.
+ *   Thus its level variables are not needed (CAP-111).
+ * - The tree `seeder` can come from an older commit, thus it ignores a variable of a point that it does not have. An arm
+ *   ignores a variable that it does not have when another tree of the case has it. Thus a base arm from before a new level
+ *   passes. A variable that no tree has is a problem.
  * - A point can also name the load variables of each contract (`loadVariables`). A class with a rate above 0 comes from
  *   an outside service, and the point names each request variable of the class. The lab sends no request of HTTP yet (CAP-71).
  * - Each amount of a point is in the range of each contract.
@@ -259,7 +267,11 @@ const runProblems = (tree: string, app: AppContract): readonly StartProblem[] =>
  */
 export const appCaseProblems = (value: StartCase, trees: readonly TreeApp[]): readonly StartProblem[] => {
   const problems: StartProblem[] = [];
+  // The names of the variables of each tree: an arm ignores a name of a point that another tree of the case has.
+  const namesOf = (app: AppContract): ReadonlySet<string> => new Set(Object.keys({ ...loadVariables(app).variables, ...appVariables(app).variables }));
+  const names = trees.map((each) => ({ tree: each.tree, names: namesOf(each.app) }));
   for (const { tree, app, engines } of trees) {
+    const seeds = seedsCase(value, tree);
     const of = `The contract of the tree "${tree}"`;
     if (app.id !== value.subject) problems.push(problem("subject", "subject", `${of} has the id "${app.id}", not the subject "${value.subject}".`));
     if (app.repository !== value.app) problems.push(problem("subject", "app", `${of} has the repository "${app.repository}", not "${String(value.app)}".`));
@@ -269,8 +281,10 @@ export const appCaseProblems = (value: StartCase, trees: readonly TreeApp[]): re
       else if (!satisfies(value.target.node, engines)) problems.push(problem("target", "target.node", `The tree "${tree}" needs Node "${engines}". The target has ${value.target.node}.`));
     }
     problems.push(...runProblems(tree, app));
-    const needed = appVariables(app).variables;
-    const variables = { ...loadVariables(app).variables, ...needed };
+    const seeded = appVariables(app).variables;
+    const stores = new Set(app.variables.filter((each) => each.kind === "store").map((each) => each.id));
+    const needed = seeds ? seeded : Object.fromEntries(Object.entries(seeded).filter(([id]) => stores.has(id)));
+    const variables = { ...loadVariables(app).variables, ...seeded };
     value.points.forEach((point, index) => {
       const path = `points[${index}].at`;
       for (const name of Object.keys(needed).filter((each) => !Object.hasOwn(point.at, each))) {
@@ -287,8 +301,8 @@ export const appCaseProblems = (value: StartCase, trees: readonly TreeApp[]): re
       for (const [name, amount] of Object.entries(point.at)) {
         const variable = Object.hasOwn(variables, name) ? variables[name] : undefined;
         if (variable === undefined) {
-          // The seed reads only the variables of the contract of the seeder. Each arm examines the names of the point.
-          if (tree === SEEDER_TREE) continue;
+          // The tree `seeder` reads only the variables of its contract. An arm refuses a name that no other tree has.
+          if (tree === SEEDER_TREE || names.some((each) => each.tree !== tree && each.names.has(name))) continue;
           problems.push(problem("point", `${path}.${name}`, `${of} has no store variable, load variable or level variable of its seed "${name}".`));
         } else if (!isQuantity(amount) || !convertible(amount.unit, variable.unit)) {
           problems.push(problem("point", `${path}.${name}`, `"${name}" is not an amount in a unit that converts to "${variable.unit}".`));

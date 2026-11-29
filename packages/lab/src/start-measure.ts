@@ -749,12 +749,16 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
   const trees: StartTree[] = [];
   // The contract of each tree, by the id of the tree. The lab reads it after the checkout.
   const apps = new Map<string, TreeApp>();
+  /** This function gives the contract of a tree. */
+  const appOf = (id: string): TreeApp => {
+    const tree = apps.get(id);
+    if (tree === undefined) throw new Error(`The tree "${id}" has no contract.`);
+    return tree;
+  };
   const setupOf =
     (id: string) =>
     async (dir: string): Promise<void> => {
       const tree = readTreeApp(id, dir);
-      const problems = appCaseProblems(value, [tree]);
-      if (problems.length > 0) throw new RangeError(`The start case "${value.id}" has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
       apps.set(id, tree);
       const { install } = tree.app.start;
       if (install === undefined) return;
@@ -766,12 +770,9 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
   const seederId = plain === undefined ? SEEDER_TREE : plain.id;
   const seeder = treeOf(seederId);
   if (plain === undefined) trees.push(await makeTree(start, repository, SEEDER_TREE, value.seeder, seeder, setupOf(SEEDER_TREE)));
-  /** This function gives the contract of a tree. */
-  const appOf = (id: string): TreeApp => {
-    const tree = apps.get(id);
-    if (tree === undefined) throw new Error(`The tree "${id}" has no contract.`);
-    return tree;
-  };
+  // The case check reads the contracts of all the trees: an arm ignores a variable that another tree has (CAP-111).
+  const appProblems = appCaseProblems(value, [...apps.values()]);
+  if (appProblems.length > 0) throw new RangeError(`The start case "${value.id}" has problems: ${appProblems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
 
   const storeOf = (id: string): string => join(options.work, "stores", id);
   const points: SeededPoint[] = [];

@@ -870,7 +870,7 @@ start-gate:
 ```
 
 - **The commit of the app.** `withArmCommit` gives the arm of the limits the commit `commit`. The seeder keeps its commit, thus each run opens the same stores.
-- **A new level of the app.** The points name each level of the contract of the new commit. The seed reads only the variables of its own contract, thus the tree `seeder` ignores a level that it does not have. Each arm examines all the names.
+- **A new level of the app.** Only the tree that seeds needs its levels: the tree `seeder`, or the arm at the commit of the seeder. An arm that does not seed needs only its store variables. The tree `seeder` ignores a level that it does not have. An arm ignores a name that another tree of the case has, and refuses a name that no tree has. Thus a gate with a base before a new level and a head after it passes (CAP-111). The lab examines the case after the checkout of all the trees.
 - **The levels of AL-160.** The points give `gdelt`, `score` and `chain` the value 0. That is the old config of alerts, the config of the limits.
 - **The commit of capacity.** A called workflow runs in the context of its caller. Thus the input `capacity` names the commit that the jobs check out. Give the commit of the `uses` line.
 - **The runs.** The job plan gives one job for each run (the input `runs`, 5 by default). The option `--arm` of `timed.main.ts plan` adds the tree of the new commit to the time limit of a job.
