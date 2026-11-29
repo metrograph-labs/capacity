@@ -941,7 +941,7 @@ The plan `alerts-start-routes-limit-home` starts alerts at 100000, 200000 and 40
 - **The result.** In 5 jobs of Lab run 46295784403, each of the 60 starts was ready. No start failed at 400000 routes.
 - **The margin at 400000 routes.** The heap peak was 1.62 GB or less, 0.69 of the limit. The start was ready in 46.8 s or less, 0.52 of the ready window of 90 s.
 - **The cost of a route.** The live peak goes from 479 MB at 200000 routes to 972 MB at 400000 routes, approximately 2.4 KB for each route.
-- **The next limit.** The slope of the live peak does not give the limit alone. A start fails on the heap peak, and the heap peak is 1.7 to 2.1 times the live peak. Thus the limit at home is between approximately 430000 and 540000 routes. CAP-114 measures it.
+- **The next limit.** The slope of the live peak does not give the limit alone. A start fails on the heap peak, and the heap peak is 1.7 to 2.1 times the live peak. CAP-114 measures the limit at each heap limit with start brackets.
 
 | Routes | Shape | Ready | Heap peak | Live peak |
 | --- | --- | --- | --- | --- |
@@ -956,18 +956,22 @@ Each value is the largest of the 10 readings at the point: 5 jobs, and the arm w
 
 #### The routes line of alerts
 
-The routes line of a copy of alerts is the routes where its heap peak reaches 0.8 of its heap limit. The headroom of 0.2 comes from `alerts-scale.limits.json` (CAP-114).
+The routes line of a copy of alerts gives the routes that its heap limit holds (CAP-114). The line has one point for each heap limit. Each point comes from a start bracket.
 
 | Plan | Target | Heap limit | Points |
 | --- | --- | --- | --- |
-| `alerts-start-routes-limit` | The cloud target | 556 MB | 20000 to 71000 routes, in two shapes |
-| `alerts-start-routes-limit-mid` | A container of 2 GiB | The default of Node | 101000 to 401000 routes, and 201000 in the other shape |
-| `alerts-start-routes-limit-home` | A container of 8 GiB | 2.35 GB | 101000 to 801000 routes, and 601000 in the other shape |
+| `alerts-start-routes-limit` | The cloud target | 556 MB | 28000 to 78000 routes, and 20000 to 71000 in the other shape |
+| `alerts-start-routes-limit-mid` | A container of 2 GiB | 1.17 GB | 108000 to 208000 routes, and 101000 to 202000 in the other shape |
+| `alerts-start-routes-limit-home` | A container of 8 GiB | 2.35 GB | 208000 to 508000 routes, and 202000 to 504000 in the other shape |
 
 - **One commit.** The three plans start alerts at `fda7d62`. A change of the heap of alerts after it moves the line.
 - **The default heap.** A container of 4 GiB gets the heap limit of a container of 8 GiB, 2348810240 B. Thus the middle target is a container of 2 GiB.
-- **The laws.** Each plan has a start law set over the routes, with the law `live-peak`. Each law has the heap limit of its target in its conditions.
-- **The line.** For each heap limit, the line is the routes where the law `heap-peak` reaches 0.8 of the limit. A fit of the three lines gives the line at each heap limit.
+- **No law.** In a container of 2 GiB, the heap peak at 108000 routes was 0.5 of the limit. Each start at 208000 routes failed. A smooth law does not show this step. Thus the line uses the starts.
+- **The shape.** At 201600 routes, 200 persons with 1000 incidents started on 4 of 10 children. 1000 persons with 200 incidents started on none. Thus the routes alone do not give the heap.
+- **The bracket.** `start-line.main.ts bracket` writes the start bracket of a plan from the jobs of 5 or more CI runs: the starts, the failures, the worst heap peak and the routes of each point.
+- **The hold.** A point holds when no start failed and its worst heap peak is not above 0.8 of the limit. The headroom of 0.2 comes from `alerts-scale.limits.json`.
+- **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
+- **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
 
 ### The machine model
 

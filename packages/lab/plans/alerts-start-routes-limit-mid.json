@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-start-routes-limit-mid",
-  "title": "The start of alerts in a container of 2 GiB between 100000 and 400000 routes, with the laws of the routes for the routes line (CAP-114)",
+  "title": "The start of alerts in a container of 2 GiB between 100000 and 210000 routes, in the two shapes, for the start bracket of the routes line (CAP-114)",
   "check": null,
   "triggers": [],
   "jobs": 5,
@@ -92,6 +92,105 @@
           }
         },
         {
+          "id": "persons-1000-incidents-125",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 125,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-150",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 150,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-175",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 175,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
           "id": "persons-1000-incidents-200",
           "at": {
             "log": {
@@ -125,7 +224,7 @@
           }
         },
         {
-          "id": "persons-1000-incidents-300",
+          "id": "persons-100-incidents-1000",
           "at": {
             "log": {
               "value": 16777216,
@@ -136,11 +235,11 @@
               "unit": "{feed}"
             },
             "persons": {
-              "value": 1000,
+              "value": 100,
               "unit": "{person}"
             },
             "incidents": {
-              "value": 300,
+              "value": 1000,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -158,7 +257,7 @@
           }
         },
         {
-          "id": "persons-1000-incidents-400",
+          "id": "persons-130-incidents-1000",
           "at": {
             "log": {
               "value": 16777216,
@@ -169,11 +268,44 @@
               "unit": "{feed}"
             },
             "persons": {
-              "value": 1000,
+              "value": 130,
               "unit": "{person}"
             },
             "incidents": {
-              "value": 400,
+              "value": 1000,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-160-incidents-1000",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 160,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 1000,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -225,93 +357,5 @@
         }
       ]
     }
-  ],
-  "startLaws": {
-    "variable": {
-      "id": "routes",
-      "unit": "{route}",
-      "scale": "log"
-    },
-    "measures": [
-      {
-        "id": "ready",
-        "law": "ready",
-        "title": "The time from the start of the process to the ready line",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      },
-      {
-        "id": "peak",
-        "law": "peak",
-        "title": "The highest memory of the process from its start to ready",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      },
-      {
-        "id": "heap",
-        "law": "heap",
-        "title": "The used heap at ready",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      },
-      {
-        "id": "heapPeak",
-        "law": "heap-peak",
-        "title": "The highest used heap from the start of the process to ready",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      },
-      {
-        "id": "watchPeak",
-        "law": "watch-peak",
-        "title": "The highest memory of the process in the watch after ready",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      },
-      {
-        "id": "livePeak",
-        "law": "live-peak",
-        "title": "The highest live heap from the start of the process to ready, from the GC profiler",
-        "residual": "relative",
-        "forms": [
-          "constant",
-          "linear",
-          "power",
-          "logarithm",
-          "hinge"
-        ]
-      }
-    ],
-    "from": "run"
-  }
+  ]
 }
