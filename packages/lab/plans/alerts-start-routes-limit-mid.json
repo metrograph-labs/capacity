@@ -1,0 +1,317 @@
+{
+  "format": "capacity-plan/1",
+  "id": "alerts-start-routes-limit-mid",
+  "title": "The start of alerts in a container of 4 GiB between 100000 and 400000 routes, with the laws of the routes for the routes line (CAP-114)",
+  "check": null,
+  "triggers": [],
+  "jobs": 5,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "alerts-start-routes-limit-mid/grid",
+      "title": "The start of alerts at each point in a container of 4 GiB, with the default heap limit of Node v24.21.0. The middle heap limit between the cloud target and the home target gives a third point of the routes line.",
+      "subject": "alerts-runtime",
+      "app": "https://github.com/metrograph-labs/alerts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "fda7d62ee4f1f89aedcd898d4733e883b9d80f3f"
+        }
+      ],
+      "seeder": "3195eba112180267f72b34cfbeb035cd411ded4b",
+      "seed": "al126",
+      "rounds": 1,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 4294967296,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 1174405120,
+          "unit": "B"
+        }
+      },
+      "limit": {
+        "value": 240,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 90,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "persons-1000-incidents-100",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 100,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-200",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 200,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-300",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 300,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-400",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 400,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-200-incidents-1000",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 200,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 1000,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "routes",
+      "unit": "{route}",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time from the start of the process to the ready line",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "peak",
+        "law": "peak",
+        "title": "The highest memory of the process from its start to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heap",
+        "law": "heap",
+        "title": "The used heap at ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heapPeak",
+        "law": "heap-peak",
+        "title": "The highest used heap from the start of the process to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch after ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "livePeak",
+        "law": "live-peak",
+        "title": "The highest live heap from the start of the process to ready, from the GC profiler",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ],
+    "from": "run"
+  }
+}

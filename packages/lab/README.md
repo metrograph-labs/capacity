@@ -941,7 +941,7 @@ The plan `alerts-start-routes-limit-home` starts alerts at 100000, 200000 and 40
 - **The result.** In 5 jobs of Lab run 46295784403, each of the 60 starts was ready. No start failed at 400000 routes.
 - **The margin at 400000 routes.** The heap peak was 1.62 GB or less, 0.69 of the limit. The start was ready in 46.8 s or less, 0.52 of the ready window of 90 s.
 - **The cost of a route.** The live peak goes from 479 MB at 200000 routes to 972 MB at 400000 routes, approximately 2.4 KB for each route.
-- **The next limit.** At that rate, the heap and the ready window both bind near 800000 routes. CAP-114 measures it.
+- **The next limit.** The slope of the live peak does not give the limit alone. A start fails on the heap peak, and the heap peak is 1.7 to 2.1 times the live peak. Thus the limit at home is between approximately 430000 and 540000 routes. CAP-114 measures it.
 
 | Routes | Shape | Ready | Heap peak | Live peak |
 | --- | --- | --- | --- | --- |
@@ -953,6 +953,20 @@ The plan `alerts-start-routes-limit-home` starts alerts at 100000, 200000 and 40
 | 400000 | 1000 persons, 400 incidents | 46.8 s | 1.62 GB | 972 MB |
 
 Each value is the largest of the 10 readings at the point: 5 jobs, and the arm with its A/A copy.
+
+#### The routes line of alerts
+
+The routes line of a copy of alerts is the routes where its heap peak reaches 0.8 of its heap limit. The headroom of 0.2 comes from `alerts-scale.limits.json` (CAP-114).
+
+| Plan | Target | Heap limit | Points |
+| --- | --- | --- | --- |
+| `alerts-start-routes-limit` | The cloud target | 556 MB | 20000 to 71000 routes, in two shapes |
+| `alerts-start-routes-limit-mid` | A container of 4 GiB | The default of Node | 101000 to 401000 routes, and 201000 in the other shape |
+| `alerts-start-routes-limit-home` | A container of 8 GiB | 2.35 GB | 101000 to 801000 routes, and 601000 in the other shape |
+
+- **One commit.** The three plans start alerts at `fda7d62`. A change of the heap of alerts after it moves the line.
+- **The laws.** Each plan has a start law set over the routes, with the law `live-peak`. Each law has the heap limit of its target in its conditions.
+- **The line.** For each heap limit, the line is the routes where the law `heap-peak` reaches 0.8 of the limit. A fit of the three lines gives the line at each heap limit.
 
 ### The machine model
 

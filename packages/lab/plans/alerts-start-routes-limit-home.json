@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-start-routes-limit-home",
-  "title": "The start of alerts on the home target between 100000 and 400000 routes, in the two shapes of the persons and the open incidents, to find the routes where the start fails at home",
+  "title": "The start of alerts on the home target between 100000 and 800000 routes, with the laws of the routes for the routes line (CAP-108, CAP-114)",
   "check": null,
   "triggers": [],
   "jobs": 5,
@@ -15,7 +15,7 @@
       "arms": [
         {
           "id": "main",
-          "commit": "aabc4344837084dfd4f3bc13bfc4748d3fc02a60"
+          "commit": "fda7d62ee4f1f89aedcd898d4733e883b9d80f3f"
         }
       ],
       "seeder": "3195eba112180267f72b34cfbeb035cd411ded4b",
@@ -59,39 +59,6 @@
       "observed": [],
       "points": [
         {
-          "id": "persons-100-incidents-1000",
-          "at": {
-            "log": {
-              "value": 16777216,
-              "unit": "B"
-            },
-            "feeds": {
-              "value": 10,
-              "unit": "{feed}"
-            },
-            "persons": {
-              "value": 100,
-              "unit": "{person}"
-            },
-            "incidents": {
-              "value": 1000,
-              "unit": "{incident}"
-            },
-            "gdelt": {
-              "value": 0,
-              "unit": "{place}"
-            },
-            "score": {
-              "value": 0,
-              "unit": "{person}"
-            },
-            "chain": {
-              "value": 0,
-              "unit": "{stack}"
-            }
-          }
-        },
-        {
           "id": "persons-1000-incidents-100",
           "at": {
             "log": {
@@ -108,39 +75,6 @@
             },
             "incidents": {
               "value": 100,
-              "unit": "{incident}"
-            },
-            "gdelt": {
-              "value": 0,
-              "unit": "{place}"
-            },
-            "score": {
-              "value": 0,
-              "unit": "{person}"
-            },
-            "chain": {
-              "value": 0,
-              "unit": "{stack}"
-            }
-          }
-        },
-        {
-          "id": "persons-200-incidents-1000",
-          "at": {
-            "log": {
-              "value": 16777216,
-              "unit": "B"
-            },
-            "feeds": {
-              "value": 10,
-              "unit": "{feed}"
-            },
-            "persons": {
-              "value": 200,
-              "unit": "{person}"
-            },
-            "incidents": {
-              "value": 1000,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -191,39 +125,6 @@
           }
         },
         {
-          "id": "persons-400-incidents-1000",
-          "at": {
-            "log": {
-              "value": 16777216,
-              "unit": "B"
-            },
-            "feeds": {
-              "value": 10,
-              "unit": "{feed}"
-            },
-            "persons": {
-              "value": 400,
-              "unit": "{person}"
-            },
-            "incidents": {
-              "value": 1000,
-              "unit": "{incident}"
-            },
-            "gdelt": {
-              "value": 0,
-              "unit": "{place}"
-            },
-            "score": {
-              "value": 0,
-              "unit": "{person}"
-            },
-            "chain": {
-              "value": 0,
-              "unit": "{stack}"
-            }
-          }
-        },
-        {
           "id": "persons-1000-incidents-400",
           "at": {
             "log": {
@@ -255,8 +156,195 @@
               "unit": "{stack}"
             }
           }
+        },
+        {
+          "id": "persons-1000-incidents-600",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 600,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-800",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 800,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-600-incidents-1000",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 600,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 1000,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
         }
       ]
     }
-  ]
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "routes",
+      "unit": "{route}",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time from the start of the process to the ready line",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "peak",
+        "law": "peak",
+        "title": "The highest memory of the process from its start to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heap",
+        "law": "heap",
+        "title": "The used heap at ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heapPeak",
+        "law": "heap-peak",
+        "title": "The highest used heap from the start of the process to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch after ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "livePeak",
+        "law": "live-peak",
+        "title": "The highest live heap from the start of the process to ready, from the GC profiler",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ],
+    "from": "run"
+  }
 }

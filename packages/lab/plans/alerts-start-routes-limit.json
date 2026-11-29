@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-start-routes-limit",
-  "title": "The start of alerts from its contract between 20000 and 70000 routes, in the two shapes of the persons and the open incidents, to find the routes where the start fails",
+  "title": "The start of alerts on the cloud target between 20000 and 70000 routes, in the two shapes of the persons and the open incidents, with the laws of the routes for the routes line (CAP-99, CAP-114)",
   "check": null,
   "triggers": [],
   "jobs": 5,
@@ -15,7 +15,7 @@
       "arms": [
         {
           "id": "main",
-          "commit": "a1709b91426c85281ac10c8086627ee8213ada27"
+          "commit": "fda7d62ee4f1f89aedcd898d4733e883b9d80f3f"
         }
       ],
       "seeder": "3195eba112180267f72b34cfbeb035cd411ded4b",
@@ -258,5 +258,93 @@
         }
       ]
     }
-  ]
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "routes",
+      "unit": "{route}",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time from the start of the process to the ready line",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "peak",
+        "law": "peak",
+        "title": "The highest memory of the process from its start to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heap",
+        "law": "heap",
+        "title": "The used heap at ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heapPeak",
+        "law": "heap-peak",
+        "title": "The highest used heap from the start of the process to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch after ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "livePeak",
+        "law": "live-peak",
+        "title": "The highest live heap from the start of the process to ready, from the GC profiler",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ],
+    "from": "run"
+  }
 }
