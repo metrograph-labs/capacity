@@ -849,6 +849,15 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 - **The gate of the margin.** A test puts each limit above the t bound of one more run, at the tail 0.005. A limit from 5 runs does not pass it.
 - **What the estimate does not tell.** The t law takes the 30 runs as one law. The runners of a CI run change the law, thus the real rate is higher. The direct count of the PR gates is the better measure.
 - **The time.** The limit of the time uses `readiness`, and not `ready`. The ready probe of a live start measures from the start of the process.
+- **The new main (CAP-113).** Main of alerts moved after `aabc434`, and the bases of the PR gates came near the ceiling of `start.live`. The limits come again from 30 runs in 3 CI runs (46257520706, 46271316155 and 46285400735) at alerts `9ca6928`. Each of the 810 starts was ready.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `live-1844` | 85.6 MB (before: 82.9) | 450.2 MB (476.3) | 17386 ms (17197) | 10425 ms (9398) | 647 ms (729) |
+| `knee-192` | 85.5 MB (83.8) | 459.1 MB (470.7) | 17622 ms (17191) | 10619 ms (9792) | 476 ms (460) |
+| `routes-40000` | 148.4 MB (144.9) | 624.8 MB (618.5) | 21318 ms (22390) | 8250 ms (8845) | 7153 ms (8206) |
+
+- **The drift.** Each limit is 0.87 to 1.11 of its value at `aabc434`. `start.live` grew 2 to 3 %, and `start.longest` grew 8 to 11 % at the two light points.
 
 The limits file has the format `capacity-start-limits/1`. `readStartLimits` reads it.
 
