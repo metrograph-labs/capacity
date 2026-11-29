@@ -925,6 +925,26 @@ The plan `alerts-start-routes` starts alerts on a grid of the persons and the op
 - A start law set from the run accepts points that move more than one variable. No point sets the routes.
 - The job of the plan has a time limit of 224 minutes.
 
+#### The routes of a start at home
+
+The plan `alerts-start-routes-limit-home` starts alerts at 100000, 200000 and 400000 routes, in the two shapes of the grid (CAP-108). Its target is a container of 8 GiB. Node v24.21.0 sizes its heap from the memory of the cgroup, thus the heap limit is 2.35 GB.
+
+- **The result.** In 5 jobs of Lab run 46295784403, each of the 60 starts was ready. No start failed at 400000 routes.
+- **The margin at 400000 routes.** The heap peak was 1.62 GB or less, 0.69 of the limit. The start was ready in 46.8 s or less, 0.52 of the ready window of 90 s.
+- **The cost of a route.** The live peak goes from 479 MB at 200000 routes to 972 MB at 400000 routes, approximately 2.4 KB for each route.
+- **The next limit.** At that rate, the heap and the ready window both bind near 800000 routes. CAP-114 measures it.
+
+| Routes | Shape | Ready | Heap peak | Live peak |
+| --- | --- | --- | --- | --- |
+| 100000 | 100 persons, 1000 incidents | 15.8 s | 0.77 GB | 314 MB |
+| 100000 | 1000 persons, 100 incidents | 20.0 s | 0.81 GB | 343 MB |
+| 200000 | 200 persons, 1000 incidents | 24.8 s | 1.32 GB | 479 MB |
+| 200000 | 1000 persons, 200 incidents | 27.3 s | 1.34 GB | 463 MB |
+| 400000 | 400 persons, 1000 incidents | 42.8 s | 1.61 GB | 962 MB |
+| 400000 | 1000 persons, 400 incidents | 46.8 s | 1.62 GB | 972 MB |
+
+Each value is the largest of the 10 readings at the point: 5 jobs, and the arm with its A/A copy.
+
 ### The machine model
 
 A start case can also model the disk, the page cache and the other processes of the target machine. With none of them, a child has the fast disk of the host of the lab.
