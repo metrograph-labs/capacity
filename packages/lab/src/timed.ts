@@ -85,7 +85,10 @@ export interface TimeOptions {
   readonly out: string;
   /** This function measures a case. The default is `measureCase`, which needs Docker. */
   readonly measure?: (value: Case) => Promise<Measurement>;
-  /** This function measures a start case in the run `run`. The default is `measureStart` in a new folder of the system, which it deletes after the case. */
+  /**
+   * This function measures a start case in the run `run`. The default is `measureStart` in a new folder of the system,
+   * which it deletes after the case. The CPU profiles of a case with the field `profile` go to `profiles/<case>` in `out`.
+   */
   readonly start?: (value: StartCase, run: number) => Promise<StartMeasurement>;
   /** This number is the number of the run of the plan in the matrix, 1 or more. It turns the order of the arms of a start case. The default is 1. */
   readonly run?: number;
@@ -106,7 +109,7 @@ export interface TimeOptions {
  */
 export const timePlan = async (plan: Plan, options: TimeOptions): Promise<Timed> => {
   const measure = options.measure ?? measureCase;
-  const start = options.start ?? measureStartIn;
+  const start = options.start ?? ((value: StartCase, run: number) => measureStartIn(value, run, join(options.out, "profiles", value.id.replaceAll("/", "-"))));
   const run = options.run ?? 1;
   const env = options.env ?? process.env;
   const now = options.now ?? (() => new Date());
@@ -140,11 +143,14 @@ export const timePlan = async (plan: Plan, options: TimeOptions): Promise<Timed>
   return timed;
 };
 
-/** This function measures a start case with `measureStart` in a new folder of the system, and it deletes the folder after the case. */
-const measureStartIn = async (value: StartCase, run: number): Promise<StartMeasurement> => {
+/**
+ * This function measures a start case with `measureStart` in a new folder of the system, and it deletes the folder after
+ * the case. The profiles of the case go to the folder `profiles`.
+ */
+const measureStartIn = async (value: StartCase, run: number, profiles: string): Promise<StartMeasurement> => {
   const work = mkdtempSync(join(tmpdir(), "capacity-start-"));
   try {
-    return await measureStart(value, { work, run });
+    return await measureStart(value, { work, run, profiles });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

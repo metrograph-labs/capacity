@@ -108,7 +108,10 @@ export interface StartLimitsOptions {
   readonly case?: string;
 }
 
-/** This function gives the start case of a plan for the limits and the gate. It throws an `Error` for a plan with no such case. */
+/**
+ * This function gives the start case of a plan for the limits and the gate. It throws an `Error` for a plan with no such
+ * case. It also throws for a case with a profile, because the profiler slows each start (CAP-115).
+ */
 export const startCaseOf = (plan: Plan, id: string | undefined): StartCase => {
   const starts = plan.cases.filter(isStartCase);
   const found = id === undefined ? (starts.length === 1 ? starts[0] : undefined) : starts.find((each) => each.id === id);
@@ -116,6 +119,7 @@ export const startCaseOf = (plan: Plan, id: string | undefined): StartCase => {
     const why = id === undefined ? `has ${starts.length} start cases. Give the id of one` : `has no start case "${id}"`;
     throw new Error(`The plan "${plan.id}" ${why}.`);
   }
+  if (found.profile === true) throw new Error(`The case "${found.id}" keeps a CPU profile of each start. The profiler slows each start, thus the case gives no limits and no gate.`);
   return found;
 };
 

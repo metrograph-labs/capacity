@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AppRun } from "@mark1russell7/capacity";
 import { afterAll, describe, expect, it } from "vitest";
 import { FIXTURE } from "../app-fixtures.ts";
@@ -33,8 +33,9 @@ interface End {
 /**
  * This function writes the run file of a tree and a store of one file, and it starts the program as the lab does. With
  * `home`, the app opens the store in place. Else the program copies the store first. `watch` is the time of the watch in milliseconds.
+ * The flags `extra` come after the flags of the lab.
  */
-const launch = (tree: TreeApp, home = false, watch = 100): End => {
+const launch = (tree: TreeApp, home = false, watch = 100, extra: readonly string[] = []): End => {
   const work = mkdtempSync(join(tmpdir(), "capacity-app-start-"));
   folders.push(work);
   const store = join(work, "store");
@@ -43,7 +44,7 @@ const launch = (tree: TreeApp, home = false, watch = 100): End => {
   const { file, options } = appRunOf(tree, FIXTURE);
   const run = join(work, "run.json");
   writeFileSync(run, JSON.stringify(file));
-  const args = ["--expose-gc", ...options, PROGRAM, "--run", run, "--case", "small", home ? "--home" : "--seeded", store, "--watch", String(watch)];
+  const args = ["--expose-gc", ...options, PROGRAM, "--run", run, "--case", "small", home ? "--home" : "--seeded", store, "--watch", String(watch), ...extra];
   const child = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 60_000 });
   const last = child.stdout.trim().split("\n").at(-1) ?? "";
   return { code: child.status, stdout: child.stdout, stderr: child.stderr, line: last.startsWith("{") ? (JSON.parse(last) as Record<string, unknown>) : undefined };
@@ -63,6 +64,24 @@ describe("the program app-start", () => {
     expect(end.line?.["limit"]).toBeGreaterThan(0);
     expect(end.line?.["startCpu"]).toBeGreaterThan(0);
     for (const span of ["startLoop", "watchLoop"]) expect(end.line?.[span]).toMatchObject({ longestMs: expect.any(Number), blockCount: expect.any(Number) });
+  });
+
+  it("keeps a CPU profile from the import of the app to ready with --profile, with the frames of the script of the run (CAP-115)", () => {
+    const folder = mkdtempSync(join(tmpdir(), "capacity-app-profile-"));
+    folders.push(folder);
+    // The sampler takes one sample each millisecond. A script that runs for less than one sample can have no frame in the
+    // profile. The mode block holds the script on the stack for 150 ms at its import, thus the test does not depend on luck.
+    const end = launch(treeWith({ env: { FIXTURE_STORE: "{store}", FIXTURE_MODE: "block" } }), false, 1000, ["--profile", folder]);
+    expect(end.stderr).toBe("");
+    expect(end.code).toBe(0);
+    const names = readdirSync(folder);
+    expect(names).toHaveLength(1);
+    expect(names[0]).toMatch(/^run\.small\.\d+\.cpuprofile$/);
+    const profile = JSON.parse(readFileSync(join(folder, names[0]!), "utf8")) as { nodes: { callFrame: { url: string } }[]; startTime: number; endTime: number };
+    expect(profile.endTime).toBeGreaterThan(profile.startTime);
+    // The profile starts before the import, thus it has the frames of the script of the run.
+    const { file } = appRunOf(treeWith(), FIXTURE);
+    expect(profile.nodes.some((node) => node.callFrame.url === pathToFileURL(file.script).href)).toBe(true);
   });
 
   it("records the longest block of the event loop of the start and of the watch, with the start of the block", () => {
