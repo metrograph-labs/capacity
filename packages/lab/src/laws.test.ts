@@ -9,12 +9,12 @@ import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
-import { CPU_IDS, OVERHEAD_SUFFIX, conditionsOf, lawSetProblems, lawsOf, lawsSummaryOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawJob, type LawSet } from "./laws.ts";
+import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawJob, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
 import type { Timed } from "./timed.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, NET_PLAN, idleBaseAt } from "./law-fixtures.ts";
 
 describe("the laws of a plan", () => {
   it("gives a law of each measure on each CPU model, with its evidence, its noise and the forms that lost", () => {
@@ -546,5 +546,65 @@ describe("the command of the laws", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the laws net of the idle base", () => {
+  const JOBS = jobsOf(runOf(1), EPYC, 1);
+  const IDLE = [idleBaseAt(EPYC)];
+  const record = JOBS[0]!.records[0]!;
+  const job = "a job";
+
+  it("gives the value of a measure less the idle part of its record, and the gross value with no net mark", () => {
+    const run = (index: number) => record.runs[index]!.measures;
+    const nets = record.runs.map((_, index) => run(index)["cpu.request"]!.value - (0.01 * run(index).elapsed!.value * 1000) / run(index).answered!.value);
+    expect(netValueOf({ id: "cpu.request", net: true }, record, job, IDLE)).toBeCloseTo([...nets].sort((a, b) => a - b)[1]!, 12);
+    const memory = netValueOf({ id: "memory" }, record, job) as number;
+    expect(netValueOf({ id: "memory", net: true }, record, job, IDLE)).toBeCloseTo(memory - 1_000_000, 6);
+    expect(netValueOf({ id: "memory.high", net: true }, record, job, IDLE)).toBeCloseTo((netValueOf({ id: "memory.high" }, record, job) as number) - 2_000_000, 6);
+  });
+
+  it("gives a problem for a record with no idle base: another CPU model, another subject or no base", () => {
+    for (const bases of [[], [idleBaseAt(XEON)], [idleBaseAt(EPYC, "node-http-service")]]) {
+      expect(netValueOf({ id: "memory", net: true }, record, job, bases)).toEqual({
+        code: "read",
+        path: record.case.id,
+        message: `The record has no idle base: no idle record of the subject node-http with its load in the job a job and the CPU model ${EPYC}.`,
+      });
+    }
+  });
+
+  it("fits each law to the net values, with the condition idle and a title that tells it", () => {
+    const gross = lawsOf(FAST_PLAN, JOBS, FLOORS, OPTIONS);
+    const net = lawsOf(NET_PLAN, JOBS, FLOORS, { ...OPTIONS, idle: IDLE });
+    expect(net.problems).toEqual([]);
+    expect(net.laws.map(({ law }) => law.id)).toEqual(gross.laws.map(({ law }) => law.id));
+    for (const { law } of net.laws) {
+      expect(law.conditions["idle"]).toBe("net");
+      expect(law.title).toContain(", net of the idle base, on the CPU");
+      expect(checkLaw(law)).toEqual([]);
+    }
+    const [cpu, memory] = net.laws.map(({ law }) => law);
+    const [grossCpu, grossMemory] = gross.laws.map(({ law }) => law);
+    // each net point is below its gross point by the idle part: about 0.103 ms of CPU time, and 1 MB of memory
+    const values = (law: typeof cpu) => (law?.points ?? []).map((point) => point.value);
+    values(cpu).forEach((value, index) => expect(values(grossCpu)[index]! - value).toBeCloseTo(0.103, 2));
+    values(memory).forEach((value, index) => expect(values(grossMemory)[index]! - value).toBeCloseTo(1_000_000, -1));
+  });
+
+  it("gives a problem of each law with no idle base, and no law", () => {
+    const result = lawsOf(NET_PLAN, JOBS, FLOORS, OPTIONS);
+    expect(result.laws).toEqual([]);
+    expect(new Set(result.problems.map((each) => each.code))).toEqual(new Set(["read"]));
+    expect(result.problems[0]?.message).toContain("The record has no idle base");
+  });
+
+  it("refuses a net mark that is not true, and a net mark on a measure with no idle part", () => {
+    expect(NET_MEASURES).toEqual(["cpu.request", "memory", "memory.high"]);
+    const set = (measure: Record<string, unknown>) => ({ ...SET, measures: [{ ...SET.measures[0], ...measure }] });
+    const messages = (measure: Record<string, unknown>) => lawSetProblems(set(measure), CASES).map((each) => `${each.path}: ${each.message}`);
+    expect(messages({ net: true })).toEqual([]);
+    expect(messages({ net: false })).toEqual(["laws.measures[0].net: The net mark is not true."]);
+    expect(messages({ id: "latency.p50", net: true })).toEqual(['laws.measures[0].net: The measure "latency.p50" has no idle part. Only cpu.request, memory, memory.high take the net mark.']);
   });
 });

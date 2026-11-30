@@ -8,6 +8,7 @@ import type { Run } from "@mark1russell7/capacity";
 import type { Quantity } from "@mark1russell7/quantity";
 import type { Case } from "./case.ts";
 import { FLOOR_MEASURES } from "./floor.ts";
+import { loadOf, type JobIdleBase } from "./idle.ts";
 import type { LawJob, LawSet } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
@@ -181,3 +182,20 @@ export const overheadJobsOf = (cpu: string, count = 5): readonly LawJob[] =>
 
 export const FLOORS: readonly Timed[] =[floorOf(runOf(10), EPYC, 1), floorOf(runOf(11), "AMD EPYC 9V45 96-Core Processor", 3), floorOf(runOf(12), XEON.replace("6975P-C", "Platinum 8573C"), 2)];
 export const OPTIONS = { runs: 40, seed: 1 };
+
+/** The plan rate with the fast forms and the net mark on each measure (CAP-83). */
+export const NET_PLAN: { readonly id: string; readonly laws: LawSet } = { id: "rate", laws: { ...FAST, measures: FAST.measures.map((measure) => ({ ...measure, net: true as const })) } };
+
+/**
+ * This function gives an idle base of the subject node-http with the load of the plan rate, on the CPU `cpu`. No job of the fixtures has it.
+ * It has the CPU rate 0.01 cores, 1 MB of memory and 2 MB of the highest memory.
+ */
+export const idleBaseAt = (cpu: string, subject = "node-http"): JobIdleBase => ({
+  subject,
+  case: "idle/bare",
+  runs: 3,
+  load: loadOf(CASES[0]!),
+  measures: { "cpu.rate": { value: 0.01, unit: "{core}" }, memory: { value: 1_000_000, unit: "B" }, "memory.high": { value: 2_000_000, unit: "B" } },
+  job: "an idle job",
+  cpu,
+});

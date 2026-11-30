@@ -85,25 +85,30 @@ export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } f
 export { OVERHEAD_MEASURES, OVERHEAD_SIDES, overheadCheck, type OverheadMeasure } from "./overhead.ts";
 export {
   IDLE_MEASURES,
+  idleBaseFor,
   idleBaseOf,
   idleBasesOf,
   idleCheck,
   idleProblems,
   idleRunMeasures,
+  loadOf,
   netRequestCpu,
   type IdleBase,
   type IdleBases,
   type IdleMeasure,
   type JobIdleBase,
+  type PointBase,
 } from "./idle.ts";
 export { LAG_LIMIT, caseValue, countProblems, lagProblems, worstLag } from "./reads.ts";
 export {
   CPU_IDS,
+  NET_MEASURES,
   RECORD_CONDITIONS,
   conditionsOf,
   lawSetProblems,
   lawsOf,
   lawsSummaryOf,
+  netValueOf,
   type FittedLaw,
   type LawJob,
   type LawMeasure,

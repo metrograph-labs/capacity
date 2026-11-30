@@ -312,7 +312,8 @@ The check `idle` (`idleCheck`) gives these values. The measures are the measures
 - Each run of an idle case sends no request, and it lasts the hold or more. A run that is shorter shows a harness with no hold. Each run has a read of each idle measure.
 - `idleBaseOf` gives the base of one record. `idleBasesOf` gives the base of each idle record of some jobs (`readJobs`), with the name of the job and the CPU model. It uses only a job with no problem in its verdict.
 - `netRequestCpu` gives the CPU time of one request less the idle CPU time of its run. At a low rate, the idle part of `cpu.request` is large.
-- No law reads the base yet. A later fit subtracts the base of the same job or of the same CPU model from the totals of each point.
+- `idleBaseFor` gives the idle base of one record of load (CAP-83). The base must have the subject and the load of the record (`loadOf`): its instance and its connections. The rule takes the base of the same job first. Else it takes the median of each idle measure over the bases of the CPU model of the record.
+- The plan `idle-order` has the cases of the plan `idle` in the reverse order. Refer to "The memory difference".
 - The plan has no trigger: a person starts it. Its time limit is 38 minutes.
 
 #### The first values
@@ -326,7 +327,35 @@ The first Lab run of the plan (2026-11-26, 5 jobs) gave a base for each job, wit
 | `memory.high` | 32.42 MB (32.39 to 32.49) | 31.43 MB (31.24 to 31.47) | −0.99 MB |
 
 - **The CPU time.** An idle subject uses less than 1 % of one core. The CPU model changes the value more than the service runner does.
-- **The memory.** The service subject uses approximately 1.5 MB less memory than the bare subject, in each of the 5 jobs. The fit of the base (CAP-83) explains the difference before a law reads it.
+- **The memory.** The service subject uses approximately 1.5 MB less memory than the bare subject, in each of the 5 jobs. Refer to "The memory difference".
+
+#### The memory difference
+
+The memory of a run is the memory of the control group of the container (`memory.current`). The harness also records its parts: `anon`, `file`, `kernel` and `sock`. The parts of the Lab run 45749159514 show where the difference is (CAP-83).
+
+| Part at the end of a run | `idle/bare` | `idle/service` |
+| --- | --- | --- |
+| `file`, the page cache | 1.37 to 1.39 MB in each run of each job | 0 in each run of each job |
+| `kernel` | approximately 1.4 MB | approximately 1.4 MB |
+| `anon`, the heap and the stacks | the two subjects differ by 0.2 to 0.6 MB | |
+
+- **The page cache.** The difference is mostly the page cache. The two subjects read the same files of the image of the lab.
+- **The order.** In each job, the case `idle/bare` runs first. Linux charges a page of the page cache to the control group that reads it first. The service container reads the same pages later. They are already in the cache, thus it gets no charge.
+- **The probe.** The plan `idle-order` runs the service subject first. If the page cache then moves to the service side, the order is the cause.
+
+#### The laws net of the idle base
+
+A measure of a law set with `"net": true` fits each point net of the idle base of its record (`netValueOf`, CAP-83). Only the measures of `NET_MEASURES` have an idle part.
+
+| Measure | The net value of a point |
+| --- | --- |
+| `cpu.request` | The median over the runs of `netRequestCpu`: `cpu.request` less the idle CPU rate times the elapsed time, over the answered requests |
+| `memory`, `memory.high` | The median over the runs, less the same measure of the idle base |
+
+- **The bases.** The command of the laws and the command of the gate give the idle bases of the jobs of the records (`idleBasesOf`). The summary of the laws tells each bad idle record.
+- **No base.** A point with no idle base is a problem of its law. A net law does not take a gross value.
+- **The law.** A net law has the condition `idle` "net", and its title tells it. The gate reads each point of a net law net of its base.
+- **The overhead.** An overhead law with the net mark subtracts the base of each side. Thus its value is the overhead of the requests. The idle overhead of the check `idle` is the part with no request.
 
 ## The timed runs
 

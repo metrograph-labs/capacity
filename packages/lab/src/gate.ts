@@ -4,6 +4,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { caseCost } from "./case.ts";
 import type { Check } from "./check.ts";
 import { FLOOR_IDS, FLOOR_LIMITS, floorCheck } from "./floor.ts";
+import type { JobIdleBase } from "./idle.ts";
 import {
   CPU_IDS,
   OVERHEAD_SUFFIX,
@@ -27,6 +28,11 @@ import { worstLag } from "./reads.ts";
 import { RECORD_FORMAT, type CaseRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
 import type { Timed } from "./timed.ts";
+
+/** The plan gate options are the options of `lawGate`, and the idle bases of the jobs (`idleBasesOf`) for a law net of its idle base. */
+export interface PlanGateOptions extends LawGateOptions {
+  readonly idle?: readonly JobIdleBase[];
+}
 
 /** This function tells if a record is a record of a case of the A/A pairs of the plan `floor`. */
 const isFloor = (record: CaseRecord): boolean => FLOOR_IDS.includes(record.case.id);
@@ -84,11 +90,12 @@ const cutText = (cut: CutPoint, measure: LawMeasure): string =>
     ? `${cut.case}: the subject served ${short(cut.served)} of the offered rate. The law reads only a point with ${measure.served ?? 0} or more.`
     : `${cut.case}: a run has ${cut.count} arrivals. The tail of the law needs ${cut.need} or more.`;
 
-/** This function gives the measure of a law with the rules `served` and `tail` of the law file: the rules of its fit. */
+/** This function gives the measure of a law with the rules `served`, `tail` and `idle` of the law file: the rules of its fit. */
 const rulesOf = (measure: LawMeasure, law: Law): LawMeasure => {
   const served = law.conditions["served"];
   const tail = law.conditions["tail"];
-  const rules = { ...(typeof served === "number" ? { served } : {}), ...(typeof tail === "number" ? { tail } : {}) };
+  const net = law.conditions["idle"] === "net" ? { net: true as const } : {};
+  const rules = { ...(typeof served === "number" ? { served } : {}), ...(typeof tail === "number" ? { tail } : {}), ...net };
   return { id: measure.id, title: measure.title, residual: measure.residual, ...rules };
 };
 
@@ -107,16 +114,16 @@ const missText = (found: CutPoint | LawsProblem, measure: LawMeasure): string =>
  * its pair, in one job. The base record must have the subject `base` of the law, the conditions of the side and the
  * same value of the variable. A rule that cuts either record cuts the point. Else the function gives the text of no read.
  */
-const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseRecord, records: readonly CaseRecord[], job: string): LawPoint | string => {
+const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseRecord, records: readonly CaseRecord[], job: string, bases: readonly JobIdleBase[]): LawPoint | string => {
   const { pair } = sideOf(record.case.id);
   const base = records.find((each) => isBaseSide(set, each) && sideOf(each.case.id).pair === pair);
   if (base === undefined) return `${record.case.id}: the job has no record of its base side "${pair}/${String(set.base)}".`;
   if (base.case.subject !== law.conditions["base"]) return `${base.case.id}: the base side has the subject ${base.case.subject}. The law is an overhead over ${String(law.conditions["base"])}.`;
   const changed = differences({ subject: "", conditions: conditionsOf(base, set) }, { subject: "", conditions: conditionsOf(record, set) });
   if (changed.length > 0) return `${base.case.id}: the base side differs from the case ${record.case.id} in ${changed.join(", ")}.`;
-  const side = lawPointOf(set, rules, record, job);
+  const side = lawPointOf(set, rules, record, job, bases);
   if (!("x" in side)) return missText(side, rules);
-  const under = lawPointOf(set, rules, base, job);
+  const under = lawPointOf(set, rules, base, job, bases);
   if (!("x" in under)) return missText(under, rules);
   if (under.x !== side.x) return `${base.case.id}: the base side has the ${set.variable.id} ${short(under.x)}, and the case ${record.case.id} has ${short(side.x)}.`;
   return { x: side.x, value: side.value - under.value };
@@ -128,7 +135,7 @@ const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseR
  *
  * For an overhead law, each read is a pair of the job (`overheadPointOf`). The records of the base side give no read of their own.
  */
-const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: readonly CaseRecord[]): GateJob => {
+const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): GateJob => {
   const id = setMeasureOf(set, law);
   const measure = set.measures.find((each) => each.id === id);
   if (measure === undefined) return { job, reads: [], noRead: `The law set of the plan has no measure "${id}".` };
@@ -146,7 +153,7 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
       unread.push(`${record.case.id}: the case differs from the conditions of the law in ${changed.join(", ")}.`);
       continue;
     }
-    const found = set.base === undefined ? lawPointOf(set, rules, record, job) : overheadPointOf(set, law, rules, record, records, job);
+    const found = set.base === undefined ? lawPointOf(set, rules, record, job, bases) : overheadPointOf(set, law, rules, record, records, job, bases);
     if (typeof found === "string") unread.push(found);
     else if ("x" in found) reads.push({ point: { [set.variable.id]: found.x }, value: found.value });
     else unread.push(missText(found, rules));
@@ -169,10 +176,12 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
  *   rules of the law leave out (`served`, `tail`) gives no read. Each such record goes into the list `unread` of its job.
  * - **The overhead:** a read of an overhead law is a side less the base side of its pair, in one job.
  * - **No read:** a gate with no case, or with too few jobs for a case, is "no read". It does not pass (`lawGate`).
+ * - **The idle base:** a law with the condition `idle` "net" reads each point net of its idle base (`netValueOf`), from `options.idle`.
  *
  * The function throws a `RangeError` for a plan of the laws with no law set.
  */
-export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], laws: readonly Law[], options: LawGateOptions = {}): PlanGate => {
+export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], laws: readonly Law[], options: PlanGateOptions = {}): PlanGate => {
+  const { idle = [], ...levels } = options;
   const set = lawPlan.laws;
   if (set === undefined) throw new RangeError(`The plan "${lawPlan.id}" has no law set.`);
   const own = jobs.filter((each) => each.timed.plan === plan.id).sort((a, b) => order(jobName(a.timed), jobName(b.timed)));
@@ -196,13 +205,13 @@ export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], law
       unread.push({ job, reason: `The plan "${lawPlan.id}" has no law on the CPU model "${cpu}".` });
       continue;
     }
-    for (const law of found) byLaw.set(law.id, [...(byLaw.get(law.id) ?? []), gateJobOf(set, law, job, timed, records)]);
+    for (const law of found) byLaw.set(law.id, [...(byLaw.get(law.id) ?? []), gateJobOf(set, law, job, timed, records, idle)]);
   }
   const cases = laws
     .filter((law) => byLaw.has(law.id))
     .sort((a, b) => order(a.id, b.id))
     .map((law) => ({ law, jobs: byLaw.get(law.id) ?? [] }));
-  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, options), unread, cpus };
+  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, levels), unread, cpus };
 };
 
 /** This count is the most reads of the summary that the laws left out. The summary tells the count of the others. */

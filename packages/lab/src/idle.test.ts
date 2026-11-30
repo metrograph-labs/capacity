@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { verdictOf } from "./check.ts";
-import { IDLE_MEASURES, idleBaseOf, idleBasesOf, idleCheck, idleProblems, idleRunMeasures, netRequestCpu, type IdleBase } from "./idle.ts";
+import { IDLE_MEASURES, idleBaseFor, idleBaseOf, idleBasesOf, idleCheck, idleProblems, idleRunMeasures, loadOf, netRequestCpu, type IdleBase, type JobIdleBase } from "./idle.ts";
 import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
@@ -179,9 +179,45 @@ describe("netRequestCpu", () => {
     expect(netRequestCpu({ ...LOAD, case: { ...LOAD.case, subject: "node-http-service" } }, base)).toMatchObject({ code: "record" });
     expect(netRequestCpu({ ...LOAD, runs: [] }, base)).toMatchObject({ code: "read", path: "control/base" });
     const [first] = LOAD.runs as [RunRecord];
-    expect(netRequestCpu({ ...LOAD, runs: [{ ...first, measures: { ...first.measures, cpu: null } }] }, base)).toMatchObject({ code: "read", path: "control/base run 0" });
+    expect(netRequestCpu({ ...LOAD, runs: [{ ...first, measures: { ...first.measures, "cpu.request": null } }] }, base)).toMatchObject({ code: "read", path: "control/base run 0" });
+    expect(netRequestCpu({ ...LOAD, runs: [{ ...first, measures: { ...first.measures, elapsed: null } }] }, base)).toMatchObject({ message: "The run has no read of elapsed or answered." });
     expect(netRequestCpu({ ...LOAD, runs: [{ ...first, measures: { ...first.measures, answered: { value: 0, unit: "{request}" } } }] }, base)).toMatchObject({
       message: "The run answered no request.",
     });
+  });
+});
+
+describe("the idle base of a point", () => {
+  const CPU = LOAD.machine.cpu;
+  /** The record of load with the connections of the idle cases: a pool of 64. */
+  const POOLED: CaseRecord = { ...LOAD, case: { ...LOAD.case, connections: BARE!.connections! } };
+  /** This function gives a job idle base of the bare idle case, `scale` times the CPU and the memory, in the job `job` on the CPU `cpu`. */
+  const baseOf = (job: string, cpu: string, scale: number, value: Case = BARE!): JobIdleBase => ({ ...(idleBaseOf(idleOf(value, scale)) as IdleBase), job, cpu });
+
+  it("gives the load of a case from its instance and its connections, not its rate or its runs", () => {
+    expect(loadOf(BARE!)).toBe(loadOf(POOLED.case));
+    // a case with no connections has a pipeline
+    expect(loadOf(LOAD.case)).toBe(loadOf({ ...LOAD.case, connections: { mode: "pipeline" } }));
+    const more: Case = { ...BARE!, runs: 9, duration: { value: 120, unit: "s" } };
+    expect(loadOf(more)).toBe(loadOf(BARE!));
+    expect(loadOf({ ...BARE!, connections: { mode: "pool", size: 8 } })).not.toBe(loadOf(BARE!));
+    expect(loadOf({ ...BARE!, instance: { resources: { ...BARE!.instance.resources, memory: { value: 256, unit: "MiB" } } } })).not.toBe(loadOf(BARE!));
+    expect((idleBaseOf(idleOf(BARE!)) as IdleBase).load).toBe(loadOf(BARE!));
+  });
+
+  it("takes the base of the same job first, else the median of each measure over the bases of the CPU model", () => {
+    const bases = [baseOf("a", CPU, 1), baseOf("b", CPU, 2), baseOf("c", CPU, 4), baseOf("d", "Another CPU", 100)];
+    expect(idleBaseFor(bases, POOLED, "b")).toMatchObject({ rule: "job", count: 1, base: { measures: bases[1]!.measures } });
+    const model = idleBaseFor(bases, POOLED, "e");
+    expect(model).toMatchObject({ rule: "cpu", count: 3, base: { subject: "node-http", load: loadOf(POOLED.case), runs: 9 } });
+    expect(model?.base.measures["cpu.rate"].value).toBeCloseTo(0.004, 12);
+    expect(model?.base.measures.memory).toEqual({ value: 40_000_001, unit: "B" });
+  });
+
+  it("gives no base for another CPU model, another subject or another load", () => {
+    expect(idleBaseFor([baseOf("a", "Another CPU", 1)], POOLED, "e")).toBeUndefined();
+    expect(idleBaseFor([baseOf("a", CPU, 1, SERVICE!)], POOLED, "a")).toBeUndefined();
+    expect(idleBaseFor([{ ...baseOf("a", CPU, 1), load: loadOf({ ...BARE!, connections: { mode: "pool", size: 8 } }) }], POOLED, "a")).toBeUndefined();
+    expect(idleBaseFor([], POOLED, "a")).toBeUndefined();
   });
 });
