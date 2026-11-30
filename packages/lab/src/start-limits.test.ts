@@ -41,6 +41,11 @@ describe("the plan of the start gate of alerts", () => {
 });
 
 describe("the limits of a start gate", () => {
+  it("refuses a case with a profile, because the profiler slows each start (CAP-115)", () => {
+    const profiled = { ...PLAN, cases: [{ ...CASE, profile: true as const }] };
+    expect(() => startLimitsOf(profiled, limitJobsOf())).toThrow(/keeps a CPU profile of each start/);
+  });
+
   it("gives the worst value of the runs plus their spread for each measure at each point, as a limit set of each point", () => {
     expect(startRecordProblems(recordOf(0))).toEqual([]);
     const limits = startLimitsOf(PLAN, limitJobsOf());

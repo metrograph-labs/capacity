@@ -552,6 +552,7 @@ A start case measures the start of an application, not its load. It gives the ti
 | `windows` | The ready windows of the supervisor of the app, up to the limit, in ascending order. |
 | `probe` | The interval of the ready probe of the supervisor, 60 s or less. |
 | `samples` | The interval of the samples of each child, from 1 s to 60 s. The default is no samples. |
+| `profile` | With `true`, each child keeps a CPU profile from the import of the app to ready (CAP-115). The default is no profile. |
 | `target` | The machine that the case models: the image with its Node, the memory, the swap, the CPUs and the heap limit of V8. It can also give the disk, the page cache and the other processes. |
 | `observed` | The facts of the target machine: the start of an arm on a point was ready in a window, or it was not. |
 
@@ -955,6 +956,15 @@ The measure `startCpu` tells it. The table has the 135 second starts of the tail
 - **One block.** One block of the event loop is approximately 60% of the time to ready. A CPU profile of the start up to ready names its code (CAP-115).
 - **The CPU model.** The slowest model takes 1.7 times the time of the fastest. The second starts of `alerts-start-log` at 128 MiB or more took 1.3 to 5.5 s, also with the slowest on EPYC.
 - **The cause.** The code of the block goes to alerts (AL-222).
+
+#### The CPU profile of a start
+
+The plan `alerts-tail-profile` keeps a CPU profile of each start of the tail gate (CAP-115). The probe of alerts does not reach the second start, because it has no fresh process and no services.
+
+- **The profile.** With the field `profile`, `app-start` starts the profiler of V8 before the import of the app. It stops the profiler at the ready signal.
+- **The files.** Each profile is `<arm>.<point>.<pid>.cpuprofile` in `profiles/<case>/firsts` or `profiles/<case>/starts` of the records of the job. Chrome DevTools opens it.
+- **No judgment.** The profiler slows each start. Thus `startCaseOf` refuses a case with a profile, and the case gives no limits and no gate.
+- **The arm.** The plan has one arm at a commit of alerts main, with the seed and the target of the tail gate.
 
 #### The grid of the routes
 

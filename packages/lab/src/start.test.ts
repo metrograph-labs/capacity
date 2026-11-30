@@ -47,6 +47,11 @@ const bare = (more: Partial<StartCase> | Record<string, unknown>): StartCase => 
 const paths = (value: StartCase): readonly string[] => startCaseProblems(value).map((each) => `${each.code} ${each.path}`);
 
 describe("startCaseProblems", () => {
+  it("accepts a profile of true, and refuses another value of the field profile (CAP-115)", () => {
+    expect(paths({ ...APP_CASE, profile: true })).toEqual([]);
+    expect(paths({ ...APP_CASE, profile: false } as unknown as StartCase)).toEqual(["profile profile"]);
+  });
+
   it("gives no problem for a correct case, and for each case of each plan of the start of alerts in the folder of the plans", () => {
     expect(startCaseProblems(CASE)).toEqual([]);
     expect(startCaseProblems(APP_CASE)).toEqual([]);

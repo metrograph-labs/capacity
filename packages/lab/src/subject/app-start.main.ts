@@ -1,5 +1,5 @@
 // node --expose-gc [the options of Node of the run] app-start --run FILE --case POINT (--seeded DIR | --home DIR)
-//   --watch MS [--ballast BYTES@MOMENT ...] [--samples MS]
+//   --watch MS [--ballast BYTES@MOMENT ...] [--samples MS] [--profile DIR]
 //
 // The start program of an app case. The lab writes the run file --run from the contract `capacity-app.json` of a tree.
 // The program starts the run of the contract in its own process: it sets the arguments, the folder and the environment of
@@ -11,6 +11,10 @@
 // A run with the placeholder `{port}` gets a free port of the loopback. Each --ballast starts a process that holds BYTES
 // of resident memory, at the MOMENT `start` (before the import of the app) or `ready` (at the ready signal). With
 // --samples, a worker samples the reads, the major faults and the resident set of the process.
+//
+// With --profile, the program keeps a CPU profile of its own process from the import of the app to the ready signal
+// (CAP-115). It writes the profile into DIR as `<run>.<case>.<pid>.cpuprofile`, in the format of Chrome DevTools. The
+// profiler slows the start, thus the lab does not judge the measures of such a child.
 //
 // The app is ready at its ready signal. A signal `line` is a write of the text of the signal to stdout or to stderr. A
 // signal `http` is the first status 200 of the path, with a probe each 10 milliseconds. After the signal, the program
@@ -45,10 +49,11 @@
 //
 // An app that ends before the end of the watch, or whose import fails, ends the child with the exit code 1.
 
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { Session } from "node:inspector/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -79,6 +84,7 @@ const { values } = parseArgs({
     watch: { type: "string" },
     ballast: { type: "string", multiple: true },
     samples: { type: "string" },
+    profile: { type: "string" },
   },
 });
 // The lab gives --case to each start program. The run of an app is the same at each point, thus the program does not read it.
@@ -190,6 +196,13 @@ process.chdir(run.cwd);
 process.argv = [process.argv[0] ?? process.execPath, run.script, ...run.args.map(filled)];
 for (const [name, text] of Object.entries(run.env)) process.env[name] = filled(text);
 
+// The profiler starts before the import, thus the profile has the load and the compile of the modules of the app.
+const profiler = values.profile === undefined ? undefined : new Session();
+if (profiler !== undefined) {
+  profiler.connect();
+  await profiler.post("Profiler.enable");
+  await profiler.post("Profiler.start");
+}
 const startHeap = watchHeap();
 // The watch of the loop starts before the import, thus its first span has each block of the start of the app.
 const loop = watchEventLoop({ limitMs: LOOP_BLOCK_MS });
@@ -217,6 +230,13 @@ const heapOfStart = startHeap.stop();
 const io = processIo();
 const memory = processMemory();
 const live = heapAfterGc();
+// The profile ends at ready. Its write is in the span that the program drops below.
+if (profiler !== undefined && values.profile !== undefined) {
+  const { profile } = await profiler.post("Profiler.stop");
+  profiler.disconnect();
+  const name = `${basename(values.run, ".json")}.${values.case ?? "case"}.${process.pid}.cpuprofile`;
+  writeFileSync(join(values.profile, name), JSON.stringify(profile));
+}
 
 // The ballasts of the moment `ready` start at the ready signal. The watch does not wait for them.
 for (const flag of flags.filter((each) => each.at === "ready")) ballasts.push({ flag, ballast: startBallast(flag.bytes) });

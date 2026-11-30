@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -259,6 +259,21 @@ describe("measureStart", () => {
     expect(record.readings[0]!.measures).toMatchObject({ watchCpu: { value: 500, unit: "ms" }, watchCores: { value: 500 / 120_000, unit: "{core}" } });
     expect(startRecordProblems({ ...record, readings: record.readings.map((reading) => ({ ...reading, measures: { ...reading.measures, watchCores: null } })) })).toHaveLength(record.readings.length);
     expect(startRecordProblems(record)).toEqual([]);
+  });
+
+  it("gives each child of a case with a profile a folder of the work, and copies the profiles at the end (CAP-115)", async () => {
+    const inside: Call[] = [];
+    const folder = work();
+    const profiles = join(work(), "out");
+    await measureStart({ ...CASE, rounds: 1, profile: true }, { work: folder, start: fakeStart([]), container: fakeContainer([], inside), host: HOST, profiles });
+    const children = inside.filter((call) => call.argv.includes(APP_START));
+    expect(children.length).toBeGreaterThan(0);
+    for (const child of children) expect(child.argv.slice(child.argv.indexOf("--profile"), child.argv.indexOf("--profile") + 2)).toEqual(["--profile", join(folder, "profiles", "starts")]);
+    expect(readdirSync(profiles).sort()).toEqual(["firsts", "starts"]);
+    // A case with no profile gives no flag.
+    const plain: Call[] = [];
+    await measureStart({ ...CASE, rounds: 1 }, { work: work(), start: fakeStart([]), container: fakeContainer([], plain), host: HOST });
+    expect(plain.some((call) => call.argv.includes("--profile"))).toBe(false);
   });
 
   it("uses the tree of the arm with the commit of the seeder for the seed", async () => {

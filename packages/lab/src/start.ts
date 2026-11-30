@@ -241,12 +241,17 @@ export interface StartCase {
    * `MIN_FAKES_MEMORY` or more. The default is `FAKES_MEMORY` of `start-app.ts`. A fake under load uses more memory.
    */
   readonly fakes?: Quantity;
+  /**
+   * With `true`, each child keeps a CPU profile from the import of the app to its ready signal (CAP-115). The profiler
+   * slows each start. Thus a case with a profile gives no limits and no gate. The default is no profile.
+   */
+  readonly profile?: true;
   /** These facts of the target machine are the observations that the record compares with the children. */
   readonly observed: readonly StartObservation[];
 }
 
 /** A start problem code names the part of a start case that is not correct. */
-export type StartProblemCode = "shape" | "format" | "id" | "subject" | "commit" | "arm" | "point" | "seed" | "rounds" | "time" | "target" | "observed";
+export type StartProblemCode = "shape" | "format" | "id" | "subject" | "commit" | "arm" | "point" | "seed" | "rounds" | "time" | "target" | "observed" | "profile";
 
 /** A start problem tells what is not correct, and where: `path` is the path of the field in the case. */
 export type StartProblem = Problem<StartProblemCode>;
@@ -343,7 +348,7 @@ const pointProblems = (points: unknown, scope: StartVariables): readonly StartPr
  *
  * It examines the format, the id, the title, the app, the subject and each commit. It examines the arms and the
  * points: each id is different, and each point names the variables of the first point. Then it
- * examines the seed, the rounds, the times, the ready windows, the target and the observations.
+ * examines the seed, the rounds, the times, the profile, the ready windows, the target and the observations.
  */
 export const startCaseProblems = (value: StartCase): readonly StartProblem[] => {
   if (!isRecord(value)) return [problem("shape", "", "The start case is not a record.")];
@@ -372,6 +377,7 @@ export const startCaseProblems = (value: StartCase): readonly StartProblem[] => 
   if (value.fakes !== undefined && !isBytesFrom(value.fakes, valueIn(MIN_FAKES_MEMORY, "B"))) {
     problems.push(problem("target", "fakes", `The memory of the fakes is not a whole count of bytes of ${MIN_FAKES_MEMORY.value} ${MIN_FAKES_MEMORY.unit} or more.`));
   }
+  if (value.profile !== undefined && value.profile !== true) problems.push(problem("profile", "profile", "The field profile is true, or the case has no such field."));
   problems.push(...windowProblems(value.windows, isTimeUpTo(value.limit, MAX_START) ? value.limit : MAX_START), ...targetProblems(value.target), ...observedProblems(value));
   return problems;
 };
