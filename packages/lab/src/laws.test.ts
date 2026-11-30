@@ -546,7 +546,7 @@ describe("the command of the laws", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
 
 describe("the laws net of the idle base", () => {

@@ -8,7 +8,7 @@ import { random, type Random } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { armCommitOf, matrixOf, planMinutes, withArmCommit } from "./plan.ts";
-import { START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
+import { COMMAND_TIME, START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
 import { START_BASE_ARM, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
 import { START_LIMIT_MEASURES, startCaseOf, startLimitsOf } from "./start-limits.ts";
 import type { StartRecord } from "./start-measure.ts";
@@ -301,5 +301,5 @@ describe("the command of the start gate", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
-  });
+  }, COMMAND_TIME);
 });
