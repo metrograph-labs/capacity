@@ -1,6 +1,7 @@
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
+import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
-import { isIdleCase } from "./case.ts";
+import { connectionsOf, isIdleCase, type Case } from "./case.ts";
 import type { Check, CheckProblem } from "./check.ts";
 import { jobName, sideOf, type LawJob } from "./laws.ts";
 import { OVERHEAD_SIDES } from "./overhead.ts";
@@ -31,8 +32,16 @@ export interface IdleBase {
   readonly case: string;
   /** This count is the runs of the record. */
   readonly runs: number;
+  /** This text is the load of the idle case: its instance and its connections (`loadOf`). A base applies only to a record with the same load. */
+  readonly load: string;
   readonly measures: Readonly<Record<IdleMeasure, Quantity>>;
 }
+
+/**
+ * This function gives the load of a case. An idle base must have the load of its record. The load is the canonical JSON of the instance
+ * and the connections (`connectionsOf`). The rate, the duration and the runs of the case are not part of it.
+ */
+export const loadOf = (value: Pick<Case, "instance" | "connections">): string => canonicalJson({ instance: value.instance, connections: connectionsOf(value) });
 
 /**
  * This function gives the idle measures of one run. The CPU rate is the CPU time over the elapsed time. A run with no
@@ -84,7 +93,7 @@ export const idleBaseOf = (record: CaseRecord): IdleBase | readonly CheckProblem
   const measures = Object.fromEntries(
     NAMES.map((name) => [name, quantity(median(runs.map((each) => (each[name] as Quantity).value)), IDLE_MEASURES[name])]),
   ) as Record<IdleMeasure, Quantity>;
-  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, measures };
+  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, load: loadOf(record.case), measures };
 };
 
 /**
@@ -159,7 +168,7 @@ export const idleBasesOf = (jobs: readonly LawJob[]): IdleBases => {
 
 /**
  * This function gives the CPU time of one request less the idle base, in each run of a record of load, in
- * `{core}·ms/{request}`. The value of a run is its CPU time less the base CPU rate times its elapsed time, over its answered requests.
+ * `{core}·ms/{request}`. The value of a run is its `cpu.request` less the base CPU rate times its elapsed time over its answered requests.
  *
  * The CPU time of a request (`cpu.request`) includes the idle CPU time of the run. At a low rate, that part is large. This
  * value removes it. The record and the base must have one subject. Use a base of the same job, or of the same CPU model.
@@ -176,12 +185,41 @@ export const netRequestCpu = (record: CaseRecord, base: IdleBase): readonly numb
   const values: number[] = [];
   for (const run of record.runs) {
     const path = `${id} run ${run.index}`;
-    const cpu = run.measures.cpu ?? null;
+    const request = run.measures["cpu.request"] ?? null;
     const elapsed = run.measures.elapsed ?? null;
     const answered = run.measures.answered?.value ?? null;
-    if (cpu === null || elapsed === null || answered === null) return { code: "read", path, message: "The run has no read of cpu, elapsed or answered." };
+    if (elapsed === null || answered === null) return { code: "read", path, message: "The run has no read of elapsed or answered." };
     if (answered === 0) return { code: "read", path, message: "The run answered no request." };
-    values.push(((valueIn(cpu, "{core}·s") - rate * valueIn(elapsed, "s")) * 1000) / answered);
+    if (request === null) return { code: "read", path, message: "The run has no read of cpu.request." };
+    values.push(valueIn(request, "{core}·ms/{request}") - (rate * valueIn(elapsed, "s") * 1000) / answered);
   }
   return values;
+};
+
+/** A point base is the idle base of one record of load, with its rule. The rule is the same job, or the same CPU model. */
+export interface PointBase {
+  readonly base: IdleBase;
+  readonly rule: "job" | "cpu";
+  /** This count is the bases that the rule took: 1 for the same job, else the bases of the CPU model. */
+  readonly count: number;
+}
+
+/**
+ * This function gives the idle base of a record of load in the job `job` (CAP-83). Each base must have the subject and the
+ * load (`loadOf`) of the record. The rule takes the base of the same job first. Else it takes the median of each idle measure
+ * over the bases of the CPU model of the record. With no such base, the function gives undefined.
+ */
+export const idleBaseFor = (bases: readonly JobIdleBase[], record: CaseRecord, job: string): PointBase | undefined => {
+  const load = loadOf(record.case);
+  const fits = bases.filter((each) => each.subject === record.case.subject && each.load === load);
+  const own = fits.find((each) => each.job === job);
+  if (own !== undefined) return { base: own, rule: "job", count: 1 };
+  const model = fits.filter((each) => each.cpu === record.machine.cpu);
+  const [first] = model;
+  if (first === undefined) return undefined;
+  const measures = Object.fromEntries(
+    NAMES.map((name) => [name, quantity(median(model.map((each) => each.measures[name].value)), IDLE_MEASURES[name])]),
+  ) as Record<IdleMeasure, Quantity>;
+  const runs = model.reduce((sum, each) => sum + each.runs, 0);
+  return { base: { subject: first.subject, case: first.case, runs, load, measures }, rule: "cpu", count: model.length };
 };

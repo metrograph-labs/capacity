@@ -7,7 +7,8 @@
  *
  * - It reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the records of each manifest.
  * - Each gate plan with a job in the records gets its gate (`planGate`). The laws are the law files of the folder
- *   `--laws`. The default folder is the folder `laws` of the package capacity.
+ *   `--laws`. The default folder is the folder `laws` of the package capacity. The idle records of the jobs give the idle
+ *   bases of a law net of its idle base (`idleBasesOf`).
  * - It writes a summary into `GITHUB_STEP_SUMMARY` (`gateSummaryOf`), and a gate line with `writeGateLine` of
  *   `@mark1russell7/rigor-bench`. The gate line of a plan that must pass is an error, and of a plan that must block a warning.
  * - The exit code is 1 when a gate does not give the outcome that its plan expects (`expectedOf`). No job of a gate plan
@@ -19,6 +20,7 @@ import { parseArgs } from "node:util";
 import { gateLine, jobModels, writeGateLine } from "@mark1russell7/rigor-bench";
 import { errorMessage } from "@mark1russell7/text";
 import { gateSummaryOf, planGate } from "./gate.ts";
+import { idleBasesOf } from "./idle.ts";
 import { readJobs, readLaws } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
 
@@ -38,6 +40,7 @@ const main = (): void => {
   if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
   const jobs = folders.flatMap((folder) => readJobs(folder, { latest: values.latest === true }));
   const laws = readLaws(values.laws ?? LAWS);
+  const { bases: idle } = idleBasesOf(jobs);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
   const write = (text: string): void => {
     process.stdout.write(text);
@@ -52,7 +55,7 @@ const main = (): void => {
   for (const plan of gates) {
     const lawPlan = plans.find((each) => each.id === plan.gate?.laws);
     if (lawPlan === undefined) throw new Error(`The plan "${plan.id}" names the plan "${plan.gate?.laws ?? ""}" of its laws, and no plan has that id.`);
-    const result = planGate(plan, lawPlan, jobs, laws);
+    const result = planGate(plan, lawPlan, jobs, laws, { idle });
     write(gateSummaryOf(result));
     const line = gateLine(result.gate.cases, {
       title: `The gate of the plan ${plan.id} (it must ${result.expected})`,

@@ -3,7 +3,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { expectedOf, gateSummaryOf, planGate, SUMMARY_UNREAD } from "./gate.ts";
-import { CASES, EPYC, FAST_PLAN, FLOORS, OPTIONS, OTHER, OVERHEAD, OVERHEAD_SET, jobsOf, overheadJobsOf, overheadRecordOf, recordOf, runOf, timedOf } from "./law-fixtures.ts";
+import { CASES, EPYC, FAST_PLAN, FLOORS, NET_PLAN, OPTIONS, OTHER, OVERHEAD, OVERHEAD_SET, idleBaseAt, jobsOf, overheadJobsOf, overheadRecordOf, recordOf, runOf, timedOf } from "./law-fixtures.ts";
 import { lawsOf, type LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord } from "./record.ts";
@@ -218,5 +218,28 @@ describe("the gate of the overhead laws of the service runner", () => {
       "overhead/500/bare: the base side has the subject other. The law is an overhead over node-http.",
       "overhead/1000/bare: the base side differs from the case overhead/1000/service in duration.",
     ]);
+  });
+});
+
+describe("the gate of the laws net of the idle base", () => {
+  const IDLE = [idleBaseAt(EPYC)];
+  const NET_LAWS: readonly Law[] = lawsOf(NET_PLAN, jobsOf(runOf(1), EPYC, 1), FLOORS, { ...OPTIONS, idle: IDLE }).laws.map((each) => each.law);
+  const NET_LAW_PLAN = NET_PLAN as unknown as Plan;
+
+  it("reads each point net of its idle base, and passes the subject of the laws", () => {
+    expect(NET_LAWS.map((law) => law.conditions["idle"])).toEqual(["net", "net"]);
+    const result = planGate(planOf(), NET_LAW_PLAN, [51, 52, 53].map((job) => jobAt(job)), NET_LAWS, { idle: IDLE });
+    expect(result.gate.outcome).toBe("pass");
+    expect(outcomes(result)).toEqual([
+      [CPU, "within"],
+      [MEMORY, "within"],
+    ]);
+    expect(result.unread).toEqual([]);
+  });
+
+  it("gives no read of a net law with no idle base, and no pass", () => {
+    const result = planGate(planOf(), NET_LAW_PLAN, [51, 52, 53].map((job) => jobAt(job)), NET_LAWS);
+    expect(result.gate.outcome).not.toBe("pass");
+    expect(JSON.stringify(result.gate)).toContain("The record has no idle base");
   });
 });

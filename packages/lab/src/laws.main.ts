@@ -10,6 +10,8 @@
  *   records of each manifest. The jobs of each plan with a law set give the laws of the plan
  *   (`lawsOf`). The jobs of the check `floor` give the noise of each law. The jobs of each plan with
  *   a start law set give its start laws (`startLawsOf`). The A/A pairs of the base give their noise.
+ * - The idle records of each job give the idle bases (`idleBasesOf`). A measure with the net mark fits each point net of its base.
+ *   The summary tells each bad idle record. A point with no idle base is a problem of its law.
  * - It writes each law into `<out>/<id>.law.json`, then it reads each file again with `readLaw`.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
@@ -20,7 +22,8 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { errorMessage } from "@mark1russell7/text";
+import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
+import { idleBasesOf } from "./idle.ts";
 import { LAW_SUFFIX, readJobs, readLawFile } from "./jobs.ts";
 import { lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
 import { readPlans } from "./plan.ts";
@@ -48,10 +51,11 @@ const fit = (args: readonly string[]): void => {
   if (folders === undefined || folders.length === 0 || out === undefined) throw new Error(`The command needs --records and --out.\n${USAGE}`);
   const runs = wholeOf("runs", values.runs);
   const seed = wholeOf("seed", values.seed);
-  const options: LawsOptions = { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) };
   const { plans, problems } = readPlans(PLANS);
   if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
   const jobs = folders.flatMap((folder) => readJobs(folder));
+  const idle = idleBasesOf(jobs);
+  const options: LawsOptions = { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }), idle: idle.bases };
   const floors = jobs.map((job) => job.timed);
   const summaries: string[] = [];
   let count = 0;
@@ -71,6 +75,7 @@ const fit = (args: readonly string[]): void => {
     summaries.push(lawsSummaryOf(plan.id, result));
   }
   if (summaries.length === 0) summaries.push(`No job of the ${jobs.length} jobs of the records is a job of a plan with a law set or a start law set.\n`);
+  if (idle.problems.length > 0) summaries.push(`### The idle records with no idle base\n\n${idle.problems.map((each) => `- ${escapeMarkdown(each.path)}: ${escapeMarkdown(each.message)}`).join("\n")}\n`);
   const summary = summaries.join("\n");
   process.stdout.write(summary);
   const file = process.env["GITHUB_STEP_SUMMARY"];

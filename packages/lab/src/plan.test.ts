@@ -122,6 +122,21 @@ describe("the plan files of the lab", () => {
     expect(planMinutes(idle!)).toBe(SETUP_MINUTES + Math.ceil((2 * 6 * 90) / 60));
   });
 
+  it("have the plan idle-order: the cases of the plan idle in the reverse order, by hand only", () => {
+    const { plans } = readPlans(PLANS);
+    const idle = plans.find((each) => each.id === "idle")!;
+    const order = plans.find((each) => each.id === "idle-order");
+    expect([order?.check, order?.triggers]).toEqual(["idle", []]);
+    expect(planProblems(order!)).toEqual([]);
+    const cases = (order?.cases ?? []) as readonly Case[];
+    expect(cases.map((each) => each.id)).toEqual(["idle-order/service", "idle-order/bare"]);
+    // each case is the case of the plan idle with the same side, with a new id and title
+    for (const each of cases) {
+      const same = (idle.cases as readonly Case[]).find((value) => value.subject === each.subject)!;
+      expect({ ...each, id: same.id, title: same.title }).toEqual(same);
+    }
+  });
+
   it("refuses an idle case in a plan with a law set", () => {
     const { plans } = readPlans(PLANS);
     const overhead = plans.find((each) => each.id === "overhead")!;

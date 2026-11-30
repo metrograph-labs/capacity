@@ -87,6 +87,9 @@ export interface Case {
 export const IDLE_MIN_HOLD: Quantity = { value: 10, unit: "s" };
 
 /** This function gives true for an idle case (`Case.idle`). */
+/** This function gives the connections of a case. A case with no value has a pipeline on one connection. */
+export const connectionsOf = (value: Pick<Case, "connections">): LoadConnections => value.connections ?? { mode: "pipeline" };
+
 export const isIdleCase = (value: Case): boolean => value.idle === true;
 
 /** A case problem code names the part of a case that is not correct. */
