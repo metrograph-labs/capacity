@@ -952,7 +952,7 @@ The measure `startCpu` tells it. The table has the 135 second starts of the tail
 
 - **Work, not a wait.** On each CPU model, the median CPU time is 1.34 to 1.43 times the median time to ready. Thus more than one thread works.
 - **The slow starts.** 9 starts have a CPU time below their time to ready. They are 3 groups of 3 rounds in a row, each group in one job. Thus their extra second is a wait for the CPU of the runner.
-- **One block.** One block of the event loop is approximately 60% of the time to ready. A CPU profile of the start up to ready names its code.
+- **One block.** One block of the event loop is approximately 60% of the time to ready. A CPU profile of the start up to ready names its code (CAP-115).
 - **The CPU model.** The slowest model takes 1.7 times the time of the fastest. The second starts of `alerts-start-log` at 128 MiB or more took 1.3 to 5.5 s, also with the slowest on EPYC.
 - **The cause.** The code of the block goes to alerts (AL-222).
 

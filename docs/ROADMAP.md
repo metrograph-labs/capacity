@@ -172,6 +172,7 @@ The other laws of layer 1 and the laws of layer 2 follow. They tell where the co
 | CAP-41 | A second session for layer 3 | blocked (alerts first) | P2 | XS | CAP-34 | Layer 3 gets its own work stream when the contract of an app is stable. The laws of each app then move in parallel with layers 1 and 2. |
 | CAP-42 | The next apps | later | P3 | L | CAP-37 | Each next app gets its laws and its scale rule through the same contract. |
 | CAP-114 | The routes where a start of alerts fails at home | todo | P3 | S | CAP-108 | CAP-108 found no failure up to 400000 routes in a container of 8 GiB. The live peak grows approximately 2.4 KB for each route, thus the heap and the ready window of 90 s both bind near 800000 routes. Points at 600000 and 800000 routes find the limit and the measure that binds first. |
+| CAP-115 | A CPU profile of a start of alerts in the lab | todo | P1 | M | CAP-109 | The second start of the tail gate has one block of 0.9 to 1.5 s (CAP-109). The probe of alerts does not show it, because it has no fresh process and no services. A profile mode of the lab runs each start with `--cpu-prof` up to ready, outside the gate. The profiles go to alerts (AL-222). |
 
 ## Site and docs
 
