@@ -1,0 +1,464 @@
+{
+  "format": "capacity-start-bracket/1",
+  "plan": "alerts-start-routes-limit-mid",
+  "case": "alerts-start-routes-limit-mid/grid",
+  "subject": "alerts-runtime",
+  "app": "https://github.com/metrograph-labs/alerts.git",
+  "arm": "main",
+  "commit": "fda7d62ee4f1f89aedcd898d4733e883b9d80f3f",
+  "target": {
+    "image": "node:24.21.0-bookworm-slim",
+    "node": "v24.21.0",
+    "memory": {
+      "value": 2147483648,
+      "unit": "B"
+    },
+    "swap": {
+      "value": 2147483648,
+      "unit": "B"
+    },
+    "cpus": 2,
+    "heapLimit": {
+      "value": 1174405120,
+      "unit": "B"
+    }
+  },
+  "ceiling": {
+    "value": 1174405120,
+    "unit": "B"
+  },
+  "variable": {
+    "id": "routes",
+    "unit": "{route}"
+  },
+  "measure": {
+    "id": "heapPeak",
+    "unit": "B"
+  },
+  "runs": [
+    {
+      "id": "46331249632/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46331249632",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46331249632/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46331249632",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46331249632/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46331249632",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46331249632/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46331249632",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46331249632/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46331249632",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46353047697/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46353047697",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46353047697/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46353047697",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46353047697/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46353047697",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V45 96-Core Processor"
+    },
+    {
+      "id": "46353047697/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46353047697",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46353047697/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46353047697",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    }
+  ],
+  "cpus": [
+    "AMD EPYC 7763 64-Core Processor",
+    "AMD EPYC 9V45 96-Core Processor",
+    "AMD EPYC 9V74 80-Core Processor",
+    "Intel(R) Xeon(R) 6975P-C"
+  ],
+  "points": [
+    {
+      "id": "persons-1000-incidents-100",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 1000,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 100,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 602258552,
+      "amount": 108000
+    },
+    {
+      "id": "persons-1000-incidents-125",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 1000,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 125,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 758606872,
+      "amount": 133000
+    },
+    {
+      "id": "persons-1000-incidents-150",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 1000,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 150,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 811435280,
+      "amount": 158000
+    },
+    {
+      "id": "persons-1000-incidents-175",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 1000,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 175,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 859012808,
+      "amount": 183000
+    },
+    {
+      "id": "persons-1000-incidents-200",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 1000,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 200,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 20,
+      "kinds": [
+        "heap"
+      ],
+      "worst": null,
+      "amount": null
+    },
+    {
+      "id": "persons-100-incidents-1000",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 100,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 1000,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 602766176,
+      "amount": 100800
+    },
+    {
+      "id": "persons-130-incidents-1000",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 130,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 1000,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 685244160,
+      "amount": 131040
+    },
+    {
+      "id": "persons-160-incidents-1000",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 160,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 1000,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 0,
+      "kinds": [],
+      "worst": 809409728,
+      "amount": 161280
+    },
+    {
+      "id": "persons-200-incidents-1000",
+      "at": {
+        "log": {
+          "value": 16777216,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 200,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 1000,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        }
+      },
+      "starts": 20,
+      "failures": 6,
+      "kinds": [
+        "heap"
+      ],
+      "worst": 859767608,
+      "amount": 201600
+    }
+  ]
+}

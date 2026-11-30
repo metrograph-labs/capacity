@@ -159,6 +159,52 @@ export const startValueOf = (record: StartRecord, point: string, arm: string, me
   );
 };
 
+/** A start run is one CI job of a plan with its start record of one case. */
+export interface StartRun {
+  readonly run: StartLimitRun;
+  readonly record: StartRecord;
+}
+
+/** The options of `startRunsOf`. */
+export interface StartRunsOptions {
+  /** This flag refuses a record with a child that did not fit the target. A gate holds a start that fits. */
+  readonly fit?: boolean;
+}
+
+/**
+ * This function gives the runs of a start case from the CI jobs of a plan, in the order of their ids. It ignores a job of another plan.
+ * The limits and the brackets of a start case read their records with it.
+ *
+ * It throws an `Error` for fewer than `START_LIMIT_RUNS` jobs, and for jobs of fewer than `START_LIMIT_BATCHES` CI runs.
+ * It also throws for a record of another version of the case, for a record with a problem and for one run two times.
+ */
+export const startRunsOf = (plan: Plan, jobs: readonly LawJob[], value: StartCase, options: StartRunsOptions = {}): readonly StartRun[] => {
+  const read: StartRun[] = [];
+  for (const job of jobs.filter((each) => each.timed.plan === plan.id)) {
+    for (const record of (job.starts ?? []).filter((each) => each.case.id === value.id)) {
+      const run = startLimitRunOf(job, record);
+      if (canonicalJson(record.case) !== canonicalJson(value)) {
+        throw new Error(`The record of the run ${run.id} measures another version of the case "${value.id}". The limits come from the case of the plan file.`);
+      }
+      const problems = startRecordProblems(record);
+      if (problems.length > 0) throw new Error(`The record of the run ${run.id} has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
+      if (options.fit === true && record.failures.length > 0) {
+        const what = record.failures.map((each) => `${each.arm} on ${each.case}, round ${each.round}: ${each.kind}`).join(", ");
+        throw new Error(`In the run ${run.id}, these children did not fit the target: ${what}. A gate holds a start that fits.`);
+      }
+      if (read.some((each) => each.run.id === run.id)) throw new Error(`The run ${run.id} is in the records two times.`);
+      read.push({ run, record });
+    }
+  }
+  read.sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0));
+  if (read.length < START_LIMIT_RUNS) throw new Error(`The limits need the records of ${START_LIMIT_RUNS} or more CI runs, and ${read.length} runs have a record of "${value.id}".`);
+  const batches = new Set(read.map(({ run }) => run.id.split("/")[0])).size;
+  if (batches < START_LIMIT_BATCHES) {
+    throw new Error(`The limits need jobs of ${START_LIMIT_BATCHES} or more CI runs, and the ${read.length} jobs come from ${batches}. The runners of one CI run can be quieter than usual.`);
+  }
+  return read;
+};
+
 /**
  * This function gives the limits of a start gate from the CI jobs of a plan, with `runLimit` of `@mark1russell7/rigor-bench`.
  * The jobs come from `readJobs`. The function ignores a job of another plan.
@@ -173,29 +219,7 @@ export const startValueOf = (record: StartRecord, point: string, arm: string, me
 export const startLimitsOf = (plan: Plan, jobs: readonly LawJob[], options: StartLimitsOptions = {}): StartLimits => {
   const value = startCaseOf(plan, options.case);
   const arm = value.arms[0]?.id ?? "";
-  const read: { readonly run: StartLimitRun; readonly record: StartRecord }[] = [];
-  for (const job of jobs.filter((each) => each.timed.plan === plan.id)) {
-    for (const record of (job.starts ?? []).filter((each) => each.case.id === value.id)) {
-      const run = startLimitRunOf(job, record);
-      if (canonicalJson(record.case) !== canonicalJson(value)) {
-        throw new Error(`The record of the run ${run.id} measures another version of the case "${value.id}". The limits come from the case of the plan file.`);
-      }
-      const problems = startRecordProblems(record);
-      if (problems.length > 0) throw new Error(`The record of the run ${run.id} has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
-      if (record.failures.length > 0) {
-        const what = record.failures.map((each) => `${each.arm} on ${each.case}, round ${each.round}: ${each.kind}`).join(", ");
-        throw new Error(`In the run ${run.id}, these children did not fit the target: ${what}. A gate holds a start that fits.`);
-      }
-      if (read.some((each) => each.run.id === run.id)) throw new Error(`The run ${run.id} is in the records two times.`);
-      read.push({ run, record });
-    }
-  }
-  read.sort((a, b) => (a.run.id < b.run.id ? -1 : a.run.id > b.run.id ? 1 : 0));
-  if (read.length < START_LIMIT_RUNS) throw new Error(`The limits need the records of ${START_LIMIT_RUNS} or more CI runs, and ${read.length} runs have a record of "${value.id}".`);
-  const batches = new Set(read.map(({ run }) => run.id.split("/")[0])).size;
-  if (batches < START_LIMIT_BATCHES) {
-    throw new Error(`The limits need jobs of ${START_LIMIT_BATCHES} or more CI runs, and the ${read.length} jobs come from ${batches}. The runners of one CI run can be quieter than usual.`);
-  }
+  const read = startRunsOf(plan, jobs, value, { fit: true });
   const points = value.points.map((point): StartLimitPoint => {
     const derivations = Object.fromEntries(
       START_LIMIT_MEASURES.map((measure): [string, StartLimitDerivation] => {

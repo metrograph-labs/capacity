@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-start-routes-limit-home",
-  "title": "The start of alerts on the home target between 100000 and 400000 routes, in the two shapes of the persons and the open incidents, to find the routes where the start fails at home",
+  "title": "The start of alerts on the home target between 200000 and 510000 routes, in the two shapes, for the start bracket of the routes line (CAP-108, CAP-114)",
   "check": null,
   "triggers": [],
   "jobs": 5,
@@ -15,7 +15,7 @@
       "arms": [
         {
           "id": "main",
-          "commit": "aabc4344837084dfd4f3bc13bfc4748d3fc02a60"
+          "commit": "fda7d62ee4f1f89aedcd898d4733e883b9d80f3f"
         }
       ],
       "seeder": "3195eba112180267f72b34cfbeb035cd411ded4b",
@@ -59,7 +59,7 @@
       "observed": [],
       "points": [
         {
-          "id": "persons-100-incidents-1000",
+          "id": "persons-1000-incidents-200",
           "at": {
             "log": {
               "value": 16777216,
@@ -70,11 +70,11 @@
               "unit": "{feed}"
             },
             "persons": {
-              "value": 100,
+              "value": 1000,
               "unit": "{person}"
             },
             "incidents": {
-              "value": 1000,
+              "value": 200,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -92,7 +92,7 @@
           }
         },
         {
-          "id": "persons-1000-incidents-100",
+          "id": "persons-1000-incidents-250",
           "at": {
             "log": {
               "value": 16777216,
@@ -107,7 +107,172 @@
               "unit": "{person}"
             },
             "incidents": {
-              "value": 100,
+              "value": 250,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-300",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 300,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-350",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 350,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-400",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 400,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-450",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 450,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "persons-1000-incidents-500",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 1000,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 500,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -158,7 +323,7 @@
           }
         },
         {
-          "id": "persons-1000-incidents-200",
+          "id": "persons-300-incidents-1000",
           "at": {
             "log": {
               "value": 16777216,
@@ -169,11 +334,11 @@
               "unit": "{feed}"
             },
             "persons": {
-              "value": 1000,
+              "value": 300,
               "unit": "{person}"
             },
             "incidents": {
-              "value": 200,
+              "value": 1000,
               "unit": "{incident}"
             },
             "gdelt": {
@@ -224,7 +389,7 @@
           }
         },
         {
-          "id": "persons-1000-incidents-400",
+          "id": "persons-500-incidents-1000",
           "at": {
             "log": {
               "value": 16777216,
@@ -235,11 +400,11 @@
               "unit": "{feed}"
             },
             "persons": {
-              "value": 1000,
+              "value": 500,
               "unit": "{person}"
             },
             "incidents": {
-              "value": 400,
+              "value": 1000,
               "unit": "{incident}"
             },
             "gdelt": {
