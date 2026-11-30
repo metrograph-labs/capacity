@@ -4,9 +4,10 @@
  * value of a measure and the amount of a variable, for example the routes of alerts.
  *
  * The line gives the hold of each heap limit. The hold is the largest amount where each start of each point held, below a
- * share of the limit. A failed start gives no amount. Thus the hold compares the points by their inputs. A point with each
- * input equal or larger, and one input larger, has a larger amount. A smooth law does not see the failure. Thus the line
- * uses no law.
+ * share of the limit. A smooth law does not see the failure. Thus the line uses no law.
+ *
+ * A failed start gives no amount. Thus the hold compares the points by their inputs. A point with each input equal or
+ * larger, and one input larger, has a larger amount.
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -81,8 +82,8 @@ export interface StartBracketOptions {
  * This function gives the start bracket of a start case from the CI jobs of its plan. The jobs come from `readJobs`, and
  * `startRunsOf` reads their records. A failed child is a fact of the bracket, not a problem.
  *
- * It throws an `Error` for a case with no heap limit. It also throws for a reading with no value of the measure or no
- * amount of the variable, and for two amounts of the variable at one point.
+ * It throws an `Error` for a case with no heap limit, and for two amounts of the variable at one point. It also throws
+ * for a reading with no value of the measure or no amount of the variable.
  */
 export const startBracketOf = (plan: Plan, jobs: readonly LawJob[], options: StartBracketOptions): StartBracket => {
   const value = startCaseOf(plan, options.case);
