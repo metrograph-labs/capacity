@@ -15,7 +15,13 @@ const LOAD = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.reco
 const PLAN = JSON.parse(readFileSync(new URL("../plans/idle.json", import.meta.url), "utf8")) as Plan;
 const [BARE, SERVICE] = PLAN.cases as readonly Case[];
 
-/** This function gives an idle run: `cpu` core seconds in `elapsed` seconds, at the end `memory` bytes, at the highest `high` bytes. */
+/** This amount is the page cache of each idle run of the tests, in bytes. */
+const PAGE = 1_400_000;
+
+/**
+ * This function gives an idle run: `cpu` core seconds in `elapsed` seconds, at the end `memory` own bytes, at the highest `high` own bytes.
+ * The gross memory adds a page cache of 1.4 MB, as the first case of a job reads (CAP-83).
+ */
 const runOf = (index: number, cpu: number, elapsed: number, memory: number, high: number): RunRecord => ({
   ...LOAD.runs[0]!,
   index,
@@ -23,8 +29,10 @@ const runOf = (index: number, cpu: number, elapsed: number, memory: number, high
     ...LOAD.runs[0]!.measures,
     elapsed: { value: elapsed, unit: "s" },
     cpu: { value: cpu, unit: "{core}·s" },
-    memory: { value: memory, unit: "B" },
-    "memory.high": { value: high, unit: "B" },
+    memory: { value: memory + PAGE, unit: "B" },
+    "memory.high": { value: high + PAGE, unit: "B" },
+    "memory.own": { value: memory, unit: "B" },
+    "memory.own.high": { value: high, unit: "B" },
     planned: { value: 0, unit: "{request}" },
     answered: { value: 0, unit: "{request}" },
     "cpu.request": null,
@@ -39,12 +47,12 @@ const idleOf = (value: Case, scale = 1): CaseRecord => ({
 });
 
 describe("the idle measures of a run", () => {
-  it("gives the CPU rate as the CPU time over the elapsed time, and the memory of the run", () => {
+  it("gives the CPU rate as the CPU time over the elapsed time, and the own memory of the run", () => {
     const run = runOf(0, 0.5, 50, 30_000_000, 31_000_000);
     expect(idleRunMeasures(run)).toEqual({
       "cpu.rate": { value: 0.01, unit: "{core}" },
-      memory: { value: 30_000_000, unit: "B" },
-      "memory.high": { value: 31_000_000, unit: "B" },
+      "memory.own": { value: 30_000_000, unit: "B" },
+      "memory.own.high": { value: 31_000_000, unit: "B" },
     });
     expect(Object.keys(idleRunMeasures(run))).toEqual(Object.keys(IDLE_MEASURES));
     // an elapsed time in ms converts to s
@@ -55,7 +63,7 @@ describe("the idle measures of a run", () => {
     const run = runOf(0, 0.5, 50, 1, 1);
     expect(idleRunMeasures({ ...run, measures: { ...run.measures, cpu: null } })["cpu.rate"]).toBeNull();
     expect(idleRunMeasures({ ...run, measures: { ...run.measures, elapsed: { value: 0, unit: "s" } } })["cpu.rate"]).toBeNull();
-    expect(idleRunMeasures({ ...run, measures: { ...run.measures, memory: null } }).memory).toBeNull();
+    expect(idleRunMeasures({ ...run, measures: { ...run.measures, "memory.own": null } })["memory.own"]).toBeNull();
   });
 });
 
@@ -66,8 +74,8 @@ describe("the idle base of a record", () => {
     expect(base.case).toBe("idle/bare");
     expect(base.runs).toBe(3);
     expect(base.measures["cpu.rate"].value).toBeCloseTo(0.002, 12);
-    expect(base.measures.memory).toEqual({ value: 20_000_001, unit: "B" });
-    expect(base.measures["memory.high"]).toEqual({ value: 21_000_001, unit: "B" });
+    expect(base.measures["memory.own"]).toEqual({ value: 20_000_001, unit: "B" });
+    expect(base.measures["memory.own.high"]).toEqual({ value: 21_000_001, unit: "B" });
   });
 
   it("refuses a record of load, a record with no run, a run with a request, a run shorter than the hold and a run with no read", () => {
@@ -80,13 +88,13 @@ describe("the idle base of a record", () => {
       runs: [
         { ...first, measures: { ...first.measures, planned: { value: 5, unit: "{request}" } } },
         { ...second, measures: { ...second.measures, elapsed: { value: 30, unit: "s" } } },
-        { ...third, measures: { ...third.measures, "memory.high": null } },
+        { ...third, measures: { ...third.measures, "memory.own.high": null } },
       ],
     };
     expect(idleProblems(bad).map((each) => `${each.code} ${each.path}: ${each.message}`)).toEqual([
       "run idle/bare run 0: The run planned 5 requests. An idle run sends no request.",
       "run idle/bare run 1: The run lasted 30 s, less than the hold of 60 s. The harness did not hold the run.",
-      "read idle/bare run 2: The run has no read of memory.high.",
+      "read idle/bare run 2: The run has no read of memory.own.high.",
     ]);
     expect(idleBaseOf(bad)).toHaveLength(3);
   });
@@ -98,10 +106,10 @@ describe("idleCheck", () => {
     expect(problems).toEqual([]);
     expect(values["idle/bare.cpu.rate"]).toBeCloseTo(0.002, 12);
     expect(values["idle/service.cpu.rate"]).toBeCloseTo(0.004, 12);
-    expect(values["idle/bare.memory"]).toBe(20_000_001);
+    expect(values["idle/bare.memory.own"]).toBe(20_000_001);
     expect(values["idle.cpu.rate.overhead"]).toBeCloseTo(0.002, 12);
-    expect(values["idle.memory.overhead"]).toBe(20_000_000);
-    expect(values["idle.memory.high.overhead"]).toBe(21_000_000);
+    expect(values["idle.memory.own.overhead"]).toBe(20_000_000);
+    expect(values["idle.memory.own.high.overhead"]).toBe(21_000_000);
   });
 
   it("gives no overhead for a case with no partner or with the wrong subject, and the problems of a record", () => {
@@ -211,7 +219,7 @@ describe("the idle base of a point", () => {
     const model = idleBaseFor(bases, POOLED, "e");
     expect(model).toMatchObject({ rule: "cpu", count: 3, base: { subject: "node-http", load: loadOf(POOLED.case), runs: 9 } });
     expect(model?.base.measures["cpu.rate"].value).toBeCloseTo(0.004, 12);
-    expect(model?.base.measures.memory).toEqual({ value: 40_000_001, unit: "B" });
+    expect(model?.base.measures["memory.own"]).toEqual({ value: 40_000_001, unit: "B" });
   });
 
   it("gives no base for another CPU model, another subject or another load", () => {

@@ -57,6 +57,9 @@ export const SERVED: LawSet = {
   measures: [{ id: "latency.p50", title: "The median latency of a request", residual: "relative", forms: FAST_FORMS, served: 0.97, knee: { kind: "floor", share: 0.5 } }],
 };
 
+/** This amount is the page cache of each run of the fixtures, in bytes. The own memory of a run leaves it out. */
+export const PAGE_CACHE = 1_400_000;
+
 /**
  * This function gives the record of the case `index` of the plan rate in the job `job`, on the CPU model `cpu`.
  * Above the rate `slow`, the largest latency is 60 ms: the subject served less than 0.97 of the offered rate.
@@ -77,6 +80,9 @@ export const recordFor = (value: Case, index: number, job: number, cpu: string, 
         "cpu.request": { value: cpuOf(rate) * (1 + 0.01 * wave(index, job, r)), unit: "{core}·ms/{request}" },
         memory: { value: 30_000_000 * (1 + 0.001 * wave(index, job, r + 3)), unit: "B" },
         "memory.high": { value: 31_000_000 * (1 + 0.001 * wave(index, job, r + 6)), unit: "B" },
+        // a page cache of 1.4 MB, as the lab reads in each run of the first case of a job (CAP-83)
+        "memory.own": { value: 30_000_000 * (1 + 0.001 * wave(index, job, r + 3)) - PAGE_CACHE, unit: "B" },
+        "memory.own.high": { value: 31_000_000 * (1 + 0.001 * wave(index, job, r + 6)) - PAGE_CACHE, unit: "B" },
         "latency.p50": { value: 0.3 * (1 + rate / 36_000) * (1 + 0.02 * wave(index, job, r + 9)), unit: "ms" },
         "latency.p90": { value: 0.5 * (1 + rate / 18_000) * (1 + 0.02 * wave(index, job, r + 12)), unit: "ms" },
         "latency.p99": { value: 0.9 * (1 + rate / 9_000) * (1 + 0.02 * wave(index, job, r + 15)), unit: "ms" },
@@ -162,13 +168,13 @@ export const overheadRecordOf = (value: Case, index: number, job: number, cpu: s
   const record = recordFor(value, index, job, cpu);
   if (value.subject !== "node-http-service") return record;
   const rate = value.demand.classes[0]!.rate.value;
-  const plus = (run: RunRecord, measure: "cpu.request" | "memory" | "memory.high", amount: number): Quantity | null => {
+  const plus = (run: RunRecord, measure: "cpu.request" | "memory" | "memory.high" | "memory.own" | "memory.own.high", amount: number): Quantity | null => {
     const found = run.measures[measure];
     return found === null ? null : { ...found, value: found.value + amount };
   };
   const runs = record.runs.map((run): RunRecord => ({
     ...run,
-    measures: { ...run.measures, "cpu.request": plus(run, "cpu.request", 0.05 + 0.000_002 * rate), memory: plus(run, "memory", 2_000_000), "memory.high": plus(run, "memory.high", 20_000 * (job - 2)) },
+    measures: { ...run.measures, "cpu.request": plus(run, "cpu.request", 0.05 + 0.000_002 * rate), memory: plus(run, "memory", 2_000_000), "memory.high": plus(run, "memory.high", 20_000 * (job - 2)), "memory.own": plus(run, "memory.own", 2_000_000), "memory.own.high": plus(run, "memory.own.high", 20_000 * (job - 2)) },
   }));
   return { ...record, runs };
 };
@@ -188,14 +194,14 @@ export const NET_PLAN: { readonly id: string; readonly laws: LawSet } = { id: "r
 
 /**
  * This function gives an idle base of the subject node-http with the load of the plan rate, on the CPU `cpu`. No job of the fixtures has it.
- * It has the CPU rate 0.01 cores, 1 MB of memory and 2 MB of the highest memory.
+ * It has the CPU rate 0.01 cores, 1 MB of own memory and 2 MB of the highest own memory.
  */
 export const idleBaseAt = (cpu: string, subject = "node-http"): JobIdleBase => ({
   subject,
   case: "idle/bare",
   runs: 3,
   load: loadOf(CASES[0]!),
-  measures: { "cpu.rate": { value: 0.01, unit: "{core}" }, memory: { value: 1_000_000, unit: "B" }, "memory.high": { value: 2_000_000, unit: "B" } },
+  measures: { "cpu.rate": { value: 0.01, unit: "{core}" }, "memory.own": { value: 1_000_000, unit: "B" }, "memory.own.high": { value: 2_000_000, unit: "B" } },
   job: "an idle job",
   cpu,
 });

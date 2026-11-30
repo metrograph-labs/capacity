@@ -11,10 +11,11 @@ import type { CaseRecord, Measures, RunRecord } from "./record.ts";
  * These measures are the idle base of a subject, with the unit of each. They come from the runs of an idle case.
  *
  * - `cpu.rate` is the CPU time of the container over the elapsed time of the run: the cores that the idle process uses.
- * - `memory` is the usage at the end of the run. `memory.high` is the highest reading of the series of the run.
+ * - `memory.own` is the usage at the end of the run less the page cache. `memory.own.high` is the highest of the same
+ *   difference over the readings of the run. The page cache goes to the case that reads a file first, thus a base leaves it out (CAP-83).
  * - An idle run answers no request. Thus it has no measure for each request.
  */
-export const IDLE_MEASURES = { "cpu.rate": "{core}", memory: "B", "memory.high": "B" } as const;
+export const IDLE_MEASURES = { "cpu.rate": "{core}", "memory.own": "B", "memory.own.high": "B" } as const;
 
 /** An idle measure is the name of a measure of the idle base. */
 export type IdleMeasure = keyof typeof IDLE_MEASURES;
@@ -53,8 +54,8 @@ export const idleRunMeasures = (run: RunRecord): Measures<IdleMeasure> => {
   const seconds = elapsed === null ? 0 : valueIn(elapsed, "s");
   return {
     "cpu.rate": cpu === null || !(seconds > 0) ? null : quantity(valueIn(cpu, "{core}·s") / seconds, IDLE_MEASURES["cpu.rate"]),
-    memory: run.measures.memory ?? null,
-    "memory.high": run.measures["memory.high"] ?? null,
+    "memory.own": run.measures["memory.own"] ?? null,
+    "memory.own.high": run.measures["memory.own.high"] ?? null,
   };
 };
 
