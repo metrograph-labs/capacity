@@ -17,15 +17,12 @@ import {
   fitFieldProblems,
   fitLawFrom,
   isProblems,
-  jobName,
-  jobProblem,
   kneeFieldProblems,
   kneeOf,
   uniqueRuns,
   variableProblems,
   type Facts,
   type FittedLaw,
-  type LawJob,
   type Laws,
   type LawSetProblem,
   type LawsOptions,
@@ -34,7 +31,7 @@ import {
 } from "./laws.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure, type StartReading, type StartRecord } from "./start-measure.ts";
 import { isStartCase, type StartArm, type StartCase } from "./start.ts";
-import type { Timed } from "./timed.ts";
+import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
 /** A start law measure is one measure of the start readings that gets a law. The A/A pair of the base gives its noise. */
 export interface StartLawMeasure {

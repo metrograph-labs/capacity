@@ -26,7 +26,6 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { BYTES_1024, DURATION_MS, convertible, formatOnScale, isQuantity, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { cpuSetsOf } from "./cell.ts";
-import type { CheckProblem } from "./check.ts";
 import type { Host, Measures } from "./record.ts";
 import { lineReadings, type LineCollection } from "./subject/ready.ts";
 import {
@@ -64,6 +63,7 @@ import {
   workloadOf,
   type TreeApp,
 } from "./start-app.ts";
+import type { CheckProblem } from "./verdict.ts";
 
 /** This text is the format of the record of a start case. */
 export const START_RECORD_FORMAT = "capacity-start-record/1";

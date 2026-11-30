@@ -3,10 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { verdictOf } from "./check.ts";
 import { IDLE_MEASURES, idleBaseFor, idleBaseOf, idleBasesOf, idleCheck, idleProblems, idleRunMeasures, lawIdleBase, loadOf, netRequestCpu, type IdleBase, type JobIdleBase, type LawBase } from "./idle.ts";
-import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
-import { TIMED_FORMAT, type Timed } from "./timed.ts";
+import { TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 
 /** The record of the case control/base of the Lab run 44453927945 on main: 3 runs of 1000 requests in 10 s. */
 const LOAD = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;

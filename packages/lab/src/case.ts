@@ -304,3 +304,9 @@ export const caseLevel = (value: Case, name: string): number => {
   const unit = Object.hasOwn(CASE_LEVELS, name) ? CASE_LEVELS[name] : undefined;
   return amount === undefined || unit === undefined ? 0 : (wholeIn(amount, unit) ?? 0);
 };
+
+/** This function gives the pair and the side of a case id `<pair>/<side>`. An id with no `/` has no pair. */
+export const sideOf = (id: string): { readonly pair: string; readonly side: string } => {
+  const cut = id.lastIndexOf("/");
+  return { pair: cut < 0 ? "" : id.slice(0, cut), side: id.slice(cut + 1) };
+};

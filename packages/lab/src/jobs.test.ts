@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { LAW_SUFFIX, readJobs, readLawFile, readLaws } from "./jobs.ts";
 import { BASE, EPYC, runOf, timedOf } from "./law-fixtures.ts";
-import { MANIFEST, type Timed } from "./timed.ts";
+import { MANIFEST, type Timed } from "./manifest.ts";
 
 /** This folder holds the law files of the package capacity. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));

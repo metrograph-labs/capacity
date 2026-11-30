@@ -3,11 +3,12 @@ import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { valueIn } from "@mark1russell7/quantity";
 import { describe, expect, it } from "vitest";
 import { EPYC, runOf, timedOf, wave } from "./law-fixtures.ts";
-import { CPU_IDS, type LawJob } from "./laws.ts";
+import { CPU_IDS } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import { START_CONDITIONS, startLawSetProblems, startLawsOf, type StartLawSet } from "./start-laws.ts";
 import { START_RECORD_FORMAT, type StartReading, type StartRecord } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
+import type { LawJob } from "./manifest.ts";
 
 // The start records of the tests. Each job starts each arm of the case of the log at each of its 9
 // points, in 2 rounds. The time to ready is 100 ms + about 3 ms for each MiB of the log. The slope of each

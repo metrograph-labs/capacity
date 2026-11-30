@@ -13,11 +13,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { EPYC, runOf, timedOf } from "./law-fixtures.ts";
-import type { LawJob } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import { START_LIMIT_RUNS } from "./start-limits.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure, type StartReading, type StartRecord } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
+import type { LawJob } from "./manifest.ts";
 
 /**
  * This constant is the time budget of a test that starts a command in a child process of Node, in milliseconds. Each start

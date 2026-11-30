@@ -1,7 +1,7 @@
 import { median } from "@mark1russell7/rigor-statistics";
-import type { Check, CheckProblem } from "./check.ts";
 import { caseValue, countProblems, lagProblems, measured, worstLag } from "./reads.ts";
 import type { CaseRecord } from "./record.ts";
+import type { Check, CheckProblem } from "./verdict.ts";
 
 /** A rate measure is the name of a measure that the check `rate` gives for each case. Each one is a measure of a law of the rate. */
 export type RateMeasure =

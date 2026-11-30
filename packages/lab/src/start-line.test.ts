@@ -5,7 +5,6 @@ import { LIMITS_FORMAT, type LimitSet } from "@mark1russell7/capacity";
 import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { describe, expect, it } from "vitest";
 import { EPYC, XEON, runOf, timedOf } from "./law-fixtures.ts";
-import type { LawJob } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import {
   BRACKET_SUFFIX,
@@ -25,6 +24,7 @@ import {
 } from "./start-line.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure, type StartReading, type StartRecord } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
+import type { LawJob } from "./manifest.ts";
 
 // The jobs of the tests are 5 jobs of the plan alerts-start-routes-limit-mid in two CI runs, as the run 46304639355 gave them.
 

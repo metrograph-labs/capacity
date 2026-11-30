@@ -1,6 +1,6 @@
-import type { Check, CheckProblem } from "./check.ts";
 import { caseValue, countProblems, lagProblems } from "./reads.ts";
 import type { CaseRecord, LoadMeasure, RunMeasure } from "./record.ts";
+import type { Check, CheckProblem } from "./verdict.ts";
 
 /** A limit is the lowest and the highest value that a check accepts. */
 export interface Limit {

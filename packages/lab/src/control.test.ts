@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { recordProblems, verdictOf } from "./check.ts";
+import { verdictOf } from "./check.ts";
 import { CONTROL_CASES, CONTROL_LIMITS } from "./control.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
+import { recordProblems } from "./verdict.ts";
 
 /** The two records of the Lab run 44453927945 on main, on an Intel Xeon 6975P-C. */
 const fixture = (name: string): CaseRecord => JSON.parse(readFileSync(new URL(`../test/fixtures/${name}.record.json`, import.meta.url), "utf8")) as CaseRecord;

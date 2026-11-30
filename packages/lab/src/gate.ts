@@ -1,8 +1,7 @@
 import { GATE_JOBS, gateReadsFor, lawGate, loadPointOf, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
-import { arrivalsOf, caseCost, type Case } from "./case.ts";
-import type { Check } from "./check.ts";
+import { arrivalsOf, caseCost, sideOf, type Case } from "./case.ts";
 import { FLOOR_IDS, FLOOR_LIMITS, floorCheck } from "./floor.ts";
 import type { JobIdleBase } from "./idle.ts";
 import {
@@ -10,26 +9,23 @@ import {
   OVERHEAD_SUFFIX,
   conditionsOf,
   differences,
-  jobName,
-  jobProblem,
   lawDifferences,
   lawPointOf,
   pointLawOf,
-  sideOf,
   tailNeed,
   type CutPoint,
-  type LawJob,
   type LawMeasure,
   type LawPoint,
-  type LawsProblem,
   type LawSet,
+  type LawsProblem,
 } from "./laws.ts";
 import type { Plan, PlanProblem } from "./plan.ts";
 import { rateCheck } from "./rate.ts";
 import { worstLag } from "./reads.ts";
 import { QUANTILE_MEASURES, RECORD_FORMAT, type CaseRecord, type QuantileMeasure } from "./record.ts";
 import { isStartCase } from "./start.ts";
-import type { Timed } from "./timed.ts";
+import type { Check } from "./verdict.ts";
+import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
 /** The plan gate options are the options of `lawGate`, and the idle bases of the jobs (`idleBasesOf`) for a law net of its idle base. */
 export interface PlanGateOptions extends LawGateOptions {

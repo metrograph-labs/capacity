@@ -16,11 +16,11 @@ import type { Amounts, LimitSet } from "@mark1russell7/capacity";
 import { readLimits } from "@mark1russell7/capacity/schema";
 import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, valueIn, whyNotConvertible, type Quantity } from "@mark1russell7/quantity";
-import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import { startCaseOf, startRunsOf, type StartLimitRun } from "./start-limits.ts";
 import { START_MEASURES, type StartMeasure } from "./start-measure.ts";
 import type { StartTarget } from "./start.ts";
+import type { LawJob } from "./manifest.ts";
 
 /** This text is the format of a start bracket file. */
 export const START_BRACKET_FORMAT = "capacity-start-bracket/1";

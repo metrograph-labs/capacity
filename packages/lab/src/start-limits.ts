@@ -6,10 +6,10 @@ import { quantity, valueIn } from "@mark1russell7/quantity";
 import { runLimit, type RunLimit } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { quantile } from "@mark1russell7/rigor-statistics";
-import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import { START_MEASURES, startRecordProblems, type StartMeasure, type StartRecord } from "./start-measure.ts";
 import { isStartCase, type StartCase, type StartTarget } from "./start.ts";
+import type { LawJob } from "./manifest.ts";
 
 /** This text is the format of a start limits file. */
 export const START_LIMITS_FORMAT = "capacity-start-limits/1";
