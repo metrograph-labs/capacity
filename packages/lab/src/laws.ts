@@ -18,6 +18,7 @@ import {
   type Knee,
   type KneeRule,
   type Law,
+  type LawIdle,
   type Noise,
   type PointLaw,
   type Problem,
@@ -34,7 +35,7 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { connectionsOf, isIdleCase, type Case } from "./case.ts";
 import { FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
-import { idleBaseFor, netRequestCpu, type JobIdleBase } from "./idle.ts";
+import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
 import { caseValue, runValues } from "./reads.ts";
 import { CPUSET_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
@@ -363,15 +364,22 @@ export interface LawsOptions {
  * - **`memory`, `memory.high`:** the median over the runs of `memory.own` or `memory.own.high`, less the same idle measure. The
  *   page cache goes to the case that reads a file first, thus the net value leaves it out of the two sides.
  *
+ * A gate gives the law `law` of the point. Then a record with no base of its own job takes the idle base of the law (`idleBaseFor`).
  * A record with no idle base, and a read that fails, give a problem.
  */
-export const netValueOf = (measure: Pick<LawMeasure, "id" | "net">, record: CaseRecord, job: string, bases: readonly JobIdleBase[] = []): number | LawsProblem => {
+export const netValueOf = (
+  measure: Pick<LawMeasure, "id" | "net">,
+  record: CaseRecord,
+  job: string,
+  bases: readonly JobIdleBase[] = [],
+  law?: LawBase,
+): number | LawsProblem => {
   const read = (value: number | Problem<string>): number | LawsProblem => (typeof value === "number" ? value : { code: "read", path: value.path, message: value.message });
   const gross = caseValue(record, measure.id);
   if (measure.net !== true) return read(gross);
-  const found = idleBaseFor(bases, record, job);
+  const found = idleBaseFor(bases, record, job, law);
   if (found === undefined) {
-    const where = `the job ${job} and the CPU model ${record.machine.cpu}`;
+    const where = `the job ${job}${law === undefined ? "" : `, the law ${law.id}`} and the CPU model ${record.machine.cpu}`;
     return { code: "read", path: record.case.id, message: `The record has no idle base: no idle record of the subject ${record.case.subject} with its load in ${where}.` };
   }
   if (measure.id === "cpu.request") {
@@ -668,15 +676,23 @@ export interface LawPoint {
 
 /**
  * This function gives the point of a measure at one record, with the rules of the measure. The value of the variable comes from
- * the demand of the case (`loadPointOf`). The value of the measure is the value of the fit (`netValueOf`), with the idle bases `bases`.
+ * the demand of the case (`loadPointOf`). The value of the measure is the value of the fit (`netValueOf`), with the idle bases `bases`
+ * and the idle base of the law `law`.
  * A record that a rule of the measure leaves out (`served`, `tail`) gives its cut. A read that fails gives a problem.
  */
-export const lawPointOf = (set: LawSet, measure: LawMeasure, record: CaseRecord, job: string, bases: readonly JobIdleBase[] = []): LawPoint | CutPoint | LawsProblem => {
+export const lawPointOf = (
+  set: LawSet,
+  measure: LawMeasure,
+  record: CaseRecord,
+  job: string,
+  bases: readonly JobIdleBase[] = [],
+  law?: LawBase,
+): LawPoint | CutPoint | LawsProblem => {
   const [first] = cutsOf(measure, record, job);
   if (first !== undefined) return "code" in first ? { code: "read", path: record.case.id, message: `${first.path}: ${first.message}` } : first;
   const point = loadPointOf(record.case.demand, set.class, pointLawOf(record.case.id, set.variable));
   if (point.tag === "err") return { code: "case", path: record.case.id, message: point.error.message };
-  const value = netValueOf(measure, record, job, bases);
+  const value = netValueOf(measure, record, job, bases, law);
   if (typeof value !== "number") return value;
   return { x: point.value[set.variable.id]!, value };
 };
@@ -766,6 +782,8 @@ export interface LawInput {
   readonly conditions: Readonly<Record<string, ConditionValue>>;
   readonly runs: readonly Run[];
   readonly noise: Noise;
+  /** This base is the idle base of a law net of its idle base (`lawIdleOf`). A law of gross values has none. */
+  readonly idle?: LawIdle;
 }
 
 /**
@@ -814,15 +832,34 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
     points: runPointsOf(input),
     evidence: { runs: input.runs },
     noise: input.noise,
+    ...(input.idle === undefined ? {} : { idle: input.idle }),
   };
   const found = checkLaw(law);
   return found.length > 0 ? found.map((each) => ({ code: "law" as const, check: each.code, path: input.id, message: `${each.path}: ${each.message}` })) : { law, ranks };
 };
 
 /**
+ * This function gives the idle base of a net law (CAP-83). It is the median of each idle measure over some bases of
+ * `bases`. Each of them has the subject `subject`, the load of the records and the CPU model `cpu`. The model of a base is its id in `CPU_IDS`
+ * (`cpuEntry`). The law keeps this base, thus a gate run with no idle case reads the law net of it. The function gives a
+ * problem for records with two loads, and for no base.
+ */
+export const lawIdleOf = (id: string, subject: string, cpu: string, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): LawIdle | LawsProblem => {
+  const loads = [...new Set(records.map((record) => loadOf(record.case)))];
+  const [load] = loads;
+  if (load === undefined || loads.length > 1) return { code: "read", path: id, message: `The points of the law have ${loads.length} loads. The idle base of a law needs one load.` };
+  const model = cpuEntry(CPU_IDS, cpu).value;
+  const found = bases.filter((each) => each.subject === subject && each.load === load && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
+  if (found.length === 0) {
+    return { code: "read", path: id, message: `No idle base has the subject ${subject}, the load of the points and the CPU model ${cpu}. A net law keeps the idle base of its fit.` };
+  }
+  return { load, cpu, bases: found.length, runs: found.reduce((sum, each) => sum + each.runs, 0), measures: medianMeasures(found) };
+};
+
+/**
  * This function gives the law of one measure from its points on one CPU model, or the problems of the
  * law. A measure with a served share gives the condition `served`, and a measure with a tail count gives the condition `tail`.
- * The value of a point of an overhead law is the value of its record less the value of its base record.
+ * The value of a point of an overhead law is the value of its record less the value of its base record. A net law keeps its idle base (`lawIdleOf`).
  */
 const lawOf =(set: LawSet, measure: LawMeasure, id: string, range: RangePoints, noise: Noise, options: LawsOptions): FittedLaw | readonly LawsProblem[] => {
   const { points, cut } = range;
@@ -838,6 +875,8 @@ const lawOf =(set: LawSet, measure: LawMeasure, id: string, range: RangePoints, 
   });
   if (reads.length > 0) return reads;
   const cpu = points.facts.conditions["cpu.model"];
+  const idle = measure.net === true ? lawIdleOf(id, points.facts.subject, String(cpu), points.records, options.idle ?? []) : undefined;
+  if (idle !== undefined && "code" in idle) return [idle];
   const over = points.bases === undefined ? "" : `: the overhead over ${String(points.facts.conditions["base"])}`;
   const net = measure.net === true ? ", net of the idle base" : "";
   const result = fitLawFrom(
@@ -860,6 +899,7 @@ const lawOf =(set: LawSet, measure: LawMeasure, id: string, range: RangePoints, 
       },
       runs: runsOf(points),
       noise,
+      ...(idle === undefined ? {} : { idle }),
     },
     options,
   );

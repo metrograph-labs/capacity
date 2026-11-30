@@ -33,6 +33,7 @@ A law is plain data, thus a law file is JSON. Its format is `capacity-law/1`.
 | `points` | Optional. Each point that the fit used, in the order of the residuals: its load, its value, the index of its run in `evidence.runs` and the start time of its job. |
 | `evidence` | The CI runs that measured the points: an address, a commit and a time for each. |
 | `noise` | The noise floor of the measure on one CPU model, the CPU model, and the CI runs that measured the floor. |
+| `idle` | Optional. The idle base of a law with the condition `idle` "net": its load, its CPU model, the counts `bases` and `runs`, and the median of each idle measure. |
 
 A law holds for the ranges of its variables and for its conditions. A value outside a range is an extrapolation, and the answer says so.
 
@@ -197,6 +198,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
 - The noise has a floor of 0 or more and a CPU model. It names its runs as the evidence does.
+- A law with the condition `idle` "net" has an idle base, and a law with an idle base has the condition. The base has a load and a CPU model. It has 1 base or more, at least 1 run for each base and a finite amount of each measure.
 
 The noise floor is two standard deviations of the differences of A/A pairs: two equal cases, each in its own container. A difference of two measurements below the floor is not a result. The plan `floor` of the lab measures it each night, on the CPU model of the runner.
 

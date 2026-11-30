@@ -79,6 +79,7 @@ type LawFitOptions: build/index.d.ts#LawFitOptions
 type LawGate: build/index.d.ts#LawGate
 type LawGateCase: build/index.d.ts#LawGateCase
 type LawGateOptions: build/index.d.ts#LawGateOptions
+type LawIdle: build/instance.chunk.d.ts#LawIdle
 type LawPart: build/instance.chunk.d.ts#LawPart
 type LawProblem: build/instance.chunk.d.ts#LawProblem
 type LawRead: build/index.d.ts#LawRead
@@ -1017,6 +1018,16 @@ interface Law {
   readonly points?: readonly RunPoint[];
   readonly evidence: Evidence;
   readonly noise: Noise;
+  readonly idle?: LawIdle;
+}
+
+### build/instance.chunk.d.ts#LawIdle
+interface LawIdle {
+  readonly load: string;
+  readonly cpu: string;
+  readonly bases: number;
+  readonly runs: number;
+  readonly measures: Readonly<Record<string, Quantity>>;
 }
 
 ### build/instance.chunk.d.ts#LawPart
@@ -1167,7 +1178,7 @@ interface Problem<Code extends string> {
 }
 
 ### build/instance.chunk.d.ts#ProblemCode
-type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "point" | "level" | "knee";
+type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "level" | "knee";
 
 ### build/instance.chunk.d.ts#RATE
 declare const RATE = "rate";

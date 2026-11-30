@@ -9,7 +9,8 @@ import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
-import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawJob, type LawSet } from "./laws.ts";
+import { loadOf, type JobIdleBase } from "./idle.ts";
+import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawJob, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
@@ -591,6 +592,39 @@ describe("the laws net of the idle base", () => {
     const values = (law: typeof cpu) => (law?.points ?? []).map((point) => point.value);
     values(cpu).forEach((value, index) => expect(values(grossCpu)[index]! - value).toBeCloseTo(0.103, 2));
     values(memory).forEach((value, index) => expect(values(grossMemory)[index]! - value).toBeCloseTo(PAGE_CACHE + 1_000_000, -1));
+  });
+
+  it("keeps in each law the idle base of its fit: one base of the subject, the load and the CPU model", () => {
+    const net = lawsOf(NET_PLAN, JOBS, FLOORS, { ...OPTIONS, idle: IDLE });
+    expect(net.laws).toHaveLength(2);
+    for (const { law } of net.laws) {
+      expect(law.idle).toEqual({ load: loadOf(CASES[0]!), cpu: EPYC, bases: 1, runs: 3, measures: IDLE[0]!.measures });
+      expect(readLaw(JSON.parse(JSON.stringify(law)))).toEqual({ tag: "ok", value: law });
+    }
+    expect(lawsOf(FAST_PLAN, JOBS, FLOORS, OPTIONS).laws.map(({ law }) => law.idle)).toEqual([undefined, undefined]);
+  });
+
+  it("keeps the median of each idle measure over the bases of the CPU model, and leaves out another model and another subject", () => {
+    /** This function gives the idle base of the fixtures, `scale` times the CPU and the memory, in the job `job`. */
+    const scaled = (job: string, cpu: string, scale: number, subject = "node-http"): JobIdleBase => {
+      const base = idleBaseAt(cpu, subject);
+      const measures = Object.fromEntries(Object.entries(base.measures).map(([name, amount]) => [name, { ...amount, value: amount.value * scale }]));
+      return { ...base, job, measures: measures as JobIdleBase["measures"] };
+    };
+    const bases = [scaled("i1", EPYC, 1), scaled("i2", EPYC, 2), scaled("i3", EPYC, 4), scaled("i4", XEON, 100), scaled("i5", EPYC, 100, "node-http-service")];
+    const net = lawsOf(NET_PLAN, JOBS, FLOORS, { ...OPTIONS, idle: bases });
+    expect(net.problems).toEqual([]);
+    for (const { law } of net.laws) {
+      expect(law.idle).toMatchObject({ cpu: EPYC, bases: 3, runs: 9 });
+      expect(law.idle?.measures).toEqual(bases[1]!.measures);
+    }
+  });
+
+  it("gives a problem for the idle base of a law with two loads or with no base", () => {
+    const pooled: CaseRecord = { ...record, case: { ...record.case, connections: { mode: "pool", size: 8 } } };
+    expect(lawIdleOf("a law", "node-http", EPYC, [record, pooled], IDLE)).toEqual({ code: "read", path: "a law", message: "The points of the law have 2 loads. The idle base of a law needs one load." });
+    expect(lawIdleOf("a law", "node-http", EPYC, [record], [idleBaseAt(XEON), idleBaseAt(EPYC, "node-http-service")])).toMatchObject({ code: "read", path: "a law" });
+    expect(lawIdleOf("a law", "node-http", OTHER, [record], [idleBaseAt(OTHER)])).toMatchObject({ code: "read", path: "a law" });
   });
 
   it("gives a problem of each law with no idle base, and no law", () => {

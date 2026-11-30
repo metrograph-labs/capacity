@@ -74,6 +74,9 @@ export const lawSchema: z.ZodType<Law> = z.strictObject({
   points: z.array(z.strictObject({ load: z.record(z.string(), z.number()), value: z.number(), run: z.number(), job: z.string() })).exactOptional(),
   evidence: z.strictObject({ runs: z.array(runSchema) }),
   noise: z.strictObject({ floor: z.number(), cpu: z.string(), runs: z.array(runSchema) }),
+  idle: z
+    .strictObject({ load: z.string(), cpu: z.string(), bases: z.number(), runs: z.number(), measures: z.record(z.string(), z.strictObject({ value: z.number(), unit: z.string() })) })
+    .exactOptional(),
 });
 
 /**

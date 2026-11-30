@@ -313,7 +313,7 @@ The check `idle` (`idleCheck`) gives these values. The measures are the measures
 - Each run of an idle case sends no request, and it lasts the hold or more. A run that is shorter shows a harness with no hold. Each run has a read of each idle measure.
 - `idleBaseOf` gives the base of one record. `idleBasesOf` gives the base of each idle record of some jobs (`readJobs`), with the name of the job and the CPU model. It uses only a job with no problem in its verdict.
 - `netRequestCpu` gives the CPU time of one request less the idle CPU time of its run. At a low rate, the idle part of `cpu.request` is large.
-- `idleBaseFor` gives the idle base of one record of load (CAP-83). The base must have the subject and the load of the record (`loadOf`): its instance and its connections. The rule takes the base of the same job first. Else it takes the median of each idle measure over the bases of the CPU model of the record.
+- `idleBaseFor` gives the idle base of one record of load (CAP-83). The base must have the subject and the load of the record (`loadOf`): its instance and its connections. The rule takes the base of the same job first. Else it takes the idle base of the law. Else it takes the median of each idle measure over the bases of the CPU model of the record.
 - The plan `idle-order` has the cases of the plan `idle` in the reverse order. Refer to "The memory difference".
 - The plan has no trigger: a person starts it. Its time limit is 38 minutes.
 
@@ -358,7 +358,8 @@ A measure of a law set with `"net": true` fits each point net of the idle base o
 - **The bases.** The command of the laws and the command of the gate give the idle bases of the jobs of the records (`idleBasesOf`). The summary of the laws tells each bad idle record.
 - **No base.** A point with no idle base is a problem of its law. A net law does not take a gross value.
 - **The law.** A net law has the condition `idle` "net", and its title tells it. The gate reads each point of a net law net of its base.
-- **The overhead.** An overhead law with the net mark subtracts the base of each side. Thus its value is the overhead of the requests. The idle overhead of the check `idle` is the part with no request.
+- **The base of the law.** A net law keeps the idle base of its fit in the field `idle` (`lawIdleOf`). It is the median of each idle measure over the bases of its subject, its load and its CPU model. A gate plan has no idle case. Thus a gate read with no base of its own job takes the base of the law. The bases of the CPU model come last.
+- **The overhead.** An overhead law with the net mark subtracts the base of each side. Thus its value is the overhead of the requests. The idle overhead of the check `idle` is the part with no request. The law keeps only the base of its side. The base side of a gate read takes its base from the jobs.
 
 ## The timed runs
 

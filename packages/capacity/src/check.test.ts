@@ -21,6 +21,18 @@ const withNoiseRun = (change: Partial<Law["noise"]["runs"][number]>): Change => 
   noise: { ...law.noise, runs: [{ ...(law.noise.runs[0] as Law["noise"]["runs"][number]), ...change }] },
 });
 
+/** This idle base is the base of a net law: the median of three bases of the CPU model. */
+const IDLE: NonNullable<Law["idle"]> = {
+  load: '{"connections":{"mode":"pipeline"},"instance":{"resources":{}}}',
+  cpu: "AMD EPYC 7763 64-Core Processor",
+  bases: 3,
+  runs: 9,
+  measures: { "cpu.rate": { value: 0.01, unit: "{core}" }, "memory.own": { value: 1_000_000, unit: "B" } },
+};
+
+/** This function gives the sample law net of its idle base, with a change of the base. */
+const withIdle = (change: Partial<typeof IDLE>): Change => (law) => ({ ...law, conditions: { ...law.conditions, idle: "net" }, idle: { ...IDLE, ...change } });
+
 const withPoint = (change: (point: RunPoint) => RunPoint): Change => (law) => ({
   ...law,
   points: samplePoints().map((point, index) => (index === 3 ? change(point) : point)),
@@ -151,6 +163,17 @@ const cases: readonly (readonly [name: string, change: Change, code: string, pat
   ["a noise run with no secure address", withNoiseRun({ url: "http://example.com/run" }), "noise", "noise.runs[0].url"],
   ["a noise run with a short commit", withNoiseRun({ commit: "89abcde" }), "noise", "noise.runs[0].commit"],
   ["a noise run with a date and no time", withNoiseRun({ date: "2026-11-19" }), "noise", "noise.runs[0].date"],
+  ["a net law with no idle base", (law) => ({ ...law, conditions: { ...law.conditions, idle: "net" } }), "idle", "idle"],
+  ["an idle base in a law of gross values", (law) => ({ ...law, idle: IDLE }), "idle", "idle"],
+  ["an idle base with no load", withIdle({ load: " " }), "idle", "idle.load"],
+  ["an idle base with no CPU model", withIdle({ cpu: "" }), "idle", "idle.cpu"],
+  ["an idle base of no base", withIdle({ bases: 0 }), "idle", "idle.bases"],
+  ["an idle base with a part of a run", withIdle({ runs: 2.5 }), "idle", "idle.runs"],
+  ["an idle base with fewer runs than bases", withIdle({ runs: 2 }), "idle", "idle.runs"],
+  ["an idle base with no measure", withIdle({ measures: {} }), "idle", "idle.measures"],
+  ["an idle measure that is not finite", withIdle({ measures: { "cpu.rate": { value: Number.NaN, unit: "{core}" } } }), "idle", "idle.measures.cpu.rate"],
+  ["an idle measure with a bad unit", withIdle({ measures: { "memory.own": { value: 1, unit: "megs" } } }), "idle", "idle.measures.memory.own"],
+  ["an idle measure with a bad name", withIdle({ measures: { "Memory own": { value: 1, unit: "B" } } }), "id", "idle.measures.Memory own"],
   ["fewer points than residuals", (law) => ({ ...law, points: samplePoints().slice(1) }), "point", "points"],
   ["a point with no value of the variable", withPoint((point) => ({ ...point, load: {} })), "point", "points[3].load.rate"],
   ["a point with a variable that the law does not have", withPoint((point) => ({ ...point, load: { ...point.load, size: 1 } })), "point", "points[3].load.size"],
@@ -168,6 +191,10 @@ describe("checkLaw", () => {
 
   it("finds no problem in the sample law with the points of its fit", () => {
     expect(checkLaw({ ...sampleLaw(), points: samplePoints() })).toEqual([]);
+  });
+
+  it("finds no problem in a law net of its idle base", () => {
+    expect(checkLaw(withIdle({})(sampleLaw()))).toEqual([]);
   });
 
   it("finds no problem in a law with no variable", () => {

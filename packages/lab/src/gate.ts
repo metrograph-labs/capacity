@@ -121,9 +121,9 @@ const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseR
   if (base.case.subject !== law.conditions["base"]) return `${base.case.id}: the base side has the subject ${base.case.subject}. The law is an overhead over ${String(law.conditions["base"])}.`;
   const changed = differences({ subject: "", conditions: conditionsOf(base, set) }, { subject: "", conditions: conditionsOf(record, set) });
   if (changed.length > 0) return `${base.case.id}: the base side differs from the case ${record.case.id} in ${changed.join(", ")}.`;
-  const side = lawPointOf(set, rules, record, job, bases);
+  const side = lawPointOf(set, rules, record, job, bases, law);
   if (!("x" in side)) return missText(side, rules);
-  const under = lawPointOf(set, rules, base, job, bases);
+  const under = lawPointOf(set, rules, base, job, bases, law);
   if (!("x" in under)) return missText(under, rules);
   if (under.x !== side.x) return `${base.case.id}: the base side has the ${set.variable.id} ${short(under.x)}, and the case ${record.case.id} has ${short(side.x)}.`;
   return { x: side.x, value: side.value - under.value };
@@ -134,6 +134,7 @@ const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseR
  * A noise floor of the job over its limit (`FLOOR_LIMITS`) and a job with no noise floor give no read.
  *
  * For an overhead law, each read is a pair of the job (`overheadPointOf`). The records of the base side give no read of their own.
+ * A net law gives its idle base (`Law.idle`) to each read. A record with no base of its own job reads the law net of it (`idleBaseFor`).
  */
 const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): GateJob => {
   const id = setMeasureOf(set, law);
@@ -153,7 +154,7 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
       unread.push(`${record.case.id}: the case differs from the conditions of the law in ${changed.join(", ")}.`);
       continue;
     }
-    const found = set.base === undefined ? lawPointOf(set, rules, record, job, bases) : overheadPointOf(set, law, rules, record, records, job, bases);
+    const found = set.base === undefined ? lawPointOf(set, rules, record, job, bases, law) : overheadPointOf(set, law, rules, record, records, job, bases);
     if (typeof found === "string") unread.push(found);
     else if ("x" in found) reads.push({ point: { [set.variable.id]: found.x }, value: found.value });
     else unread.push(missText(found, rules));
@@ -176,7 +177,8 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
  *   rules of the law leave out (`served`, `tail`) gives no read. Each such record goes into the list `unread` of its job.
  * - **The overhead:** a read of an overhead law is a side less the base side of its pair, in one job.
  * - **No read:** a gate with no case, or with too few jobs for a case, is "no read". It does not pass (`lawGate`).
- * - **The idle base:** a law with the condition `idle` "net" reads each point net of its idle base (`netValueOf`), from `options.idle`.
+ * - **The idle base:** a law with the condition `idle` "net" reads each point net of its idle base (`netValueOf`). The base of the
+ *   same job in `options.idle` comes first. The idle base of the law (`Law.idle`) is next, and the bases of the CPU model are last.
  *
  * The function throws a `RangeError` for a plan of the laws with no law set.
  */

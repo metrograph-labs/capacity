@@ -91,12 +91,15 @@ export {
   idleCheck,
   idleProblems,
   idleRunMeasures,
+  lawIdleBase,
   loadOf,
+  medianMeasures,
   netRequestCpu,
   type IdleBase,
   type IdleBases,
   type IdleMeasure,
   type JobIdleBase,
+  type LawBase,
   type PointBase,
 } from "./idle.ts";
 export { LAG_LIMIT, caseValue, countProblems, lagProblems, worstLag } from "./reads.ts";
@@ -105,6 +108,7 @@ export {
   NET_MEASURES,
   RECORD_CONDITIONS,
   conditionsOf,
+  lawIdleOf,
   lawSetProblems,
   lawsOf,
   lawsSummaryOf,

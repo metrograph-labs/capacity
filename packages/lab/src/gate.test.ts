@@ -237,8 +237,31 @@ describe("the gate of the laws net of the idle base", () => {
     expect(result.unread).toEqual([]);
   });
 
-  it("gives no read of a net law with no idle base, and no pass", () => {
+  it("reads a net law through the idle base of the law in a gate run with no idle case", () => {
+    expect(NET_LAWS.map((law) => law.idle?.bases)).toEqual([1, 1]);
     const result = planGate(planOf(), NET_LAW_PLAN, [51, 52, 53].map((job) => jobAt(job)), NET_LAWS);
+    expect(result.gate.outcome).toBe("pass");
+    expect(outcomes(result)).toEqual([
+      [CPU, "within"],
+      [MEMORY, "within"],
+    ]);
+  });
+
+  it("reads a net law net of the idle base of the law, not net of the gross value", () => {
+    // an idle base of 20 MB more memory puts each net point of the memory far below the run range of its law
+    const more = NET_LAWS.map((law) => {
+      const idle = law.idle!;
+      const own = idle.measures["memory.own"]!;
+      return { ...law, idle: { ...idle, measures: { ...idle.measures, "memory.own": { ...own, value: own.value + 20_000_000 } } } };
+    });
+    const result = planGate(planOf(), NET_LAW_PLAN, [51, 52, 53].map((job) => jobAt(job)), more);
+    expect(outcomes(result)).toContainEqual([MEMORY, "beyond"]);
+    expect(result.gate.outcome).not.toBe("pass");
+  });
+
+  it("gives no read of a net law with no idle base in the law or in the jobs, and no pass", () => {
+    const bare = NET_LAWS.map(({ idle: _idle, ...law }) => law);
+    const result = planGate(planOf(), NET_LAW_PLAN, [51, 52, 53].map((job) => jobAt(job)), bare);
     expect(result.gate.outcome).not.toBe("pass");
     expect(JSON.stringify(result.gate)).toContain("The record has no idle base");
   });

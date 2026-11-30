@@ -123,6 +123,23 @@ export interface Noise {
 }
 
 /**
+ * The idle base of a law is the base that its fit subtracted from each point. It is the median of each idle measure over
+ * some idle bases of its subject. A gate run with no idle case reads the points of the law net of this base.
+ */
+export interface LawIdle {
+  /** This text is the load of the bases: the canonical JSON of their instance and their connections. */
+  readonly load: string;
+  /** This name is the CPU model of the law, as its condition `cpu.model`. */
+  readonly cpu: string;
+  /** This count is the idle bases in the median. */
+  readonly bases: number;
+  /** This count is the runs of those bases. */
+  readonly runs: number;
+  /** These amounts are the median of each idle measure, by its name. */
+  readonly measures: Readonly<Record<string, Quantity>>;
+}
+
+/**
  * A law gives one measure of a subject as a function of its load variables. It holds for the
  * ranges of its variables and for its conditions.
  *
@@ -132,6 +149,8 @@ export interface Noise {
  *
  * The list `points` keeps each point that the fit used, in the order of `fit.residuals`. A law file from before the
  * points has no list.
+ *
+ * A law with the condition `idle` "net" keeps the idle base of its fit in `idle`. A law of gross values has no idle base.
  */
 export interface Law {
   readonly format: typeof LAW_FORMAT;
@@ -148,6 +167,7 @@ export interface Law {
   readonly points?: readonly RunPoint[];
   readonly evidence: Evidence;
   readonly noise: Noise;
+  readonly idle?: LawIdle;
 }
 
 /** A problem code names the part of a law, or of a query, that is not correct. */
@@ -168,6 +188,7 @@ export type ProblemCode =
   | "fit"
   | "evidence"
   | "noise"
+  | "idle"
   | "point"
   | "level"
   | "knee";
