@@ -73,10 +73,11 @@ permissions:
 
 # A pull request shares a group with the later workflows of its ref. A later one cancels an earlier one. Each push to
 # main shares the group lab-push and cancels nothing: GitHub keeps the run in progress and the newest run that waits. The
-# newest push holds the changes of the pushes before it, thus a burst of merges starts one run. A dispatch and a schedule
-# have their own group. The lab README tells the share of the runners ("The share of the runners").
+# newest push holds the changes of the pushes before it, thus a burst of merges starts one run. Each schedule shares the
+# group lab-schedule in the same way: two late schedules never run at one time. A dispatch has its own group. The lab
+# README tells the share of the runners ("The share of the runners").
 concurrency:
-  group: ${{ github.event_name == 'push' && 'lab-push' || format('lab-{0}-{1}', github.event_name, github.event_name == 'pull_request' && github.ref || github.run_id) }}
+  group: ${{ github.event_name == 'push' && 'lab-push' || github.event_name == 'schedule' && 'lab-schedule' || format('lab-{0}-{1}', github.event_name, github.event_name == 'pull_request' && github.ref || github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -124,11 +125,33 @@ jobs:
     if: needs.changes.outputs.match == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      # the step way reads the Lab runs of the pull requests
+      actions: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
+      # GitHub can start the schedule many hours after its cron, when the pool is busy. Then a Lab run of a pull request
+      # that is queued or in progress comes first: the schedule run plans no job. The next night starts the plans again.
+      - id: way
+        name: The schedule gives way to the runs of pull requests
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          runs=0
+          for status in queued in_progress; do
+            count=$(gh api "repos/$REPO/actions/workflows/lab.yml/runs?event=pull_request&status=$status&per_page=1" --jq .total_count)
+            runs=$((runs + count))
+          done
+          echo "runs=$runs" >> "$GITHUB_OUTPUT"
+          if [ "$runs" -gt 0 ]; then
+            echo "::notice::$runs Lab runs of pull requests are queued or in progress. The schedule run gives way to them and plans no job."
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -150,8 +173,9 @@ jobs:
           RUNS: ${{ inputs.runs }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
+          WAY: ${{ steps.way.outputs.runs }}
         run: |
-          if [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" = "only" ]; then
+          if { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" = "only" ]; } || [ "${WAY:-0}" -gt 0 ]; then
             matrix='[]'
             gates='[]'
           else
@@ -180,7 +204,8 @@ jobs:
     strategy:
       # each run gives its records, also when another run fails
       fail-fast: false
-      # the convention of the shared runners: at most 3 jobs of a matrix at once
+      # the convention of the shared runners: at most 3 jobs of a matrix at once. The other jobs of the matrix wait in the
+      # run and hold no runner.
       max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
@@ -411,5 +436,6 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a push and a dispatch with no bench. A pull request with no plan or no bench fails the job plan.
+          # bench skips a schedule, a push and a dispatch with no bench. A schedule that gives way plans no job. A pull request
+          # with no plan or no bench fails the job plan.
           allow-skip: gate lab bench bench-gate bench-again bench-final
