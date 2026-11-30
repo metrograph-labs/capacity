@@ -225,6 +225,16 @@ readLimits: build/schema.d.ts#readLimits
 readWorkload: build/schema.d.ts#readWorkload
 workloadSchema: build/schema.d.ts#workloadSchema
 
+## ./limits/*.json: no declaration pattern for ./limits/*.json
+
+file ./limits/alerts-routes.line.json: limits/alerts-routes.line.json
+file ./limits/alerts-scale.limits.json: limits/alerts-scale.limits.json
+file ./limits/alerts-start-gate.limits.json: limits/alerts-start-gate.limits.json
+file ./limits/alerts-start-routes-limit-home.bracket.json: limits/alerts-start-routes-limit-home.bracket.json
+file ./limits/alerts-start-routes-limit-mid.bracket.json: limits/alerts-start-routes-limit-mid.bracket.json
+file ./limits/alerts-start-routes-limit.bracket.json: limits/alerts-start-routes-limit.bracket.json
+file ./limits/alerts-tail-gate.limits.json: limits/alerts-tail-gate.limits.json
+
 ## Declarations
 
 ### build/index.d.ts#Binding

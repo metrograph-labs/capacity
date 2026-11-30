@@ -2,7 +2,6 @@
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/capacity",
   "version": "0.1.0",
-  "private": true,
   "description": "Performance and capacity models: the cost of one request as laws over each load variable, with intervals.",
   "keywords": [
     "performance",
@@ -30,11 +29,13 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema.ts",
+    "./limits/*.json": "./limits/*.json",
     "./package.json": "./package.json"
   },
   "files": [
     "build",
     "src",
+    "limits",
     "!src/**/*.test.ts",
     "!src/**/*.fixture.ts"
   ],
@@ -54,6 +55,7 @@
         "types": "./build/schema.d.ts",
         "default": "./build/schema.js"
       },
+      "./limits/*.json": "./limits/*.json",
       "./package.json": "./package.json"
     }
   },
