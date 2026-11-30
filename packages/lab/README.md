@@ -111,6 +111,7 @@ Each run record has the measures of the container and the measures of the driver
 | `memory` | `B` | The memory of the subject at the end of the run. |
 | `memory.peak` | `B` | The peak of the control group, only when it rose in the run. |
 | `memory.high` | `B` | The highest reading of the series. It is a low bound of the peak. |
+| `memory.own`, `memory.own.high` | `B` | `memory` and `memory.high` less the page cache (`file`) of the same reading. Refer to "The memory difference". |
 | `network.rx`, `network.tx` | `B` | The bytes in and out of the subject. `network.rx.request` and `network.tx.request` are the bytes for each answered request. |
 | `planned`, `answered`, `failed`, `unsent`, `unfinished` | `{request}` | The counts of the driver. A failed request has a reply with a status outside 200 to 299. |
 | `latency.p50`, `latency.p90`, `latency.p99`, `latency.max` | `ms` | The quantiles of the time from the planned time to the reply. |
@@ -305,8 +306,8 @@ The check `idle` (`idleCheck`) gives these values. The measures are the measures
 | Value | What it is |
 | --- | --- |
 | `<case>.cpu.rate` | The CPU time of the container over the elapsed time of a run, in cores. It is the median over the runs. |
-| `<case>.memory` | The memory at the end of a run, in bytes. It is the median over the runs. |
-| `<case>.memory.high` | The highest reading of the series of a run, in bytes. It is the median over the runs. |
+| `<case>.memory.own` | The memory at the end of a run less the page cache, in bytes. It is the median over the runs. |
+| `<case>.memory.own.high` | The highest reading of the memory less the page cache in a run, in bytes. It is the median over the runs. |
 | `<pair>.<measure>.overhead` | The base of the case `<pair>/service` less the base of the case `<pair>/bare`. |
 
 - Each run of an idle case sends no request, and it lasts the hold or more. A run that is shorter shows a harness with no hold. Each run has a read of each idle measure.
@@ -342,7 +343,8 @@ The memory of a run is the memory of the control group of the container (`memory
 - **The page cache.** The difference is mostly the page cache. The two subjects read the same files of the image of the lab.
 - **The order.** In each job, the case `idle/bare` runs first. Linux charges a page of the page cache to the control group that reads it first. The service container reads the same pages later. They are already in the cache, thus it gets no charge.
 - **The probe.** The plan `idle-order` runs the service subject first. If the page cache then moves to the service side, the order is the cause.
-- **The first read.** In one job of the Lab run 46373164071, the case `idle-order/service` had 1388544 B of `file` in each of its 5 runs. The case `idle-order/bare` had 0. Each of the two idle plans has 5 jobs.
+- **The result.** In each of the 5 jobs of the Lab run 46450487488, the case `idle-order/service` had 1368064 to 1388544 B of `file`. The case `idle-order/bare` had 0. Thus the order is the cause.
+- **The fix.** The page cache is not a cost of the subject. Thus an idle base and a net value use the memory less the page cache (`memory.own`, `memory.own.high`).
 
 #### The laws net of the idle base
 
@@ -351,7 +353,7 @@ A measure of a law set with `"net": true` fits each point net of the idle base o
 | Measure | The net value of a point |
 | --- | --- |
 | `cpu.request` | The median over the runs of `netRequestCpu`: `cpu.request` less the idle CPU rate times the elapsed time, over the answered requests |
-| `memory`, `memory.high` | The median over the runs, less the same measure of the idle base |
+| `memory`, `memory.high` | The median over the runs of `memory.own` or `memory.own.high`, less the same measure of the idle base. The two sides leave out the page cache. |
 
 - **The bases.** The command of the laws and the command of the gate give the idle bases of the jobs of the records (`idleBasesOf`). The summary of the laws tells each bad idle record.
 - **No base.** A point with no idle base is a problem of its law. A net law does not take a gross value.

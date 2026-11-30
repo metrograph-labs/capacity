@@ -57,6 +57,8 @@ interface Counters {
   readonly throttled: number;
   readonly current: number;
   readonly peak: number;
+  /** The page cache of the control group, in bytes. No value gives no read. */
+  readonly file?: number;
   readonly rx: number;
   readonly tx: number;
 }
@@ -67,7 +69,7 @@ const reading = (counters: Counters): ResourceReading => ({
   t1: counters.t + 1e6,
   cgroup: counters.cgroup ?? "/sys/fs/cgroup/subject",
   cpu: { usage: counters.user + counters.system, user: counters.user, system: counters.system, periods: 100, throttled: 2, throttledTime: counters.throttled },
-  memory: { current: counters.current, peak: counters.peak, anon: null, file: null, kernel: null, sock: null, events: null },
+  memory: { current: counters.current, peak: counters.peak, anon: null, file: counters.file ?? null, kernel: null, sock: null, events: null },
   pids: 7,
   network: {
     devices: [{ name: "eth0", rx: { bytes: counters.rx, packets: 10 }, tx: { bytes: counters.tx, packets: 10 } }],
@@ -254,6 +256,22 @@ describe("the record of one run", () => {
     expect(moved.measures.cpu).toBeNull();
     expect(moved.measures["cpu.request"]).toBeNull();
     expect(moved.measures["memory.high"]).toEqual({ value: 55 * MIB, unit: "B" });
+  });
+
+  it("gives the memory less the page cache at the end and at the highest reading, and no value for a reading with no page cache", () => {
+    const series = [reading({ ...BEFORE, t: 5e9, current: 70 * MIB, file: 2 * MIB }), reading({ ...BEFORE, t: 6e9, current: 65 * MIB, file: 0 })];
+    const own = runRecordOf(run(5, { resources: { start: reading({ ...BEFORE, file: MIB }), end: reading({ ...AFTER, file: 1.5 * MIB }), series } }));
+    expect(own.measures.memory).toEqual({ value: 55 * MIB, unit: "B" });
+    expect(own.measures["memory.own"]).toEqual({ value: 53.5 * MIB, unit: "B" });
+    // the highest own reading is 70 − 2 MiB, not the highest gross reading less the end page cache
+    expect(own.measures["memory.own.high"]).toEqual({ value: 68 * MIB, unit: "B" });
+
+    // the end reading has no page cache: no own memory at the end, and the high reading takes the readings that have one
+    const partial = runRecordOf(run(6, { resources: { start: reading({ ...BEFORE, file: MIB }), end: reading(AFTER), series: [] } }));
+    expect(partial.measures["memory.own"]).toBeNull();
+    expect(partial.measures["memory.own.high"]).toEqual({ value: 49 * MIB, unit: "B" });
+    const none = runRecordOf(run(7));
+    expect([none.measures["memory.own"], none.measures["memory.own.high"]]).toEqual([null, null]);
   });
 
   it("gives null latencies for a load with no arrival", () => {

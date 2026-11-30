@@ -74,6 +74,8 @@ export const RECORD_MEASURES: readonly string[] = [
   "memory",
   "memory.peak",
   "memory.high",
+  "memory.own",
+  "memory.own.high",
   "network.rx",
   "network.tx",
   "network.rx.request",

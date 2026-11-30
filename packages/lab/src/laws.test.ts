@@ -14,7 +14,7 @@ import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
 import type { Timed } from "./timed.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, NET_PLAN, idleBaseAt } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, NET_PLAN, PAGE_CACHE, idleBaseAt } from "./law-fixtures.ts";
 
 describe("the laws of a plan", () => {
   it("gives a law of each measure on each CPU model, with its evidence, its noise and the forms that lost", () => {
@@ -560,8 +560,9 @@ describe("the laws net of the idle base", () => {
     const nets = record.runs.map((_, index) => run(index)["cpu.request"]!.value - (0.01 * run(index).elapsed!.value * 1000) / run(index).answered!.value);
     expect(netValueOf({ id: "cpu.request", net: true }, record, job, IDLE)).toBeCloseTo([...nets].sort((a, b) => a - b)[1]!, 12);
     const memory = netValueOf({ id: "memory" }, record, job) as number;
-    expect(netValueOf({ id: "memory", net: true }, record, job, IDLE)).toBeCloseTo(memory - 1_000_000, 6);
-    expect(netValueOf({ id: "memory.high", net: true }, record, job, IDLE)).toBeCloseTo((netValueOf({ id: "memory.high" }, record, job) as number) - 2_000_000, 6);
+    // the net memory leaves out the page cache of the run and the own memory of the idle base
+    expect(netValueOf({ id: "memory", net: true }, record, job, IDLE)).toBeCloseTo(memory - PAGE_CACHE - 1_000_000, 6);
+    expect(netValueOf({ id: "memory.high", net: true }, record, job, IDLE)).toBeCloseTo((netValueOf({ id: "memory.high" }, record, job) as number) - PAGE_CACHE - 2_000_000, 6);
   });
 
   it("gives a problem for a record with no idle base: another CPU model, another subject or no base", () => {
@@ -586,10 +587,10 @@ describe("the laws net of the idle base", () => {
     }
     const [cpu, memory] = net.laws.map(({ law }) => law);
     const [grossCpu, grossMemory] = gross.laws.map(({ law }) => law);
-    // each net point is below its gross point by the idle part: about 0.103 ms of CPU time, and 1 MB of memory
+    // each net point is below its gross point by the idle part: about 0.103 ms of CPU time, and 1 MB of memory with the page cache of 1.4 MB
     const values = (law: typeof cpu) => (law?.points ?? []).map((point) => point.value);
     values(cpu).forEach((value, index) => expect(values(grossCpu)[index]! - value).toBeCloseTo(0.103, 2));
-    values(memory).forEach((value, index) => expect(values(grossMemory)[index]! - value).toBeCloseTo(1_000_000, -1));
+    values(memory).forEach((value, index) => expect(values(grossMemory)[index]! - value).toBeCloseTo(PAGE_CACHE + 1_000_000, -1));
   });
 
   it("gives a problem of each law with no idle base, and no law", () => {

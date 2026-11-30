@@ -25,6 +25,9 @@ export const RECORD_FORMAT = "capacity-record/1";
  * - `cpu.throttled` is the time that the CPU quota stopped the subject.
  * - `memory` is the usage at the end. `memory.peak` is the peak of the control group, only when it
  *   rose in the run. `memory.high` is the highest reading of the series of the run.
+ * - `memory.own` is `memory` less the page cache (`file` of `memory.stat`) at the end. `memory.own.high` is the highest
+ *   of the same difference over the readings. The page cache goes to the control group that reads a file first. Thus it
+ *   changes with the order of the cases, and it is not a cost of the subject (CAP-83).
  * - A measure for each request divides by the answered requests of the run.
  */
 export const RUN_MEASURES = {
@@ -37,6 +40,8 @@ export const RUN_MEASURES = {
   memory: "B",
   "memory.peak": "B",
   "memory.high": "B",
+  "memory.own": "B",
+  "memory.own.high": "B",
   "network.rx": "B",
   "network.tx": "B",
   "network.rx.request": "B/{request}",
@@ -225,10 +230,15 @@ export const runMeasures = (readings: RunResources | undefined, change: Resource
     return value === null ? null : quantity(value, "{core}·s");
   };
   const cpu = seconds(change.cpu?.total);
+  // the memory less the page cache: the page cache goes to the container that reads a file first (CAP-83)
+  const own = (memory: RunResources["end"]["memory"]): number | null => (memory.current === null || memory.file === null ? null : memory.current - memory.file);
   // a reading of a different cgroup is of a different container
-  const currents = [readings.start, ...readings.series, readings.end]
-    .filter((reading) => reading.cgroup === readings.end.cgroup)
-    .flatMap((reading) => (reading.memory.current === null ? [] : [reading.memory.current]));
+  const same = [readings.start, ...readings.series, readings.end].filter((reading) => reading.cgroup === readings.end.cgroup);
+  const currents = same.flatMap((reading) => (reading.memory.current === null ? [] : [reading.memory.current]));
+  const owns = same.flatMap((reading) => {
+    const value = own(reading.memory);
+    return value === null ? [] : [value];
+  });
   const bytes = (value: number | null | undefined): Quantity | null => (value === null || value === undefined ? null : quantity(value, "B"));
   const rx = change.network?.rx.bytes ?? null;
   const tx = change.network?.tx.bytes ?? null;
@@ -242,6 +252,8 @@ export const runMeasures = (readings: RunResources | undefined, change: Resource
     memory: bytes(change.memory.last),
     "memory.peak": change.memory.peakBetween === true ? bytes(change.memory.peak) : null,
     "memory.high": currents.length === 0 ? null : bytes(currents.reduce((most, current) => Math.max(most, current), 0)),
+    "memory.own": bytes(own(readings.end.memory)),
+    "memory.own.high": owns.length === 0 ? null : bytes(owns.reduce((most, value) => Math.max(most, value), 0)),
     "network.rx": bytes(rx),
     "network.tx": bytes(tx),
     "network.rx.request": each(rx, answered, "B/{request}"),

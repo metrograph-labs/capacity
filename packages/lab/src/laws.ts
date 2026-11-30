@@ -77,8 +77,8 @@ export interface LawMeasure {
 }
 
 /**
- * These measures have an idle part. The net CPU time of a request is less the idle CPU time of its run. The net memory is less the
- * idle memory. An idle base gives each part (`IDLE_MEASURES`).
+ * These measures have an idle part. The net CPU time of a request is less the idle CPU time of its run. The net memory is the memory
+ * less the page cache (`memory.own`), less the same idle measure. An idle base gives each part (`IDLE_MEASURES`).
  */
 export const NET_MEASURES: readonly FloorMeasure[] = ["cpu.request", "memory", "memory.high"];
 
@@ -360,7 +360,8 @@ export interface LawsOptions {
  * the net mark gives the value less the idle base of the record (`idleBaseFor`, CAP-83):
  *
  * - **`cpu.request`:** the median over the runs of `netRequestCpu`, the CPU time of a run less the idle CPU rate times its elapsed time.
- * - **`memory`, `memory.high`:** the median over the runs less the same idle measure.
+ * - **`memory`, `memory.high`:** the median over the runs of `memory.own` or `memory.own.high`, less the same idle measure. The
+ *   page cache goes to the case that reads a file first, thus the net value leaves it out of the two sides.
  *
  * A record with no idle base, and a read that fails, give a problem.
  */
@@ -377,8 +378,10 @@ export const netValueOf = (measure: Pick<LawMeasure, "id" | "net">, record: Case
     const values = netRequestCpu(record, found.base);
     return "code" in values ? read(values) : median(values);
   }
-  if (typeof gross !== "number") return read(gross);
-  return gross - found.base.measures[measure.id as "memory" | "memory.high"].value;
+  const name = measure.id === "memory" ? "memory.own" : "memory.own.high";
+  const own = caseValue(record, name);
+  if (typeof own !== "number") return read(own);
+  return own - found.base.measures[name].value;
 };
 
 /**
