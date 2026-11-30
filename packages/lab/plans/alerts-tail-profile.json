@@ -1,0 +1,140 @@
+{
+  "format": "capacity-plan/1",
+  "id": "alerts-tail-profile",
+  "title": "A CPU profile of each start of alerts after an old snapshot, from the import of the app to ready (CAP-115)",
+  "check": null,
+  "triggers": [],
+  "jobs": 2,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "alerts-tail-profile/main",
+      "title": "A CPU profile of the first start that folds the last 53790 events of the live log, and of the second start of the same home",
+      "subject": "alerts-runtime",
+      "app": "https://github.com/metrograph-labs/alerts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "bbec81a39f1522c53d2f39861298d280eb0e4ad7"
+        }
+      ],
+      "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
+      "seed": "al126",
+      "rounds": 2,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 556269568,
+          "unit": "B"
+        }
+      },
+      "limit": {
+        "value": 240,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 90,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "tail-53790",
+          "at": {
+            "log": {
+              "value": 197156864,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            },
+            "tail": {
+              "value": 53790,
+              "unit": "{event}"
+            }
+          }
+        },
+        {
+          "id": "tail-53790-again",
+          "at": {
+            "log": {
+              "value": 197156864,
+              "unit": "B"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            },
+            "tail": {
+              "value": 53790,
+              "unit": "{event}"
+            }
+          },
+          "after": "tail-53790"
+        }
+      ],
+      "profile": true
+    }
+  ]
+}

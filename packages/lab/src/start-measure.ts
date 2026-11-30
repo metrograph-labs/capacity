@@ -342,6 +342,11 @@ export interface StartMeasureOptions {
   readonly now?: () => Date;
   /** This access gives the disks and the page cache of the host. The default is `diskOf` and `dropPageCache` of `@mark1russell7/rigor-bench/fresh`, and `/proc/swaps`. */
   readonly disk?: HostDisk;
+  /**
+   * This folder gets the CPU profiles of a case with the field `profile` (CAP-115). Its folder `firsts` has the first
+   * starts of the points with the field `after`. Its folder `starts` has the other children. The default is no copy.
+   */
+  readonly profiles?: string;
 }
 
 /** This folder is the root of the repository of the lab. Each child mounts it, for the start program and its packages. */
@@ -826,7 +831,18 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     };
     return (argv, rest) => (own.get(sidecarKey(flag(argv, "--run"), flag(argv, "--case"))) ?? plain)(argv, rest);
   };
-  const programFor = (arm: StartArm): string[] => ["node", "--expose-gc", ...(appOptions.get(arm.id) ?? []), programOf(APP_START_PROGRAM), "--run", runOf(arm.id)];
+  // A case with a profile gives each child a folder of the work for its profile, because the child mounts only the work.
+  const profileOf = (kind: "firsts" | "starts"): readonly string[] => (value.profile === true ? ["--profile", join(options.work, "profiles", kind)] : []);
+  if (value.profile === true) for (const kind of ["firsts", "starts"]) mkdirSync(join(options.work, "profiles", kind), { recursive: true });
+  const programFor = (arm: StartArm, kind: "firsts" | "starts" = "starts"): string[] => [
+    "node",
+    "--expose-gc",
+    ...(appOptions.get(arm.id) ?? []),
+    programOf(APP_START_PROGRAM),
+    "--run",
+    runOf(arm.id),
+    ...profileOf(kind),
+  ];
   // The ballasts of the target and of the arm model the processes of the target that the program does not run.
   const armOf = (arm: StartArm) => ({ id: arm.id, command: [...programFor(arm), ...ballastFlags(target.others), ...ballastFlags(arm.ballast)], cwd: treeOf(arm.id), commit: arm.commit });
   // A point with the field after has the seeded store of its seed point.
@@ -852,7 +868,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
       mkdirSync(join(home, ".."), { recursive: true });
       cpSync(storeFor(earlier, arm.id), home, { recursive: true });
       const begun = performance.now();
-      const argv = [...programFor(arm), "--case", earlier.id, "--home", home, ...seededFor(earlier).args, "--watch", String(valueIn(value.watch, "ms"))];
+      const argv = [...programFor(arm, "firsts"), "--case", earlier.id, "--home", home, ...seededFor(earlier).args, "--watch", String(valueIn(value.watch, "ms"))];
       const line = childLine(await command(unlimited, argv, treeOf(arm.id), childLimitOf(value)));
       if (line.skipped !== undefined) throw new Error(`The first start of the arm "${arm.id}" on "${earlier.id}" skipped: ${line.skipped}`);
       const passes = numberIn(line.extra, "passes") ?? 0;
@@ -942,6 +958,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     failures: fresh.skipped.filter((skip) => skip.kind !== "line"),
     skipped: fresh.skipped.filter((skip) => skip.kind === "line"),
   };
+  if (value.profile === true && options.profiles !== undefined) cpSync(join(options.work, "profiles"), options.profiles, { recursive: true });
   return { record, result: fresh };
 };
 
