@@ -19,6 +19,12 @@ import { START_LIMIT_RUNS } from "./start-limits.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure, type StartReading, type StartRecord } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
 
+/**
+ * This constant is the time budget of a test that starts a command in a child process of Node, in milliseconds. Each start
+ * loads the TypeScript source of the command. A test with seven starts took 5056 ms in CI, past the default budget of 5000 ms.
+ */
+export const COMMAND_TIME = 60_000;
+
 export const START_GATE_PLAN: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "alerts-start-gate")!;
 export const START_GATE_CASE = START_GATE_PLAN.cases[0] as StartCase;
 /** These children are the children of each round, in the order of an even round, with the copy of each child for its readings. */

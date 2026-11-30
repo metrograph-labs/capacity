@@ -10,7 +10,7 @@ import { mean, sd, tQuantile } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
 import { EPYC, runOf } from "./law-fixtures.ts";
 import { planMinutes, readPlans } from "./plan.ts";
-import { START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf as jobsOf, startLimitJobsOf as limitJobsOf, startRecordOf as recordOf, writeStartJobs } from "./start-fixtures.ts";
+import { COMMAND_TIME, START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf as jobsOf, startLimitJobsOf as limitJobsOf, startRecordOf as recordOf, writeStartJobs } from "./start-fixtures.ts";
 import { START_LIMITS_FORMAT, START_LIMIT_RUNS, readStartLimits, startLimitsOf, startLimitsSummaryOf } from "./start-limits.ts";
 import { startRecordProblems } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
@@ -184,5 +184,5 @@ describe("the command of the start limits", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
-  });
+  }, COMMAND_TIME);
 });
