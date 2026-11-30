@@ -973,6 +973,18 @@ The routes line of a copy of alerts gives the routes that its heap limit holds (
 - **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
 - **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
 
+The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU models, and 20 starts at each point.
+
+| Heap limit | Hold | The point of the hold | Its worst heap peak | The first point that fails |
+| --- | --- | --- | --- | --- |
+| 556 MB | 60480 routes | 60 persons, 1000 incidents | 0.8 of the limit or less | 68000 routes |
+| 1.17 GB | 183000 routes | 1000 persons, 175 incidents | 0.73 of the limit | 201600 routes (6 of 20 starts failed) |
+| 2.35 GB | 408000 routes | 1000 persons, 400 incidents | 0.69 of the limit | 458000 routes (17 of 20 starts failed) |
+
+- **The step.** At 1.17 GB, the heap peak was 0.73 of the limit at 183000 routes. Each of the 20 starts at 208000 routes failed. Thus a start does not fail near the limit slowly. It fails in one step.
+- **The cloud target.** At 556 MB, 1 of 20 starts at 68000 routes reached the heap limit of V8. Each start at 78000 routes in the same shape held. Thus the hold is 60480, below each point with a failure.
+- **The headroom.** Each hold is below the headroom of 0.2. The step comes first. Thus the line is the hold, and a copy keeps its routes at the hold or below.
+
 ### The machine model
 
 A start case can also model the disk, the page cache and the other processes of the target machine. With none of them, a child has the fast disk of the host of the lab.

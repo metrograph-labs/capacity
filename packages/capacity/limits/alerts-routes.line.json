@@ -1,0 +1,78 @@
+{
+  "format": "capacity-line/1",
+  "id": "alerts-routes",
+  "title": "The routes line of alerts: the largest routes that start with the heap headroom, at each heap limit",
+  "brackets": [
+    "alerts-start-routes-limit",
+    "alerts-start-routes-limit-mid",
+    "alerts-start-routes-limit-home"
+  ],
+  "limits": "alerts-scale",
+  "limit": "heap",
+  "variable": {
+    "id": "routes",
+    "unit": "{route}"
+  },
+  "measure": {
+    "id": "heapPeak",
+    "unit": "B"
+  },
+  "unit": "B",
+  "headroom": 0.2,
+  "points": [
+    {
+      "plan": "alerts-start-routes-limit",
+      "ceiling": 556269568,
+      "cpus": [
+        "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+        "AMD EPYC 9V74 80-Core Processor",
+        "INTEL(R) XEON(R) PLATINUM 8573C",
+        "Intel(R) Xeon(R) 6975P-C"
+      ],
+      "hold": 60480,
+      "held": "persons-60-incidents-1000",
+      "fail": 68000,
+      "failed": [
+        "persons-1000-incidents-60",
+        "persons-70-incidents-1000"
+      ]
+    },
+    {
+      "plan": "alerts-start-routes-limit-mid",
+      "ceiling": 1174405120,
+      "cpus": [
+        "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+        "AMD EPYC 9V74 80-Core Processor",
+        "Intel(R) Xeon(R) 6975P-C"
+      ],
+      "hold": 183000,
+      "held": "persons-1000-incidents-175",
+      "fail": 201600,
+      "failed": [
+        "persons-1000-incidents-200",
+        "persons-200-incidents-1000"
+      ]
+    },
+    {
+      "plan": "alerts-start-routes-limit-home",
+      "ceiling": 2348810240,
+      "cpus": [
+        "AMD EPYC 7763 64-Core Processor",
+        "AMD EPYC 9V45 96-Core Processor",
+        "INTEL(R) XEON(R) PLATINUM 8573C",
+        "Intel(R) Xeon(R) 6975P-C",
+        "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
+      ],
+      "hold": 408000,
+      "held": "persons-1000-incidents-400",
+      "fail": 458000,
+      "failed": [
+        "persons-1000-incidents-450",
+        "persons-1000-incidents-500",
+        "persons-500-incidents-1000"
+      ]
+    }
+  ]
+}
