@@ -69,7 +69,9 @@ describe("the program app-start", () => {
   it("keeps a CPU profile from the import of the app to ready with --profile, with the frames of the script of the run (CAP-115)", () => {
     const folder = mkdtempSync(join(tmpdir(), "capacity-app-profile-"));
     folders.push(folder);
-    const end = launch(treeWith(), false, 100, ["--profile", folder]);
+    // The sampler takes one sample each millisecond. A script that runs for less than one sample can have no frame in the
+    // profile. The mode block holds the script on the stack for 150 ms at its import, thus the test does not depend on luck.
+    const end = launch(treeWith({ env: { FIXTURE_STORE: "{store}", FIXTURE_MODE: "block" } }), false, 1000, ["--profile", folder]);
     expect(end.stderr).toBe("");
     expect(end.code).toBe(0);
     const names = readdirSync(folder);
