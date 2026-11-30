@@ -1,0 +1,610 @@
+{
+  "format": "capacity-start-limits/1",
+  "plan": "alerts-tail-gate",
+  "case": "alerts-tail-gate/main",
+  "subject": "alerts-runtime",
+  "app": "https://github.com/metrograph-labs/alerts.git",
+  "arm": "main",
+  "commit": "ddcf5108e76ea7a7a772caf7afd0a59080a63c7a",
+  "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
+  "target": {
+    "image": "node:24.21.0-bookworm-slim",
+    "node": "v24.21.0",
+    "memory": {
+      "value": 1011425280,
+      "unit": "B"
+    },
+    "swap": {
+      "value": 2147483648,
+      "unit": "B"
+    },
+    "cpus": 2,
+    "heapLimit": {
+      "value": 556269568,
+      "unit": "B"
+    }
+  },
+  "runs": [
+    {
+      "id": "46242927847/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46242927847",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46242927847/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46242927847",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V45 96-Core Processor"
+    },
+    {
+      "id": "46242927847/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46242927847",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46242927847/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46242927847",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46242927847/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46242927847",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46285448775/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46285448775",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46285448775/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46285448775",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46285448775/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46285448775",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46285448775/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46285448775",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46285448775/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46285448775",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46291309770/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46291309770",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46291309770/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46291309770",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46291309770/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46291309770",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6973P-C"
+    },
+    {
+      "id": "46291309770/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46291309770",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46291309770/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46291309770",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    }
+  ],
+  "measures": [
+    {
+      "id": "start.live",
+      "reading": "live",
+      "unit": "B",
+      "title": "The used heap after a full GC at ready"
+    },
+    {
+      "id": "start.peak",
+      "reading": "peak",
+      "unit": "B",
+      "title": "The peak of the resident set at ready (VmHWM)"
+    },
+    {
+      "id": "start.readiness",
+      "reading": "readiness",
+      "unit": "ms",
+      "title": "The time from the start of the process to the ready signal"
+    },
+    {
+      "id": "start.longest",
+      "reading": "startLongest",
+      "unit": "ms",
+      "title": "The longest block of the event loop from the start of the process to ready"
+    },
+    {
+      "id": "watch.longest",
+      "reading": "watchLongest",
+      "unit": "ms",
+      "title": "The longest block of the event loop in the watch after ready"
+    }
+  ],
+  "points": [
+    {
+      "id": "tail-53790",
+      "at": {
+        "log": {
+          "value": 197156864,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 10,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 10,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        },
+        "tail": {
+          "value": 53790,
+          "unit": "{event}"
+        }
+      },
+      "limits": {
+        "format": "capacity-limits/1",
+        "id": "alerts-tail-gate/main/tail-53790",
+        "title": "The start limits of alerts-runtime at the point tail-53790 of alerts-tail-gate/main",
+        "limits": [
+          {
+            "id": "start.live",
+            "measure": "start.live",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 86346536,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.peak",
+            "measure": "start.peak",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 456204288,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.readiness",
+            "measure": "start.readiness",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 14986,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.longest",
+            "measure": "start.longest",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 8031,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "watch.longest",
+            "measure": "watch.longest",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 241,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          }
+        ]
+      },
+      "derivations": {
+        "start.live": {
+          "limit": 86346536,
+          "worst": 84974544,
+          "spread": 1371992,
+          "values": [
+            84225568,
+            84396280,
+            84531856,
+            84360840,
+            84846760,
+            83802112,
+            84153312,
+            84957832,
+            83602552,
+            84974544,
+            83792480,
+            84150648,
+            84766616,
+            84638704,
+            83875928
+          ],
+          "unit": "B"
+        },
+        "start.peak": {
+          "limit": 456204288,
+          "worst": 399663104,
+          "spread": 56541184,
+          "values": [
+            379703296,
+            399663104,
+            368455680,
+            352124928,
+            394711040,
+            348700672,
+            358924288,
+            375914496,
+            343121920,
+            383913984,
+            358875136,
+            359190528,
+            396218368,
+            398782464,
+            360538112
+          ],
+          "unit": "B"
+        },
+        "start.readiness": {
+          "limit": 14986,
+          "worst": 11786.652608,
+          "spread": 3198.4522780000007,
+          "values": [
+            9566.641467,
+            10259.388295,
+            10621.40343,
+            9707.448143000001,
+            10232.01607,
+            9261.200163,
+            8588.20033,
+            10461.061596,
+            9777.046121,
+            11786.652608,
+            9726.82119,
+            9398.7359,
+            8973.430545,
+            10294.351846,
+            10438.454814
+          ],
+          "unit": "ms"
+        },
+        "start.longest": {
+          "limit": 8031,
+          "worst": 5220.338794,
+          "spread": 2810.1818010000006,
+          "values": [
+            3636.9543350000004,
+            4119.927538,
+            5220.338794,
+            3883.253449,
+            4086.898843,
+            3810.6438,
+            2410.1569929999996,
+            4493.040214000001,
+            3771.8160620000003,
+            5104.372549,
+            3687.281807,
+            3868.485196,
+            3720.638986,
+            4220.79019,
+            3896.154097
+          ],
+          "unit": "ms"
+        },
+        "watch.longest": {
+          "limit": 241,
+          "worst": 163.57466199999908,
+          "spread": 76.59694399999717,
+          "values": [
+            86.97771800000191,
+            114.83711799999946,
+            159.18563200000062,
+            96.59934499999508,
+            152.4636160000009,
+            99.77461500000209,
+            93.68957199999568,
+            163.57466199999908,
+            99.23448500000086,
+            139.113695,
+            96.63568300000043,
+            101.91885799999727,
+            115.34939999999915,
+            129.4542719999954,
+            154.42825199999788
+          ],
+          "unit": "ms"
+        }
+      }
+    },
+    {
+      "id": "tail-53790-again",
+      "at": {
+        "log": {
+          "value": 197156864,
+          "unit": "B"
+        },
+        "feeds": {
+          "value": 10,
+          "unit": "{feed}"
+        },
+        "persons": {
+          "value": 10,
+          "unit": "{person}"
+        },
+        "incidents": {
+          "value": 10,
+          "unit": "{incident}"
+        },
+        "gdelt": {
+          "value": 0,
+          "unit": "{place}"
+        },
+        "score": {
+          "value": 0,
+          "unit": "{person}"
+        },
+        "chain": {
+          "value": 0,
+          "unit": "{stack}"
+        },
+        "tail": {
+          "value": 53790,
+          "unit": "{event}"
+        }
+      },
+      "limits": {
+        "format": "capacity-limits/1",
+        "id": "alerts-tail-gate/main/tail-53790-again",
+        "title": "The start limits of alerts-runtime at the point tail-53790-again of alerts-tail-gate/main",
+        "limits": [
+          {
+            "id": "start.live",
+            "measure": "start.live",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 85206792,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.peak",
+            "measure": "start.peak",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 307240960,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.readiness",
+            "measure": "start.readiness",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 3691,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "start.longest",
+            "measure": "start.longest",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 2118,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          },
+          {
+            "id": "watch.longest",
+            "measure": "watch.longest",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 288,
+                "unit": "ms"
+              }
+            },
+            "headroom": 0
+          }
+        ]
+      },
+      "derivations": {
+        "start.live": {
+          "limit": 85206792,
+          "worst": 85131272,
+          "spread": 75520,
+          "values": [
+            85091624,
+            85119080,
+            85130120,
+            85123496,
+            85111040,
+            85076904,
+            85115424,
+            85131272,
+            85083368,
+            85126944,
+            85074280,
+            85099024,
+            85058672,
+            85055752,
+            85103280
+          ],
+          "unit": "B"
+        },
+        "start.peak": {
+          "limit": 307240960,
+          "worst": 285659136,
+          "spread": 21581824,
+          "values": [
+            264892416,
+            277393408,
+            268922880,
+            267825152,
+            285659136,
+            265027584,
+            264077312,
+            274927616,
+            266096640,
+            267104256,
+            272338944,
+            269144064,
+            280977408,
+            275693568,
+            268423168
+          ],
+          "unit": "B"
+        },
+        "start.readiness": {
+          "limit": 3691,
+          "worst": 2605.315259,
+          "spread": 1085.317841,
+          "values": [
+            1559.718817,
+            1768.765095,
+            2571.863383,
+            1601.203478,
+            2061.994043,
+            1553.1154990000002,
+            1612.479735,
+            2603.04019,
+            1580.36883,
+            2507.428737,
+            1519.997418,
+            1579.830818,
+            2605.315259,
+            1966.756614,
+            2596.740951
+          ],
+          "unit": "ms"
+        },
+        "start.longest": {
+          "limit": 2118,
+          "worst": 1502.4748960000002,
+          "spread": 615.1895850000002,
+          "values": [
+            887.285311,
+            981.486009,
+            1457.83163,
+            902.9902400000001,
+            1131.169984,
+            913.155287,
+            934.970269,
+            1473.286221,
+            906.174539,
+            1439.16468,
+            888.8770650000001,
+            917.3192899999999,
+            1502.4748960000002,
+            1098.152773,
+            1475.003166
+          ],
+          "unit": "ms"
+        },
+        "watch.longest": {
+          "limit": 288,
+          "worst": 180.53894799999398,
+          "spread": 107.00392499999452,
+          "values": [
+            90.39275300000008,
+            104.09213799999998,
+            179.86984700000176,
+            73.53502299999946,
+            132.33875100000296,
+            82.9719910000058,
+            93.70092300000397,
+            155.58119299999998,
+            91.34695500000089,
+            159.36945399999968,
+            83.44043799999781,
+            81.94258599999921,
+            109.0011169999998,
+            133.94841799999995,
+            180.53894799999398
+          ],
+          "unit": "ms"
+        }
+      }
+    }
+  ]
+}

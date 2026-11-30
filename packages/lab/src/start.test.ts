@@ -55,9 +55,11 @@ describe("startCaseProblems", () => {
       .filter((name) => name.endsWith(".json"))
       .map((name) => ({ name, plan: JSON.parse(readFileSync(new URL(name, folder), "utf8")) as Plan }));
     // A plan with a start case has the name of a start plan, and a start plan has start cases only, each with no problem.
+    // The name of the tail gate does not start with "alerts-start": the records of a plan download by the pattern lab-<plan>-* (CAP-111).
     const starts = plans.filter(({ plan }) => plan.cases.some(isStartCase));
-    expect(starts.map(({ name }) => name)).toEqual(plans.map(({ name }) => name).filter((name) => name.startsWith("alerts-start")));
+    expect(starts.map(({ name }) => name)).toEqual(plans.map(({ name }) => name).filter((name) => name.startsWith("alerts-")));
     expect(starts.map(({ name }) => name)).toContain("alerts-start-bytes-peak.json");
+    expect(starts.map(({ name }) => name)).toContain("alerts-tail-gate.json");
     for (const { plan } of starts) {
       expect(plan.cases.filter(isStartCase)).toHaveLength(plan.cases.length);
       expect(plan.cases.filter(isStartCase).flatMap((each) => startCaseProblems(each))).toEqual([]);

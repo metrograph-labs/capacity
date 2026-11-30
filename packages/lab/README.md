@@ -920,6 +920,42 @@ The job gate reads the latest try of each job. Thus a rerun of a lost runner giv
 gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=<app commit>
 ```
 
+##### The tail gate of alerts
+
+The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
+
+- **The points.** `tail-53790` starts alerts from an old snapshot with a tail of 53790 events. `tail-53790-again` then starts the same home again.
+- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `ddcf510` with the seeder `96862f9`.
+- **The limits.** `alerts-tail-gate.limits.json` comes from 15 jobs in 3 CI runs (46242927847, 46285448775 and 46291309770). Each start was ready.
+- **The caller.** The input `limits` of `start-gate.yml` names the file. Alerts runs the tail gate each night, and for a pull request that changes a file of the start path.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `tail-53790` | 86.3 MB | 456.2 MB | 14986 ms | 8031 ms | 241 ms |
+| `tail-53790-again` | 85.2 MB | 307.2 MB | 3691 ms | 2118 ms | 288 ms |
+
+The first start blocks the event loop for up to 5.2 s while it folds the tail. The second start reads the new snapshot, thus it is ready in 2.6 s or less.
+
+#### The CPU of a second start
+
+A second start at a large log reads 0 B from the disk. Its GC time is small. Thus the time measures alone do not tell work from a wait (CAP-109).
+
+The measure `startCpu` tells it. The table has the 135 second starts of the tail gate in 3 CI runs of alerts: 46311443234, 46331660454 and 46336032286.
+
+| CPU model | Starts | `ready` median | `startCpu` median | `startCpu` / `ready` | `startLongest` median |
+| --- | --- | --- | --- | --- | --- |
+| Intel Xeon 6975P-C | 63 | 1444 ms | 1938 ms | 1.34 | 893 ms |
+| AMD EPYC 9V45 | 18 | 1457 ms | 2066 ms | 1.42 | 848 ms |
+| AMD EPYC 9V74 | 18 | 1916 ms | 2646 ms | 1.39 | 1129 ms |
+| Intel Xeon Platinum 8573C | 18 | 2253 ms | 3230 ms | 1.43 | 1377 ms |
+| AMD EPYC 7763 | 18 | 2497 ms | 3403 ms | 1.40 | 1503 ms |
+
+- **Work, not a wait.** On each CPU model, the median CPU time is 1.34 to 1.43 times the median time to ready. Thus more than one thread works.
+- **The slow starts.** 9 starts have a CPU time below their time to ready. They are 3 groups of 3 rounds in a row, each group in one job. Thus their extra second is a wait for the CPU of the runner.
+- **One block.** One block of the event loop is approximately 60% of the time to ready. A CPU profile of the start up to ready names its code (CAP-115).
+- **The CPU model.** The slowest model takes 1.7 times the time of the fastest. The second starts of `alerts-start-log` at 128 MiB or more took 1.3 to 5.5 s, also with the slowest on EPYC.
+- **The cause.** The code of the block goes to alerts (AL-222).
+
 #### The grid of the routes
 
 The plan `alerts-start-routes` starts alerts on a grid of the persons and the open incidents (CAP-67). Its start law set reads the routes from the line `amounts` of the run, with `from: "run"`.
