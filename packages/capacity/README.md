@@ -2,7 +2,7 @@
 
 This package has the performance and capacity models. A law gives one measure of a subject as a function of its load variables, with an interval. A workload gives the load. An instance type gives the resources of one instance, and a limit set gives the ceilings.
 
-**State: the [roadmap](../../docs/ROADMAP.md) tells the state of each item.** The package stays private until its first npm release (CAP-8).
+**State: the [roadmap](../../docs/ROADMAP.md) tells the state of each item.** The first npm release of the package is CAP-8.
 
 ## Entries
 
@@ -10,6 +10,7 @@ This package has the performance and capacity models. A law gives one measure of
 | --- | --- |
 | `@mark1russell7/capacity` | The records of a law, a workload, a composition, an instance type, a limit set and the contract of an app, with their checks. It also has the value of a law and of a composition, the catalog of forms, the fit of a law, the algebra of demands and the use of a limit. A browser can import it. |
 | `@mark1russell7/capacity/schema` | The schema of each file, with `readLaw`, `readWorkload`, `readComposition`, `readInstance`, `readLimits` and `readApp`. This entry needs `zod`. |
+| `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json` (CAP-116). |
 
 The package holds the models and the rules. It measures nothing, and it reads no file.
 
