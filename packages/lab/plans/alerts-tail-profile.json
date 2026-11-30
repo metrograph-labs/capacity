@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "alerts-tail-profile",
-  "title": "A CPU profile of each start of alerts after an old snapshot, from the import of the app to ready (CAP-115)",
+  "title": "A CPU profile of each start of alerts after an old snapshot, from the import of the app to ready, in 5 rounds (CAP-115, CAP-117)",
   "check": null,
   "triggers": [],
   "jobs": 2,
@@ -20,7 +20,7 @@
       ],
       "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
       "seed": "al126",
-      "rounds": 2,
+      "rounds": 5,
       "watch": {
         "value": 60,
         "unit": "s"

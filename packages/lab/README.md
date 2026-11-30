@@ -995,6 +995,7 @@ The plan `alerts-tail-profile` keeps a CPU profile of each start of the tail gat
 - **The files.** Each profile is `<arm>.<point>.<pid>.cpuprofile` in `profiles/<case>/firsts` or `profiles/<case>/starts` of the records of the job. Chrome DevTools opens it.
 - **No judgment.** The profiler slows each start. Thus `startCaseOf` refuses a case with a profile, and the case gives no limits and no gate.
 - **The arm.** The plan has one arm at a commit of alerts main, with the seed and the target of the tail gate.
+- **The rounds.** The plan has 5 rounds in each of 2 jobs (CAP-117). The first run had 2 rounds. One of its jobs showed a block in a transaction of SQLite and in `addSystemReports`. The other job did not. 5 rounds tell if the block repeats in one machine.
 
 #### The grid of the routes
 
