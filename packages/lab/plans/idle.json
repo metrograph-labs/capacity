@@ -4,6 +4,7 @@
   "title": "The idle base of each measure: the bare subject and the service subject with open connections and no request",
   "check": "idle",
   "triggers": [],
+  "jobs": 5,
   "cases": [
     {
       "format": "capacity-case/1",

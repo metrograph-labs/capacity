@@ -4,6 +4,7 @@
   "title": "The idle base in the reverse order: the service subject first, then the bare subject",
   "check": "idle",
   "triggers": [],
+  "jobs": 5,
   "cases": [
     {
       "format": "capacity-case/1",

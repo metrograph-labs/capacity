@@ -342,6 +342,7 @@ The memory of a run is the memory of the control group of the container (`memory
 - **The page cache.** The difference is mostly the page cache. The two subjects read the same files of the image of the lab.
 - **The order.** In each job, the case `idle/bare` runs first. Linux charges a page of the page cache to the control group that reads it first. The service container reads the same pages later. They are already in the cache, thus it gets no charge.
 - **The probe.** The plan `idle-order` runs the service subject first. If the page cache then moves to the service side, the order is the cause.
+- **The first read.** In one job of the Lab run 46373164071, the case `idle-order/service` had 1388544 B of `file` in each of its 5 runs. The case `idle-order/bare` had 0. Each of the two idle plans has 5 jobs.
 
 #### The laws net of the idle base
 
