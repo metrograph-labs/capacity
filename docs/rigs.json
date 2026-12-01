@@ -1,0 +1,11 @@
+{
+  "format": "rigor-rig-records/1",
+  "rigs": [
+    {
+      "id": "capacity.lab", "title": "The capacity lab: load against resource limits", "path": "packages/lab", "runs": ["ci:lab.yml"], "state": "built", "gated": true,
+      "cells": [
+        { "env": ["container"], "fault": ["cpu", "memory"], "layer": ["process"], "load": ["idle", "constant"] }
+      ]
+    }
+  ]
+}
