@@ -357,9 +357,9 @@ jobs:
   # round starts a fresh child for the base commit, the head and a second base child, the A/A pair. The job uploads its
   # record as bench-<index>-<attempt>.
   bench:
-    # the bench starts after the lab and its gate: the run then takes at most 3 runner slots at once, and the lane of an
-    # open item can dispatch it while the pool is full
-    needs: [plan, lab, gate]
+    # the bench starts after the lab, its gate and the second look of the gate: the run then takes at most 3 runner slots
+    # at once, and the lane of an open item can dispatch it while the pool is full. The test runner-share.test.ts holds it.
+    needs: [plan, lab, gate, gate-final]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.bench != '[]' }}
     strategy:
       fail-fast: false
