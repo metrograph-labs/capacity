@@ -70,6 +70,8 @@ export interface GateJob {
 export interface GateCase {
   readonly law: Law;
   readonly jobs: readonly GateJob[];
+  /** This count is the reads of the law in a new job, for example the points of the plan that the law reads. It gives `LawGateCase.more`. */
+  readonly again?: number;
 }
 
 /** These options set the level of the run range, the level of the family of tests and the count of jobs of a side. */
@@ -78,6 +80,16 @@ export interface LawGateOptions extends LevelOptions {
   readonly alpha?: number;
   /** This count is the jobs that each must show a side. The default is `GATE_JOBS`. */
   readonly jobs?: number;
+  /**
+   * This count is the laws of the family of tests. Each law gives two tests. A case that this look does not test adds two
+   * tests with a p of 1. The default is the count of cases. It cannot be less than the count of cases.
+   */
+  readonly family?: number;
+  /**
+   * These cases are the outcomes of the earlier looks of the same gate. A case with an outcome other than "cannot decide"
+   * keeps it, and this look does not test it. Give the same family to each look.
+   */
+  readonly decided?: readonly LawGateCase[];
 }
 
 /** A job count tells the reads of one job for one law, and the p of the count of each side. */
@@ -121,7 +133,15 @@ export interface LawGateCase extends GateCaseOutcome {
   readonly noRead: readonly NoReadJob[];
   /** These tests are the two sides, or an empty list for a case with too few jobs. */
   readonly sides: readonly SideTest[];
+  /**
+   * This count is the least count of new jobs with which the case can decide, each with `GateCase.again` reads. Only a
+   * case that cannot decide has it. A case with no `again`, or with no count up to `MAX_MORE_JOBS`, does not have it.
+   */
+  readonly more?: number;
 }
+
+/** This count is the most new jobs of one case that `lawGate` examines for `LawGateCase.more`. */
+export const MAX_MORE_JOBS = 16;
 
 /** A law gate is the gate of `@mark1russell7/rigor-bench` over the laws, with the facts that it uses. */
 export interface LawGate extends Gate {
@@ -131,6 +151,8 @@ export interface LawGate extends Gate {
   readonly need: number;
   /** This chance is the chance of one side for one read of a job that agrees with its law: `(1 - level) / 2`. */
   readonly share: number;
+  /** This count is the laws of the family of tests (`LawGateOptions.family`). */
+  readonly family: number;
   readonly cases: readonly LawGateCase[];
 }
 
@@ -163,7 +185,28 @@ interface Counted {
   readonly law: Law;
   readonly jobs: readonly JobCount[];
   readonly noRead: readonly NoReadJob[];
+  readonly again: number | undefined;
 }
+
+/** This function gives the best p of a side: the p with each read of each job on that side. */
+const bestOf = (reads: readonly number[], share: number, need: number): number =>
+  partialConjunction(
+    reads.map((count) => binomialTest(count, count, share, "greater")),
+    need,
+  );
+
+/**
+ * This function gives the least count of new jobs, each with `again` reads, with which a case of jobs with `reads` reads
+ * can decide: `need` jobs or more, and a best p of `bound` or less. It gives nothing when no count up to `MAX_MORE_JOBS` can.
+ */
+const moreOf = (reads: readonly number[], again: number, share: number, need: number, bound: number): number | undefined => {
+  if (!Number.isInteger(again) || again < 1) return undefined;
+  for (let more = 1; more <= MAX_MORE_JOBS; more += 1) {
+    const all = [...reads, ...Array.from({ length: more }, () => again)];
+    if (all.length >= need && bestOf(all, share, need) <= bound) return more;
+  }
+  return undefined;
+};
 
 /**
  * This function gives the gate of some laws. For each law, it tells if the measured values of the jobs stay in the run
@@ -175,11 +218,20 @@ interface Counted {
  *   A job with `noRead`, or with no read in the range of the law, gives no read.
  * - **A side:** `partialConjunction` joins the p of the jobs for the claim "`jobs` jobs or more show this side". Thus one
  *   job on an odd runner cannot block alone. The claim has no condition on how the reads of one job depend on each other.
- * - **The family:** `holm` corrects the tests of the two sides of each law at the level `alpha`. A rejected side makes the
- *   case `beyond`. A low side is a block too: the law is no longer the law of the subject, and a new fit must replace it.
+ * - **The family:** `holm` corrects the tests of the two sides of each law at the level `alpha`. The family has two tests
+ *   for each of `family` laws. A rejected side makes the case `beyond`. A low side is a block too: the law is no longer
+ *   the law of the subject, and a new fit must replace it.
  * - **No read:** a case with fewer than `jobs` jobs that read is `cannot decide`. So is a case whose reads are too few to
- *   reject a side, also with each read on that side. The gate of `@mark1russell7/rigor-bench` (`gateOf`) joins the cases.
- *   A gate with no case, or with a case that cannot decide and no block, is "no read". It does not pass.
+ *   reject a side at the first step of Holm, also with each read on that side. These cases are not tested: each has a p of 1.
+ *   The gate of `@mark1russell7/rigor-bench` (`gateOf`) joins the cases. A gate with no case, or with a case that cannot
+ *   decide and no block, is "no read". It does not pass.
+ * - **More jobs:** a case that cannot decide has `more` when its `again` gives the reads of a new job. It is the least count
+ *   of new jobs with which the case can decide.
+ * - **Looks:** the option `decided` gives the outcomes of the earlier looks, for example before the new jobs. Each look
+ *   tests only the cases that no earlier look decided, with one family for all looks. A case without power at a look is
+ *   not tested at that look. Thus each case is tested at one look at most. Let a(t) be the tests of look t with a law that
+ *   holds, and A the sum over all looks. Look t gives a false block with a chance of `alpha` × a(t) / A or less. The sum is
+ *   `alpha` or less.
  *
  * The function throws a `RangeError` for a level, an alpha or a count of jobs that is not valid.
  */
@@ -191,33 +243,48 @@ export const lawGate = (cases: readonly GateCase[], options: LawGateOptions = {}
   if (!(alpha > 0 && alpha < 1)) throw new RangeError(`The alpha ${alpha} is not between 0 and 1.`);
   if (!Number.isInteger(need) || need < 1) throw new RangeError(`The count of jobs ${need} is not a whole number above 0.`);
   const share = (1 - level) / 2;
+  const family = options.family ?? cases.length;
+  if (!Number.isInteger(family) || family < cases.length) throw new RangeError(`The family ${family} is not a whole number of ${cases.length} cases or more.`);
+  const tests = family * 2;
+  const bound = alpha / tests;
+  const decided = new Map((options.decided ?? []).filter((each) => each.outcome !== "cannot decide").map((each) => [each.case, each]));
 
-  const counted: Counted[] = cases.map(({ law, jobs }) => {
+  const counted: Counted[] = cases.map(({ law, jobs, again }) => {
     const found = jobs.map((job) => countOf(law, job, level, share));
-    return { law, jobs: found.filter((each): each is JobCount => "reads" in each), noRead: found.filter((each): each is NoReadJob => "reason" in each) };
+    return { law, jobs: found.filter((each): each is JobCount => "reads" in each), noRead: found.filter((each): each is NoReadJob => "reason" in each), again };
   });
-  const decidable = counted.filter((each) => each.jobs.length >= need);
-  const tests = decidable.length * 2;
+  // A case of this look has enough jobs, and a best p at the first step of Holm or below. The best p depends only on the
+  // count of reads, not on their sides, thus this choice does not change the level of a test. Each other case has a p of 1.
+  const powered = (each: Counted): boolean => !decided.has(each.law.id) && each.jobs.length >= need && bestOf(each.jobs.map((job) => job.reads), share, need) <= bound;
+  const tested = counted.filter(powered);
   const pOf = (jobs: readonly JobCount[], side: "high" | "low"): number => partialConjunction(jobs.map((job) => (side === "high" ? job.pHigh : job.pLow)), need);
   const corrected = holm(
-    decidable.flatMap((each) => [pOf(each.jobs, "high"), pOf(each.jobs, "low")]),
+    [...tested.flatMap((each) => [pOf(each.jobs, "high"), pOf(each.jobs, "low")]), ...Array.from({ length: tests - tested.length * 2 }, () => 1)],
     alpha,
   );
 
   let next = 0;
-  const outcomes: LawGateCase[] = counted.map(({ law, jobs, noRead }) => {
+  const outcomes: LawGateCase[] = counted.map((each) => {
+    const { law, jobs, noRead, again } = each;
+    const earlier = decided.get(law.id);
+    if (earlier !== undefined) return earlier;
     const base = { case: law.id, jobs, noRead };
-    if (jobs.length < need) {
-      const reason = `${jobs.length} jobs read the law. The gate needs ${need} jobs or more.${noRead.length > 0 ? ` ${noRead[0]!.reason}` : ""}`;
-      return { ...base, outcome: "cannot decide", reason, sides: [] };
+    if (!powered(each)) {
+      const more = again === undefined ? undefined : moreOf(jobs.map((job) => job.reads), again, share, need, bound);
+      const extra = more === undefined ? {} : { more };
+      if (jobs.length < need) {
+        const reason = `${jobs.length} jobs read the law. The gate needs ${need} jobs or more.${noRead.length > 0 ? ` ${noRead[0]!.reason}` : ""}`;
+        return { ...base, outcome: "cannot decide", reason, sides: [], ...extra };
+      }
+      const best = bestOf(jobs.map((job) => job.reads), share, need);
+      const reason = `The reads are too few to reject a side: with each read on one side, the p is ${short(best)}, above ${short(bound)}.`;
+      return { ...base, outcome: "cannot decide", reason, sides: [], ...extra };
     }
     const sides: SideTest[] = (["high", "low"] as const).map((side) => {
       const test = corrected[next];
       next += 1;
       return { side, p: test?.p ?? 1, adjusted: test?.adjusted ?? 1, reject: test?.reject ?? false };
     });
-    // The best p of a side is the p with each read on that side. Above the first step of Holm, no count can reject the side.
-    const best = partialConjunction(jobs.map((job) => binomialTest(job.reads, job.reads, share, "greater")), need);
     const reads = jobs.reduce((sum, job) => sum + job.reads, 0);
     const high = jobs.reduce((sum, job) => sum + job.high, 0);
     const low = jobs.reduce((sum, job) => sum + job.low, 0);
@@ -227,13 +294,9 @@ export const lawGate = (cases: readonly GateCase[], options: LawGateOptions = {}
       const what = rejected.side === "high" ? "The measure is above its law" : "The measure is below its law: the law is out of date, and a new fit must replace it";
       return { ...base, outcome: "beyond", reason: `${what}. ${counts}. The adjusted p is ${short(rejected.adjusted)}, below ${alpha}.`, sides };
     }
-    if (best > alpha / tests) {
-      const reason = `The reads are too few to reject a side: with each read on one side, the p is ${short(best)}, above ${short(alpha / tests)}.`;
-      return { ...base, outcome: "cannot decide", reason, sides };
-    }
     return { ...base, outcome: "within", reason: `${counts}, as the chance ${short(share)} of each side gives.`, sides };
   });
-  return { ...gateOf(outcomes), level, alpha, need, share, cases: outcomes };
+  return { ...gateOf(outcomes), level, alpha, need, share, family, cases: outcomes };
 };
 
 /** This count is the most reads in one job that `gateReadsFor` examines. */
@@ -261,8 +324,7 @@ export const gateReadsFor = (jobs: number, laws: number, options: LawGateOptions
   if (!Number.isInteger(jobs) || jobs < need) throw new RangeError(`The count of jobs ${jobs} is not a whole number of ${need} or more.`);
   const share = (1 - level) / 2;
   for (let reads = 1; reads <= MAX_GATE_READS; reads += 1) {
-    const best = partialConjunction(Array.from({ length: jobs }, () => binomialTest(reads, reads, share, "greater")), need);
-    if (best <= alpha / (2 * laws)) return reads;
+    if (bestOf(Array.from({ length: jobs }, () => reads), share, need) <= alpha / (2 * laws)) return reads;
   }
   throw new RangeError(`At ${jobs} jobs and ${laws} laws, ${MAX_GATE_READS} reads in each job cannot decide a case.`);
 };

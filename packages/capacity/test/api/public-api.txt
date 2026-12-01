@@ -97,6 +97,7 @@ type LimitUse: build/index.d.ts#LimitUse
 type Load: build/instance.chunk.d.ts#Load
 type LoadPoint: build/instance.chunk.d.ts#LoadPoint
 type Loser: build/instance.chunk.d.ts#Loser
+MAX_MORE_JOBS: build/index.d.ts#MAX_MORE_JOBS
 MAX_VARIABLES: build/instance.chunk.d.ts#MAX_VARIABLES
 type Measure: build/instance.chunk.d.ts#Measure
 type MetricsGap: build/instance.chunk.d.ts#MetricsGap
@@ -311,6 +312,7 @@ export declare const GATE_JOBS = 2;
 interface GateCase {
   readonly law: Law;
   readonly jobs: readonly GateJob[];
+  readonly again?: number;
 }
 
 ### build/index.d.ts#GateJob
@@ -406,6 +408,7 @@ interface LawGate extends Gate {
   readonly alpha: number;
   readonly need: number;
   readonly share: number;
+  readonly family: number;
   readonly cases: readonly LawGateCase[];
 }
 
@@ -417,12 +420,15 @@ interface LawGateCase extends GateCaseOutcome {
   readonly jobs: readonly JobCount[];
   readonly noRead: readonly NoReadJob[];
   readonly sides: readonly SideTest[];
+  readonly more?: number;
 }
 
 ### build/index.d.ts#LawGateOptions
 interface LawGateOptions extends LevelOptions {
   readonly alpha?: number;
   readonly jobs?: number;
+  readonly family?: number;
+  readonly decided?: readonly LawGateCase[];
 }
 
 ### build/index.d.ts#LawRead
@@ -469,6 +475,9 @@ interface LimitUse {
   readonly use: number;
   readonly holds: boolean;
 }
+
+### build/index.d.ts#MAX_MORE_JOBS
+export declare const MAX_MORE_JOBS = 16;
 
 ### build/index.d.ts#MetricsWindow
 interface MetricsWindow {
