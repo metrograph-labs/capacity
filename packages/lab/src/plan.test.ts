@@ -93,7 +93,7 @@ describe("the plan files of the lab", () => {
     expect(block!.triggers).toEqual(["schedule"]);
     for (const each of [pass!, block!]) {
       expect([each.check, each.gate, each.jobs]).toEqual(["gate", { laws: "rate" }, GATE_PLAN_JOBS]);
-      expect(each.cases.map((value) => value.id)).toEqual([...FLOOR_IDS, "rate/300", "rate/1000", "rate/2000", "rate/3000"]);
+      expect(each.cases.map((value) => value.id)).toEqual([...FLOOR_IDS, "rate/2000", "rate/3000", "rate/4000", "rate/5000"]);
       expect(gatePlanProblems(each, plans)).toEqual([]);
     }
     expect([expectedOf(pass!), expectedOf(block!)]).toEqual(["pass", "block"]);

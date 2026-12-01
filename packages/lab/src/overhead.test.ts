@@ -78,12 +78,12 @@ describe("the plan overhead", () => {
     expect(PLAN.check).toBe("overhead");
     const ids = PLAN.cases.map((each) => each.id);
     const sides = ids.map((id) => id.slice(id.lastIndexOf("/") + 1));
-    expect(sides).toEqual(["bare", "service", "service", "bare", "bare", "service", "service", "bare", "bare", "service", "service", "bare", "bare", "service", "service", "bare"]);
+    expect(sides).toEqual(Array.from({ length: 10 }, (_, pair) => (pair % 2 === 0 ? ["bare", "service"] : ["service", "bare"])).flat());
     for (const each of PLAN.cases) {
       const side = each.id.slice(each.id.lastIndexOf("/") + 1) as keyof typeof OVERHEAD_SIDES;
       expect("subject" in each && each.subject).toBe(OVERHEAD_SIDES[side]);
     }
-    // a law needs 40 points or more from 5 jobs: 8 rates in each job
-    expect(new Set(ids.map((id) => id.slice(0, id.lastIndexOf("/")))).size).toBe(8);
+    // a law needs 40 points or more from 5 jobs: 8 rates or more in each job. The pairs 1500 and 2500 give the gate of p99 its points (CAP-121).
+    expect(new Set(ids.map((id) => id.slice(0, id.lastIndexOf("/")))).size).toBe(10);
   });
 });
