@@ -124,34 +124,17 @@ jobs:
     needs: changes
     if: needs.changes.outputs.match == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The step way waits for a slot for at most 60 minutes. The plans need less than 10 minutes after it.
+    timeout-minutes: 75
     permissions:
       contents: read
-      # the step way reads the Lab runs of the pull requests
+      # the step way reads the Lab runs
       actions: read
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
-      # GitHub can start the schedule many hours after its cron, when the pool is busy. Then a Lab run of a pull request
-      # that is queued or in progress comes first: the schedule run plans no job. The next night starts the plans again.
-      - id: way
-        name: The schedule gives way to the runs of pull requests
-        if: github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          runs=0
-          for status in queued in_progress; do
-            count=$(gh api "repos/$REPO/actions/workflows/lab.yml/runs?event=pull_request&status=$status&per_page=1" --jq .total_count)
-            runs=$((runs + count))
-          done
-          echo "runs=$runs" >> "$GITHUB_OUTPUT"
-          if [ "$runs" -gt 0 ]; then
-            echo "::notice::$runs Lab runs of pull requests are queued or in progress. The schedule run gives way to them and plans no job."
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -161,6 +144,21 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      # The share of the runners (the lab README). The schedule gives way: one Lab run of a pull request that is queued
+      # or in progress gives clear=false, and the schedule run plans no job. A pull request and a dispatch wait for one of
+      # 3 slots: the run waits while 3 earlier runs of pull requests and dispatches are open, for at most 60 minutes. A
+      # push has the group lab-push, and it does not wait. The action needs Node.js 22.18 or later: it starts after
+      # setup-node.
+      - id: way
+        name: Give way to the earlier Lab runs
+        if: github.event_name != 'push'
+        uses: mark1russell7/template/.github/actions/give-way@a9f18e4c332e19635d21f1fa3c0e4fd38ea6bd94 # main
+        with:
+          workflow: lab.yml
+          events: ${{ github.event_name == 'schedule' && 'pull_request' || 'pull_request,workflow_dispatch' }}
+          slots: ${{ github.event_name == 'schedule' && '1' || '3' }}
+          earlier: ${{ github.event_name != 'schedule' }}
+          wait-minutes: ${{ github.event_name == 'schedule' && '0' || '60' }}
       - run: pnpm install --frozen-lockfile
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
       # A pull request always gets the plans and the bench. A dispatch with bench "only" gets no plan.
@@ -173,9 +171,9 @@ jobs:
           RUNS: ${{ inputs.runs }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
-          WAY: ${{ steps.way.outputs.runs }}
+          WAY: ${{ steps.way.outputs.clear }}
         run: |
-          if { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" = "only" ]; } || [ "${WAY:-0}" -gt 0 ]; then
+          if { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" = "only" ]; } || [ "$WAY" = "false" ]; then
             matrix='[]'
             gates='[]'
           else

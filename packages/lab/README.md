@@ -400,8 +400,9 @@ The runners of the owner of the repository are a pool of 60 jobs, and the reposi
 
 - **A burst of merges.** The newest push holds the changes of each push that GitHub cancelled. Thus a burst of merges starts one run, not one run for each merge.
 - **The peak of a run.** Each matrix starts at most 3 jobs at one time (the rule `runner-budget` of `@mark1russell7/conventions`). The matrices `lab` and `bench` start together, and a gate job can run next to one of them. Thus a run has at most 7 jobs at one time.
-- **The rule.** Keep at most 3 runs of pull requests and dispatches at one time. With the run of a push, the peak is then 28 jobs, and 8 jobs stay for the other workflows. The schedule starts at 06:37 UTC, when the other runs are few.
-- **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a Lab run of a pull request that is queued or in progress comes first. The schedule run plans no job, and its notice tells the count of these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
+- **The rule.** At most 3 runs of pull requests and dispatches go on at one time. With the run of a push, the peak is then 28 jobs, and 8 jobs stay for the other workflows. The schedule starts at 06:37 UTC, when the other runs are few.
+- **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 3 earlier runs of these events are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted. A push does not wait.
+- **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a Lab run of a pull request that is queued or in progress comes first. The same step gives `clear=false`: the schedule run plans no job, and its notice names these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
 
 ### The folder of a run
 
