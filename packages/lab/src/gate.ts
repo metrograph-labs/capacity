@@ -275,7 +275,7 @@ export const gateSummaryOf = (result: PlanGate): string => {
   return `${lines.join("\n")}\n`;
 };
 
-/** This count is the standard deviations of a Poisson count of arrivals that a point of a gate plan keeps over the tail need of a law. */
+/** This count is a margin in standard deviations of a Poisson count of arrivals. A point of a gate plan keeps it over the tail need. */
 export const TAIL_MARGIN = 4;
 
 /** The points of a gate plan that one law reads in each job, and the text of each point that the law cannot read. */
@@ -289,7 +289,7 @@ const levelOf = (id: string): number | undefined => (Object.hasOwn(QUANTILE_MEAS
 
 /**
  * This function gives the points of the cases of a gate plan that a law reads in each job. A point is a case of the subject
- * of the law, not on the base side of a pair, with its variable in the range of the law. For a quantile with the rule `tail`,
+ * of the law, not on the base side of a pair. Its variable is in the range of the law. For a quantile with the rule `tail`,
  * the planned arrivals of a run must reach the tail need (`tailNeed`). With Poisson arrivals, the planned count less
  * `TAIL_MARGIN` standard deviations must reach it. The rule `served` depends on the runner, thus the function does not examine it.
  */
@@ -322,8 +322,8 @@ const lawPlaceOf = (law: Law): { readonly plan: string; readonly cpu: string } =
 
 /**
  * This function gives the problems of the power of a gate plan. For each law of its plan of the laws, on each CPU model, each
- * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of jobs is the count of jobs of the plan,
- * and the count of laws is the count of laws of the plan of the laws on that CPU model. A job with fewer points cannot reject a
+ * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of jobs is the count of jobs of the plan.
+ * The count of laws is the count of laws of the plan of the laws on that CPU model. A job with fewer points cannot reject a
  * side of the law, thus the gate of the law gives no read, also with more jobs.
  *
  * The function gives no problem for a plan with no plan of the laws or too few jobs: `gatePlanProblems` and `planProblems` give them.

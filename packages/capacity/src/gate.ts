@@ -240,15 +240,15 @@ export const lawGate = (cases: readonly GateCase[], options: LawGateOptions = {}
 const MAX_GATE_READS = 64;
 
 /**
- * This function gives the least count of reads in each job with which `lawGate` can decide a case. The count is the least
- * count r for which `jobs` jobs with r reads each, each read on one side, give a p of `alpha / (2 × laws)` or less. This
+ * This function gives the least count of reads in each job with which `lawGate` can decide a case. Let each job have r
+ * reads, each on one side. The count is the least r for which `jobs` jobs give a p of `alpha / (2 × laws)` or less. This
  * bound is the first step of Holm when each of `laws` laws is a case of the gate.
  *
  * A job with fewer reads cannot reject a side, also when each of its reads is on that side. Thus a plan of a gate must
  * give each job this count of points that each law reads. More jobs do not correct too few reads in each job.
  *
- * The function throws a `RangeError` when `jobs` or `laws` is not a whole number above 0, when `jobs` is below the count
- * of jobs of a side, and when no count up to 64 reads can decide.
+ * The function throws a `RangeError` in three cases. The first is `jobs` or `laws` that is not a whole number above 0.
+ * The second is `jobs` below the count of jobs of a side. The third is no count up to 64 reads that can decide.
  */
 export const gateReadsFor = (jobs: number, laws: number, options: LawGateOptions = {}): number => {
   const level = options.level ?? DEFAULT_LEVEL;
