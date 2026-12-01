@@ -1,6 +1,6 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { GATE_ALPHA, GATE_JOBS, lawGate, lawRead, type GateCase, type GateJob, type GateRead } from "./gate.ts";
+import { GATE_ALPHA, GATE_JOBS, gateReadsFor, lawGate, lawRead, type GateCase, type GateJob, type GateRead } from "./gate.ts";
 import type { Law } from "./law.ts";
 import { sampleLaw } from "./sample.fixture.ts";
 import { lawValue } from "./value.ts";
@@ -183,5 +183,45 @@ describe("lawGate", () => {
       }),
       { numRuns: 20 },
     );
+  });
+});
+
+describe("gateReadsFor", () => {
+  /** This function gives the gate of `laws` laws, each with `jobs` jobs whose `reads` reads are each 3 times the law. */
+  const gateAt = (jobs: number, laws: number, reads: number) => {
+    const law = sampleLaw();
+    const cases = Array.from({ length: laws }, (_, index): GateCase => {
+      const own: Law = { ...law, id: `node-http/reply/law-${index}` };
+      return { law: own, jobs: Array.from({ length: jobs }, (_, job) => jobOf(own, `job ${job + 1}`, 3, RATES.slice(0, reads))) };
+    });
+    return lawGate(cases);
+  };
+
+  it("gives the least reads in each job with which the gate blocks: one read fewer cannot decide", () => {
+    for (const [jobs, laws] of [[2, 1], [5, 5], [13, 9]] as const) {
+      const reads = gateReadsFor(jobs, laws);
+      expect(gateAt(jobs, laws, reads).outcome).toBe("block");
+      expect(gateAt(jobs, laws, reads - 1).outcome).toBe("no read");
+    }
+  });
+
+  it("gives 3 reads for 13 jobs and 9 laws, and 2 reads for 2 jobs and 1 law", () => {
+    expect(gateReadsFor(13, 9)).toBe(3);
+    expect(gateReadsFor(2, 1)).toBe(2);
+  });
+
+  it("gives more reads for more laws, for more jobs and for a smaller alpha", () => {
+    expect(gateReadsFor(13, 1000)).toBeGreaterThan(gateReadsFor(13, 9));
+    expect(gateReadsFor(200, 9)).toBeGreaterThan(gateReadsFor(2, 9));
+    expect(gateReadsFor(13, 9, { alpha: 1e-6 })).toBeGreaterThan(gateReadsFor(13, 9));
+    expect(gateReadsFor(13, 9, { jobs: 1 })).toBeLessThanOrEqual(gateReadsFor(13, 9));
+  });
+
+  it.each([[0, 1], [13, 0], [1, 1], [2.5, 1], [13, 1.5]])("refuses %d jobs and %d laws", (jobs, laws) => {
+    expect(() => gateReadsFor(jobs, laws)).toThrow(RangeError);
+  });
+
+  it("refuses a level or an alpha outside its range", () => {
+    for (const options of [{ level: 1 }, { alpha: 0 }, { jobs: 0 }]) expect(() => gateReadsFor(13, 9, options)).toThrow(RangeError);
   });
 });

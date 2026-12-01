@@ -441,6 +441,14 @@ if (gate.outcome === "block") console.log(gate.reason);
 - **A low side is a block too.** The subject is faster or smaller than its law, thus the law is out of date. A new fit must replace it.
 - **No read.** The function `gateOf` of `@mark1russell7/rigor-bench` joins the laws. A law with fewer than two jobs gives no read. So does a law with too few reads to reject a side. A gate with no law gives no read. It does not pass.
 
+### The reads that a job needs
+
+A job with few reads cannot reject a side, also when each of its reads is on that side. More jobs do not correct this. `gateReadsFor(jobs, laws)` gives the least count of reads in each job with which the gate can decide a law.
+
+- **The rule.** It is the least count r for which `jobs` jobs, each with r reads on one side, give a p of `alpha / (2 × laws)` or less.
+- **An example.** At 13 jobs and 9 laws, a job needs 3 reads. With 2 reads, the best p is 12 × 0.025² = 0.0075. That is above 0.01 / 18.
+- **The use.** A plan of a gate gives each job at least this count of points in the range of each law. The lab examines each gate plan against its law files with this rule.
+
 The caller gives the jobs of each law. Each job measured the subject in the conditions of the law. A job with `noRead` gives no read, for example a job with a noise floor over its limit. The lab gives the jobs, the noise rule and the workflow (CAP-26).
 
 A study used the 8 jobs of the laws of the request rate on the Intel Xeon 6975P-C, at eight rates from 1000 to 30000:

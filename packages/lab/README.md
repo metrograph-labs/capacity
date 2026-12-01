@@ -249,8 +249,8 @@ The plan `overhead` measures the cost of the service runner (CAP-29). Each pair 
 
 | Part | The value | Why |
 | --- | --- | --- |
-| The pairs | 8 rates: 100, 500, 1000, 2000, 3000, 4000, 6000 and 8000 requests each second | The rates stay below the knee of the bare subject, at approximately 12000 requests each second. A law needs 40 points from 5 jobs, thus 8 points in each job. |
-| The order | The two cases of a pair are next to each other. The bare case is first in the pairs 100, 1000, 3000 and 6000. The service case is first in the other pairs. | A drift of the runner in a job adds to the case that comes later. The alternate order puts the drift on the two sides equally. |
+| The pairs | 10 rates: 100, 500, 1000, 1500, 2000, 2500, 3000, 4000, 6000 and 8000 requests each second | The rates stay below the knee of the bare subject, at approximately 12000 requests each second. A law needs 40 points from 5 jobs, thus 8 points in each job. The pairs 1500 and 2500 give the gate of the 99th percentile 4 points (CAP-121). |
+| The order | The two cases of a pair are next to each other. The bare case is first in the pairs 100, 1000, 2000, 3000 and 6000. The service case is first in the other pairs. | A drift of the runner in a job adds to the case that comes later. The alternate order puts the drift on the two sides equally. |
 | The load | The load of the plan `rate`: the bare request, Poisson arrivals with the seed `rate`, a pool of 64 connections, 1 s, 3 runs after one warm-up run, one core and 512 MiB | The bare side has the cases of the plan `rate`. Thus the two plans give comparable points. |
 
 The check `overhead` (`overheadCheck`) gives each value and each problem of the check `rate`. It also gives these values:
@@ -522,9 +522,9 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 
-The plans `gate-rate` and `gate-rate-cost` measure 4 rates of the plan `rate` from 300 to 3000 requests each second, in 13 jobs each night. The second plan adds 100 us to each request, thus its gate must block. Thus each night shows that the gate can block, and that the subject agrees with its laws.
+The plans `gate-rate` and `gate-rate-cost` measure 4 rates of the plan `rate` from 2000 to 5000 requests each second, in 13 jobs each night. The second plan adds 100 us to each request, thus its gate must block. Thus each night shows that the gate can block, and that the subject agrees with its laws.
 
-The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the service runner (CAP-33). They measure 4 pairs of the plan `overhead`, from 500 to 4000 requests each second, in 13 jobs each night.
+The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the service runner (CAP-33). They measure 4 pairs of the plan `overhead`, from 1500 to 3000 requests each second, in 13 jobs each night.
 
 - A read of an overhead law is the service side less the bare side of its pair, in one job.
 - The base side must have the subject `base` of the law, the conditions of the service side and the same rate. A rule that cuts either side cuts the read.
@@ -541,6 +541,18 @@ The plans `gate-rate` and `gate-overhead` also start on a pull request that chan
 | The gate | `packages/capacity/src/**`, other than the tests, and the workflow `lab.yml` |
 
 A pull request that changes no such file starts no gate plan. The plans `gate-rate-cost` and `gate-overhead-cost` start only each night.
+
+### The points of a gate plan
+
+A job with few reads of a law cannot reject a side of the law, also when each read is on that side. More jobs do not correct this. Thus each job of a gate plan must read each law at enough points (CAP-121).
+
+- **The count.** `gateReadsFor` of `@mark1russell7/capacity` gives the least count of points in each job. At 13 jobs and 9 laws on one CPU model, it is 3.
+- **A point that a law reads.** `lawPointsOf` keeps a case of the subject of the law with its variable in the range of the law.
+- **The tail.** For a quantile, the planned arrivals of a run less 4 standard deviations of a Poisson count must reach the tail need (`TAIL_MARGIN`).
+- **The served share.** The rule `served` depends on the runner, thus the check cannot examine it. The points of a gate plan stay below the edge of each law.
+- **The check.** `gatePowerProblems` examines each gate plan against the law files. A test examines each plan of the folder. Thus a new fit that makes the range of a law smaller shows the problem in its pull request.
+
+The overhead gate first measured the pairs 500, 1000, 2000 and 4000. The law of the 99th percentile starts at 1000, thus it cannot read 500. A run at 1000 requests each second for 1 s plans approximately 1000 arrivals: the tail need, with no margin. In the Lab run of pull request 185, the service side at 4000 served less than 0.97 of the rate in 2 of 3 jobs. Thus 2 jobs had 2 reads, and the gate gave no read.
 
 ### The count of jobs of a gate plan
 
