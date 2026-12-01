@@ -17,6 +17,14 @@ describe("readLaw", () => {
     expect(readLaw(fileData())).toMatchObject({ tag: "ok" });
   });
 
+  it("reads a law net of its idle base, and gives a shape problem for an idle base of the wrong shape", () => {
+    const idle = { load: "{}", cpu: "AMD EPYC 7763 64-Core Processor", bases: 1, runs: 3, measures: { "cpu.rate": { value: 0.01, unit: "{core}" } } };
+    const law = { ...sampleLaw(), conditions: { ...sampleLaw().conditions, idle: "net" }, idle };
+    expect(readLaw(JSON.parse(JSON.stringify(law)))).toEqual({ tag: "ok", value: law });
+    expect(readLaw({ ...law, idle: { ...idle, bases: "one" } })).toMatchObject({ tag: "err", error: [{ code: "shape", path: "idle.bases" }] });
+    expect(readLaw({ ...law, idle: { ...idle, owner: "me" } })).toMatchObject({ tag: "err", error: [{ code: "shape", path: "idle" }] });
+  });
+
   it("gives a shape problem with the path of a point of the wrong type", () => {
     const points = samplePoints().map((point, index) => (index === 2 ? { ...point, run: "first" } : point));
     expect(readLaw({ ...fileData(), points })).toMatchObject({ tag: "err", error: [{ code: "shape", path: "points.2.run" }] });

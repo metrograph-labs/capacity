@@ -224,5 +224,30 @@ export const checkLaw = (law: Law): readonly LawProblem[] => {
   if (law.noise.cpu.trim() === "") add("noise", "noise.cpu", "The noise names no CPU model.");
   runs("noise", "noise.runs", law.noise.runs);
 
+  // The idle base: a law net of its idle base keeps it, and a law of gross values has none.
+  const net = law.conditions["idle"] === "net";
+  const { idle } = law;
+  if (idle === undefined) {
+    if (net) add("idle", "idle", 'The law has the condition idle "net", thus it must keep its idle base.');
+  } else {
+    if (!net) add("idle", "idle", 'The law has an idle base, thus it must have the condition idle "net".');
+    if (idle.load.trim() === "") add("idle", "idle.load", "The idle base names no load.");
+    if (idle.cpu.trim() === "") add("idle", "idle.cpu", "The idle base names no CPU model.");
+    const whole = (path: "bases" | "runs", value: number): void => {
+      if (!Number.isInteger(value) || value < 1) add("idle", `idle.${path}`, `The count of ${path} is ${value}, not a whole number of 1 or more.`);
+    };
+    whole("bases", idle.bases);
+    whole("runs", idle.runs);
+    if (Number.isInteger(idle.bases) && Number.isInteger(idle.runs) && idle.runs < idle.bases) {
+      add("idle", "idle.runs", `The idle base has ${idle.runs} runs and ${idle.bases} bases. Each base has 1 run or more.`);
+    }
+    const measures = Object.entries(idle.measures);
+    if (measures.length === 0) add("idle", "idle.measures", "The idle base has no measure.");
+    for (const [name, amount] of measures) {
+      slug(`idle.measures.${name}`, name);
+      if (!isQuantity(amount)) add("idle", `idle.measures.${name}`, `The idle measure "${name}" is not a finite amount in a canonical unit.`);
+    }
+  }
+
   return problems;
 };

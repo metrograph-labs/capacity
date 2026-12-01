@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { verdictOf } from "./check.ts";
-import { IDLE_MEASURES, idleBaseFor, idleBaseOf, idleBasesOf, idleCheck, idleProblems, idleRunMeasures, loadOf, netRequestCpu, type IdleBase, type JobIdleBase } from "./idle.ts";
+import { IDLE_MEASURES, idleBaseFor, idleBaseOf, idleBasesOf, idleCheck, idleProblems, idleRunMeasures, lawIdleBase, loadOf, netRequestCpu, type IdleBase, type JobIdleBase, type LawBase } from "./idle.ts";
 import type { LawJob } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
@@ -220,6 +220,46 @@ describe("the idle base of a point", () => {
     expect(model).toMatchObject({ rule: "cpu", count: 3, base: { subject: "node-http", load: loadOf(POOLED.case), runs: 9 } });
     expect(model?.base.measures["cpu.rate"].value).toBeCloseTo(0.004, 12);
     expect(model?.base.measures["memory.own"]).toEqual({ value: 40_000_001, unit: "B" });
+  });
+
+  /** This function gives a law of the subject of the record with the idle base of the bare idle case, `scale` times the CPU and the memory. */
+  const lawAt = (scale: number, load = loadOf(POOLED.case)): LawBase => ({
+    id: "node-http/rate/epyc-7763/memory",
+    subject: POOLED.case.subject,
+    idle: { load, cpu: CPU, bases: 4, runs: 12, measures: baseOf("law", CPU, scale).measures },
+  });
+
+  it("takes the base of the same job, then the idle base of the law, then the median of the bases of the CPU model", () => {
+    const bases = [baseOf("a", CPU, 1), baseOf("b", CPU, 2), baseOf("c", CPU, 4)];
+    const law = lawAt(8);
+    expect(idleBaseFor(bases, POOLED, "b", law)).toMatchObject({ rule: "job", count: 1, base: { measures: bases[1]!.measures } });
+    const kept = idleBaseFor(bases, POOLED, "e", law);
+    expect(kept).toMatchObject({ rule: "law", count: 4, base: { subject: POOLED.case.subject, case: law.id, runs: 12, load: loadOf(POOLED.case) } });
+    expect(kept?.base.measures).toEqual(law.idle?.measures);
+    expect(idleBaseFor([], POOLED, "e", law)).toMatchObject({ rule: "law", count: 4 });
+    expect(idleBaseFor(bases, POOLED, "e", { id: law.id, subject: law.subject })).toMatchObject({ rule: "cpu", count: 3 });
+  });
+
+  it("does not take the idle base of a law with another load, another subject or no amount of an idle measure", () => {
+    const bases = [baseOf("a", CPU, 1)];
+    const law = lawAt(8);
+    const short = Object.fromEntries(Object.entries(law.idle!.measures).filter(([name]) => name !== "memory.own.high"));
+    for (const other of [
+      lawAt(8, loadOf({ ...BARE!, connections: { mode: "pool", size: 8 } })),
+      { ...law, subject: SERVICE!.subject },
+      { ...law, idle: { ...law.idle!, measures: short } },
+      { ...law, idle: { ...law.idle!, measures: { ...law.idle!.measures, "memory.own": { value: 1, unit: "s" } } } },
+    ]) {
+      expect(idleBaseFor(bases, POOLED, "e", other)).toMatchObject({ rule: "cpu", count: 1 });
+      expect(idleBaseFor([], POOLED, "e", other)).toBeUndefined();
+    }
+  });
+
+  it("gives the idle base of a law in the unit of each idle measure", () => {
+    const law = lawAt(1);
+    const measures = { ...law.idle!.measures, "memory.own": { value: 2, unit: "MiB" } };
+    expect(lawIdleBase({ ...law, idle: { ...law.idle!, measures } })?.measures["memory.own"]).toEqual({ value: 2 * 1024 * 1024, unit: "B" });
+    expect(lawIdleBase({ id: law.id, subject: law.subject })).toBeUndefined();
   });
 
   it("gives no base for another CPU model, another subject or another load", () => {

@@ -23,6 +23,7 @@ export type {
   FitError,
   Form,
   Law,
+  LawIdle,
   LawProblem,
   Loser,
   Measure,

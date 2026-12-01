@@ -1,4 +1,5 @@
-import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
+import type { Law } from "@mark1russell7/capacity";
+import { convertible, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
 import { connectionsOf, isIdleCase, type Case } from "./case.ts";
@@ -197,30 +198,61 @@ export const netRequestCpu = (record: CaseRecord, base: IdleBase): readonly numb
   return values;
 };
 
-/** A point base is the idle base of one record of load, with its rule. The rule is the same job, or the same CPU model. */
+/** This function gives the median of each idle measure over some idle bases. The list must have a base. */
+export const medianMeasures = (bases: readonly IdleBase[]): Record<IdleMeasure, Quantity> =>
+  Object.fromEntries(NAMES.map((name) => [name, quantity(median(bases.map((each) => each.measures[name].value)), IDLE_MEASURES[name])])) as Record<IdleMeasure, Quantity>;
+
+/**
+ * A point base is the idle base of one record of load, with its rule. The rule is the same job, the idle base of the law
+ * (`Law.idle`), or the same CPU model.
+ */
 export interface PointBase {
   readonly base: IdleBase;
-  readonly rule: "job" | "cpu";
-  /** This count is the bases that the rule took: 1 for the same job, else the bases of the CPU model. */
+  readonly rule: "job" | "law" | "cpu";
+  /** This count is the bases that the rule took. It is 1 for the same job, the bases of the law or the bases of the CPU model. */
   readonly count: number;
 }
 
+/** A law base is the part of a law that `idleBaseFor` reads: its id, its subject and the idle base of its fit. */
+export type LawBase = Pick<Law, "id" | "subject" | "idle">;
+
+/**
+ * This function gives the idle base of a law as an idle base of the lab. Each idle measure must have an amount in a unit of
+ * its kind. A law with no idle base, or with no amount of an idle measure, gives undefined.
+ */
+export const lawIdleBase = (law: LawBase): IdleBase | undefined => {
+  const { idle } = law;
+  if (idle === undefined) return undefined;
+  const measures: Partial<Record<IdleMeasure, Quantity>> = {};
+  for (const name of NAMES) {
+    const amount = idle.measures[name];
+    if (amount === undefined || !convertible(amount.unit, IDLE_MEASURES[name])) return undefined;
+    measures[name] = quantity(valueIn(amount, IDLE_MEASURES[name]), IDLE_MEASURES[name]);
+  }
+  return { subject: law.subject, case: law.id, runs: idle.runs, load: idle.load, measures: measures as Record<IdleMeasure, Quantity> };
+};
+
 /**
  * This function gives the idle base of a record of load in the job `job` (CAP-83). Each base must have the subject and the
- * load (`loadOf`) of the record. The rule takes the base of the same job first. Else it takes the median of each idle measure
- * over the bases of the CPU model of the record. With no such base, the function gives undefined.
+ * load (`loadOf`) of the record. The rules apply in this sequence:
+ *
+ * 1. **`job`:** the base of the same job.
+ * 2. **`law`:** the idle base of the law `law` (`lawIdleBase`), when the law has the subject and the load of the record.
+ *    A gate run with no idle case reads the points of a net law with it.
+ * 3. **`cpu`:** the median of each idle measure over the bases of the CPU model of the record.
+ *
+ * With no such base, the function gives undefined.
  */
-export const idleBaseFor = (bases: readonly JobIdleBase[], record: CaseRecord, job: string): PointBase | undefined => {
+export const idleBaseFor = (bases: readonly JobIdleBase[], record: CaseRecord, job: string, law?: LawBase): PointBase | undefined => {
   const load = loadOf(record.case);
   const fits = bases.filter((each) => each.subject === record.case.subject && each.load === load);
   const own = fits.find((each) => each.job === job);
   if (own !== undefined) return { base: own, rule: "job", count: 1 };
+  const kept = law === undefined ? undefined : lawIdleBase(law);
+  if (kept !== undefined && kept.subject === record.case.subject && kept.load === load) return { base: kept, rule: "law", count: law?.idle?.bases ?? 1 };
   const model = fits.filter((each) => each.cpu === record.machine.cpu);
   const [first] = model;
   if (first === undefined) return undefined;
-  const measures = Object.fromEntries(
-    NAMES.map((name) => [name, quantity(median(model.map((each) => each.measures[name].value)), IDLE_MEASURES[name])]),
-  ) as Record<IdleMeasure, Quantity>;
   const runs = model.reduce((sum, each) => sum + each.runs, 0);
-  return { base: { subject: first.subject, case: first.case, runs, load, measures }, rule: "cpu", count: model.length };
+  return { base: { subject: first.subject, case: first.case, runs, load, measures: medianMeasures(model) }, rule: "cpu", count: model.length };
 };
