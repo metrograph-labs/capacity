@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { expectedOf, gateSummaryOf, planGate, SUMMARY_UNREAD } from "./gate.ts";
 import { CASES, EPYC, FAST_PLAN, FLOORS, NET_PLAN, OPTIONS, OTHER, OVERHEAD, OVERHEAD_SET, idleBaseAt, jobsOf, overheadJobsOf, overheadRecordOf, recordOf, runOf, timedOf } from "./law-fixtures.ts";
-import { lawsOf, type LawJob } from "./laws.ts";
+import { lawsOf } from "./laws.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord } from "./record.ts";
+import type { LawJob } from "./manifest.ts";
 
 /** These laws are the laws of the plan rate on the AMD EPYC 7763, from five jobs of one CI run. */
 const LAWS: readonly Law[] = lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1), FLOORS, OPTIONS).laws.map((each) => each.law);

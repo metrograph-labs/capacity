@@ -78,7 +78,7 @@ export {
 } from "./record.ts";
 export { measureCase, type MeasureOptions, type Measurement } from "./measure.ts";
 export { START_MEASURES, type StartMeasure } from "./start-measure.ts";
-export { CHECKS, recordProblems, verdictOf, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./check.ts";
+export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
 export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, floorCheck, floorPair, type FloorMeasure, type FloorPair } from "./floor.ts";
 export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } from "./rate.ts";
@@ -114,7 +114,6 @@ export {
   lawsSummaryOf,
   netValueOf,
   type FittedLaw,
-  type LawJob,
   type LawMeasure,
   type Laws,
   type LawSet,
@@ -145,16 +144,6 @@ export {
   type PlanTrigger,
   type Selection,
 } from "./plan.ts";
-export {
-  MANIFEST,
-  TIMED_FORMAT,
-  filesOf,
-  runOf,
-  summaryOf,
-  timePlan,
-  utcOf,
-  type Environment,
-  type TimeOptions,
-  type Timed,
-  type TimedFiles,
-} from "./timed.ts";
+export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
+export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";
+export { MANIFEST, TIMED_FORMAT, type LawJob, type Timed, type TimedFiles } from "./manifest.ts";

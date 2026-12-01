@@ -8,7 +8,7 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { errorMessage } from "@mark1russell7/text";
 import { caseCost, caseProblems, type Case } from "./case.ts";
 import { windowOf } from "./cell.ts";
-import { CHECKS } from "./check.ts";
+import { CHECK_NAMES } from "./verdict.ts";
 import { FLOOR_IDS } from "./floor.ts";
 import { lawSetProblems, type LawSet } from "./laws.ts";
 import { startLawSetProblems, type StartLawSet } from "./start-laws.ts";
@@ -57,7 +57,7 @@ export interface Plan {
   readonly format: typeof PLAN_FORMAT;
   readonly id: string;
   readonly title: string;
-  /** This name is the name of a check of `CHECKS`, or null for a plan with no check. */
+  /** This name is the name of a check of `CHECKS` (`CHECK_NAMES`), or null for a plan with no check. */
   readonly check: string | null;
   /** These triggers are the events that start the plan with no selection by hand. */
   readonly triggers: readonly PlanTrigger[];
@@ -120,8 +120,8 @@ export const planProblems = (plan: Plan): readonly PlanProblem[] => {
   if (plan.format !== PLAN_FORMAT) problems.push(problem("format", "format", `The format is not "${PLAN_FORMAT}".`));
   if (typeof plan.id !== "string" || !PLAN_ID.test(plan.id)) problems.push(problem("id", "id", 'The id is not lower-case words joined by "-".'));
   if (typeof plan.title !== "string" || plan.title.trim() === "") problems.push(problem("id", "title", "The plan has no title."));
-  if (plan.check !== null && (typeof plan.check !== "string" || !Object.hasOwn(CHECKS, plan.check))) {
-    problems.push(problem("check", "check", `The check is not null or one of ${Object.keys(CHECKS).join(", ")}.`));
+  if (plan.check !== null && (typeof plan.check !== "string" || !(CHECK_NAMES as readonly string[]).includes(plan.check))) {
+    problems.push(problem("check", "check", `The check is not null or one of ${CHECK_NAMES.join(", ")}.`));
   }
   if (!Array.isArray(plan.triggers)) {
     problems.push(problem("trigger", "triggers", `The triggers are not a list of ${PLAN_TRIGGERS.join(", ")}.`));

@@ -33,15 +33,14 @@ import { isCanonicalUnit, isQuantity, valueIn } from "@mark1russell7/quantity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
-import { connectionsOf, isIdleCase, type Case } from "./case.ts";
+import { connectionsOf, isIdleCase, sideOf, type Case } from "./case.ts";
 import { FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
 import { caseValue, runValues } from "./reads.ts";
 import { CPUSET_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
-import type { StartRecord } from "./start-measure.ts";
 import { isStartCase, type StartCase } from "./start.ts";
-import type { Timed } from "./timed.ts";
+import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
 /**
  * A law measure is one measure of the records that gets a law. The measure must have a noise floor
@@ -135,12 +134,6 @@ export interface LawSet {
 
 /** This text ends the id of the measure of an overhead law, for example `cpu.request.overhead`. */
 export const OVERHEAD_SUFFIX = ".overhead";
-
-/** This function gives the pair and the side of a case id `<pair>/<side>`. An id with no `/` has no pair. */
-export const sideOf = (id: string): { readonly pair: string; readonly side: string } => {
-  const cut = id.lastIndexOf("/");
-  return { pair: cut < 0 ? "" : id.slice(0, cut), side: id.slice(cut + 1) };
-};
 
 /**
  * These ids name the CPU models of the runners, for the id of a law. A key is a part of the name of a
@@ -334,20 +327,6 @@ export const lawSetProblems = (laws: unknown, cases: readonly (Case | StartCase)
   return problems;
 };
 
-/** A law job is one job of a timed run. It has its manifest, the records of its cases of load and the records of its start cases. */
-export interface LawJob {
-  readonly timed: Timed;
-  readonly records: readonly CaseRecord[];
-  /** These records are the records of the start cases of the job. With no value, the job has no start record. */
-  readonly starts?: readonly StartRecord[];
-}
-
-/** A job record is the part of a record of a job that `jobProblem` reads: the CPU model and the id of the case. */
-export interface JobRecord {
-  readonly machine: { readonly cpu: string };
-  readonly case: { readonly id: string };
-}
-
 /** These options go to `fitLaw`: the count of the bootstrap runs and the seed of each fit. */
 export interface LawsOptions {
   readonly runs?: number;
@@ -474,25 +453,6 @@ export interface Laws {
 
 /** This function tells if a result is a list of problems. `Array.isArray` does not narrow a union with a readonly list. */
 export const isProblems = <T extends object>(value: T | readonly LawsProblem[]): value is readonly LawsProblem[] => Array.isArray(value);
-
-/** This function gives the name of a job: the address of its CI run and its start. */
-export const jobName = (timed: Timed): string => `${timed.run?.url ?? "a local run"} at ${timed.at.started}`;
-
-/**
- * This function gives the reason that a job of a plan cannot give points, or null for a good job. A good job has a CI run, a
- * machine, a verdict with no problem and a record of a case of load. Each record has the CPU model of the machine.
- */
-export const jobProblem = (plan: string, timed: Timed, records: readonly JobRecord[], kind = "a case of load"): string | null => {
-  if (timed.plan !== plan) return `The job measured the plan "${timed.plan}", not the plan "${plan}".`;
-  if (timed.run === null) return "The job has no CI run. The evidence of a law is a CI run.";
-  if (timed.machine === null) return "The manifest of the job has no machine.";
-  if (timed.verdict.problems.length > 0) return `The verdict of the job has ${timed.verdict.problems.length} problems. A law uses only a job with no problem.`;
-  if (records.length === 0) return `The job has no record of ${kind}.`;
-  const cpu = timed.machine.cpu;
-  const other = records.find((record) => record.machine.cpu !== cpu);
-  if (other !== undefined) return `The record of the case "${other.case.id}" has the CPU model "${other.machine.cpu}", not "${cpu}".`;
-  return null;
-};
 
 /**
  * This function gives the conditions of a law from one record. They are the class, the CPU model, the

@@ -11,7 +11,8 @@ import { readPlans, type Plan } from "./plan.ts";
 import type { CaseRecord } from "./record.ts";
 import type { StartCase } from "./start.ts";
 import { START_RECORD_FORMAT, type StartMeasurement, type StartRecord } from "./start-measure.ts";
-import { MANIFEST, TIMED_FORMAT, filesOf, runOf, summaryOf, timePlan, utcOf, type Timed } from "./timed.ts";
+import { filesOf, runOf, summaryOf, timePlan, utcOf } from "./timed.ts";
+import { MANIFEST, TIMED_FORMAT, type Timed } from "./manifest.ts";
 
 /** The two records of the Lab run 44453927945 on main, on an Intel Xeon 6975P-C. */
 const fixture = (name: string): CaseRecord => JSON.parse(readFileSync(new URL(`../test/fixtures/${name}.record.json`, import.meta.url), "utf8")) as CaseRecord;

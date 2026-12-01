@@ -10,12 +10,12 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawJob, type LawSet } from "./laws.ts";
+import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
-import type { Timed } from "./timed.ts";
 import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, NET_PLAN, PAGE_CACHE, idleBaseAt } from "./law-fixtures.ts";
+import type { LawJob, Timed } from "./manifest.ts";
 
 describe("the laws of a plan", () => {
   it("gives a law of each measure on each CPU model, with its evidence, its noise and the forms that lost", () => {

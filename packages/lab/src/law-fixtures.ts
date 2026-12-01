@@ -9,10 +9,10 @@ import type { Quantity } from "@mark1russell7/quantity";
 import type { Case } from "./case.ts";
 import { FLOOR_MEASURES } from "./floor.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import type { LawJob, LawSet } from "./laws.ts";
+import type { LawSet } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
-import { TIMED_FORMAT, type Timed } from "./timed.ts";
+import { TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 
 /** The record of the case control/base of the Lab run 44453927945 on main: 3 runs of the bare request. */
 export const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;

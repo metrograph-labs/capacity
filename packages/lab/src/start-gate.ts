@@ -3,10 +3,10 @@ import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { pooledLimitVerdict, type JobRecords, type LimitOutcome, type PairedTime, type PooledLimitVerdict } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
-import type { LawJob } from "./laws.ts";
 import { withArmCommit, type Plan } from "./plan.ts";
 import { startRecordProblems, type StartReading, type StartRecord } from "./start-measure.ts";
 import { START_LIMIT_MEASURES, START_LIMIT_RUNS, startCaseOf, startLimitRunOf, startValueOf, type StartLimitMeasure, type StartLimitRun, type StartLimits } from "./start-limits.ts";
+import type { LawJob } from "./manifest.ts";
 
 /**
  * This id is the arm of the base in the case of a start gate. Each job of the gate starts the head of a pull request in

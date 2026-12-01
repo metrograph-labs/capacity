@@ -2,10 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Composition, Law } from "@mark1russell7/capacity";
 import { readComposition, readLaw } from "@mark1russell7/capacity/schema";
-import type { LawJob } from "./laws.ts";
 import { RECORD_FORMAT, type CaseRecord } from "./record.ts";
 import { START_RECORD_FORMAT, type StartRecord } from "./start-measure.ts";
-import { MANIFEST, TIMED_FORMAT, type Timed } from "./timed.ts";
+import { MANIFEST, TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 
 /** This text is the end of the name of a law file. */
 export const LAW_SUFFIX = ".law.json";

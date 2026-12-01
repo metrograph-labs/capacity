@@ -1,7 +1,7 @@
 import { mean, median, noiseFloor } from "@mark1russell7/rigor-statistics";
-import type { Check, CheckProblem } from "./check.ts";
 import { caseValue, countProblems, lagProblems, measured, worstLag } from "./reads.ts";
 import type { CaseRecord } from "./record.ts";
+import type { Check, CheckProblem } from "./verdict.ts";
 
 /**
  * This count is the A/A pairs of the plan `floor`. It is the fewest values that give a noise floor:

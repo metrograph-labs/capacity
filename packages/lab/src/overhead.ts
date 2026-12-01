@@ -1,9 +1,9 @@
 import { median } from "@mark1russell7/rigor-statistics";
-import type { Check, CheckProblem } from "./check.ts";
 import { RATE_MEASURES, rateCheck } from "./rate.ts";
 import { caseValue, measured } from "./reads.ts";
 import type { CaseRecord, LoadMeasure, LoopMeasure, RunMeasure } from "./record.ts";
 import { NODE_HTTP, NODE_HTTP_SERVICE } from "./subjects.ts";
+import type { Check, CheckProblem } from "./verdict.ts";
 
 /** These are the two sides of a pair of the plan `overhead`: the last part of the id of each case, and its subject. */
 export const OVERHEAD_SIDES: { readonly bare: string; readonly service: string } = {

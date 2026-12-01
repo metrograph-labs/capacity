@@ -2,11 +2,11 @@ import type { Law } from "@mark1russell7/capacity";
 import { convertible, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
-import { connectionsOf, isIdleCase, type Case } from "./case.ts";
-import type { Check, CheckProblem } from "./check.ts";
-import { jobName, sideOf, type LawJob } from "./laws.ts";
+import { connectionsOf, isIdleCase, sideOf, type Case } from "./case.ts";
 import { OVERHEAD_SIDES } from "./overhead.ts";
 import type { CaseRecord, Measures, RunRecord } from "./record.ts";
+import type { Check, CheckProblem } from "./verdict.ts";
+import { jobName, type LawJob } from "./manifest.ts";
 
 /**
  * These measures are the idle base of a subject, with the unit of each. They come from the runs of an idle case.

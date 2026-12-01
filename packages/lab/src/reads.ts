@@ -1,8 +1,8 @@
 import { valueIn } from "@mark1russell7/quantity";
 import { median } from "@mark1russell7/rigor-statistics";
 import { arrivalsOf } from "./case.ts";
-import type { CheckProblem } from "./check.ts";
 import { LOOP_MEASURES, type CaseRecord, type CpusetMeasure, type LoadMeasure, type LoopMeasure, type RunMeasure } from "./record.ts";
+import type { CheckProblem } from "./verdict.ts";
 
 /**
  * This time is the most lag of the driver in one run of the plans `control` and `floor`, in ms.
