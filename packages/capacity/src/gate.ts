@@ -196,8 +196,9 @@ const bestOf = (reads: readonly number[], share: number, need: number): number =
   );
 
 /**
- * This function gives the least count of new jobs, each with `again` reads, with which a case of jobs with `reads` reads
- * can decide: `need` jobs or more, and a best p of `bound` or less. It gives nothing when no count up to `MAX_MORE_JOBS` can.
+ * This function gives the least count of new jobs with which a case can decide. Each new job gives `again` reads.
+ * The case has jobs with `reads` reads. To decide, it needs `need` jobs or more, and a best p of `bound` or less.
+ * The function gives nothing when no count up to `MAX_MORE_JOBS` can decide.
  */
 const moreOf = (reads: readonly number[], again: number, share: number, need: number, bound: number): number | undefined => {
   if (!Number.isInteger(again) || again < 1) return undefined;
@@ -221,16 +222,16 @@ const moreOf = (reads: readonly number[], again: number, share: number, need: nu
  * - **The family:** `holm` corrects the tests of the two sides of each law at the level `alpha`. The family has two tests
  *   for each of `family` laws. A rejected side makes the case `beyond`. A low side is a block too: the law is no longer
  *   the law of the subject, and a new fit must replace it.
- * - **No read:** a case with fewer than `jobs` jobs that read is `cannot decide`. So is a case whose reads are too few to
- *   reject a side at the first step of Holm, also with each read on that side. These cases are not tested: each has a p of 1.
+ * - **No read:** a case with fewer than `jobs` jobs that read is `cannot decide`. So is a case with too few reads to reject
+ *   a side at the first step of Holm, with each read on that side. These cases are not tested: each has a p of 1.
  *   The gate of `@mark1russell7/rigor-bench` (`gateOf`) joins the cases. A gate with no case, or with a case that cannot
  *   decide and no block, is "no read". It does not pass.
  * - **More jobs:** a case that cannot decide has `more` when its `again` gives the reads of a new job. It is the least count
  *   of new jobs with which the case can decide.
  * - **Looks:** the option `decided` gives the outcomes of the earlier looks, for example before the new jobs. Each look
  *   tests only the cases that no earlier look decided, with one family for all looks. A case without power at a look is
- *   not tested at that look. Thus each case is tested at one look at most. Let a(t) be the tests of look t with a law that
- *   holds, and A the sum over all looks. Look t gives a false block with a chance of `alpha` × a(t) / A or less. The sum is
+ *   not tested at that look. Thus each case is tested at one look at most. The count a(t) is the tests of look t with a law
+ *   that holds, and A is the sum over all looks. Look t gives a false block with a chance of `alpha` × a(t) / A or less. The sum is
  *   `alpha` or less.
  *
  * The function throws a `RangeError` for a level, an alpha or a count of jobs that is not valid.

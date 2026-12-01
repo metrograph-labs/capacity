@@ -164,7 +164,7 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
   return { job, reads, unread };
 };
 
-/** This function gives the cases of load of a gate plan that a law can read: no start case, no A/A pair and no base side. */
+/** This function gives the cases of load of a gate plan that a law can read. It skips start cases, A/A pairs and base sides. */
 const gateLoadCases = (plan: Plan, set: LawSet): readonly Case[] =>
   plan.cases.filter((value): value is Case => !isStartCase(value) && !FLOOR_IDS.includes(value.id) && !(set.base !== undefined && sideOf(value.id).side === set.base));
 
