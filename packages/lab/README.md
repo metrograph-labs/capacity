@@ -907,6 +907,17 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 | `routes-40000` | 148.4 MB (144.9) | 624.8 MB (618.5) | 21318 ms (22390) | 8250 ms (8845) | 7153 ms (8206) |
 
 - **The drift.** Each limit is 0.87 to 1.11 of its value at `aabc434`. `start.live` grew 2 to 3 %, and `start.longest` grew 8 to 11 % at the two light points.
+- **The pin `0be50d3` (CAP-119).** Approximately 30 merges of alerts after `9ca6928` added bytes, each inside its paired limit. Main passed the ceiling of `start.live` by 0.1 to 0.6 %.
+- **The limits at `0be50d3`.** They come from 15 runs in 3 CI runs (46689242515, 46689454080 and 46727225129).
+- **The margin gate.** At 10 runs, the limit of `start.live` at `routes-40000` was 63 KB below the t bound. Thus a third CI run added 5 runs.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `live-1844` | 86.9 MB (before: 85.6) | 430.0 MB (450.2) | 17687 ms (17386) | 9700 ms (10425) | 341 ms (647) |
+| `knee-192` | 85.8 MB (85.5) | 449.4 MB (459.1) | 16711 ms (17622) | 9963 ms (10619) | 387 ms (476) |
+| `routes-40000` | 140.9 MB (148.4) | 597.5 MB (624.8) | 19774 ms (21318) | 6862 ms (8250) | 7770 ms (7153) |
+
+- **The change.** Each limit is 0.53 to 1.09 of its value at `9ca6928`. `start.live` grew 1.5 % at `live-1844`. The limits of `watch.longest` at the two light points fell.
 
 The limits file has the format `capacity-start-limits/1`. `readStartLimits` reads it.
 
