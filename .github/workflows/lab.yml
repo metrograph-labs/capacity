@@ -146,7 +146,7 @@ jobs:
           cache: pnpm
       # The share of the runners (the lab README). The schedule gives way: one Lab run of a pull request that is queued
       # or in progress gives clear=false, and the schedule run plans no job. A pull request and a dispatch wait for one of
-      # 3 slots: the run waits while 3 earlier runs of pull requests and dispatches are open, for at most 60 minutes. A
+      # 2 slots: the run waits while 2 earlier runs of pull requests and dispatches are open, for at most 60 minutes. A
       # push has the group lab-push, and it does not wait. The action needs Node.js 22.18 or later: it starts after
       # setup-node.
       - id: way
@@ -156,7 +156,7 @@ jobs:
         with:
           workflow: lab.yml
           events: ${{ github.event_name == 'schedule' && 'pull_request' || 'pull_request,workflow_dispatch' }}
-          slots: ${{ github.event_name == 'schedule' && '1' || '3' }}
+          slots: ${{ github.event_name == 'schedule' && '1' || '2' }}
           earlier: ${{ github.event_name != 'schedule' }}
           wait-minutes: ${{ github.event_name == 'schedule' && '0' || '60' }}
       - run: pnpm install --frozen-lockfile
