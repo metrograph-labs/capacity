@@ -160,6 +160,10 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
   return { job, reads, unread };
 };
 
+/** This function gives the cases of load of a gate plan that a law can read. It skips start cases, A/A pairs and base sides. */
+const gateLoadCases = (plan: Plan, set: LawSet): readonly Case[] =>
+  plan.cases.filter((value): value is Case => !isStartCase(value) && !FLOOR_IDS.includes(value.id) && !(set.base !== undefined && sideOf(value.id).side === set.base));
+
 /**
  * This function gives the gate of the laws of a gate plan. The plan measures the subject again at some points of the laws
  * of the plan `lawPlan`. The gate compares each measured value with the run range of its law (`lawGate` of
@@ -175,6 +179,10 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
  *   rules of the law leave out (`served`, `tail`) gives no read. Each such record goes into the list `unread` of its job.
  * - **The overhead:** a read of an overhead law is a side less the base side of its pair, in one job.
  * - **No read:** a gate with no case, or with too few jobs for a case, is "no read". It does not pass (`lawGate`).
+ * - **More jobs:** each case gives `again`, the count of reads of one new job at the load points of the plan. A case with no
+ *   power then gets `more` of `lawGate`. `gateAgainOf` makes the new jobs from it (CAP-122).
+ * - **The second look:** with `options.decided`, the cases of the first look, the gate keeps only the laws of those cases.
+ *   Thus the family stays the same. Each decided case keeps its outcome, and `lawGate` tests the others with all jobs.
  * - **The idle base:** a law with the condition `idle` "net" reads each point net of its idle base (`netValueOf`). The base of the
  *   same job in `options.idle` comes first. The idle base of the law (`Law.idle`) is next, and the bases of the CPU model are last.
  *
@@ -207,10 +215,13 @@ export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], law
     }
     for (const law of found) byLaw.set(law.id, [...(byLaw.get(law.id) ?? []), gateJobOf(set, law, job, timed, records, idle)]);
   }
+  // A later look keeps the cases of the first look, thus each look has the same family.
+  const first = levels.decided === undefined ? undefined : new Set(levels.decided.map((each) => each.case));
+  const points = gateLoadCases(plan, set);
   const cases = laws
-    .filter((law) => byLaw.has(law.id))
+    .filter((law) => byLaw.has(law.id) && (first === undefined || first.has(law.id)))
     .sort((a, b) => order(a.id, b.id))
-    .map((law) => ({ law, jobs: byLaw.get(law.id) ?? [] }));
+    .map((law) => ({ law, jobs: byLaw.get(law.id) ?? [], again: lawPointsOf(set, law, points).read.length }));
   return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, levels), unread, cpus };
 };
 
@@ -329,7 +340,7 @@ export const gatePowerProblems = (plan: Plan, plans: readonly Plan[], laws: read
   const set = lawPlan?.laws;
   const jobs = plan.jobs ?? 1;
   if (lawPlan === undefined || set === undefined || jobs < GATE_JOBS) return [];
-  const cases = plan.cases.filter((value): value is Case => !isStartCase(value) && !FLOOR_IDS.includes(value.id) && !(set.base !== undefined && sideOf(value.id).side === set.base));
+  const cases = gateLoadCases(plan, set);
   const own = laws.filter((law) => lawPlaceOf(law).plan === lawPlan.id);
   const problems: PlanProblem[] = [];
   for (const cpu of [...new Set(own.map((law) => lawPlaceOf(law).cpu))].sort()) {

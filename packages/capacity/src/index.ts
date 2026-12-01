@@ -61,7 +61,7 @@ export { constantIntervals, lawValue } from "./value.ts";
 export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue, Reach } from "./knee.ts";
 export { KNEE_STEPS, kneeRuleProblem, lawKnee, lawReach } from "./knee.ts";
 export type { GateCase, GateJob, GateRead, JobCount, LawGate, LawGateCase, LawGateOptions, LawRead, NoReadJob, ReadSide, SideTest } from "./gate.ts";
-export { GATE_ALPHA, GATE_JOBS, gateReadsFor, lawGate, lawRead } from "./gate.ts";
+export { GATE_ALPHA, GATE_JOBS, gateReadsFor, lawGate, lawRead, MAX_MORE_JOBS } from "./gate.ts";
 export type {
   Amounts,
   Demand,

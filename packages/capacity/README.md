@@ -438,8 +438,19 @@ if (gate.outcome === "block") console.log(gate.reason);
 - **A job.** A read of a job that agrees with its law falls on one side with a chance of `(1 - level) / 2` or less. The binomial test of the count of each side gives the p of the job.
 - **A side.** `partialConjunction` joins the p of the jobs for the claim "two jobs or more show this side" (`GATE_JOBS`). One job on an odd runner cannot block alone.
 - **The family.** `holm` corrects the tests of the two sides of each law at the level 0.01 (`GATE_ALPHA`). A rejected side is a block.
+- **The size of the family.** The option `family` sets the count of laws before the reads. The default is the count of cases. A law with no power stays in the family.
 - **A low side is a block too.** The subject is faster or smaller than its law, thus the law is out of date. A new fit must replace it.
 - **No read.** The function `gateOf` of `@mark1russell7/rigor-bench` joins the laws. A law with fewer than two jobs gives no read. So does a law with too few reads to reject a side. A gate with no law gives no read. It does not pass.
+
+### A second look
+
+A gate with no read can measure more jobs and look again. The level stays at `alpha` over the two looks.
+
+- **No power.** A law is not tested when its best p is above `alpha / (2 × family)`. The best p is the p with each read on one side. It depends only on the counts, thus this choice does not spend the level.
+- **More jobs.** A case of a law with no power gets `more` when it gives `again`, the reads of one new job. `more` is the least count of new jobs with which the law can decide, `MAX_MORE_JOBS` at most.
+- **The second look.** The option `decided` gives the cases of the first look. Each decided case keeps its outcome. The function tests the other cases with all jobs.
+- **The level.** Each law is tested at one look at most. Each look gives a false block with a chance of `alpha` times its share of the tests, or less. The sum is `alpha` or less.
+- **The lab.** The job `gate` of the workflow writes the new jobs of each gate with no read. The job `lab-again` measures them on the CPU models of the laws, and the job `gate-final` gives the second look (CAP-122).
 
 ### The reads that a job needs
 

@@ -255,6 +255,8 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.gates != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      again: ${{ steps.gate.outputs.again }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -271,10 +273,87 @@ jobs:
         with:
           pattern: lab-gate-*
           path: ${{ runner.temp }}/gate-records
+      # a gate with no read and no block writes the new jobs of its plan into the output again (CAP-122)
       - name: The gate of the laws
+        id: gate
         env:
           RECORDS: ${{ runner.temp }}/gate-records
-        run: node packages/lab/src/gate.main.ts --records "$RECORDS" --latest
+        run: node packages/lab/src/gate.main.ts --records "$RECORDS" --latest --again-out "$GITHUB_OUTPUT"
+
+  # The second look of a gate with no read (CAP-122). Each new job measures its plan only on a runner of a CPU model with
+  # laws that need more jobs. On a runner of another model, it measures nothing and ends early.
+  lab-again:
+    needs: gate
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.again != '' && needs.gate.outputs.again != '[]' }}
+    strategy:
+      fail-fast: false
+      # the convention of the shared runners: at most 3 jobs of a matrix at once
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.gate.outputs.again) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The swap of the targets of the plan
+        if: ${{ matrix.swap > 0 }}
+        env:
+          SWAP: ${{ matrix.swap }}
+        run: node packages/lab/src/swap.main.ts "$SWAP"
+      - name: The timed run of the plan on a runner of its CPU models
+        env:
+          PLAN: ${{ matrix.plan }}
+          RUN: ${{ matrix.run }}
+          MODELS: ${{ matrix.models }}
+          OUT: ${{ runner.temp }}/lab-records
+        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --models "$MODELS"
+      - name: The records of the run
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab-again-${{ matrix.plan }}-${{ matrix.run }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lab-records
+          if-no-files-found: warn
+
+  # The gate after the second look: it keeps each case that the first look decided, and decides the others with all jobs.
+  gate-final:
+    needs: [gate, lab-again]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.again != '' && needs.gate.outputs.again != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The records of the first look
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-gate-*
+          path: ${{ runner.temp }}/gate-records
+      - name: The records of the second look
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-again-*
+          path: ${{ runner.temp }}/gate-again
+      - name: The gate of the laws after the second look
+        env:
+          RECORDS: ${{ runner.temp }}/gate-records
+          AGAIN: ${{ runner.temp }}/gate-again
+        run: node packages/lab/src/gate.main.ts --records "$RECORDS" --again "$AGAIN" --latest
 
   # The bench of the scale query (bench-scale.main.ts): two jobs for each case, the slots 1 and 2, of 12 rounds each. Each
   # round starts a fresh child for the base commit, the head and a second base child, the A/A pair. The job uploads its
@@ -427,7 +506,7 @@ jobs:
   lab-ok:
     name: Lab OK
     if: ${{ !cancelled() }}
-    needs: [changes, plan, lab, gate, bench, bench-gate, bench-again, bench-final]
+    needs: [changes, plan, lab, gate, lab-again, gate-final, bench, bench-gate, bench-again, bench-final]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
@@ -438,4 +517,5 @@ jobs:
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
           # bench skips a schedule, a push and a dispatch with no bench. A schedule that gives way plans no job. A pull request
           # with no plan or no bench fails the job plan.
-          allow-skip: gate lab bench bench-gate bench-again bench-final
+          # The jobs lab-again and gate-final start only for a gate with no read.
+          allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final

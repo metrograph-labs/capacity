@@ -153,6 +153,57 @@ describe("lawGate", () => {
     expect(lawGate([]).outcome).toBe("no read");
   });
 
+  it("has a family of each case, also a case with too few jobs, and refuses a family below the count of cases", () => {
+    const law = sampleLaw();
+    const other: Law = { ...law, id: "node-http/reply/memory" };
+    const two = lawGate([caseOf(law, [1, 1]), caseOf(other, [1])]);
+    expect(two.family).toBe(2);
+    expect(lawGate([caseOf(law, [1, 1])], { family: 9 }).family).toBe(9);
+    expect(() => lawGate([caseOf(law, [1, 1]), caseOf(other, [1])], { family: 1 })).toThrow(RangeError);
+    expect(() => lawGate([caseOf(law, [1, 1])], { family: 1.5 })).toThrow(RangeError);
+  });
+
+  it("does not test a case without power: its reads are too few at the first step of Holm for the family", () => {
+    const law = sampleLaw();
+    // Two jobs of 2 reads each pass at a family of 1 law, and cannot decide at a family of 40 laws.
+    const cases = [{ law, jobs: [jobOf(law, "a", 1, [400, 800]), jobOf(law, "b", 1, [400, 800])] }];
+    expect(lawGate(cases).outcome).toBe("pass");
+    const wide = lawGate(cases, { family: 40 });
+    expect(wide.outcome).toBe("no read");
+    expect(wide.cases[0]?.sides).toEqual([]);
+    expect(wide.cases[0]?.reason).toContain("too few to reject a side");
+  });
+
+  it("gives the least count of new jobs with which a case can decide, from the reads of a new job", () => {
+    const law = sampleLaw();
+    const one = lawGate([{ ...caseOf(law, [1]), again: 8 }]);
+    expect(one.cases[0]?.outcome).toBe("cannot decide");
+    expect(one.cases[0]?.more).toBe(1);
+    const few = lawGate([{ law, jobs: [jobOf(law, "a", 1, [1000]), jobOf(law, "b", 1, [2000])], again: 8 }]);
+    // Each job of 1 read stays in the count of jobs of partialConjunction, thus the case needs two strong jobs.
+    expect(few.cases[0]?.more).toBe(2);
+    // With 1 read in each new job, no count up to MAX_MORE_JOBS can decide at 40 laws.
+    const weak = lawGate([{ law, jobs: [jobOf(law, "a", 1, [1000])], again: 1 }], { family: 40 });
+    expect(weak.cases[0]?.more).toBeUndefined();
+    expect(lawGate([caseOf(law, [1])]).cases[0]?.more).toBeUndefined();
+    expect(lawGate([{ ...caseOf(law, [1, 1]), again: 8 }]).cases[0]?.more).toBeUndefined();
+  });
+
+  it("keeps the outcome of an earlier look, and tests only the cases that the earlier looks did not decide", () => {
+    const law = sampleLaw();
+    const other: Law = { ...law, id: "node-http/reply/memory" };
+    const first = lawGate([caseOf(law, [1, 1]), { ...caseOf(other, [1.5]), again: 8 }]);
+    expect(first.cases.map((each) => [each.outcome, each.more])).toEqual([
+      ["within", undefined],
+      ["cannot decide", 1],
+    ]);
+    // The second look has new jobs far above the law. The decided case keeps "within", and the other case blocks.
+    const second = lawGate([caseOf(law, [1.5, 1.5, 1.5]), caseOf(other, [1.5, 1.5])], { family: first.family, decided: first.cases });
+    expect(second.cases[0]).toBe(first.cases[0]);
+    expect(second.outcome).toBe("block");
+    expect(second.blocks).toEqual(["node-http/reply/memory"]);
+  });
+
   it.each([{ level: 1 }, { level: 0 }, { alpha: 0 }, { alpha: 1 }, { jobs: 0 }, { jobs: 1.5 }])("refuses the options %o", (options) => {
     expect(() => lawGate([], options)).toThrow(RangeError);
   });
