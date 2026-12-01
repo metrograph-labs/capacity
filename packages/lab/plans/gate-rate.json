@@ -404,94 +404,6 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "rate/300",
-      "title": "The bare request at 300 requests each second",
-      "subject": "node-http",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "rate",
-            "rate": {
-              "value": 300,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 1,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "rate"
-      },
-      "connections": {
-        "mode": "pool",
-        "size": 64
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "rate/1000",
-      "title": "The bare request at 1000 requests each second",
-      "subject": "node-http",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "rate",
-            "rate": {
-              "value": 1000,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 1,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "rate"
-      },
-      "connections": {
-        "mode": "pool",
-        "size": 64
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
       "id": "rate/2000",
       "title": "The bare request at 2000 requests each second",
       "subject": "node-http",
@@ -557,6 +469,94 @@
             "id": "rate",
             "rate": {
               "value": 3000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "rate/4000",
+      "title": "The bare request at 4000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 4000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "rate/5000",
+      "title": "The bare request at 5000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 5000,
               "unit": "{request}/s"
             },
             "request": {}

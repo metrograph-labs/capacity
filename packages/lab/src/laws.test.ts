@@ -462,8 +462,8 @@ describe("the laws of an overhead", () => {
       expect(law.measure.id.endsWith(OVERHEAD_SUFFIX)).toBe(true);
       expect(law.conditions).toMatchObject({ base: "node-http", class: "rate", "cpu.model": EPYC });
       expect(law.title).toContain(": the overhead over node-http, on the CPU");
-      expect(law.fit.residuals).toHaveLength(40);
-      expect(law.points).toHaveLength(40);
+      expect(law.fit.residuals).toHaveLength(50);
+      expect(law.points).toHaveLength(50);
       expect(law.variables[0]).toMatchObject({ id: "rate", min: 100, max: 8000 });
     }
     const [cpu, memory] = result.laws;

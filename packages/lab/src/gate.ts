@@ -1,7 +1,7 @@
-import { lawGate, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
+import { GATE_JOBS, gateReadsFor, lawGate, loadPointOf, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
-import { caseCost } from "./case.ts";
+import { arrivalsOf, caseCost, type Case } from "./case.ts";
 import type { Check } from "./check.ts";
 import { FLOOR_IDS, FLOOR_LIMITS, floorCheck } from "./floor.ts";
 import type { JobIdleBase } from "./idle.ts";
@@ -14,7 +14,9 @@ import {
   jobProblem,
   lawDifferences,
   lawPointOf,
+  pointLawOf,
   sideOf,
+  tailNeed,
   type CutPoint,
   type LawJob,
   type LawMeasure,
@@ -22,10 +24,10 @@ import {
   type LawsProblem,
   type LawSet,
 } from "./laws.ts";
-import type { Plan } from "./plan.ts";
+import type { Plan, PlanProblem } from "./plan.ts";
 import { rateCheck } from "./rate.ts";
 import { worstLag } from "./reads.ts";
-import { RECORD_FORMAT, type CaseRecord } from "./record.ts";
+import { QUANTILE_MEASURES, RECORD_FORMAT, type CaseRecord, type QuantileMeasure } from "./record.ts";
 import { isStartCase } from "./start.ts";
 import type { Timed } from "./timed.ts";
 
@@ -271,4 +273,79 @@ export const gateSummaryOf = (result: PlanGate): string => {
     lines.push("");
   }
   return `${lines.join("\n")}\n`;
+};
+
+/** This count is a margin in standard deviations of a Poisson count of arrivals. A point of a gate plan keeps it over the tail need. */
+export const TAIL_MARGIN = 4;
+
+/** The points of a gate plan that one law reads in each job, and the text of each point that the law cannot read. */
+export interface LawPoints {
+  readonly read: readonly string[];
+  readonly cut: readonly string[];
+}
+
+/** This function gives the quantile level of a measure of a law set, or nothing for a measure that is not a quantile. */
+const levelOf = (id: string): number | undefined => (Object.hasOwn(QUANTILE_MEASURES, id) ? QUANTILE_MEASURES[id as QuantileMeasure] : undefined);
+
+/**
+ * This function gives the points of the cases of a gate plan that a law reads in each job. A point is a case of the subject
+ * of the law, not on the base side of a pair. Its variable is in the range of the law. For a quantile with the rule `tail`,
+ * the planned arrivals of a run must reach the tail need (`tailNeed`). With Poisson arrivals, the planned count less
+ * `TAIL_MARGIN` standard deviations must reach it. The rule `served` depends on the runner, thus the function does not examine it.
+ */
+export const lawPointsOf = (set: LawSet, law: Law, cases: readonly Case[]): LawPoints => {
+  const variable = law.variables.find((each) => each.id === set.variable.id);
+  const tail = law.conditions["tail"];
+  const level = levelOf(setMeasureOf(set, law));
+  const need = typeof tail === "number" && level !== undefined ? tailNeed(tail, level) : 0;
+  const read: string[] = [];
+  const cut: string[] = [];
+  for (const value of cases) {
+    if (value.subject !== law.subject) continue;
+    const point = loadPointOf(value.demand, set.class, pointLawOf(value.id, set.variable));
+    const x = point.tag === "ok" ? point.value[set.variable.id] : undefined;
+    const arrivals = arrivalsOf(value);
+    const least = value.arrivals.arrivals === "poisson" ? arrivals - TAIL_MARGIN * Math.sqrt(arrivals) : arrivals;
+    if (x === undefined || variable === undefined) cut.push(`${value.id}: the case has no ${set.variable.id} of the law.`);
+    else if (x < variable.min || x > variable.max) cut.push(`${value.id}: the ${set.variable.id} ${short(x)} is outside the range of the law, from ${short(variable.min)} to ${short(variable.max)}.`);
+    else if (least < need) cut.push(`${value.id}: a run plans ${arrivals} arrivals. The tail of the law needs ${need}, with a margin of ${TAIL_MARGIN} standard deviations.`);
+    else read.push(value.id);
+  }
+  return { read, cut };
+};
+
+/** This function gives the plan of the laws and the CPU id of a law with an id of the form `<subject>/<plan>/<CPU id>/<measure>`. */
+const lawPlaceOf = (law: Law): { readonly plan: string; readonly cpu: string } => {
+  const [plan = "", cpu = ""] = law.id.slice(law.subject.length + 1).split("/");
+  return { plan, cpu };
+};
+
+/**
+ * This function gives the problems of the power of a gate plan. For each law of its plan of the laws, on each CPU model, each
+ * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of jobs is the count of jobs of the plan.
+ * The count of laws is the count of laws of the plan of the laws on that CPU model. A job with fewer points cannot reject a
+ * side of the law, thus the gate of the law gives no read, also with more jobs.
+ *
+ * The function gives no problem for a plan with no plan of the laws or too few jobs: `gatePlanProblems` and `planProblems` give them.
+ */
+export const gatePowerProblems = (plan: Plan, plans: readonly Plan[], laws: readonly Law[]): readonly PlanProblem[] => {
+  const lawPlan = plans.find((each) => each.id === plan.gate?.laws);
+  const set = lawPlan?.laws;
+  const jobs = plan.jobs ?? 1;
+  if (lawPlan === undefined || set === undefined || jobs < GATE_JOBS) return [];
+  const cases = plan.cases.filter((value): value is Case => !isStartCase(value) && !FLOOR_IDS.includes(value.id) && !(set.base !== undefined && sideOf(value.id).side === set.base));
+  const own = laws.filter((law) => lawPlaceOf(law).plan === lawPlan.id);
+  const problems: PlanProblem[] = [];
+  for (const cpu of [...new Set(own.map((law) => lawPlaceOf(law).cpu))].sort()) {
+    const group = own.filter((law) => lawPlaceOf(law).cpu === cpu);
+    const need = gateReadsFor(jobs, group.length);
+    for (const law of group) {
+      const { read, cut } = lawPointsOf(set, law, cases);
+      if (read.length >= need) continue;
+      const why = `${jobs} jobs and ${group.length} laws on ${cpu} need ${need} points in each job (gateReadsFor)`;
+      const message = `The law ${law.id} reads ${read.length} points of the plan in each job, and ${why}. Fewer points cannot reject a side. ${cut.join(" ")}`;
+      problems.push({ code: "gate", path: "cases", message: message.trim() });
+    }
+  }
+  return problems;
 };

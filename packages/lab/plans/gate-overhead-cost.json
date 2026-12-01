@@ -403,52 +403,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "overhead/500/bare",
-      "title": "The bare request at 500 requests each second, to the bare subject",
-      "subject": "node-http",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "rate",
-            "rate": {
-              "value": 500,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 1,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "rate"
-      },
-      "connections": {
-        "mode": "pool",
-        "size": 64
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "overhead/500/service",
-      "title": "The bare request at 500 requests each second, through the service runner",
+      "id": "overhead/1500/service",
+      "title": "The bare request at 1500 requests each second, through the service runner",
       "subject": "node-http-service",
       "instance": {
         "resources": {
@@ -467,7 +423,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 500,
+              "value": 1500,
               "unit": "{request}/s"
             },
             "request": {}
@@ -495,8 +451,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "overhead/1000/bare",
-      "title": "The bare request at 1000 requests each second, to the bare subject",
+      "id": "overhead/1500/bare",
+      "title": "The bare request at 1500 requests each second, to the bare subject",
       "subject": "node-http",
       "instance": {
         "resources": {
@@ -515,7 +471,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 1000,
+              "value": 1500,
               "unit": "{request}/s"
             },
             "request": {}
@@ -536,54 +492,6 @@
         "size": 64
       },
       "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "overhead/1000/service",
-      "title": "The bare request at 1000 requests each second, through the service runner",
-      "subject": "node-http-service",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "rate",
-            "rate": {
-              "value": 1000,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 1,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "rate"
-      },
-      "connections": {
-        "mode": "pool",
-        "size": 64
-      },
-      "runs": 3,
-      "cost": {
-        "value": 100,
-        "unit": "us"
-      }
     },
     {
       "format": "capacity-case/1",
@@ -679,8 +587,56 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "overhead/4000/bare",
-      "title": "The bare request at 4000 requests each second, to the bare subject",
+      "id": "overhead/2500/service",
+      "title": "The bare request at 2500 requests each second, through the service runner",
+      "subject": "node-http-service",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2500,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3,
+      "cost": {
+        "value": 100,
+        "unit": "us"
+      }
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead/2500/bare",
+      "title": "The bare request at 2500 requests each second, to the bare subject",
       "subject": "node-http",
       "instance": {
         "resources": {
@@ -699,7 +655,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 4000,
+              "value": 2500,
               "unit": "{request}/s"
             },
             "request": {}
@@ -723,8 +679,52 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "overhead/4000/service",
-      "title": "The bare request at 4000 requests each second, through the service runner",
+      "id": "overhead/3000/bare",
+      "title": "The bare request at 3000 requests each second, to the bare subject",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 3000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead/3000/service",
+      "title": "The bare request at 3000 requests each second, through the service runner",
       "subject": "node-http-service",
       "instance": {
         "resources": {
@@ -743,7 +743,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 4000,
+              "value": 3000,
               "unit": "{request}/s"
             },
             "request": {}

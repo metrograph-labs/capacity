@@ -176,6 +176,7 @@ fitLaw: build/index.d.ts#fitLaw
 formOf: build/index.d.ts#formOf
 formSlopes: build/index.d.ts#formSlopes
 formValues: build/index.d.ts#formValues
+gateReadsFor: build/index.d.ts#gateReadsFor
 gridOf: build/index.d.ts#gridOf
 instancePointOf: build/instance.chunk.d.ts#instancePointOf
 instanceProblems: build/index.d.ts#instanceProblems
@@ -675,6 +676,9 @@ export declare const formSlopes: (form: CatalogForm, xs: readonly number[], cons
 
 ### build/index.d.ts#formValues
 export declare const formValues: (form: CatalogForm, xs: readonly number[], constants: Readonly<Record<string, number>>) => Result<readonly number[], string>;
+
+### build/index.d.ts#gateReadsFor
+export declare const gateReadsFor: (jobs: number, laws: number, options?: LawGateOptions) => number;
 
 ### build/index.d.ts#gridOf
 export declare const gridOf: (grid: Grid, xs: readonly number[]) => readonly number[];

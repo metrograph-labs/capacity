@@ -184,7 +184,7 @@ const isRecordCondition = (name: string): boolean =>
   RECORD_CONDITIONS.includes(name) || name.endsWith(".limit") || CONDITION_STARTS.some((start) => name.startsWith(start));
 
 /** This function gives the part of a law that a load point reads, for the variable of a law set. */
-const pointLawOf = (id: string, variable: LawVariable): PointLaw => ({ id, variables: [{ id: variable.id, unit: variable.unit }] });
+export const pointLawOf = (id: string, variable: LawVariable): PointLaw => ({ id, variables: [{ id: variable.id, unit: variable.unit }] });
 
 /** This function tells if a measure name is the name of a quantile measure of the driver. */
 const isQuantile = (id: string): id is QuantileMeasure => Object.hasOwn(QUANTILE_MEASURES, id);
