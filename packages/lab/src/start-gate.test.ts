@@ -105,9 +105,12 @@ describe("the start gate", () => {
 
   // The budget of alerts is absolute: a drift of main must not let the start grow past it (CAP-131).
   it("blocks on a head above the budget on any base, also in a drift and with accept, and gives an outlier for one small pass", () => {
-    const budgetOf = (amount: number): StartLimits => ({
+    const budgetOf = (amount: number, points = CASE.points.map((each) => each.id)): StartLimits => ({
       ...LIMITS,
-      budget: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(amount, "B") }, headroom: 0 }] },
+      budget: {
+        points,
+        limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(amount, "B") }, headroom: 0 }] },
+      },
     });
     const grown = headJobsOf(5, (record) => scaled(record, ["main", "main~aa", START_BASE_ARM], "knee-192", "peak", () => 1.05));
     const within = startGateOf(budgetOf(400_000_000), PLAN, grown, { commit: HEAD });
@@ -128,6 +131,10 @@ describe("the start gate", () => {
     expect(one.findings.find((each) => each.kind === "outlier")?.message).toBe(
       "start.peak is 323400002.1 B, above the budget of the app, 323000000 B (use 1.001). Only this run passes the budget of start.peak, with a use below 2. Thus it does not block.",
     );
+    // A budget holds only its points: a stress point can be above the budget of the real host.
+    const elsewhere = startGateOf(budgetOf(300_000_000, ["live-1844"]), PLAN, grown, { commit: HEAD });
+    expect(new Set(elsewhere.budget.map((each) => each.point))).toEqual(new Set(["live-1844"]));
+    expect(elsewhere.findings.filter((each) => each.kind === "block").every((each) => each.point === "live-1844")).toBe(true);
     expect(startGateOf(LIMITS, PLAN, grown, { commit: HEAD }).budget).toEqual([]);
   });
 

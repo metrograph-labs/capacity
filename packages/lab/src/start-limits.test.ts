@@ -158,25 +158,37 @@ describe("the limits file of the start gate of alerts", () => {
   });
 
   // Alerts set its budget on 2026-12-02: the peak at most 600 MB, and the live heap at most a quarter of the heap of its
-  // cloud copy, 448 MiB (CAP-131). The gate measures on the plan target, a proxy of the cloud copy.
-  it.each(["alerts-start-gate.limits.json", "alerts-tail-gate.limits.json"])("%s has the budget of alerts", (name) => {
+  // cloud copy, 448 MiB (CAP-131). The gate measures on the plan target, a proxy of the cloud copy. The stress point
+  // routes-40000 has a live heap of 140 MB with no change of the app, thus the budget does not name it.
+  it.each([
+    ["alerts-start-gate.limits.json", ["live-1844", "knee-192"]],
+    ["alerts-tail-gate.limits.json", ["tail-53790", "tail-53790-again"]],
+  ])("%s has the budget of alerts at the points %j, and each limit of those points is in it", (name, points) => {
     const limits = readStartLimits(join(LIMITS_FOLDER, name))!;
-    const ceilings = Object.fromEntries((limits.budget?.limits ?? []).map((each) => [each.measure, each.ceiling.kind === "amount" ? each.ceiling.amount : null]));
+    expect(limits.budget?.points).toEqual(points);
+    const ceilings = Object.fromEntries((limits.budget?.limits.limits ?? []).map((each) => [each.measure, each.ceiling.kind === "amount" ? each.ceiling.amount : null]));
     expect(ceilings).toEqual({ "start.peak": quantity(600_000_000, "B"), "start.live": quantity((448 * 2 ** 20) / 4, "B") });
+    // A ceiling above the budget lets a head pass the budget with no block of its ceiling: the budget is then too tight.
+    for (const point of limits.points.filter((each) => points.includes(each.id))) {
+      for (const [measure, ceiling] of Object.entries(ceilings)) expect(point.derivations[measure]!.limit, `${point.id} ${measure}`).toBeLessThan(ceiling!.value);
+    }
   });
 });
 
 describe("the budget of a start limits file", () => {
   const LIMITS = startLimitsOf(PLAN, limitJobsOf());
-  const budget = (limits: readonly unknown[]) => ({ format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits });
+  const POINTS = LIMITS.points.map((each) => each.id);
+  const budget = (limits: readonly unknown[], points: readonly unknown[] = ["knee-192"]) => ({ points, limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits } });
   const peak = { id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(600, "MB") }, headroom: 0 };
 
-  it("is a limit set of the measures of a start gate, one limit for each measure, with an amount in a unit of the measure", () => {
-    expect(startBudgetProblems(budget([peak]))).toEqual([]);
-    expect(startBudgetProblems(budget([{ ...peak, measure: "cpu" }]))).toEqual(['limits[0]: The measure "cpu" is not a measure of a start gate.']);
-    expect(startBudgetProblems(budget([{ ...peak, ceiling: { kind: "amount", amount: quantity(1, "s") } }]))).toEqual(["limits[0]: The ceiling of start.peak is not an amount in a unit of B."]);
-    expect(startBudgetProblems(budget([peak, { ...peak, id: "again" }]))).toEqual(["limits[1]: The budget has two limits of start.peak."]);
-    expect(startBudgetProblems({ format: "other" }).length).toBeGreaterThan(0);
+  it("names points of the file, and has a limit set of the measures of a start gate, one limit for each, in a unit of the measure", () => {
+    expect(startBudgetProblems(budget([peak]), POINTS)).toEqual([]);
+    expect(startBudgetProblems(budget([{ ...peak, measure: "cpu" }]), POINTS)).toEqual(['limits.limits[0]: The measure "cpu" is not a measure of a start gate.']);
+    expect(startBudgetProblems(budget([{ ...peak, ceiling: { kind: "amount", amount: quantity(1, "s") } }]), POINTS)).toEqual(["limits.limits[0]: The ceiling of start.peak is not an amount in a unit of B."]);
+    expect(startBudgetProblems(budget([peak, { ...peak, id: "again" }]), POINTS)).toEqual(["limits.limits[1]: The budget has two limits of start.peak."]);
+    expect(startBudgetProblems(budget([peak], ["other", "knee-192", "knee-192"]), POINTS)).toEqual(['points[0]: "other" is not a point of the file.', 'points[2]: The budget names "knee-192" two times.']);
+    expect(startBudgetProblems(budget([peak], []), POINTS)).toEqual(["points: The budget names no points."]);
+    expect(startBudgetProblems({ points: ["knee-192"], limits: { format: "other" } }, POINTS).length).toBeGreaterThan(0);
   });
 
   it("stays on a derivation of the same plan and case, and not of another case", () => {
@@ -184,7 +196,7 @@ describe("the budget of a start limits file", () => {
     expect(keepBudget(LIMITS, earlier).budget).toEqual(earlier.budget);
     expect(keepBudget(LIMITS, { ...earlier, case: "other" }).budget).toBeUndefined();
     expect(keepBudget(LIMITS, undefined)).toBe(LIMITS);
-    expect(startLimitsSummaryOf(keepBudget(LIMITS, earlier))).toContain("- The budget of start.peak at each point: 600 MB.");
+    expect(startLimitsSummaryOf(keepBudget(LIMITS, earlier))).toContain("- The budget of start.peak at knee-192: 600 MB.");
   });
 });
 
@@ -201,13 +213,14 @@ describe("the command of the start limits", () => {
       const written = readStartLimits(out);
       expect(written).toEqual(JSON.parse(JSON.stringify(startLimitsOf(PLAN, limitJobsOf()))));
       // A derivation into a file with a budget keeps the budget (CAP-131).
-      const budget = { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(600_000_000, "B") }, headroom: 0 }] };
+      const set = { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(600_000_000, "B") }, headroom: 0 }] };
+      const budget = { points: ["knee-192"], limits: set };
       writeFileSync(out, JSON.stringify({ ...written, budget }));
       const again = spawnSync(process.execPath, [COMMAND, "limits", "--runs", join(folder, "runs"), "--out", out], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
       expect(again.status).toBe(0);
-      expect(again.stdout).toContain("- The budget of start.peak at each point: 600000000 B.");
+      expect(again.stdout).toContain("- The budget of start.peak at knee-192: 600000000 B.");
       expect(readStartLimits(out)?.budget).toEqual(budget);
-      writeFileSync(join(folder, "spent.json"), JSON.stringify({ ...written, budget: { ...budget, limits: [{ ...budget.limits[0], measure: "cpu" }] } }));
+      writeFileSync(join(folder, "spent.json"), JSON.stringify({ ...written, budget: { ...budget, points: ["other"] } }));
       expect(() => readStartLimits(join(folder, "spent.json"))).toThrow("has a budget with problems");
       expect(readStartLimits(join(folder, "none.json"))).toBeUndefined();
       writeFileSync(join(folder, "bad.json"), JSON.stringify({ ...written, points: [{ ...written!.points[0], limits: { ...written!.points[0]!.limits, format: "other" } }] }));
