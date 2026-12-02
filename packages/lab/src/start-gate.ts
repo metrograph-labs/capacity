@@ -2,6 +2,7 @@ import { limitUses, type LimitUse } from "@mark1russell7/capacity";
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { pooledLimitVerdict, type JobRecords, type LimitOutcome, type PairedTime, type PooledLimitVerdict } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
+import { median } from "@mark1russell7/rigor-statistics";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { withArmCommit, type Plan } from "./plan.ts";
 import { startRecordProblems, type StartReading, type StartRecord } from "./start-measure.ts";
@@ -43,9 +44,15 @@ export const START_BLOCK_RUNS = 2;
 export const START_ONE_RUN_USE = 2;
 
 /**
+ * This share is the growth budget of a start since the commit of its limits (CAP-131). A drift line tells the growth of
+ * the base above the median of the runs of the limits. Above this share, a new derivation needs the yes of the app (CAP-132).
+ */
+export const START_GROWTH_BUDGET = 0.05;
+
+/**
  * The outcome of a start gate. `pass` tells that the head holds each limit at each point, and each paired claim.
- * `block` tells that the head passed a ceiling that its base holds, or a paired limit. A child that did not fit the target
- * also gives `block`. `no-read` tells that the records cannot decide. A no read is not a pass.
+ * `block` tells that the head passed a ceiling that its base holds, a paired limit or the budget. A child that did not fit
+ * the target also gives `block`. `no-read` tells that the records cannot decide. A no read is not a pass.
  */
 export type StartGateOutcome = "pass" | "block" | "no-read";
 
@@ -116,6 +123,8 @@ export interface StartGate {
   readonly runs: readonly StartLimitRun[];
   /** These uses are the use of each limit by each arm of each run at each point. */
   readonly uses: readonly StartGateUse[];
+  /** These uses are the use of each limit of the budget by the head in each run at each point. A file with no budget gives none. */
+  readonly budget: readonly StartGateUse[];
   /** These pairs are the paired claims of `START_PAIRED_LIMITS`. A gate with too few runs has no pair. */
   readonly pairs: readonly StartGatePair[];
   readonly findings: readonly StartGateFinding[];
@@ -178,6 +187,9 @@ const pairedRecordsOf = (record: StartRecord, run: string, arm: string, measure:
  *   `START_ONE_RUN_USE` or more. A smaller pass in one run gives the finding `outlier`, and it does not block.
  * - A paired claim of `START_PAIRED_LIMITS` that is `beyond` blocks the gate. A claim that cannot decide gives no read.
  * - A child that did not fit the target blocks the gate.
+ * - A head that passes the budget of the limits blocks the gate on any base, also in a drift and with `accept` (CAP-131).
+ *   The rule of `START_BLOCK_RUNS` and `START_ONE_RUN_USE` applies to it too.
+ * - A drift tells the growth of the base since the commit of the limits.
  * - With `accept`, a ceiling or a paired limit that the head passes does not block. The finding `accepted` tells it.
  * - These give no read: a record of another version of the case, a record with a problem and a point with no value.
  *   Fewer runs than `runs` also give no read.
@@ -206,6 +218,7 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   const expected = canonicalJson(value);
   const findings: StartGateFinding[] = [];
   const uses: StartGateUse[] = [];
+  const budget: StartGateUse[] = [];
   const read: { readonly run: StartLimitRun; readonly record: StartRecord }[] = [];
   const add = (kind: StartGateFinding["kind"], run: string | null, point: string | null, message: string): void => void findings.push({ kind, run, point, message });
   for (const job of jobs.filter((each) => each.timed.plan === plan.id)) {
@@ -244,6 +257,10 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
           const found = limitUses(point.limits.limits, NO_RESOURCES, values);
           if (found.tag === "err") add("no-read", run.id, point.id, `${found.error.path}: ${found.error.message}`);
           else for (const use of found.value) uses.push({ run: run.id, arm, point: point.id, use });
+          if (arm !== limits.arm || limits.budget === undefined) continue;
+          const spent = limitUses(limits.budget.limits, NO_RESOURCES, values);
+          if (spent.tag === "err") add("no-read", run.id, point.id, `budget ${spent.error.path}: ${spent.error.message}`);
+          else for (const use of spent.value) budget.push({ run: run.id, arm, point: point.id, use });
         }
       }
     }
@@ -258,16 +275,30 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   const keyOf = (each: StartGateUse): string => `${each.point} ${each.use.measure}`;
   const drifts = new Map(over(START_BASE_ARM).map((each) => [keyOf(each), each]));
   for (const { run, point, use } of drifts.values()) {
-    add("drift", run, point, `The base passes the ceiling of ${use.measure} too: ${use.value.value} ${use.value.unit} (use ${use.use.toFixed(3)}). Thus the head does not block on it. Derive the limits again at the new main.`);
+    add("drift", run, point, `The base passes the ceiling of ${use.measure} too: ${use.value.value} ${use.value.unit} (use ${use.use.toFixed(3)}).${growthOf(limits, point, use)} Thus the head does not block on it. Derive the limits again at the new main.`);
   }
+  // A measure blocks when its passes are in START_BLOCK_RUNS runs, or one pass has a use of START_ONE_RUN_USE or more.
+  const blocksOf = (found: readonly StartGateUse[]): boolean =>
+    new Set(found.map((each) => each.run)).size >= START_BLOCK_RUNS || found.some((each) => each.use.use >= START_ONE_RUN_USE);
   const passes = over(limits.arm).filter((each) => !drifts.has(keyOf(each)));
   for (const measure of new Set(passes.map((each) => each.use.measure))) {
     const found = passes.filter((each) => each.use.measure === measure);
-    const blocks = new Set(found.map((each) => each.run)).size >= START_BLOCK_RUNS || found.some((each) => each.use.use >= START_ONE_RUN_USE);
+    const blocks = blocksOf(found);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above its ceiling ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}), and the base holds it.`;
       if (blocks) add(accept ? "accepted" : "block", run, point, message);
       else add("outlier", run, point, `${message} Only this run passes a ceiling of ${use.measure}, with a use below ${START_ONE_RUN_USE}: a slow runner gives it. Thus it does not block.`);
+    }
+  }
+  // The budget is absolute: neither the base nor accept removes a pass of it (CAP-131).
+  const spends = budget.filter((each) => !each.use.holds);
+  for (const measure of new Set(spends.map((each) => each.use.measure))) {
+    const found = spends.filter((each) => each.use.measure === measure);
+    const blocks = blocksOf(found);
+    for (const { run, point, use } of found) {
+      const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above the budget of the app, ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}).`;
+      if (blocks) add("block", run, point, `${message} A budget blocks on any base and with accept. To change it, change the budget of the limits file.`);
+      else add("outlier", run, point, `${message} Only this run passes the budget of ${use.measure}, with a use below ${START_ONE_RUN_USE}. Thus it does not block.`);
     }
   }
   const pairs: StartGatePair[] = [];
@@ -290,7 +321,22 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   }
   const runs = read.map((each) => each.run).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const outcome: StartGateOutcome = findings.some((each) => each.kind === "block") ? "block" : findings.some((each) => each.kind === "no-read") ? "no-read" : "pass";
-  return { case: limits.case, arm: limits.arm, commit: options.commit, base: baseCommit, limitsCommit: limits.commit, outcome, accept, runs, uses, pairs, findings };
+  return { case: limits.case, arm: limits.arm, commit: options.commit, base: baseCommit, limitsCommit: limits.commit, outcome, accept, runs, uses, budget, pairs, findings };
+};
+
+/**
+ * This function gives the words of the growth of a value since the commit of the limits. The growth is above the median
+ * of the values of the runs of the limits at the point. Above `START_GROWTH_BUDGET`, the words tell that a new derivation needs
+ * the yes of the app. A point or a measure with no derivation gives no words.
+ */
+export const growthOf = (limits: StartLimits, point: string, use: LimitUse): string => {
+  const derivation = limits.points.find((each) => each.id === point)?.derivations[use.measure];
+  if (derivation === undefined || derivation.values.length === 0) return "";
+  const middle = median(derivation.values);
+  if (!(middle > 0)) return "";
+  const growth = valueIn(use.value, derivation.unit) / middle - 1;
+  const words = ` That is ${(growth * 100).toFixed(1)} % above ${middle} ${derivation.unit}, the median of the ${derivation.values.length} runs of the limits at ${limits.commit.slice(0, 7)}.`;
+  return growth > START_GROWTH_BUDGET ? `${words} The growth is above ${START_GROWTH_BUDGET * 100} %: a new derivation needs the yes of the app.` : words;
 };
 
 /** These words tell each outcome in the summary. */
@@ -327,6 +373,13 @@ export const startGateSummaryOf = (gate: StartGate): string => {
     lines.push("| Run | Arm | Point | Measure | Value | Ceiling | Use |", "| --- | --- | --- | --- | --- | --- | --- |");
     for (const { run, arm, point, use } of gate.uses) {
       lines.push(`| ${escapeMarkdown(run)} | ${escapeMarkdown(arm)} | ${escapeMarkdown(point)} | ${escapeMarkdown(use.measure)} | ${use.value.value} ${escapeMarkdown(use.value.unit)} | ${use.amount.value} ${escapeMarkdown(use.amount.unit)} | ${use.use.toFixed(3)} |`);
+    }
+    lines.push("");
+  }
+  if (gate.budget.length > 0) {
+    lines.push("| Run | Point | Measure | Value | Budget | Use |", "| --- | --- | --- | --- | --- | --- |");
+    for (const { run, point, use } of gate.budget) {
+      lines.push(`| ${escapeMarkdown(run)} | ${escapeMarkdown(point)} | ${escapeMarkdown(use.measure)} | ${use.value.value} ${escapeMarkdown(use.value.unit)} | ${use.amount.value} ${escapeMarkdown(use.amount.unit)} | ${use.use.toFixed(3)} |`);
     }
     lines.push("");
   }
