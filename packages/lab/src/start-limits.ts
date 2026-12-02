@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { LIMITS_FORMAT, type Amounts, type LimitSet } from "@mark1russell7/capacity";
 import { readLimits } from "@mark1russell7/capacity/schema";
 import { isRecord } from "@mark1russell7/optional/read";
-import { quantity, valueIn } from "@mark1russell7/quantity";
+import { convertible, quantity, valueIn } from "@mark1russell7/quantity";
 import { runLimit, type RunLimit } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { quantile } from "@mark1russell7/rigor-statistics";
@@ -100,6 +100,12 @@ export interface StartLimits {
   readonly runs: readonly StartLimitRun[];
   readonly measures: readonly StartLimitMeasure[];
   readonly points: readonly StartLimitPoint[];
+  /**
+   * This limit set is the budget of the app (CAP-131): an absolute ceiling of a measure at each point. The app sets it, and
+   * its title gives the reason. A head that passes it blocks on any base, also in a drift and with the option `accept`.
+   * A derivation keeps the budget of the earlier file (`keepBudget`). A file with no budget has no such ceiling.
+   */
+  readonly budget?: LimitSet;
 }
 
 /** The options of `startLimitsOf`. */
@@ -274,8 +280,41 @@ export const readStartLimits = (file: string): StartLimits | undefined => {
     const set = readLimits(isRecord(point) ? point["limits"] : undefined);
     if (set.tag === "err") throw new Error(`The file ${file} has a limit set with problems: ${set.error.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
   }
+  if (found["budget"] !== undefined) {
+    const problems = startBudgetProblems(found["budget"]);
+    if (problems.length > 0) throw new Error(`The file ${file} has a budget with problems: ${problems.join(" ")}`);
+  }
   return found as unknown as StartLimits;
 };
+
+/**
+ * This function gives the problems of the budget of a start limits file. The budget is a limit set of the format
+ * `capacity-limits/1`. Each limit holds one measure of `START_LIMIT_MEASURES` with an amount ceiling in a unit of the measure.
+ * A measure has one limit at most.
+ */
+export const startBudgetProblems = (value: unknown): readonly string[] => {
+  const set = readLimits(value);
+  if (set.tag === "err") return set.error.map((each) => `${each.path}: ${each.message}`);
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  set.value.limits.forEach((limit, index) => {
+    const measure = START_LIMIT_MEASURES.find((each) => each.id === limit.measure);
+    if (measure === undefined) problems.push(`limits[${index}]: The measure "${limit.measure}" is not a measure of a start gate.`);
+    else if (limit.ceiling.kind !== "amount" || !convertible(limit.ceiling.amount.unit, measure.unit)) {
+      problems.push(`limits[${index}]: The ceiling of ${limit.measure} is not an amount in a unit of ${measure.unit}.`);
+    }
+    if (seen.has(limit.measure)) problems.push(`limits[${index}]: The budget has two limits of ${limit.measure}.`);
+    seen.add(limit.measure);
+  });
+  return problems;
+};
+
+/**
+ * This function gives the limits with the budget of the earlier file of the same plan and case. A derivation gives no budget,
+ * because the app sets it. Thus the command of the limits keeps it.
+ */
+export const keepBudget = (limits: StartLimits, earlier: StartLimits | undefined): StartLimits =>
+  earlier?.budget === undefined || earlier.plan !== limits.plan || earlier.case !== limits.case ? limits : { ...limits, budget: earlier.budget };
 
 /** This function gives the summary of start limits: one line for each limit, with its worst value and its spread. */
 export const startLimitsSummaryOf = (limits: StartLimits): string => {
@@ -285,6 +324,9 @@ export const startLimitsSummaryOf = (limits: StartLimits): string => {
       const each = point.derivations[measure.id];
       if (each !== undefined) lines.push(`- ${point.id} ${measure.id}: ${each.limit} ${each.unit}, the worst value ${each.worst} plus the spread ${each.spread}.`);
     }
+  }
+  for (const limit of limits.budget?.limits ?? []) {
+    if (limit.ceiling.kind === "amount") lines.push(`- The budget of ${limit.measure} at each point: ${limit.ceiling.amount.value} ${limit.ceiling.amount.unit}.`);
   }
   return `${lines.join("\n")}\n`;
 };

@@ -7,6 +7,8 @@
 #   A no read is not a pass.
 # - When the base also passes a ceiling, main moved: the gate tells a drift, it does not block, and the limits need a new derivation.
 # - The input accept accepts a change of the start: a limit that the head passes does not block, and the summary tells it.
+# - The budget of a limits file is an absolute ceiling that the app sets (CAP-131). A head that passes it blocks on any base,
+#   also in a drift and with accept. A drift tells the growth of the base since the commit of the limits.
 #
 # An app calls this workflow from the workflow of its pull requests, with the head and the base of the pull request:
 #
@@ -19,6 +21,20 @@
 #         capacity: <capacity commit>
 #
 # The job plan measures the merge base of the commit and the base: the base of the change of the head, also when main moved on.
+#
+# A nightly run of an app gives the main commit of its last green night as the base. Then a drift tells the change of one
+# day. When that night is older than 7 days, or there is none, the nightly gives no base, and the base is the commit of
+# the limits (CAP-131):
+#
+#     start-gate:
+#       uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@<capacity commit>
+#       with:
+#         commit: ${{ github.sha }}
+#         base: ${{ needs.last-green.outputs.commit }}
+#         capacity: <capacity commit>
+#
+# Here the job last-green of the app gives the head commit of its latest successful scheduled run of the last 7 days, or
+# an empty text.
 #
 # A called workflow runs in the context of its caller, thus github.sha is the commit of the app. The input capacity names
 # the commit of this repository that the jobs check out. Give the commit of the uses line, thus the code and the limits

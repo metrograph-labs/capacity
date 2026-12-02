@@ -10,6 +10,7 @@
  * - `--plan` is the plan of the start case. The default is the only plan of the jobs. `--case` is the start case. The
  *   default is the only start case of the plan.
  * - The command writes the start limits (`startLimitsOf`) into the file `--out`. Then it reads the file again with `readStartLimits`.
+ * - When the file `--out` has the limits of the same case, the new limits keep its budget (`keepBudget`, CAP-131).
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem gives the exit code 1 and no file.
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
@@ -19,7 +20,7 @@ import { parseArgs } from "node:util";
 import { errorMessage } from "@mark1russell7/text";
 import { readJobs } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
-import { readStartLimits, startLimitsOf, startLimitsSummaryOf } from "./start-limits.ts";
+import { keepBudget, readStartLimits, startLimitsOf, startLimitsSummaryOf } from "./start-limits.ts";
 
 /** This folder holds the plan files of the lab. */
 const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
@@ -41,7 +42,7 @@ const limits = (args: readonly string[]): void => {
   if (id === undefined) throw new Error(`The jobs are of the plans ${ids.join(", ") || "(none)"}. Give one with --plan.\n${USAGE}`);
   const plan = plans.find((each) => each.id === id);
   if (plan === undefined) throw new Error(`The plan "${id}" has no plan file.`);
-  const result = startLimitsOf(plan, jobs, values.case === undefined ? {} : { case: values.case });
+  const result = keepBudget(startLimitsOf(plan, jobs, values.case === undefined ? {} : { case: values.case }), readStartLimits(out));
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
   readStartLimits(out);
