@@ -24,7 +24,7 @@
   "devDependencies": {
     "@mark1russell7/api-report": "^0.5.14",
     "@mark1russell7/boundaries": "^0.4.0",
-    "@mark1russell7/conventions": "^0.59.2",
+    "@mark1russell7/conventions": "^0.60.0",
     "@mark1russell7/cue": "^2.0.0",
     "@mark1russell7/service": "^0.9.3",
     "@mark1russell7/ste-lint": "^0.9.0",
@@ -47,7 +47,9 @@
     "rules": {
       "runner-peak": {
         "share": 36,
-        "reason": "The repository takes at most 36 of the 60 jobs of the runner pool of its owner (CAP-94)."
+        "burst": 9,
+        "pushBurst": 1,
+        "reason": "The repository takes at most 36 of the 60 jobs of the runner pool of its owner (CAP-94). The burst of pull requests is the measured 9 Lab runs at one time (CAP-123). The strict status checks let one merge past for each CI run, so the burst of push is 1 (CAP-126)."
       }
     }
   }

@@ -1,0 +1,106 @@
+# The one workflow of a pull request (CAP-126). The repository takes at most 36 of the 60 jobs of the runner pool of its
+# owner (the rule runner-peak of @mark1russell7/conventions). Each workflow of pull requests holds one runner for each
+# run that waits. Thus this file is the only workflow with the event pull_request: the job give-way lets one run past at
+# a time, and the jobs after it call the gates.
+#
+#   give-way  Waits while an earlier run of this file is open, for at most 15 minutes. A waiting run holds one runner.
+#   ci        ci.yml: the shared CI of the template, then the site check. release.yml also calls ci.yml.
+#   security  security.yml: dependency review, osv-scanner and CodeQL, in one job.
+#   lab       lab.yml: the plans of the laws, their gates and the bench.
+#   rigs      rigs.yml: the check of the rig records.
+#   ci-ok     The one check of the ruleset of main. It passes only when each job before it passed.
+#
+# The job ci starts after give-way, and the other gates start after ci. Thus one run holds at most the 7 jobs of ci at
+# one time. With 8 runs that wait, the class pull holds at most 15 runners. A new gate goes in needs of ci-ok, so the
+# ruleset never has to change.
+name: Pull request
+
+on:
+  pull_request:
+
+permissions: {}
+
+# A newer push cancels the run of the same pull request, with each called workflow.
+concurrency:
+  group: pull-request-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  give-way:
+    name: Give way
+    runs-on: ubuntu-latest
+    # The wait stops at 15 minutes, and the setup takes about one minute.
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    steps:
+      # The action needs Node.js 22.18 or later.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      # One slot: the run waits while one earlier run of this file is open. The run with the lowest id goes first, so
+      # the wait ends. At 15 minutes the run goes on, and a notice names the runs that it counted.
+      - name: Give way to the earlier runs of pull requests
+        uses: mark1russell7/template/.github/actions/give-way@a9f18e4c332e19635d21f1fa3c0e4fd38ea6bd94 # main
+        with:
+          workflow: pull-request.yml
+          events: pull_request
+          slots: "1"
+          wait-minutes: "15"
+
+  ci:
+    name: CI
+    needs: give-way
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  security:
+    name: Security
+    needs: ci
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+  lab:
+    name: Lab
+    needs: ci
+    uses: ./.github/workflows/lab.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+
+  rigs:
+    name: Rigs
+    needs: ci
+    uses: ./.github/workflows/rigs.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # The one check of the ruleset of main, next to the strict status checks. Each job of needs must pass. A job that
+  # GitHub skipped fails the check, so a failed give-way or ci does not pass as a skip.
+  ci-ok:
+    name: CI OK
+    if: ${{ !cancelled() }}
+    needs: [give-way, ci, security, lab, rigs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Each job passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
+          cat results
+          if [ ! -s results ]; then echo "::error::no job in needs"; exit 1; fi
+          bad=0
+          while read -r job result; do
+            if [ "$result" != success ]; then echo "::error::$job: $result"; bad=1; fi
+          done < results
+          exit $bad
