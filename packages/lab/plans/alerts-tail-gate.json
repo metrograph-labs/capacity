@@ -15,11 +15,11 @@
       "arms": [
         {
           "id": "main",
-          "commit": "0be50d30a00363f803822def045fdb630c2cdcc3"
+          "commit": "caa4c3cd3fa91d2e2ca38aaec0dab022225039ee"
         },
         {
           "id": "base",
-          "commit": "0be50d30a00363f803822def045fdb630c2cdcc3"
+          "commit": "caa4c3cd3fa91d2e2ca38aaec0dab022225039ee"
         }
       ],
       "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
