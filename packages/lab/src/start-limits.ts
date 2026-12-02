@@ -101,11 +101,22 @@ export interface StartLimits {
   readonly measures: readonly StartLimitMeasure[];
   readonly points: readonly StartLimitPoint[];
   /**
-   * This limit set is the budget of the app (CAP-131): an absolute ceiling of a measure at each point. The app sets it, and
-   * its title gives the reason. A head that passes it blocks on any base, also in a drift and with the option `accept`.
-   * A derivation keeps the budget of the earlier file (`keepBudget`). A file with no budget has no such ceiling.
+   * This budget is the budget of the app (CAP-131). A file with no budget has no such ceiling. A derivation keeps the budget
+   * of the earlier file (`keepBudget`).
    */
-  readonly budget?: LimitSet;
+  readonly budget?: StartBudget;
+}
+
+/**
+ * A start budget is an absolute ceiling of a measure at each point of a list (CAP-131). The app sets it. A head that passes
+ * it blocks on any base, also in a drift and with the option `accept`. A point of a stress test can have a value above the
+ * budget of the real host, thus the budget names its points.
+ */
+export interface StartBudget {
+  /** These ids are the points of the budget. Each is a point of the file. */
+  readonly points: readonly string[];
+  /** This limit set has the format `capacity-limits/1`. Its title gives the reason of the budget. */
+  readonly limits: LimitSet;
 }
 
 /** The options of `startLimitsOf`. */
@@ -281,29 +292,35 @@ export const readStartLimits = (file: string): StartLimits | undefined => {
     if (set.tag === "err") throw new Error(`The file ${file} has a limit set with problems: ${set.error.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
   }
   if (found["budget"] !== undefined) {
-    const problems = startBudgetProblems(found["budget"]);
+    const points = (found["points"] as readonly unknown[]).map((each) => (isRecord(each) ? each["id"] : undefined));
+    const problems = startBudgetProblems(found["budget"], points);
     if (problems.length > 0) throw new Error(`The file ${file} has a budget with problems: ${problems.join(" ")}`);
   }
   return found as unknown as StartLimits;
 };
 
 /**
- * This function gives the problems of the budget of a start limits file. The budget is a limit set of the format
- * `capacity-limits/1`. Each limit holds one measure of `START_LIMIT_MEASURES` with an amount ceiling in a unit of the measure.
- * A measure has one limit at most.
+ * This function gives the problems of the budget of a start limits file. The budget names one or more points of the file,
+ * and each point one time. Its limit set has the format `capacity-limits/1`. Each limit holds one measure of
+ * `START_LIMIT_MEASURES` with an amount ceiling in a unit of the measure. A measure has one limit at most.
  */
-export const startBudgetProblems = (value: unknown): readonly string[] => {
-  const set = readLimits(value);
-  if (set.tag === "err") return set.error.map((each) => `${each.path}: ${each.message}`);
+export const startBudgetProblems = (value: unknown, points: readonly unknown[]): readonly string[] => {
+  if (!isRecord(value) || !Array.isArray(value["points"]) || value["points"].length === 0) return ["points: The budget names no points."];
   const problems: string[] = [];
+  (value["points"] as readonly unknown[]).forEach((point, index, all) => {
+    if (typeof point !== "string" || !points.includes(point)) problems.push(`points[${index}]: "${String(point)}" is not a point of the file.`);
+    else if (all.indexOf(point) !== index) problems.push(`points[${index}]: The budget names "${point}" two times.`);
+  });
+  const set = readLimits(value["limits"]);
+  if (set.tag === "err") return [...problems, ...set.error.map((each) => `limits.${each.path}: ${each.message}`)];
   const seen = new Set<string>();
   set.value.limits.forEach((limit, index) => {
     const measure = START_LIMIT_MEASURES.find((each) => each.id === limit.measure);
-    if (measure === undefined) problems.push(`limits[${index}]: The measure "${limit.measure}" is not a measure of a start gate.`);
+    if (measure === undefined) problems.push(`limits.limits[${index}]: The measure "${limit.measure}" is not a measure of a start gate.`);
     else if (limit.ceiling.kind !== "amount" || !convertible(limit.ceiling.amount.unit, measure.unit)) {
-      problems.push(`limits[${index}]: The ceiling of ${limit.measure} is not an amount in a unit of ${measure.unit}.`);
+      problems.push(`limits.limits[${index}]: The ceiling of ${limit.measure} is not an amount in a unit of ${measure.unit}.`);
     }
-    if (seen.has(limit.measure)) problems.push(`limits[${index}]: The budget has two limits of ${limit.measure}.`);
+    if (seen.has(limit.measure)) problems.push(`limits.limits[${index}]: The budget has two limits of ${limit.measure}.`);
     seen.add(limit.measure);
   });
   return problems;
@@ -325,8 +342,8 @@ export const startLimitsSummaryOf = (limits: StartLimits): string => {
       if (each !== undefined) lines.push(`- ${point.id} ${measure.id}: ${each.limit} ${each.unit}, the worst value ${each.worst} plus the spread ${each.spread}.`);
     }
   }
-  for (const limit of limits.budget?.limits ?? []) {
-    if (limit.ceiling.kind === "amount") lines.push(`- The budget of ${limit.measure} at each point: ${limit.ceiling.amount.value} ${limit.ceiling.amount.unit}.`);
+  for (const limit of limits.budget?.limits.limits ?? []) {
+    if (limit.ceiling.kind === "amount") lines.push(`- The budget of ${limit.measure} at ${limits.budget!.points.join(", ")}: ${limit.ceiling.amount.value} ${limit.ceiling.amount.unit}.`);
   }
   return `${lines.join("\n")}\n`;
 };

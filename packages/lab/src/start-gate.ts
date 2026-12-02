@@ -123,7 +123,7 @@ export interface StartGate {
   readonly runs: readonly StartLimitRun[];
   /** These uses are the use of each limit by each arm of each run at each point. */
   readonly uses: readonly StartGateUse[];
-  /** These uses are the use of each limit of the budget by the head in each run at each point. A file with no budget gives none. */
+  /** These uses are the use of each limit of the budget by the head in each run at each point of the budget. A file with no budget gives none. */
   readonly budget: readonly StartGateUse[];
   /** These pairs are the paired claims of `START_PAIRED_LIMITS`. A gate with too few runs has no pair. */
   readonly pairs: readonly StartGatePair[];
@@ -257,8 +257,8 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
           const found = limitUses(point.limits.limits, NO_RESOURCES, values);
           if (found.tag === "err") add("no-read", run.id, point.id, `${found.error.path}: ${found.error.message}`);
           else for (const use of found.value) uses.push({ run: run.id, arm, point: point.id, use });
-          if (arm !== limits.arm || limits.budget === undefined) continue;
-          const spent = limitUses(limits.budget.limits, NO_RESOURCES, values);
+          if (arm !== limits.arm || limits.budget === undefined || !limits.budget.points.includes(point.id)) continue;
+          const spent = limitUses(limits.budget.limits.limits, NO_RESOURCES, values);
           if (spent.tag === "err") add("no-read", run.id, point.id, `budget ${spent.error.path}: ${spent.error.message}`);
           else for (const use of spent.value) budget.push({ run: run.id, arm, point: point.id, use });
         }
