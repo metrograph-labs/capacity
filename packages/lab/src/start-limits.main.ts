@@ -10,7 +10,7 @@
  * - `--plan` is the plan of the start case. The default is the only plan of the jobs. `--case` is the start case. The
  *   default is the only start case of the plan.
  * - The command writes the start limits (`startLimitsOf`) into the file `--out`. Then it reads the file again with `readStartLimits`.
- * - When the file `--out` has the limits of the same case, the new limits keep its budget (`keepBudget`, CAP-131).
+ * - When the file `--out` has the limits of the same case, the new limits keep its budgets (`keepBudget`, CAP-131).
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem gives the exit code 1 and no file.
  */
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";

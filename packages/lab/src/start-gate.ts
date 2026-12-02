@@ -123,7 +123,7 @@ export interface StartGate {
   readonly runs: readonly StartLimitRun[];
   /** These uses are the use of each limit by each arm of each run at each point. */
   readonly uses: readonly StartGateUse[];
-  /** These uses are the use of each limit of the budget by the head in each run at each point of the budget. A file with no budget gives none. */
+  /** These uses are the use of each limit of the budget by the head in each run at each point of the budget. A file with no budgets gives none. */
   readonly budget: readonly StartGateUse[];
   /** These pairs are the paired claims of `START_PAIRED_LIMITS`. A gate with too few runs has no pair. */
   readonly pairs: readonly StartGatePair[];
@@ -187,7 +187,7 @@ const pairedRecordsOf = (record: StartRecord, run: string, arm: string, measure:
  *   `START_ONE_RUN_USE` or more. A smaller pass in one run gives the finding `outlier`, and it does not block.
  * - A paired claim of `START_PAIRED_LIMITS` that is `beyond` blocks the gate. A claim that cannot decide gives no read.
  * - A child that did not fit the target blocks the gate.
- * - A head that passes the budget of the limits blocks the gate on any base, also in a drift and with `accept` (CAP-131).
+ * - A head that passes the budget of its point blocks the gate on any base, also in a drift and with `accept` (CAP-131).
  *   The rule of `START_BLOCK_RUNS` and `START_ONE_RUN_USE` applies to it too.
  * - A drift tells the growth of the base since the commit of the limits.
  * - With `accept`, a ceiling or a paired limit that the head passes does not block. The finding `accepted` tells it.
@@ -257,8 +257,9 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
           const found = limitUses(point.limits.limits, NO_RESOURCES, values);
           if (found.tag === "err") add("no-read", run.id, point.id, `${found.error.path}: ${found.error.message}`);
           else for (const use of found.value) uses.push({ run: run.id, arm, point: point.id, use });
-          if (arm !== limits.arm || limits.budget === undefined || !limits.budget.points.includes(point.id)) continue;
-          const spent = limitUses(limits.budget.limits.limits, NO_RESOURCES, values);
+          const own = arm === limits.arm ? limits.budgets?.find((each) => each.points.includes(point.id)) : undefined;
+          if (own === undefined) continue;
+          const spent = limitUses(own.limits.limits, NO_RESOURCES, values);
           if (spent.tag === "err") add("no-read", run.id, point.id, `budget ${spent.error.path}: ${spent.error.message}`);
           else for (const use of spent.value) budget.push({ run: run.id, arm, point: point.id, use });
         }
@@ -297,7 +298,7 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
     const blocks = blocksOf(found);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above the budget of the app, ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}).`;
-      if (blocks) add("block", run, point, `${message} A budget blocks on any base and with accept. To change it, change the budget of the limits file.`);
+      if (blocks) add("block", run, point, `${message} A budget blocks on any base and with accept. To change it, change the budgets of the limits file.`);
       else add("outlier", run, point, `${message} Only this run passes the budget of ${use.measure}, with a use below ${START_ONE_RUN_USE}. Thus it does not block.`);
     }
   }

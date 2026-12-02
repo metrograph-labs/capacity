@@ -816,41 +816,79 @@
       }
     }
   ],
-  "budget": {
-    "points": [
-      "live-1844",
-      "knee-192"
-    ],
-    "limits": {
-      "format": "capacity-limits/1",
-      "id": "alerts-start-gate/main/budget",
-      "title": "The budget of alerts (CAP-131) at the points of its live log: the peak at most 600 MB, and the live heap at most a quarter of the 448 MiB heap of its cloud copy. The stress point routes-40000 has no budget.",
-      "limits": [
-        {
-          "id": "start.peak",
-          "measure": "start.peak",
-          "ceiling": {
-            "kind": "amount",
-            "amount": {
-              "value": 600000000,
-              "unit": "B"
-            }
+  "budgets": [
+    {
+      "points": [
+        "live-1844",
+        "knee-192"
+      ],
+      "limits": {
+        "format": "capacity-limits/1",
+        "id": "alerts-start-gate/main/budget",
+        "title": "The budget of alerts (CAP-131): the peak at most 600 MB, and the live heap at most a quarter of the 448 MiB heap of its cloud copy",
+        "limits": [
+          {
+            "id": "start.peak",
+            "measure": "start.peak",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 600000000,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
           },
-          "headroom": 0
-        },
-        {
-          "id": "start.live",
-          "measure": "start.live",
-          "ceiling": {
-            "kind": "amount",
-            "amount": {
-              "value": 117440512,
-              "unit": "B"
-            }
+          {
+            "id": "start.live",
+            "measure": "start.live",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 117440512,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          }
+        ]
+      }
+    },
+    {
+      "points": [
+        "routes-40000"
+      ],
+      "limits": {
+        "format": "capacity-limits/1",
+        "id": "alerts-start-gate/main/budget-stress",
+        "title": "The looser budget of alerts at its stress point (CAP-131): the peak at most 680 MB, and the live heap at most 168 MB",
+        "limits": [
+          {
+            "id": "start.peak",
+            "measure": "start.peak",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 680000000,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
           },
-          "headroom": 0
-        }
-      ]
+          {
+            "id": "start.live",
+            "measure": "start.live",
+            "ceiling": {
+              "kind": "amount",
+              "amount": {
+                "value": 168000000,
+                "unit": "B"
+              }
+            },
+            "headroom": 0
+          }
+        ]
+      }
     }
-  }
+  ]
 }
