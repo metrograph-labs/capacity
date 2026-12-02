@@ -1094,6 +1094,16 @@ A 24 h series of the cloud copy measured its resident set each 5 minutes (AL-190
 - The small cloud machine gives 676 MB to the app. With 20 % of headroom, the limit is 541 MB. The highest value of the child 4 is below it.
 - 44 MB is approximately 3.2 events each second of the memory law. Thus at the live log, one copy holds approximately 12.6 events each second until CAP-104 ends.
 
+#### A second copy
+
+A copy of alerts is one runtime on one computer. Each copy loads the same configuration, fetches each source with its own account and keeps its own log. Thus the copies are replicas for failover (AL-16 of alerts), and no event divides between them.
+
+- **The events are whole.** The rule gives `whole: ["event"]` to `scaleRule` and `countReach`. Then 2 copies on the small cloud machine hold 18.4 events each second, the same as one copy.
+- **A second copy adds no events.** At 25 events each second, no count of copies holds the load. A rule that divides the events gives 2 copies, and that count is wrong. The test `src/scale-files.test.ts` holds the two answers.
+- **The step past the reach of one copy is a larger instance.** The count of copies comes from the failure domains, not from the load.
+- **One copy on each computer.** The lock of the home folder stops a second runtime on one folder, because SQLite has one writer. A second folder on one computer needs its own ports, its own accounts and the memory of a second start.
+- **The model.** A name in `whole` is a level or the id of a class. Thus the rule of a replicated service with request classes also keeps each rate whole.
+
 #### The start of the new config
 
 The plan `alerts-start-config` measures the start of alerts at the live log, at the commit `621d741`. The point `old` has the old config. Each other point adds one level of the new config, and the point `all` adds the three levels. The first Lab run (2026-11-26, 5 jobs, 30 children at each point) gave these means.
@@ -1116,7 +1126,6 @@ The rule does not tell these parts yet. CAP-37 adds them:
 - The cause of the gap of 44 MB between the rule and the cloud copy (CAP-104).
 - The failed starts in the fit of the laws (CAP-103).
 - The live load of the cloud copy, and the smallest instance type that holds it.
-- What stops a second copy of alerts. Until then, the count of copies is 1.
 
 ## The homes of the parts
 

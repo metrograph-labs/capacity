@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { compositionValue, type Composition } from "./composition.ts";
 import type { InstanceType, Limit } from "./instance.ts";
 import type { Law } from "./law.ts";
-import { countReach, type ScaleModel } from "./scale.ts";
+import { countReach, scaleRule, type ScaleModel } from "./scale.ts";
 import { readComposition, readInstance, readLaw, readLimits } from "./schema.ts";
 import type { Amounts, Demand } from "./workload.ts";
 
@@ -99,6 +99,21 @@ describe("the scale rule of alerts", () => {
     expect(factorOf(cpu.factor)).toBeGreaterThan(2 * factorOf(reach.factor));
     expect(reach.limits[0]!.binds).toBe(1);
   }, QUERY_TIME);
+
+  it("gives a second copy no more events, because each copy of alerts does each event", () => {
+    // Each copy loads the same configuration, fetches each source and keeps its own log: the copies are replicas (AL-16).
+    // Thus the events do not divide between the copies, and two copies hold the 18.4 events each second of one copy.
+    const model = alertsOn("small-cloud-1gb");
+    const whole = ["event"];
+    const two = countReach(model, 2, ONE_EVENT, { most: 1000, whole });
+    if (two.tag !== "ok") throw new Error(two.error.message);
+    expect(factorOf(two.value.factor)).toBeCloseTo(18.36, 1);
+    // At 25 events each second, no count of copies holds the load: the step is a larger instance. A rule that divides the
+    // events gives 2 copies, and that count is wrong for alerts.
+    const load: Demand = { classes: [], levels: { event: { value: 25, unit: "{event}/s" } } };
+    expect(scaleRule(model, load, { most: 1000, whole })).toMatchObject({ tag: "ok", value: { count: { value: null }, binding: "memory", next: null } });
+    expect(scaleRule(model, load, { most: 1000 })).toMatchObject({ tag: "ok", value: { count: { value: 2 } } });
+  }, 3 * QUERY_TIME);
 
   it("gives more events to the live setup of 2 persons and 5 feeds than to the base of 10 and 10", () => {
     // A level that does not grow with the load is a state of the instance, thus it is in given.
