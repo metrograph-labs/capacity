@@ -26,6 +26,23 @@ export const START_BASE_ARM = "base";
 export const START_PAIRED_LIMITS: Readonly<Record<string, number>> = { "start.live": 1.02 };
 
 /**
+ * A head blocks on a measure when it passes a ceiling of the measure in this count of runs or more (CAP-119).
+ *
+ * The limits are the worst value of 10 to 15 runs plus the spread. Thus one slow runner of 5 passes a ceiling
+ * often. In 200 draws of the law of the watch block at 10 limit runs, one run over a ceiling blocked 19 equal heads.
+ * Alerts PR 769 blocked two times so, on a runner with a cold start of 15 s, and its pairs showed no change.
+ */
+export const START_BLOCK_RUNS = 2;
+
+/**
+ * A head blocks on a measure when one run passes a ceiling of the measure with this use or more (CAP-119).
+ *
+ * In 200 draws at 10 limit runs, the rule of 2 runs or this use blocks 3 equal heads. It blocks 99 of 100 heads
+ * with 10 times the block in a sixth of their readings. With 2 runs alone, it blocked 84 of 100.
+ */
+export const START_ONE_RUN_USE = 2;
+
+/**
  * The outcome of a start gate. `pass` tells that the head holds each limit at each point, and each paired claim.
  * `block` tells that the head passed a ceiling that its base holds, or a paired limit. A child that did not fit the target
  * also gives `block`. `no-read` tells that the records cannot decide. A no read is not a pass.
@@ -46,6 +63,8 @@ export interface StartGateUse {
  * A start gate finding is one fact of the verdict. A finding of the whole gate has no run and no point.
  *
  * - `block` and `no-read` give the outcome.
+ * - `outlier` tells that one run of the head passes a ceiling with a use below `START_ONE_RUN_USE`. An outlier does
+ *   not block: one slow runner gives it often (CAP-119). The other runs and the paired claims still hold the head.
  * - `drift` tells that the base also passes a ceiling. Then the ceiling cannot tell the change of the head, and the limits
  *   need a new derivation at the new main. A drift does not block, and a paired claim still holds the change of the head.
  * - `accepted` tells a block that the option `accept` removed: the app accepts this change of its start.
@@ -53,7 +72,7 @@ export interface StartGateUse {
  *   reads the same records, thus it does not measure again. It does not change the outcome (CAP-112).
  */
 export interface StartGateFinding {
-  readonly kind: "block" | "no-read" | "drift" | "accepted" | "earlier";
+  readonly kind: "block" | "no-read" | "drift" | "accepted" | "earlier" | "outlier";
   readonly run: string | null;
   readonly point: string | null;
   readonly message: string;
@@ -155,6 +174,8 @@ const pairedRecordsOf = (record: StartRecord, run: string, arm: string, measure:
  * - The value of an arm at a point is the value of `startValueOf`. The head has the same value as the value of the limits.
  * - A use of the head above 1 blocks the gate when the base holds that limit in each run. When the base passes it in a run,
  *   the use is a drift, and it does not block. Thus a change of main does not block the next heads.
+ * - A measure blocks only when the head passes its ceilings in `START_BLOCK_RUNS` runs, or in one run with a use of
+ *   `START_ONE_RUN_USE` or more. A smaller pass in one run gives the finding `outlier`, and it does not block.
  * - A paired claim of `START_PAIRED_LIMITS` that is `beyond` blocks the gate. A claim that cannot decide gives no read.
  * - A child that did not fit the target blocks the gate.
  * - With `accept`, a ceiling or a paired limit that the head passes does not block. The finding `accepted` tells it.
@@ -239,8 +260,15 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   for (const { run, point, use } of drifts.values()) {
     add("drift", run, point, `The base passes the ceiling of ${use.measure} too: ${use.value.value} ${use.value.unit} (use ${use.use.toFixed(3)}). Thus the head does not block on it. Derive the limits again at the new main.`);
   }
-  for (const { run, point, use } of over(limits.arm).filter((each) => !drifts.has(keyOf(each)))) {
-    add(accept ? "accepted" : "block", run, point, `${use.measure} is ${use.value.value} ${use.value.unit}, above its ceiling ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}), and the base holds it.`);
+  const passes = over(limits.arm).filter((each) => !drifts.has(keyOf(each)));
+  for (const measure of new Set(passes.map((each) => each.use.measure))) {
+    const found = passes.filter((each) => each.use.measure === measure);
+    const blocks = new Set(found.map((each) => each.run)).size >= START_BLOCK_RUNS || found.some((each) => each.use.use >= START_ONE_RUN_USE);
+    for (const { run, point, use } of found) {
+      const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above its ceiling ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}), and the base holds it.`;
+      if (blocks) add(accept ? "accepted" : "block", run, point, message);
+      else add("outlier", run, point, `${message} Only this run passes a ceiling of ${use.measure}, with a use below ${START_ONE_RUN_USE}: a slow runner gives it. Thus it does not block.`);
+    }
   }
   const pairs: StartGatePair[] = [];
   if (read.length >= need) {
@@ -273,7 +301,7 @@ const OUTCOME_WORDS: Readonly<Record<StartGateOutcome, string>> = {
 };
 
 /** These words start the line of each kind of finding in the summary. */
-const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = { block: "Block", "no-read": "No read", drift: "Drift", accepted: "Accepted", earlier: "Earlier try" };
+const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = { block: "Block", "no-read": "No read", drift: "Drift", accepted: "Accepted", earlier: "Earlier try", outlier: "Outlier" };
 
 /**
  * This function gives the summary of a start gate: the outcome, the paired claims, the use of each limit and each finding.

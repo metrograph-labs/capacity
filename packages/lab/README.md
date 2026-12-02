@@ -907,6 +907,17 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 | `routes-40000` | 148.4 MB (144.9) | 624.8 MB (618.5) | 21318 ms (22390) | 8250 ms (8845) | 7153 ms (8206) |
 
 - **The drift.** Each limit is 0.87 to 1.11 of its value at `aabc434`. `start.live` grew 2 to 3 %, and `start.longest` grew 8 to 11 % at the two light points.
+- **The pin `0be50d3` (CAP-119).** Approximately 30 merges of alerts after `9ca6928` added bytes, each inside its paired limit. Main passed the ceiling of `start.live` by 0.1 to 0.6 %.
+- **The limits at `0be50d3`.** They come from 15 runs in 3 CI runs (46689242515, 46689454080 and 46727225129).
+- **The margin gate.** At 10 runs, the limit of `start.live` at `routes-40000` was 63 KB below the t bound. Thus a third CI run added 5 runs.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `live-1844` | 86.9 MB (before: 85.6) | 430.0 MB (450.2) | 17687 ms (17386) | 9700 ms (10425) | 341 ms (647) |
+| `knee-192` | 85.8 MB (85.5) | 449.4 MB (459.1) | 16711 ms (17622) | 9963 ms (10619) | 387 ms (476) |
+| `routes-40000` | 140.9 MB (148.4) | 597.5 MB (624.8) | 19774 ms (21318) | 6862 ms (8250) | 7770 ms (7153) |
+
+- **The change.** Each limit is 0.53 to 1.09 of its value at `9ca6928`. `start.live` grew 1.5 % at `live-1844`. The limits of `watch.longest` at the two light points fell.
 
 The limits file has the format `capacity-start-limits/1`. `readStartLimits` reads it.
 
@@ -954,13 +965,15 @@ The gate compares the head with its base in the same job (CAP-105). The limits c
 - **The data of the limit.** In the 30 runs at alerts `4615e74`, the ratio of two equal builds has an SD of 0.24 to 0.66 % for `start.live`. In 1000 draws of 5 runs, the claim at 1.02 is `within` in each draw. At 1.01, it is `within` in 54 % of the draws.
 - **No paired claim of peak and readiness.** Their ratio has an SD of 3.7 to 6.1 %. At each limit up to 1.1, 5 runs cannot decide. Thus they stay on their ceilings.
 - **The ceilings are the budget.** A head above a ceiling blocks when its base holds that ceiling in each run. When the base also passes it, main moved. Then the gate gives a drift, which does not block, and the limits need a new derivation at the new main.
+- **One slow runner does not block (CAP-119).** A measure blocks when the head passes its ceilings in 2 runs or more, or in one run with a use of 2 or more. A smaller pass in one run gives the finding `outlier`, which does not block. `START_BLOCK_RUNS` and `START_ONE_RUN_USE` hold the two numbers.
+- **The data of the rule.** The limits are the worst of 10 to 15 runs plus the spread, thus one run of 5 passes a ceiling often. In 200 draws of the law of the watch block at 10 limit runs, the old rule blocked 19 equal heads. The new rule blocks 3, and it blocks 99 of 100 heads with the fault in a sixth of their readings. The old rule blocked alerts PRs 769 and 781 on one cell each, with uses of 1.002 to 1.243. Their paired claims were `within`.
 - **An accepted change.** The input `accept` changes each block of a ceiling or of a paired limit into the finding `accepted`. The gate then passes, and the summary tells it. A child that did not fit the target still blocks.
 - **The time.** The base adds 9 children to the 18 children of a job. A gate of 5 jobs, 3 at a time, takes approximately one hour.
 
 | Outcome | When | The job |
 | --- | --- | --- |
-| `pass` | The head holds each ceiling that its base holds, and each paired claim is `within`. A drift and an accepted change also pass. | It passes. |
-| `block` | The head is above a ceiling that its base holds, the head is `beyond` a paired limit, or a child did not fit the target. | It fails. |
+| `pass` | The head holds each ceiling that its base holds, and each paired claim is `within`. A drift, an outlier and an accepted change also pass. | It passes. |
+| `block` | The head is above a ceiling that its base holds in 2 runs, or in one run with a use of 2 or more. The head is `beyond` a paired limit, or a child did not fit the target. | It fails. |
 | `no-read` | A run measured another commit or another version of the case, a record has a problem, a point has no value, a paired claim cannot decide, or fewer runs have a record than the input `runs`. | It fails. A no read is not a pass. |
 
 The job gate reads the latest try of each job. Thus a rerun of a lost runner gives a read. A rerun of the failed jobs of a gate reruns only the gate, and the gate reads the same records. Then the finding `earlier` names the runs of an earlier try, and the summary tells it first. It does not change the outcome. To measure again, rerun all jobs. A person starts the gate by hand, for example the proof run at the commit of the limits:
@@ -974,16 +987,20 @@ gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
 
 - **The points.** `tail-53790` starts alerts from an old snapshot with a tail of 53790 events. `tail-53790-again` then starts the same home again.
-- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `ddcf510` with the seeder `96862f9`.
-- **The limits.** `alerts-tail-gate.limits.json` comes from 15 jobs in 3 CI runs (46242927847, 46285448775 and 46291309770). Each start was ready.
+- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `0be50d3` with the seeder `96862f9`.
+- **The limits.** `alerts-tail-gate.limits.json` comes from 10 jobs in 2 CI runs (46689242515 and 46689454080). Each start was ready.
 - **The caller.** The input `limits` of `start-gate.yml` names the file. Alerts runs the tail gate each night, and for a pull request that changes a file of the start path.
 
 | Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
 | --- | --- | --- | --- | --- | --- |
-| `tail-53790` | 86.3 MB | 456.2 MB | 14986 ms | 8031 ms | 241 ms |
-| `tail-53790-again` | 85.2 MB | 307.2 MB | 3691 ms | 2118 ms | 288 ms |
+| `tail-53790` | 86.8 MB (before: 86.3) | 441.4 MB (456.2) | 19260 ms (14986) | 11869 ms (8031) | 201 ms (241) |
+| `tail-53790-again` | 86.6 MB (85.2) | 309.3 MB (307.2) | 3554 ms (3691) | 2140 ms (2118) | 139 ms (288) |
 
-The first start blocks the event loop for up to 5.2 s while it folds the tail. The second start reads the new snapshot, thus it is ready in 2.6 s or less.
+The first start blocks the event loop while it folds the tail. The value of the worst run is 8.6 s. The second start reads the new snapshot, thus the worst run is ready in 2.5 s.
+
+- **The new pin (CAP-119).** The limits before came from alerts `ddcf510`. At `0be50d3`, `start.longest` of `tail-53790` is 8.6 s in the worst run, above the old limit of 8.0 s.
+- **The spread.** The 10 runs have a spread of 4.3 s in `start.readiness` and 3.3 s in `start.longest`. Thus the two time limits grew by 29 % and 48 %.
+- **The margin gate.** Each limit passes the t bound of one more run at the tail 0.005.
 
 #### The CPU of a second start
 

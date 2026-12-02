@@ -9,7 +9,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { armCommitOf, matrixOf, planMinutes, withArmCommit } from "./plan.ts";
 import { COMMAND_TIME, START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
-import { START_BASE_ARM, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
+import { START_BASE_ARM, START_BLOCK_RUNS, START_ONE_RUN_USE, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
 import { START_LIMIT_MEASURES, startCaseOf, startLimitsOf } from "./start-limits.ts";
 import type { StartRecord } from "./start-measure.ts";
 
@@ -78,7 +78,7 @@ describe("the start gate", () => {
     expect(gate.pairs[0]?.points.map((each) => [each.point, each.outcome])).toEqual(CASE.points.map((point) => [point.id, "within"]));
     for (const each of gate.pairs[0]?.points ?? []) expect(each.ratio).toBeCloseTo(1, 9);
     const summary = startGateSummaryOf(gate);
-    expect(summary).toContain("The head aaaaaaa in the arm main and its base 9ca6928, against the limits of 9ca6928, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
+    expect(summary).toContain("The head aaaaaaa in the arm main and its base 0be50d3, against the limits of 0be50d3, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
     expect(summary).toContain(`| ${escapeMarkdown("start.live")} | ${escapeMarkdown("live-1844")} | 1.0000 | 1.0000 | 1.02 | within |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | main | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | base | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
@@ -149,11 +149,31 @@ describe("the start gate", () => {
     expect(wrong.findings[0]?.message).toBe(`The record measures another version of the case, the arm "main" at another commit than ${HEAD}, or the arm "base" at another commit than ${OTHER}.`);
   });
 
-  it("blocks on a value above its ceiling, and on a child that did not fit the target", () => {
-    const high = startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (job === 2 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)), { commit: HEAD });
-    expect(high.outcome).toBe("block");
-    expect(high.findings).toEqual([{ kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." }]);
-    expect(startGateSummaryOf(high)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")}`);
+  // One slow runner of 5 passes a ceiling of the worst of 10 runs plus the spread often. It blocked alerts PR 769 two times (CAP-119).
+  it("gives an outlier for one run above a ceiling, and blocks on 2 runs, on one run far above it and on a child that did not fit the target", () => {
+    expect({ START_BLOCK_RUNS, START_ONE_RUN_USE }).toEqual({ START_BLOCK_RUNS: 2, START_ONE_RUN_USE: 2 });
+    const live = (value: number, jobs: readonly number[]) => startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (jobs.includes(job) ? withReading(record, "live-1844", "live", quantity(value, "B")) : record)), { commit: HEAD });
+    const one = live(200_000_000, [2]);
+    expect(one.outcome).toBe("pass");
+    expect(one.findings).toEqual([
+      {
+        kind: "outlier",
+        run: "60/3/1",
+        point: "live-1844",
+        message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it. Only this run passes a ceiling of start.live, with a use below 2: a slow runner gives it. Thus it does not block.",
+      },
+    ]);
+    expect(startGateSummaryOf(one)).toContain(`- Outlier (${escapeMarkdown("60/3/1 at live-1844")}): `);
+    const two = live(200_000_000, [1, 2]);
+    expect(two.outcome).toBe("block");
+    expect(two.findings.filter((each) => each.kind === "block")).toEqual([
+      { kind: "block", run: "60/2/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." },
+      { kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." },
+    ]);
+    expect(startGateSummaryOf(two)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")}`);
+    const far = live(216_004_000, [2]);
+    expect(far.outcome).toBe("block");
+    expect(far.findings).toEqual([{ kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 216004000 B, above its ceiling 108002000 B (use 2.000), and the base holds it." }]);
     const failed = startGateOf(
       LIMITS,
       PLAN,
@@ -228,12 +248,15 @@ const blocksOf =
     };
   };
 
-/** This function gives the count of gates that block on `watch.longest` in `draws` draws. Each draw derives its limits from 30 jobs, as CAP-106 did. */
+/**
+ * This function gives the count of gates that block on `watch.longest` in `draws` draws. Each draw derives its limits from
+ * 10 jobs of 2 CI runs: the fewest runs of the limits of the plans at 0be50d3 (CAP-119). The draws at 30 jobs block less.
+ */
 const watchBlocksOf = (seed: string, draws: number, fault: number): number => {
   let blocks = 0;
   for (let draw = 0; draw < draws; draw += 1) {
     const r = random(`${seed}/${draw}`);
-    const limits = startLimitsOf(PLAN, startJobsOf(30, 50, blocksOf(r.fork("limits"), [], 0), 25));
+    const limits = startLimitsOf(PLAN, startJobsOf(10, 50, blocksOf(r.fork("limits"), [], 0), 5));
     const gate = startGateOf(limits, PLAN, headJobsOf(5, blocksOf(r.fork("head"), ["main", "main~aa"], fault)), { commit: HEAD });
     if (gate.findings.some((each) => each.kind === "block" && each.message.startsWith("watch.longest"))) blocks += 1;
   }
@@ -283,7 +306,7 @@ describe("the command of the start gate", () => {
       expect(pass.stderr).toBe("");
       expect(pass.status).toBe(0);
       expect(pass.stdout).toContain("in 5 runs: pass");
-      writeStartJobs(join(folder, "block"), headJobsOf(5, (record, job) => (job === 4 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)));
+      writeStartJobs(join(folder, "block"), headJobsOf(5, (record, job) => (job >= 3 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)));
       const block = run("block");
       expect(block.status).toBe(1);
       expect(block.stdout).toContain("in 5 runs: block");
