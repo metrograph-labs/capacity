@@ -4,7 +4,8 @@
 name: Rigs
 
 on:
-  pull_request:
+  # pull-request.yml calls this file on each pull request, after its job give-way (CAP-126).
+  workflow_call:
   workflow_dispatch:
 
 permissions: {}

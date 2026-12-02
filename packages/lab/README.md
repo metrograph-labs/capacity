@@ -393,17 +393,18 @@ The runners of the owner of the repository are a pool of 60 jobs, and the reposi
 
 | Event | The group of the run | A newer run of the group |
 | --- | --- | --- |
-| A pull request | `lab-pull_request-<ref>` | It cancels the run in progress. |
+| A pull request | `pull-request-<ref>` of `pull-request.yml`, which calls this workflow | It cancels the run in progress. |
 | A push to `main` | `lab-push` | It waits. GitHub keeps the run in progress and the newest run that waits. |
 | The schedule | `lab-schedule` | It waits, as a push. |
 | A dispatch | `lab-workflow_dispatch-<run>` | It cancels nothing. |
 
 - **A burst of merges.** The newest push holds the changes of each push that GitHub cancelled. Thus a burst of merges starts one run, not one run for each merge.
 - **The peak of a run.** Each matrix starts at most 3 jobs at one time (the rule `runner-budget` of `@mark1russell7/conventions`). The bench starts after the lab, its gate and the second look of the gate (CAP-37, CAP-120). Thus a run has at most 3 jobs at one time. The test `runner-share.test.ts` holds this peak.
-- **The rule.** At most 2 runs of pull requests and dispatches go on at one time. With the run of a push, the peak is then 9 jobs. Each run that waits holds 1 more runner. The schedule starts at 06:37 UTC, when the other runs are few.
+- **One workflow of pull requests.** `pull-request.yml` is the only workflow with the event `pull_request` (CAP-126). Its job `give-way` lets one run past at a time. Then it calls `ci.yml`, and after it `security.yml`, `lab.yml` and `rigs.yml`. Thus a run holds at most 7 jobs, and 8 runs that wait hold 1 runner each: 15 runners. The test `runner-share.test.ts` holds this peak.
+- **The rule.** At most 2 dispatches go on at one time, next to the one run of a pull request. Each run that waits holds 1 more runner. The schedule starts at 06:37 UTC, when the other runs are few.
 - **The measure.** On 1 December 2026 at 18:09 UTC, the Lab runs of pull requests held 18 runners at one time. At 21:55 UTC, the shared pool had 60 jobs in progress and 398 queued jobs. Thus the rule went from 3 runs to 2 runs (CAP-120).
-- **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier runs of these events are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted. A push does not wait.
-- **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a Lab run of a pull request that is queued or in progress comes first. The same step gives `clear=false`: the schedule run plans no job, and its notice names these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
+- **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier dispatches are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted. A push does not wait.
+- **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a run of `pull-request.yml` that is queued or in progress comes first. The same step gives `clear=false`: the schedule run plans no job, and its notice names these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
 
 ### The folder of a run
 
