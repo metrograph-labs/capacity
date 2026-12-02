@@ -79,7 +79,7 @@ describe("the start gate", () => {
     expect(gate.pairs[0]?.points.map((each) => [each.point, each.outcome])).toEqual(CASE.points.map((point) => [point.id, "within"]));
     for (const each of gate.pairs[0]?.points ?? []) expect(each.ratio).toBeCloseTo(1, 9);
     const summary = startGateSummaryOf(gate);
-    expect(summary).toContain("The head aaaaaaa in the arm main and its base 0be50d3, against the limits of 0be50d3, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
+    expect(summary).toContain("The head aaaaaaa in the arm main and its base 2caa281, against the limits of 2caa281, in 5 runs: pass: the head holds each limit at each point, and each paired claim.");
     expect(summary).toContain(`| ${escapeMarkdown("start.live")} | ${escapeMarkdown("live-1844")} | 1.0000 | 1.0000 | 1.02 | within |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | main | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
     expect(summary).toContain(`| ${escapeMarkdown("60/5/1")} | base | ${escapeMarkdown("live-1844")} | ${escapeMarkdown("start.live")} | 104002000 B | 108002000 B | 0.963 |`);
@@ -93,7 +93,7 @@ describe("the start gate", () => {
         kind: "drift",
         run: "60/5/1",
         point: "knee-192",
-        message: "The base passes the ceiling of start.peak too: 323400002.1 B (use 1.023). That is 6.4 % above 304000002 B, the median of the 5 runs of the limits at 0be50d3. The growth is above 5 %: a new derivation needs the yes of the app. Thus the head does not block on it. Derive the limits again at the new main.",
+        message: "The base passes the ceiling of start.peak too: 323400002.1 B (use 1.023). That is 6.4 % above 304000002 B, the median of the 5 runs of the limits at 2caa281. The growth is above 5 %: a new derivation needs the yes of the app. Thus the head does not block on it. Derive the limits again at the new main.",
       },
     ]);
     expect(startGateSummaryOf(drift)).toContain(`- Drift (${escapeMarkdown("60/5/1 at knee-192")}): `);
