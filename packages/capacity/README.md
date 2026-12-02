@@ -8,7 +8,7 @@ This package has the performance and capacity models. A law gives one measure of
 
 | Entry | What it has |
 | --- | --- |
-| `@mark1russell7/capacity` | The records of a law, a workload, a composition, an instance type, a limit set and the contract of an app, with their checks. It also has the value of a law and of a composition, the catalog of forms, the fit of a law, the algebra of demands and the use of a limit. A browser can import it. |
+| `@mark1russell7/capacity` | The records of a law, a workload, a composition, an instance type, a limit set and the contract of an app, with their checks. It also has the value of a law and of a composition, the catalog of forms, the fit of a law, the algebra of demands, the use of a limit and the jobs in service at one time. A browser can import it. |
 | `@mark1russell7/capacity/schema` | The schema of each file, with `readLaw`, `readWorkload`, `readComposition`, `readInstance`, `readLimits` and `readApp`. This entry needs `zod`. |
 | `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json` (CAP-116). |
 
@@ -469,6 +469,33 @@ A study used the 8 jobs of the laws of the request rate on the Intel Xeon 6975P-
 - With 0.005 ms more, each job had 1 or 2 such reads. That is below a block.
 
 These jobs are the evidence of the laws, thus the study is in sample. The Lab runs of CAP-26 test the gate on new jobs.
+
+## The jobs in service
+
+`inService(stays, options)` gives a bound on the most jobs in service at one time, for each key. A stay is a key, a start and an end. A job can be a CI run, a request or a lease.
+
+```ts
+import { inService } from "@mark1russell7/capacity";
+
+const reads = inService([
+  { key: "ci.yml@pull", start: 0, end: 10 },
+  { key: "ci.yml@pull", start: 2, end: 12 },
+  { key: "ci.yml@pull", start: 30, end: 36 },
+]);
+// reads[0]: { key: "ci.yml@pull", stays: 3, expected: 2, peak: 2 }
+// The windows are 0, 2 and 30 minutes. S(0) = S(2) = 1, and S(30) = 0.
+```
+
+The model is the law of Little in its general form, with an envelope of the arrivals:
+
+- **The arrivals.** `arrivalWindows(starts)` gives item `j` as the shortest window that holds `j + 1` starts. Item 0 is 0.
+- **The stays.** The survival law `S(t)` of the stays comes from `kaplanMeier` of `@mark1russell7/rigor-statistics`. It uses the last 30 stays of each key (`IN_SERVICE_LAST`).
+- **A job in progress.** A stay with no end is censored at `now`. The survival law keeps it as a stay of at least that length.
+- **The bound.** The jobs that start in the shortest window of `j` starts are all in service at its end with the chance `S(window)`. Thus `expected` is the sum of `S(window j)` over `j`, and `peak` is its ceiling.
+
+The gate of this function reads the CI runs of a repository over 7 days (`test/fixtures/ci-runs.json`). For each of 18 keys, `peak` is from 1 to 2 times the true peak of the runs. An example is 13 against 10 for the pull requests of `lab.yml`.
+
+The lab gives the keys of a repository from its Actions records (`runner-load.main.ts`). The rule `runner-peak` of `@mark1russell7/conventions` takes the values as its option `runs` (CAP-125).
 
 ## A workload
 

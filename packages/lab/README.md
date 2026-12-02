@@ -406,6 +406,21 @@ The runners of the owner of the repository are a pool of 60 jobs, and the reposi
 - **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier dispatches are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted. A push does not wait.
 - **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a run of `pull-request.yml` that is queued or in progress comes first. The same step gives `clear=false`: the schedule run plans no job, and its notice names these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
 
+### The runs at one time
+
+`runner-load.main.ts` measures the most runs at one time of each workflow and class, from the Actions records of a repository (CAP-125). The model is `inService` of `@mark1russell7/capacity`.
+
+```sh
+# The Actions API gives at most 1000 runs for each query. Fetch one query for each day.
+gh api --paginate "repos/<owner>/<repo>/actions/runs?created=<date>&per_page=100" --jq '.workflow_runs[]' >> runs.jsonl
+node src/runner-load.main.ts runs.jsonl --from 2026-11-25 --to 2026-12-02
+```
+
+- **The key.** The key of a run is its workflow file and the class of its event (`eventClass` of `@mark1russell7/conventions`), for example `ci.yml@pull`.
+- **The stay.** A completed run holds a runner from `run_started_at` to `updated_at`. A run in progress is a censored stay. The read leaves out a skipped run and a queued run.
+- **The coverage.** The command stops when the first run is more than one day after `--from`. Then a query lost its oldest days at the cap of 1000 runs.
+- **The output.** The last line is JSON: the values of the option `runs` of the rule `runner-peak` of `@mark1russell7/conventions`.
+
 ### The folder of a run
 
 | File | What it is |

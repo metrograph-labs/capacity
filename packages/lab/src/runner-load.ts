@@ -1,0 +1,107 @@
+/**
+ * The runner load of the workflows of a repository, from its Actions run records (CAP-125). The model `inService` of
+ * capacity gives the most runs at one time of each workflow and class. The rule `runner-peak` of conventions takes them
+ * as its option `runs`.
+ */
+import { type InService, type InServiceOptions, inService, type Stay } from "@mark1russell7/capacity";
+import { eventClass } from "@mark1russell7/conventions";
+import { isRecord } from "@mark1russell7/optional/read";
+
+/** The folder of the workflow files of a repository. A run of another path (a dynamic workflow) has no workflow file. */
+const WORKFLOWS = ".github/workflows/";
+
+/** This text gives the key of a run: its workflow file and the class of its event, as `<file>@<class>`. */
+export function runKey(path: string, event: string): string | undefined {
+  const kind = eventClass(event);
+  if (kind === undefined || !path.startsWith(WORKFLOWS)) return undefined;
+  return `${path.slice(WORKFLOWS.length)}@${kind}`;
+}
+
+/** These options select the runs. The times are milliseconds since the epoch. */
+export interface RunWindow {
+  /** The earliest creation time of a run. The default is no limit. */
+  readonly from?: number | undefined;
+  /** The creation time after the latest run. The default is no limit. */
+  readonly to?: number | undefined;
+  /** The time of the read. A run in progress is a stay that is censored at this time. */
+  readonly now: number;
+}
+
+/** The stays of the runs, in minutes since the epoch, the count of the runs that the read left out, and the first creation time. */
+export interface RunStays {
+  readonly stays: readonly Stay[];
+  readonly left: number;
+  /** The earliest creation time of a selected run, in milliseconds since the epoch. It is undefined when no run is selected. */
+  readonly first: number | undefined;
+}
+
+const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+const time = (value: unknown): number | undefined => {
+  const parsed = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(parsed) ? parsed : undefined;
+};
+
+/**
+ * This function reads the run records of the Actions API (`gh api --paginate repos/<repo>/actions/runs`) into stays.
+ *
+ * - A completed run holds a runner from its start (`run_started_at`) to its last change (`updated_at`).
+ * - A run in progress holds a runner from its start to the time of the read: its stay is censored.
+ * - The read leaves out a run with no workflow file, a skipped run, a queued run and a run with no time.
+ * - The read also leaves out a completed run with no time in service: it held no runner.
+ */
+export function runStays(runs: readonly unknown[], window: RunWindow): RunStays {
+  const stays: Stay[] = [];
+  let first: number | undefined;
+  for (const run of runs) {
+    if (!isRecord(run)) continue;
+    const key = runKey(text(run["path"]) ?? "", text(run["event"]) ?? "");
+    const created = time(run["created_at"]);
+    const start = time(run["run_started_at"]) ?? created;
+    if (key === undefined || created === undefined || start === undefined) continue;
+    if ((window.from !== undefined && created < window.from) || (window.to !== undefined && created >= window.to)) continue;
+    first = Math.min(first ?? created, created);
+    if (run["status"] === "in_progress" && start <= window.now) stays.push({ key, start: start / 60_000 });
+    if (run["status"] !== "completed" || run["conclusion"] === "skipped") continue;
+    const end = time(run["updated_at"]);
+    if (end !== undefined && end > start) stays.push({ key, start: start / 60_000, end: end / 60_000 });
+  }
+  return { stays, left: runs.length - stays.length, first };
+}
+
+/** This number is the largest gap between `from` and the first run, in milliseconds: one day. */
+export const FIRST_RUN_GAP = 86_400_000;
+
+/**
+ * This function gives a problem when the records start more than one day after `from`. The Actions API gives at most 1000
+ * runs for each query with a filter, and the newest runs first. Thus a query that has more runs drops the oldest days.
+ */
+export function coverageProblem(read: RunStays, from: number | undefined): string | undefined {
+  if (from === undefined || read.first === undefined || read.first - from <= FIRST_RUN_GAP) return undefined;
+  return `The records start at ${new Date(read.first).toISOString()}, more than one day after --from. The Actions API gives at most 1000 runs for each query: fetch one query for each day.`;
+}
+
+/** This function gives the most runs at one time of each workflow and class, from the run records. */
+export function runnerLoad(runs: readonly unknown[], window: RunWindow, options: Pick<InServiceOptions, "last"> = {}): InService[] {
+  return inService(runStays(runs, window).stays, { ...options, now: window.now / 60_000 });
+}
+
+/** This function gives the values of the option `runs` of the rule `runner-peak`: `<file>@<class>=<runs>` for each key. */
+export function runsOption(reads: readonly InService[]): string[] {
+  return reads.map((read) => `${read.key}=${String(read.peak)}`);
+}
+
+/**
+ * This function reads the text of run records. The text is a JSON array of runs or a JSON object with the array
+ * `workflow_runs`. It can also be one JSON value on each line (`gh api --paginate --jq '.workflow_runs[]'`).
+ */
+export function parseRuns(source: string): unknown[] {
+  const runsOf = (value: unknown): unknown[] =>
+    Array.isArray(value) ? value : isRecord(value) && Array.isArray(value["workflow_runs"]) ? (value["workflow_runs"] as unknown[]) : [value];
+  const trimmed = source.trim();
+  if (trimmed === "") return [];
+  try {
+    return runsOf(JSON.parse(trimmed));
+  } catch {
+    return trimmed.split(/\r?\n/).flatMap((line): unknown[] => (line.trim() === "" ? [] : runsOf(JSON.parse(line))));
+  }
+}
