@@ -101,16 +101,16 @@ export interface StartLimits {
   readonly measures: readonly StartLimitMeasure[];
   readonly points: readonly StartLimitPoint[];
   /**
-   * This budget is the budget of the app (CAP-131). A file with no budget has no such ceiling. A derivation keeps the budget
-   * of the earlier file (`keepBudget`).
+   * These budgets are the budgets of the app (CAP-131). A point is in one budget at most. A file with no budgets has no such
+   * ceiling. A derivation keeps the budgets of the earlier file (`keepBudget`).
    */
-  readonly budget?: StartBudget;
+  readonly budgets?: readonly StartBudget[];
 }
 
 /**
  * A start budget is an absolute ceiling of a measure at each point of a list (CAP-131). The app sets it. A head that passes
  * it blocks on any base, also in a drift and with the option `accept`. A point of a stress test can have a value above the
- * budget of the real host, thus the budget names its points.
+ * budget of the real host. Thus each budget names its points, and a stress point can have a looser budget.
  */
 export interface StartBudget {
   /** These ids are the points of the budget. Each is a point of the file. */
@@ -291,10 +291,10 @@ export const readStartLimits = (file: string): StartLimits | undefined => {
     const set = readLimits(isRecord(point) ? point["limits"] : undefined);
     if (set.tag === "err") throw new Error(`The file ${file} has a limit set with problems: ${set.error.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
   }
-  if (found["budget"] !== undefined) {
+  if (found["budgets"] !== undefined) {
     const points = (found["points"] as readonly unknown[]).map((each) => (isRecord(each) ? each["id"] : undefined));
-    const problems = startBudgetProblems(found["budget"], points);
-    if (problems.length > 0) throw new Error(`The file ${file} has a budget with problems: ${problems.join(" ")}`);
+    const problems = startBudgetsProblems(found["budgets"], points);
+    if (problems.length > 0) throw new Error(`The file ${file} has budgets with problems: ${problems.join(" ")}`);
   }
   return found as unknown as StartLimits;
 };
@@ -327,11 +327,30 @@ export const startBudgetProblems = (value: unknown, points: readonly unknown[]):
 };
 
 /**
- * This function gives the limits with the budget of the earlier file of the same plan and case. A derivation gives no budget,
+ * This function gives the problems of the budgets of a start limits file: a list of budgets, each with no problem of
+ * `startBudgetProblems`. A point is in one budget at most.
+ */
+export const startBudgetsProblems = (value: unknown, points: readonly unknown[]): readonly string[] => {
+  if (!Array.isArray(value)) return ["budgets: The budgets are not a list."];
+  const problems: string[] = [];
+  const seen = new Set<unknown>();
+  (value as readonly unknown[]).forEach((budget, index) => {
+    problems.push(...startBudgetProblems(budget, points).map((each) => `budgets[${index}].${each}`));
+    const named = isRecord(budget) && Array.isArray(budget["points"]) ? new Set(budget["points"] as readonly unknown[]) : new Set();
+    for (const point of named) {
+      if (seen.has(point)) problems.push(`budgets[${index}]: The point "${String(point)}" is in an earlier budget too.`);
+      seen.add(point);
+    }
+  });
+  return problems;
+};
+
+/**
+ * This function gives the limits with the budgets of the earlier file of the same plan and case. A derivation gives no budgets,
  * because the app sets it. Thus the command of the limits keeps it.
  */
 export const keepBudget = (limits: StartLimits, earlier: StartLimits | undefined): StartLimits =>
-  earlier?.budget === undefined || earlier.plan !== limits.plan || earlier.case !== limits.case ? limits : { ...limits, budget: earlier.budget };
+  earlier?.budgets === undefined || earlier.plan !== limits.plan || earlier.case !== limits.case ? limits : { ...limits, budgets: earlier.budgets };
 
 /** This function gives the summary of start limits: one line for each limit, with its worst value and its spread. */
 export const startLimitsSummaryOf = (limits: StartLimits): string => {
@@ -342,8 +361,10 @@ export const startLimitsSummaryOf = (limits: StartLimits): string => {
       if (each !== undefined) lines.push(`- ${point.id} ${measure.id}: ${each.limit} ${each.unit}, the worst value ${each.worst} plus the spread ${each.spread}.`);
     }
   }
-  for (const limit of limits.budget?.limits.limits ?? []) {
-    if (limit.ceiling.kind === "amount") lines.push(`- The budget of ${limit.measure} at ${limits.budget!.points.join(", ")}: ${limit.ceiling.amount.value} ${limit.ceiling.amount.unit}.`);
+  for (const budget of limits.budgets ?? []) {
+    for (const limit of budget.limits.limits) {
+      if (limit.ceiling.kind === "amount") lines.push(`- The budget of ${limit.measure} at ${budget.points.join(", ")}: ${limit.ceiling.amount.value} ${limit.ceiling.amount.unit}.`);
+    }
   }
   return `${lines.join("\n")}\n`;
 };

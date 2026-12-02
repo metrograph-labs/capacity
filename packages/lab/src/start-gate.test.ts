@@ -107,10 +107,12 @@ describe("the start gate", () => {
   it("blocks on a head above the budget on any base, also in a drift and with accept, and gives an outlier for one small pass", () => {
     const budgetOf = (amount: number, points = CASE.points.map((each) => each.id)): StartLimits => ({
       ...LIMITS,
-      budget: {
-        points,
-        limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(amount, "B") }, headroom: 0 }] },
-      },
+      budgets: [
+        {
+          points,
+          limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(amount, "B") }, headroom: 0 }] },
+        },
+      ],
     });
     const grown = headJobsOf(5, (record) => scaled(record, ["main", "main~aa", START_BASE_ARM], "knee-192", "peak", () => 1.05));
     const within = startGateOf(budgetOf(400_000_000), PLAN, grown, { commit: HEAD });
@@ -123,7 +125,7 @@ describe("the start gate", () => {
       expect(spent.outcome).toBe("block");
       const blocks = spent.findings.filter((each) => each.kind === "block");
       expect([...new Set(blocks.map((each) => each.run))]).toEqual(["60/1/1", "60/2/1", "60/3/1", "60/4/1", "60/5/1"]);
-      expect(blocks.every((each) => each.message.includes("above the budget of the app, 300000000 B") && each.message.endsWith("A budget blocks on any base and with accept. To change it, change the budget of the limits file."))).toBe(true);
+      expect(blocks.every((each) => each.message.includes("above the budget of the app, 300000000 B") && each.message.endsWith("A budget blocks on any base and with accept. To change it, change the budgets of the limits file."))).toBe(true);
       expect(spent.findings.some((each) => each.kind === "drift")).toBe(true);
     }
     const one = startGateOf(budgetOf(323_000_000), PLAN, grown, { commit: HEAD });
