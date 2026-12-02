@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LIMITS_FORMAT } from "@mark1russell7/capacity";
 import { quantity } from "@mark1russell7/quantity";
 import { random, type Random } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
@@ -10,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { armCommitOf, matrixOf, planMinutes, withArmCommit } from "./plan.ts";
 import { COMMAND_TIME, START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
 import { START_BASE_ARM, START_BLOCK_RUNS, START_ONE_RUN_USE, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
-import { START_LIMIT_MEASURES, startCaseOf, startLimitsOf } from "./start-limits.ts";
+import { START_LIMIT_MEASURES, startCaseOf, startLimitsOf, type StartLimits } from "./start-limits.ts";
 import type { StartRecord } from "./start-measure.ts";
 
 // The limits come from 5 jobs of the CI runs 50 and 51 at the commit of the arm of the plan. The gate reads jobs of the CI run 60, with
@@ -92,7 +93,7 @@ describe("the start gate", () => {
         kind: "drift",
         run: "60/5/1",
         point: "knee-192",
-        message: "The base passes the ceiling of start.peak too: 323400002.1 B (use 1.023). Thus the head does not block on it. Derive the limits again at the new main.",
+        message: "The base passes the ceiling of start.peak too: 323400002.1 B (use 1.023). That is 6.4 % above 304000002 B, the median of the 5 runs of the limits at 0be50d3. The growth is above 5 %: a new derivation needs the yes of the app. Thus the head does not block on it. Derive the limits again at the new main.",
       },
     ]);
     expect(startGateSummaryOf(drift)).toContain(`- Drift (${escapeMarkdown("60/5/1 at knee-192")}): `);
@@ -100,6 +101,43 @@ describe("the start gate", () => {
     expect(block.outcome).toBe("block");
     expect(block.findings.map((each) => `${each.kind} ${each.run}`)).toEqual(["block 60/2/1", "block 60/3/1", "block 60/4/1", "block 60/5/1"]);
     expect(block.findings[3]?.message).toBe("start.peak is 323400002.1 B, above its ceiling 316000002 B (use 1.023), and the base holds it.");
+  });
+
+  // The budget of alerts is absolute: a drift of main must not let the start grow past it (CAP-131).
+  it("blocks on a head above the budget on any base, also in a drift and with accept, and gives an outlier for one small pass", () => {
+    const budgetOf = (amount: number, points = CASE.points.map((each) => each.id)): StartLimits => ({
+      ...LIMITS,
+      budgets: [
+        {
+          points,
+          limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling: { kind: "amount", amount: quantity(amount, "B") }, headroom: 0 }] },
+        },
+      ],
+    });
+    const grown = headJobsOf(5, (record) => scaled(record, ["main", "main~aa", START_BASE_ARM], "knee-192", "peak", () => 1.05));
+    const within = startGateOf(budgetOf(400_000_000), PLAN, grown, { commit: HEAD });
+    expect(within.outcome).toBe("pass");
+    expect(within.budget).toHaveLength(5 * CASE.points.length);
+    expect(within.budget.every((each) => each.arm === "main" && each.use.holds)).toBe(true);
+    expect(startGateSummaryOf(within)).toContain("| Run | Point | Measure | Value | Budget | Use |");
+    for (const accept of [false, true]) {
+      const spent = startGateOf(budgetOf(300_000_000), PLAN, grown, { commit: HEAD, accept });
+      expect(spent.outcome).toBe("block");
+      const blocks = spent.findings.filter((each) => each.kind === "block");
+      expect([...new Set(blocks.map((each) => each.run))]).toEqual(["60/1/1", "60/2/1", "60/3/1", "60/4/1", "60/5/1"]);
+      expect(blocks.every((each) => each.message.includes("above the budget of the app, 300000000 B") && each.message.endsWith("A budget blocks on any base and with accept. To change it, change the budgets of the limits file."))).toBe(true);
+      expect(spent.findings.some((each) => each.kind === "drift")).toBe(true);
+    }
+    const one = startGateOf(budgetOf(323_000_000), PLAN, grown, { commit: HEAD });
+    expect(one.outcome).toBe("pass");
+    expect(one.findings.find((each) => each.kind === "outlier")?.message).toBe(
+      "start.peak is 323400002.1 B, above the budget of the app, 323000000 B (use 1.001). Only this run passes the budget of start.peak, with a use below 2. Thus it does not block.",
+    );
+    // A budget holds only its points: a stress point can be above the budget of the real host.
+    const elsewhere = startGateOf(budgetOf(300_000_000, ["live-1844"]), PLAN, grown, { commit: HEAD });
+    expect(new Set(elsewhere.budget.map((each) => each.point))).toEqual(new Set(["live-1844"]));
+    expect(elsewhere.findings.filter((each) => each.kind === "block").every((each) => each.point === "live-1844")).toBe(true);
+    expect(startGateOf(LIMITS, PLAN, grown, { commit: HEAD }).budget).toEqual([]);
   });
 
   it("blocks on a head beyond the paired limit against its base, and gives no read for a paired claim that cannot decide", () => {
