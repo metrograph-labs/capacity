@@ -93,6 +93,8 @@ jobs:
     permissions: {}
     steps:
       - name: Each job passed
+        # bash runs the step with pipefail, so a failure of echo or jq fails the step.
+        shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
