@@ -965,13 +965,15 @@ The gate compares the head with its base in the same job (CAP-105). The limits c
 - **The data of the limit.** In the 30 runs at alerts `4615e74`, the ratio of two equal builds has an SD of 0.24 to 0.66 % for `start.live`. In 1000 draws of 5 runs, the claim at 1.02 is `within` in each draw. At 1.01, it is `within` in 54 % of the draws.
 - **No paired claim of peak and readiness.** Their ratio has an SD of 3.7 to 6.1 %. At each limit up to 1.1, 5 runs cannot decide. Thus they stay on their ceilings.
 - **The ceilings are the budget.** A head above a ceiling blocks when its base holds that ceiling in each run. When the base also passes it, main moved. Then the gate gives a drift, which does not block, and the limits need a new derivation at the new main.
+- **One slow runner does not block (CAP-119).** A measure blocks when the head passes its ceilings in 2 runs or more, or in one run with a use of 2 or more. A smaller pass in one run gives the finding `outlier`, which does not block. `START_BLOCK_RUNS` and `START_ONE_RUN_USE` hold the two numbers.
+- **The data of the rule.** The limits are the worst of 10 to 15 runs plus the spread, thus one run of 5 passes a ceiling often. In 200 draws of the law of the watch block at 10 limit runs, the old rule blocked 19 equal heads. The new rule blocks 3, and it blocks 99 of 100 heads with the fault in a sixth of their readings. The old rule blocked alerts PRs 769 and 781 on one cell each, with uses of 1.002 to 1.243. Their paired claims were `within`.
 - **An accepted change.** The input `accept` changes each block of a ceiling or of a paired limit into the finding `accepted`. The gate then passes, and the summary tells it. A child that did not fit the target still blocks.
 - **The time.** The base adds 9 children to the 18 children of a job. A gate of 5 jobs, 3 at a time, takes approximately one hour.
 
 | Outcome | When | The job |
 | --- | --- | --- |
-| `pass` | The head holds each ceiling that its base holds, and each paired claim is `within`. A drift and an accepted change also pass. | It passes. |
-| `block` | The head is above a ceiling that its base holds, the head is `beyond` a paired limit, or a child did not fit the target. | It fails. |
+| `pass` | The head holds each ceiling that its base holds, and each paired claim is `within`. A drift, an outlier and an accepted change also pass. | It passes. |
+| `block` | The head is above a ceiling that its base holds in 2 runs, or in one run with a use of 2 or more. The head is `beyond` a paired limit, or a child did not fit the target. | It fails. |
 | `no-read` | A run measured another commit or another version of the case, a record has a problem, a point has no value, a paired claim cannot decide, or fewer runs have a record than the input `runs`. | It fails. A no read is not a pass. |
 
 The job gate reads the latest try of each job. Thus a rerun of a lost runner gives a read. A rerun of the failed jobs of a gate reruns only the gate, and the gate reads the same records. Then the finding `earlier` names the runs of an earlier try, and the summary tells it first. It does not change the outcome. To measure again, rerun all jobs. A person starts the gate by hand, for example the proof run at the commit of the limits:
