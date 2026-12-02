@@ -919,6 +919,16 @@ The estimate uses the t law of the runs at one commit. The chance that one more 
 | `routes-40000` | 140.9 MB (148.4) | 597.5 MB (624.8) | 19774 ms (21318) | 6862 ms (8250) | 7770 ms (7153) |
 
 - **The change.** Each limit is 0.53 to 1.09 of its value at `9ca6928`. `start.live` grew 1.5 % at `live-1844`. The limits of `watch.longest` at the two light points fell.
+- **The pin `2caa281` (CAP-133).** At alerts `978b6d9`, the base passed the ceilings of `start.live` by 0.2 to 0.7 % at the three points. Alerts PR 794 changed the start path too. Thus the limits come from its merge `2caa281`.
+- **The limits at `2caa281`.** They come from 15 runs in 3 CI runs (46947099065, 46947188277 and 46947539284). The derivation kept the budgets of CAP-131.
+
+| Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
+| --- | --- | --- | --- | --- | --- |
+| `live-1844` | 88.0 MB (before: 86.9) | 472.9 MB (430.0) | 17228 ms (17687) | 10031 ms (9700) | 363 ms (341) |
+| `knee-192` | 87.8 MB (85.8) | 428.0 MB (449.4) | 16857 ms (16711) | 10487 ms (9963) | 561 ms (387) |
+| `routes-40000` | 142.0 MB (140.9) | 641.5 MB (597.5) | 18839 ms (19774) | 7011 ms (6862) | 7870 ms (7770) |
+
+- **The change at `2caa281`.** Each limit is 0.95 to 1.45 of its value at `0be50d3`. `start.live` grew 0.7 to 2.3 %. Each limit of a budget point is below its budget.
 
 The limits file has the format `capacity-start-limits/1`. `readStartLimits` reads it.
 
@@ -990,16 +1000,16 @@ gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
 
 - **The points.** `tail-53790` starts alerts from an old snapshot with a tail of 53790 events. `tail-53790-again` then starts the same home again.
-- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `caa4c3c` with the seeder `96862f9`.
-- **The limits.** `alerts-tail-gate.limits.json` comes from 10 jobs in 2 CI runs (46827935744 and 46827979084). Each start was ready.
+- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `2caa281` with the seeder `96862f9` (CAP-133).
+- **The limits.** `alerts-tail-gate.limits.json` comes from 15 jobs in 3 CI runs (46947099065, 46947188277 and 46947539284). Each start was ready.
 - **The caller.** The input `limits` of `start-gate.yml` names the file. Alerts runs the tail gate each night, and for a pull request that changes a file of the start path.
 
 | Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
 | --- | --- | --- | --- | --- | --- |
-| `tail-53790` | 87.7 MB (before: 86.8) | 468.5 MB (441.4) | 18684 ms (19260) | 11640 ms (11869) | 292 ms (201) |
-| `tail-53790-again` | 87.2 MB (86.6) | 300.0 MB (309.3) | 6322 ms (3554) | 2151 ms (2140) | 213 ms (139) |
+| `tail-53790` | 87.9 MB (before: 87.7) | 465.5 MB (468.5) | 19217 ms (18684) | 12613 ms (11640) | 457 ms (292) |
+| `tail-53790-again` | 87.7 MB (87.2) | 300.7 MB (300.0) | 4471 ms (6322) | 2793 ms (2151) | 232 ms (213) |
 
-The first start blocks the event loop while it folds the tail. The value of the worst run is 7.8 s. The second start reads the new snapshot, thus the worst run is ready in 3.9 s. Its readiness limit is 6.3 s, because the 10 runs have a spread of 2.4 s.
+The first start blocks the event loop while it folds the tail. The value of the worst run is 8.6 s. The second start reads the new snapshot, thus the worst run is ready in 3.0 s. Its readiness limit is 4.5 s, because the 15 runs have a spread of 1.5 s.
 
 The nightly gate of alerts at `9737917` blocked on `start.live` of `tail-53790-again`: 86.59 to 86.92 MB. It read the limits before CAP-119 (85.2 MB). Each merge stayed within its paired limit, and the sum passed the ceiling (CAP-130).
 
