@@ -5,7 +5,7 @@
   "subject": "alerts-runtime",
   "app": "https://github.com/metrograph-labs/alerts.git",
   "arm": "main",
-  "commit": "0be50d30a00363f803822def045fdb630c2cdcc3",
+  "commit": "caa4c3cd3fa91d2e2ca38aaec0dab022225039ee",
   "seeder": "96862f9aa64a210a9e1844c7ad9fcfe00bbd49d9",
   "target": {
     "image": "node:24.21.0-bookworm-slim",
@@ -26,71 +26,71 @@
   },
   "runs": [
     {
-      "id": "46689242515/1/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689242515",
+      "id": "46827935744/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827935744",
       "job": "1",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46827935744/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827935744",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "AMD EPYC 7763 64-Core Processor"
+    },
+    {
+      "id": "46827935744/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827935744",
+      "job": "3",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6973P-C"
+    },
+    {
+      "id": "46827935744/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827935744",
+      "job": "4",
+      "attempt": 1,
+      "cpu": "Intel(R) Xeon(R) 6975P-C"
+    },
+    {
+      "id": "46827935744/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827935744",
+      "job": "5",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46827979084/1/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827979084",
+      "job": "1",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46827979084/2/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827979084",
+      "job": "2",
+      "attempt": 1,
+      "cpu": "AMD EPYC 9V74 80-Core Processor"
+    },
+    {
+      "id": "46827979084/3/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827979084",
+      "job": "3",
       "attempt": 1,
       "cpu": "AMD EPYC 9V45 96-Core Processor"
     },
     {
-      "id": "46689242515/2/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689242515",
-      "job": "2",
-      "attempt": 1,
-      "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz"
-    },
-    {
-      "id": "46689242515/3/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689242515",
-      "job": "3",
-      "attempt": 1,
-      "cpu": "AMD EPYC 9V74 80-Core Processor"
-    },
-    {
-      "id": "46689242515/4/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689242515",
+      "id": "46827979084/4/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827979084",
       "job": "4",
       "attempt": 1,
-      "cpu": "Intel(R) Xeon(R) 6975P-C"
+      "cpu": "AMD EPYC 9V45 96-Core Processor"
     },
     {
-      "id": "46689242515/5/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689242515",
-      "job": "5",
-      "attempt": 1,
-      "cpu": "Intel(R) Xeon(R) 6975P-C"
-    },
-    {
-      "id": "46689454080/1/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689454080",
-      "job": "1",
-      "attempt": 1,
-      "cpu": "AMD EPYC 9V74 80-Core Processor"
-    },
-    {
-      "id": "46689454080/2/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689454080",
-      "job": "2",
-      "attempt": 1,
-      "cpu": "AMD EPYC 7763 64-Core Processor"
-    },
-    {
-      "id": "46689454080/3/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689454080",
-      "job": "3",
-      "attempt": 1,
-      "cpu": "Intel(R) Xeon(R) 6975P-C"
-    },
-    {
-      "id": "46689454080/4/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689454080",
-      "job": "4",
-      "attempt": 1,
-      "cpu": "AMD EPYC 7763 64-Core Processor"
-    },
-    {
-      "id": "46689454080/5/1",
-      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46689454080",
+      "id": "46827979084/5/1",
+      "url": "https://github.com/metrograph-labs/capacity/actions/runs/46827979084",
       "job": "5",
       "attempt": 1,
       "cpu": "Intel(R) Xeon(R) 6975P-C"
@@ -176,7 +176,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 86792760,
+                "value": 87674456,
                 "unit": "B"
               }
             },
@@ -188,7 +188,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 441430016,
+                "value": 468492288,
                 "unit": "B"
               }
             },
@@ -200,7 +200,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 19260,
+                "value": 18684,
                 "unit": "ms"
               }
             },
@@ -212,7 +212,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 11869,
+                "value": 11640,
                 "unit": "ms"
               }
             },
@@ -224,7 +224,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 201,
+                "value": 292,
                 "unit": "ms"
               }
             },
@@ -234,92 +234,92 @@
       },
       "derivations": {
         "start.live": {
-          "limit": 86792760,
-          "worst": 86149472,
-          "spread": 643288,
+          "limit": 87674456,
+          "worst": 86795312,
+          "spread": 879144,
           "values": [
-            85655168,
-            85678680,
-            85625712,
-            85686008,
-            85506184,
-            85651200,
-            85614512,
-            85676776,
-            86149472,
-            85999504
+            86043760,
+            86185688,
+            86255808,
+            86182248,
+            86795312,
+            86549360,
+            86731520,
+            86230096,
+            86662360,
+            85916168
           ],
           "unit": "B"
         },
         "start.peak": {
-          "limit": 441430016,
-          "worst": 391946240,
-          "spread": 49483776,
+          "limit": 468492288,
+          "worst": 409952256,
+          "spread": 58540032,
           "values": [
-            391946240,
-            369725440,
-            378789888,
-            347377664,
-            360349696,
-            368562176,
-            376004608,
-            342462464,
-            379838464,
-            354529280
+            356012032,
+            381321216,
+            392773632,
+            354156544,
+            398065664,
+            405143552,
+            379568128,
+            409952256,
+            394559488,
+            351412224
           ],
           "unit": "B"
         },
         "start.readiness": {
-          "limit": 19260,
-          "worst": 14928.944231,
-          "spread": 4330.865777999999,
+          "limit": 18684,
+          "worst": 14378.858678,
+          "spread": 4304.892222000002,
           "values": [
-            11130.741954000001,
-            14928.944231,
-            13051.760589000001,
-            11570.762399,
-            10801.569141,
-            13112.516262,
-            14397.129405999998,
-            10598.078453,
-            14731.742029000001,
-            11733.853248000001
+            10894.336092000001,
+            14378.858678,
+            12785.045356999999,
+            11097.540929,
+            13837.809159,
+            12880.234287,
+            13742.110911000002,
+            11912.632724000001,
+            11944.280195,
+            10073.966455999998
           ],
           "unit": "ms"
         },
         "start.longest": {
-          "limit": 11869,
-          "worst": 8602.794437,
-          "spread": 3265.8726810000007,
+          "limit": 11640,
+          "worst": 7836.414188000001,
+          "spread": 3803.4402540000006,
           "values": [
-            5446.92834,
-            8429.443188,
-            6811.817316000001,
-            5814.062975,
-            5336.921756,
-            6845.317918000001,
-            8602.794437,
-            5690.821788,
-            7762.735645999999,
-            6050.473092
+            5296.982599999999,
+            7836.414188000001,
+            6693.873377,
+            5602.500603,
+            7574.2193910000005,
+            7091.956419,
+            7400.55895,
+            5872.945021,
+            6544.044817,
+            4032.973934
           ],
           "unit": "ms"
         },
         "watch.longest": {
-          "limit": 201,
-          "worst": 140.78030699999363,
-          "spread": 59.585607999993954,
+          "limit": 292,
+          "worst": 176.16658599999937,
+          "spread": 115.59088199999678,
           "values": [
-            87.36566599999787,
-            134.0213500000027,
-            119.23728599999595,
-            81.19469899999967,
-            83.35926299999846,
-            100.51607500000682,
-            140.78030699999363,
-            89.46933599999466,
-            138.57956900000136,
-            88.87579900000128
+            84.38469700000132,
+            135.09297800000058,
+            117.6510150000031,
+            89.68274799999926,
+            176.16658599999937,
+            115.55883200000062,
+            116.15164999999979,
+            60.57570400000259,
+            76.35308899999654,
+            90.49092000000383
           ],
           "unit": "ms"
         }
@@ -372,7 +372,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 86626664,
+                "value": 87197440,
                 "unit": "B"
               }
             },
@@ -384,7 +384,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 309301248,
+                "value": 299974656,
                 "unit": "B"
               }
             },
@@ -396,7 +396,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 3554,
+                "value": 6322,
                 "unit": "ms"
               }
             },
@@ -408,7 +408,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 2140,
+                "value": 2151,
                 "unit": "ms"
               }
             },
@@ -420,7 +420,7 @@
             "ceiling": {
               "kind": "amount",
               "amount": {
-                "value": 139,
+                "value": 213,
                 "unit": "ms"
               }
             },
@@ -430,92 +430,92 @@
       },
       "derivations": {
         "start.live": {
-          "limit": 86626664,
-          "worst": 86468600,
-          "spread": 158064,
+          "limit": 87197440,
+          "worst": 87045584,
+          "spread": 151856,
           "values": [
-            86452488,
-            86450760,
-            86468600,
-            86310536,
-            86424824,
-            86352576,
-            86386464,
-            86444888,
-            86437328,
-            86335832
+            86986152,
+            86976256,
+            86965072,
+            86942992,
+            87045584,
+            87019552,
+            86974576,
+            86894448,
+            86893728,
+            86953040
           ],
           "unit": "B"
         },
         "start.peak": {
-          "limit": 309301248,
-          "worst": 284667904,
-          "spread": 24633344,
+          "limit": 299974656,
+          "worst": 280907776,
+          "spread": 19066880,
           "values": [
-            284667904,
-            269049856,
-            281354240,
-            270077952,
-            275955712,
-            278581248,
-            260034560,
-            270385152,
-            269209600,
-            273588224
+            275759104,
+            261840896,
+            280907776,
+            278364160,
+            278048768,
+            267714560,
+            277823488,
+            279883776,
+            274255872,
+            274321408
           ],
           "unit": "B"
         },
         "start.readiness": {
-          "limit": 3554,
-          "worst": 2521.768166,
-          "spread": 1032.138192,
+          "limit": 6322,
+          "worst": 3935.351396,
+          "spread": 2386.6125460000003,
           "values": [
-            1641.5721769999998,
-            2396.8199879999997,
-            1931.018446,
-            1587.409037,
-            1489.629974,
-            1946.373427,
-            2519.362618,
-            1558.475403,
-            2521.768166,
-            1541.060989
+            1548.73885,
+            3935.351396,
+            1901.667818,
+            1583.391691,
+            2015.232006,
+            2059.669184,
+            2124.196105,
+            1624.4576780000002,
+            1664.669009,
+            2800.261138
           ],
           "unit": "ms"
         },
         "start.longest": {
-          "limit": 2140,
-          "worst": 1516.3517669999999,
-          "spread": 622.9615439999999,
+          "limit": 2151,
+          "worst": 1538.2180359999998,
+          "spread": 612.3942819999999,
           "values": [
-            970.106405,
-            1429.925843,
-            1135.497126,
-            948.8175430000001,
-            893.390223,
-            1154.756005,
-            1516.3517669999999,
-            925.789346,
-            1507.187797,
-            940.984104
+            925.8237539999999,
+            1538.2180359999998,
+            1126.659414,
+            938.5069110000001,
+            1191.199772,
+            1199.074308,
+            1240.4717910000002,
+            962.6390230000001,
+            1008.307041,
+            1366.487608
           ],
           "unit": "ms"
         },
         "watch.longest": {
-          "limit": 139,
-          "worst": 106.88108600000123,
-          "spread": 32.06516900000133,
+          "limit": 213,
+          "worst": 135.52531799999997,
+          "spread": 76.86006400000042,
           "values": [
-            97.84133099999599,
-            74.8159169999999,
-            87.87560200000007,
-            83.05446800000209,
-            79.52243599999929,
-            104.1929170000003,
-            106.88108600000123,
-            84.8756629999989,
-            75.06096500000058,
-            81.36528800000087
+            87.55779399999301,
+            135.52531799999997,
+            88.83070399999997,
+            84.05720800000563,
+            87.83500699999968,
+            117.41026099999726,
+            130.44845599999826,
+            58.66525399999955,
+            113.9422010000053,
+            85.63006300000416
           ],
           "unit": "ms"
         }

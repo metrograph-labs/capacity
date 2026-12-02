@@ -988,16 +988,18 @@ gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
 
 - **The points.** `tail-53790` starts alerts from an old snapshot with a tail of 53790 events. `tail-53790-again` then starts the same home again.
-- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `0be50d3` with the seeder `96862f9`.
-- **The limits.** `alerts-tail-gate.limits.json` comes from 10 jobs in 2 CI runs (46689242515 and 46689454080). Each start was ready.
+- **The arms.** The head and its base start in the same job, as in the start gate. The plan is at alerts `caa4c3c` with the seeder `96862f9`.
+- **The limits.** `alerts-tail-gate.limits.json` comes from 10 jobs in 2 CI runs (46827935744 and 46827979084). Each start was ready.
 - **The caller.** The input `limits` of `start-gate.yml` names the file. Alerts runs the tail gate each night, and for a pull request that changes a file of the start path.
 
 | Point | `start.live` | `start.peak` | `start.readiness` | `start.longest` | `watch.longest` |
 | --- | --- | --- | --- | --- | --- |
-| `tail-53790` | 86.8 MB (before: 86.3) | 441.4 MB (456.2) | 19260 ms (14986) | 11869 ms (8031) | 201 ms (241) |
-| `tail-53790-again` | 86.6 MB (85.2) | 309.3 MB (307.2) | 3554 ms (3691) | 2140 ms (2118) | 139 ms (288) |
+| `tail-53790` | 87.7 MB (before: 86.8) | 468.5 MB (441.4) | 18684 ms (19260) | 11640 ms (11869) | 292 ms (201) |
+| `tail-53790-again` | 87.2 MB (86.6) | 300.0 MB (309.3) | 6322 ms (3554) | 2151 ms (2140) | 213 ms (139) |
 
-The first start blocks the event loop while it folds the tail. The value of the worst run is 8.6 s. The second start reads the new snapshot, thus the worst run is ready in 2.5 s.
+The first start blocks the event loop while it folds the tail. The value of the worst run is 7.8 s. The second start reads the new snapshot, thus the worst run is ready in 3.9 s. Its readiness limit is 6.3 s, because the 10 runs have a spread of 2.4 s.
+
+The nightly gate of alerts at `9737917` blocked on `start.live` of `tail-53790-again`: 86.59 to 86.92 MB. It read the limits before CAP-119 (85.2 MB). Each merge stayed within its paired limit, and the sum passed the ceiling (CAP-130). CAP-131 designs a rule for this drift.
 
 - **The new pin (CAP-119).** The limits before came from alerts `ddcf510`. At `0be50d3`, `start.longest` of `tail-53790` is 8.6 s in the worst run, above the old limit of 8.0 s.
 - **The spread.** The 10 runs have a spread of 4.3 s in `start.readiness` and 3.3 s in `start.longest`. Thus the two time limits grew by 29 % and 48 %.
