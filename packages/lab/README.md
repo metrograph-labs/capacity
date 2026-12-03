@@ -369,6 +369,7 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 | --- | --- |
 | The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule` |
 | A pull request that changes the lab, the model or the laws, other than Markdown and tests | Each plan with the trigger `pull_request`. A gate plan starts only for a change of a file of the gate. |
+| A pull request that changes only the lockfile or `lab.yml` | The smoke run: one job of the plan `control`, with no bench and no gate. It finds a break of the runner, the image or the harness. |
 | A push to `main` of such a change, of the lockfile or of the workflow | Each plan with the trigger `pull_request`. A red run on `main` tells the owner. |
 | A dispatch by hand, with the input `plans` | The plans of the input. With no input, each plan with the trigger `pull_request`. |
 
@@ -548,7 +549,7 @@ The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the
 - The base side must have the subject `base` of the law, the conditions of the service side and the same rate. A rule that cuts either side cuts the read.
 - The second plan adds 100 µs to each request of the service side, thus its gate must block.
 - The update of `@mark1russell7/service` changes `packages/lab/package.json`. Thus the plan `gate-overhead` starts on the pull request of the update, and a law that moves blocks it.
-- A change of only the lockfile or of `lab.yml` starts no plan in its pull request. The push of its merge to `main` starts the plans. To try a change of `lab.yml` before its merge, start a dispatch on its branch.
+- A change of only the lockfile or of `lab.yml` starts only the smoke run in its pull request. The push of its merge to `main` starts the plans. To try all the plans on a change of `lab.yml`, start a dispatch on its branch.
 
 The plans `gate-rate` and `gate-overhead` also start on a pull request that changes a file of the gate (CAP-60). The step `gate` of the job `changes` finds these files:
 
