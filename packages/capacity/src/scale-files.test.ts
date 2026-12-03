@@ -151,6 +151,36 @@ describe("the scale rule of alerts", () => {
     expect(Math.round(valueOf("heap").value / 1e6)).toBe(122);
   }, QUERY_TIME);
 
+  it("gives more memory at the live incidents of the cloud copy than its series, and the same rise (CAP-104)", () => {
+    // The home log gave the live incidents of the cloud copy at each hour of 2026-11-26. The child 4 of the AL-190 series
+    // had a median resident set of 363 MB in the hour of 03:00 (879 incidents) and 395 MB in the hour of 13:00 (1537 incidents).
+    const memoryAt = (incidents: number) => {
+      const given: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 66, unit: "{feed}" }, log: { value: 197_156_864, unit: "B" }, incidents: { value: incidents, unit: "{incident}" } };
+      const value = compositionValue(ALERTS.find((each) => each.measure.id === "memory")!, { laws, compositions }, { classes: [], levels: { event: { value: 0.01, unit: "{event}/s" } } }, { given });
+      if (value.tag !== "ok") throw new Error(value.error.message);
+      return value.value;
+    };
+    const night = memoryAt(879);
+    const day = memoryAt(1537);
+    expect(night.extrapolated).toBe(false);
+    expect(night.value / 1e6).toBeGreaterThan(363);
+    expect(day.value / 1e6).toBeGreaterThan(395);
+    expect(day.extrapolated).toBe(true);
+    // The rise of the rule for each incident is near the rise of the series: 0.049 MB for each incident.
+    const rise = (day.value - night.value) / 1e6 / (1537 - 879);
+    expect(rise).toBeGreaterThan(0.04);
+    expect(rise).toBeLessThan(0.07);
+  }, QUERY_TIME);
+
+  it("holds 9.4 events each second at 1000 open incidents and the live feeds on the small cloud machine (CAP-104)", () => {
+    const live: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 74, unit: "{feed}" }, log: { value: 197_156_864, unit: "B" }, incidents: { value: 1000, unit: "{incident}" } };
+    const reach = reachOf(alertsOn("small-cloud-1gb"), ONE_EVENT, live);
+    expect(reach.binding).toBe("memory");
+    expect(factorOf(reach.factor)).toBeCloseTo(9.41, 1);
+    expect(reach.factor.interval.low).toBeGreaterThan(8);
+    expect(reach.factor.interval.high).toBeLessThan(11.5);
+  }, 2 * QUERY_TIME);
+
   it("holds each log of the contract with no events on the small cloud machine", () => {
     // The log law ends at 382 MiB, the largest log of the contract. The memory there is 336 MB, below the limit of 541 MB.
     const given: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 5, unit: "{feed}" }, log: { value: 382.1875, unit: "MiB" } };
