@@ -368,8 +368,8 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 | Event | The plans |
 | --- | --- |
 | The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule` |
-| A pull request that changes the lab, the model, the laws, the lockfile or the workflow | Each plan with the trigger `pull_request`. A gate plan starts only for a change of a file of the gate. |
-| A push of such a change to `main` | Each plan with the trigger `pull_request` |
+| A pull request that changes the lab, the model, the laws or the workflow, other than Markdown and tests | Each plan with the trigger `pull_request`. A gate plan starts only for a change of a file of the gate. |
+| A push to `main` of such a change or of the lockfile | Each plan with the trigger `pull_request`. A red run on `main` tells the owner. |
 | A dispatch by hand, with the input `plans` | The plans of the input. With no input, each plan with the trigger `pull_request`. |
 
 The input `runs` of a dispatch is a JSON list of numbers. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
@@ -547,14 +547,15 @@ The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the
 - A read of an overhead law is the service side less the bare side of its pair, in one job.
 - The base side must have the subject `base` of the law, the conditions of the service side and the same rate. A rule that cuts either side cuts the read.
 - The second plan adds 100 µs to each request of the service side, thus its gate must block.
-- A release of `@mark1russell7/service` changes the lockfile. Thus the plan `gate-overhead` starts on the pull request of the release, and a law that moves blocks it.
+- The update of `@mark1russell7/service` changes `packages/lab/package.json`. Thus the plan `gate-overhead` starts on the pull request of the update, and a law that moves blocks it.
+- A change of only the lockfile starts no plan in its pull request. The push of its merge to `main` starts the plans.
 
 The plans `gate-rate` and `gate-overhead` also start on a pull request that changes a file of the gate (CAP-60). The step `gate` of the job `changes` finds these files:
 
 | Part | The files |
 | --- | --- |
 | The subject and the cell | `packages/lab/src/**`, other than the tests |
-| The harness | `pnpm-lock.yaml` and `packages/lab/package.json`: they have the version of `@mark1russell7/harness` |
+| The harness | `packages/lab/package.json`: it has the version of `@mark1russell7/harness` |
 | The laws | `packages/capacity/laws/**`, and the plans `floor`, `rate`, `overhead` and `gate-*` |
 | The gate | `packages/capacity/src/**`, other than the tests, and the workflow `lab.yml` |
 
@@ -1434,7 +1435,7 @@ The service subject starts as an app of this repository starts. Node starts its 
 - The stock image of Node has no packages. Thus `esbuild` bundles each export of `packages` with the packages that it imports (`packageFiles`). The modules go into `node_modules`, with a `package.json` for each package.
 - The two subjects start their own files through the TypeScript loader of Node. Thus the cost of the loader is the same on the two sides of a pair, and the difference is the cost of the runner.
 - The modules keep each module of the imports (`treeShaking: false`), as Node loads an installed package. Thus the code in memory is the code of the program and its packages.
-- The version of each package comes from the lockfile of this repository. Thus a change of the runner is a change of the lockfile, and the lab runs again.
+- The version of each package comes from the lockfile of this repository. Thus a change of the runner is a change of the lockfile. The push of that change to `main` starts the lab again.
 - The lab makes the modules one time in a process, in approximately 0.1 to 0.3 s.
 
 The first run of the plan `overhead` started the service subject as one bundle. That bundle started with no TypeScript loader. Thus the bare side had approximately 7 MiB more memory at 100 requests each second. The loader of Node holds approximately 3.5 MiB of heap and 3.6 MiB of external memory.

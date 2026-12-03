@@ -3,11 +3,13 @@
 # runner, and the check of their records.
 #
 # - Each night, the schedule starts each plan with the trigger "schedule".
-# - A pull request that changes the lab, the model, the laws, the lockfile or this file starts each plan with the trigger
-#   "pull_request". A push of such a change to main does the same.
+# - A pull request that changes the lab, the model, the laws or this file starts each plan with the trigger
+#   "pull_request". A change of only Markdown or tests of the lab or the model starts no plan. A push to main of such a
+#   change, or of the lockfile, does the same. A change of only the lockfile starts no plan in a pull request: the push of
+#   its merge to main starts the plans, and a red run on main tells the owner.
 # - The gate plan gate-rate has the trigger "pull_request" too (CAP-60). A pull request starts it only when it changes a
-#   file of the gate: the subject, the harness (its version is in the lockfile), the laws or the gate. The step gate of
-#   the job changes gives that answer.
+#   file of the gate: the subject, the harness (its version is in packages/lab/package.json), the laws or the gate. The
+#   step gate of the job changes gives that answer.
 # - A person starts plans by hand. For example, 5 runs of the plan control, each on its own runner, 3 at once:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 #
@@ -65,7 +67,10 @@ on:
     paths:
       - ".github/workflows/lab.yml"
       - "packages/lab/**"
+      - "!packages/lab/**/*.md"
+      - "!packages/lab/**/*.test.ts"
       - "packages/capacity/src/**"
+      - "!packages/capacity/src/**/*.test.ts"
       - "packages/capacity/laws/**"
       - "pnpm-lock.yaml"
 
@@ -95,21 +100,24 @@ jobs:
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
+          # The lockfile is not a path of a pull request: each renovate pull request changes it. The push of its merge
+          # to main starts the plans (on.push.paths).
           paths: |
             .github/workflows/lab.yml
             packages/lab/**
+            !packages/lab/**/*.md
+            !packages/lab/**/*.test.ts
             packages/capacity/src/**
+            !packages/capacity/src/**/*.test.ts
             packages/capacity/laws/**
-            pnpm-lock.yaml
       # The files of the gate plans: the subject and the cell (packages/lab/src), the harness (its version is in the
-      # lockfile and in the package file of the lab), the laws and their plans, and the gate of the model. Each path is
-      # also a path of the step changes. A schedule, a push and a dispatch give a match.
+      # package file of the lab), the laws and their plans, and the gate of the model. Each path is also a path of the
+      # step changes. A schedule, a push and a dispatch give a match.
       - id: gate
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
           paths: |
             .github/workflows/lab.yml
-            pnpm-lock.yaml
             packages/lab/package.json
             packages/lab/src/**
             !packages/lab/src/**/*.test.ts
