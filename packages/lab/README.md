@@ -537,7 +537,7 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The cases.** A gate plan has each A/A pair of the plan `floor`, for the noise floor of its job. Its other cases are cases of the plan of the laws, with the same ids. `gatePlanProblems` examines them.
 - **The noise.** A job with a noise floor over its limit (`FLOOR_LIMITS`) gives no read of the laws of that measure.
 - **The laws.** A job reads each law of its CPU model. A job on a CPU model with no law gives no read. The laws of the plan `rate` are on the Intel Xeon 6975P-C only.
-- **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws.
+- **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws. The package file of the lab pins the harness to one exact version (CAP-136). Thus a lockfile update cannot move it. Only a change of the package file moves it, and the gate plans start on that pull request.
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 

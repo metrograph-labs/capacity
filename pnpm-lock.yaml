@@ -292,7 +292,7 @@ importers:
         specifier: ^0.62.3
         version: 0.62.3
       '@mark1russell7/harness':
-        specifier: ^0.16.23
+        specifier: 0.16.23
         version: 0.16.23(@mark1russell7/rigor-generators@0.2.1)(bare-buffer@3.7.3)(esbuild@0.28.2)(fast-check@4.11.0)(supports-color@7.2.0)(zod@4.6.7)
       '@mark1russell7/lag':
         specifier: ^0.5.3

@@ -643,3 +643,17 @@ describe("the laws net of the idle base", () => {
     expect(messages({ id: "latency.p50", net: true })).toEqual(['laws.measures[0].net: The measure "latency.p50" has no idle part. Only cpu.request, memory, memory.high take the net mark.']);
   });
 });
+
+describe("the version of the harness", () => {
+  // Each law has the version of the harness as a condition (conditionsOf). A range lets a lockfile update move the
+  // version with no gate plan in its pull request. Then each law on main gives no read, and the gate blocks main.
+  it("is an exact version in the package file and the lockfile, thus only a change of the package file moves it", () => {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { dependencies?: Record<string, string> };
+    const pin = pkg.dependencies?.["@mark1russell7/harness"] ?? "";
+    expect(pin).toMatch(/^\d+\.\d+\.\d+$/);
+    const lock = readFileSync(new URL("../../../pnpm-lock.yaml", import.meta.url), "utf8");
+    const lab = lock.slice(lock.indexOf("\n  packages/lab:"));
+    const entry = /\n {6}'@mark1russell7\/harness':\r?\n {8}specifier: (\S+)\r?\n {8}version: ([^(\s]+)/.exec(lab);
+    expect(entry?.slice(1)).toEqual([pin, pin]);
+  });
+});
