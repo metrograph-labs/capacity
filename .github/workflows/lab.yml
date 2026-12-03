@@ -3,10 +3,11 @@
 # runner, and the check of their records.
 #
 # - Each night, the schedule starts each plan with the trigger "schedule".
-# - A pull request that changes the lab, the model, the laws or this file starts each plan with the trigger
-#   "pull_request". A change of only Markdown or tests of the lab or the model starts no plan. A push to main of such a
-#   change, or of the lockfile, does the same. A change of only the lockfile starts no plan in a pull request: the push of
-#   its merge to main starts the plans, and a red run on main tells the owner.
+# - A pull request that changes the lab, the model or the laws starts each plan with the trigger "pull_request". A change
+#   of only Markdown or tests of the lab or the model starts no plan. A push to main of such a change, of the lockfile or
+#   of this file does the same. A change of only the lockfile or of this file starts no plan in a pull request: a template
+#   sync changes the pins of this file each day. The push of its merge to main starts the plans, and a red run on main
+#   tells the owner. To try a change of this file before its merge, start a dispatch on its branch.
 # - The gate plan gate-rate has the trigger "pull_request" too (CAP-60). A pull request starts it only when it changes a
 #   file of the gate: the subject, the harness (its version is in packages/lab/package.json), the laws or the gate. The
 #   step gate of the job changes gives that answer.
@@ -100,10 +101,9 @@ jobs:
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
-          # The lockfile is not a path of a pull request: each renovate pull request changes it. The push of its merge
-          # to main starts the plans (on.push.paths).
+          # The lockfile and this file are not paths of a pull request: each renovate pull request changes the lockfile,
+          # and each template sync changes this file. The push of the merge to main starts the plans (on.push.paths).
           paths: |
-            .github/workflows/lab.yml
             packages/lab/**
             !packages/lab/**/*.md
             !packages/lab/**/*.test.ts
@@ -117,7 +117,6 @@ jobs:
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
           paths: |
-            .github/workflows/lab.yml
             packages/lab/package.json
             packages/lab/src/**
             !packages/lab/src/**/*.test.ts
