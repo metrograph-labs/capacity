@@ -3,11 +3,16 @@
 # runner, and the check of their records.
 #
 # - Each night, the schedule starts each plan with the trigger "schedule".
-# - A pull request that changes the lab, the model, the laws, the lockfile or this file starts each plan with the trigger
-#   "pull_request". A push of such a change to main does the same.
+# - A pull request that changes the lab, the model or the laws starts each plan with the trigger "pull_request". A change
+#   of only Markdown or tests of the lab or the model starts no plan. A push to main of such a change, of the lockfile or
+#   of this file does the same. A change of only the lockfile or of this file starts the smoke run in a pull request: one
+#   job of the plan control, with no bench and no gate. A template sync changes the pins of this file each day, and a
+#   renovate pull request changes the lockfile. The smoke run finds a break of the runner, the image or the harness (the
+#   runner ubuntu 26 broke the build of the image in #82). The push of the merge to main starts the plans, and a red run
+#   on main tells the owner. To try all the plans on a change of this file, start a dispatch on its branch.
 # - The gate plan gate-rate has the trigger "pull_request" too (CAP-60). A pull request starts it only when it changes a
-#   file of the gate: the subject, the harness (its version is in the lockfile), the laws or the gate. The step gate of
-#   the job changes gives that answer.
+#   file of the gate: the subject, the harness (its version is in packages/lab/package.json), the laws or the gate. The
+#   step gate of the job changes gives that answer.
 # - A person starts plans by hand. For example, 5 runs of the plan control, each on its own runner, 3 at once:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 #
@@ -65,7 +70,10 @@ on:
     paths:
       - ".github/workflows/lab.yml"
       - "packages/lab/**"
+      - "!packages/lab/**/*.md"
+      - "!packages/lab/**/*.test.ts"
       - "packages/capacity/src/**"
+      - "!packages/capacity/src/**/*.test.ts"
       - "packages/capacity/laws/**"
       - "pnpm-lock.yaml"
 
@@ -91,25 +99,28 @@ jobs:
     outputs:
       match: ${{ steps.changes.outputs.match }}
       gate: ${{ steps.gate.outputs.match }}
+      smoke: ${{ steps.smoke.outputs.match }}
     steps:
       - id: changes
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
+          # The lockfile and this file are paths of the step smoke, not of this step: each renovate pull request changes
+          # the lockfile, and each template sync changes this file. The push of the merge to main starts the plans
+          # (on.push.paths).
           paths: |
-            .github/workflows/lab.yml
             packages/lab/**
+            !packages/lab/**/*.md
+            !packages/lab/**/*.test.ts
             packages/capacity/src/**
+            !packages/capacity/src/**/*.test.ts
             packages/capacity/laws/**
-            pnpm-lock.yaml
       # The files of the gate plans: the subject and the cell (packages/lab/src), the harness (its version is in the
-      # lockfile and in the package file of the lab), the laws and their plans, and the gate of the model. Each path is
-      # also a path of the step changes. A schedule, a push and a dispatch give a match.
+      # package file of the lab), the laws and their plans, and the gate of the model. Each path is also a path of the
+      # step changes. A schedule, a push and a dispatch give a match.
       - id: gate
         uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
         with:
           paths: |
-            .github/workflows/lab.yml
-            pnpm-lock.yaml
             packages/lab/package.json
             packages/lab/src/**
             !packages/lab/src/**/*.test.ts
@@ -120,10 +131,18 @@ jobs:
             packages/capacity/laws/**
             packages/capacity/src/**
             !packages/capacity/src/**/*.test.ts
+      # The files of the smoke run: the runner, the image and the harness can break with them. The smoke run starts only
+      # when the step changes gives no match. A schedule, a push and a dispatch give a match of the step changes.
+      - id: smoke
+        uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        with:
+          paths: |
+            .github/workflows/lab.yml
+            pnpm-lock.yaml
 
   plan:
     needs: changes
-    if: needs.changes.outputs.match == 'true'
+    if: needs.changes.outputs.match == 'true' || needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-latest
     # The step way waits for a slot for at most 60 minutes. The plans need less than 10 minutes after it.
     timeout-minutes: 75
@@ -140,7 +159,7 @@ jobs:
         with:
           persist-credentials: false
       # The pnpm version comes from "packageManager" in package.json
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -164,6 +183,7 @@ jobs:
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
       # A pull request always gets the plans and the bench. A dispatch with bench "only" gets no plan.
       # A pull request that changes no file of the gate gets no gate plan (GATES is false).
+      # The smoke run (SMOKE is true) gets one job of the plan control, with no gate plan and no bench.
       - id: plan
         name: The plans of the run
         env:
@@ -173,7 +193,16 @@ jobs:
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
           WAY: ${{ steps.way.outputs.clear }}
+          SMOKE: ${{ needs.changes.outputs.match != 'true' && needs.changes.outputs.smoke == 'true' }}
         run: |
+          if [ "$SMOKE" = "true" ]; then
+            matrix=$(node packages/lab/src/timed.main.ts plan --event workflow_dispatch --plans control --runs '[1]' --gates false)
+            echo "$matrix"
+            echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+            echo "gates=[]" >> "$GITHUB_OUTPUT"
+            echo "bench=[]" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" = "only" ]; } || [ "$WAY" = "false" ]; then
             matrix='[]'
             gates='[]'
@@ -215,7 +244,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -260,7 +289,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -296,7 +325,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -332,7 +361,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -376,7 +405,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -412,7 +441,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -448,7 +477,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -480,7 +509,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -514,7 +543,7 @@ jobs:
         with:
           needs: ${{ toJSON(needs) }}
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a push and a dispatch with no bench. A schedule that gives way plans no job. A pull request
-          # with no plan or no bench fails the job plan.
+          # bench skips a schedule, a push, a dispatch with no bench and the smoke run. A schedule that gives way plans no
+          # job. A pull request with no plan or no bench fails the job plan, other than the smoke run.
           # The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
