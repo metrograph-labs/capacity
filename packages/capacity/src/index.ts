@@ -62,6 +62,8 @@ export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue
 export { KNEE_STEPS, kneeRuleProblem, lawKnee, lawReach } from "./knee.ts";
 export type { GateCase, GateJob, GateRead, JobCount, LawGate, LawGateCase, LawGateOptions, LawRead, NoReadJob, ReadSide, SideTest } from "./gate.ts";
 export { GATE_ALPHA, GATE_JOBS, gateReadsFor, lawGate, lawRead, MAX_MORE_JOBS } from "./gate.ts";
+export type { InService, InServiceOptions, Stay } from "./in-service.ts";
+export { arrivalWindows, IN_SERVICE_LAST, inService, inServiceExpected } from "./in-service.ts";
 export type {
   Amounts,
   Demand,
