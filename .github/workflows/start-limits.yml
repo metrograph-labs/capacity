@@ -1,0 +1,279 @@
+# The new derivation of the start limits (CAP-132). The limits of a start gate come from 5 or more CI runs at one commit of
+# the app (start-limits.main.ts). When main of the app moves past them, each gate tells a drift, and the limits need new runs.
+# This workflow finds that case and derives the limits again, with no person.
+#
+# - The job check reads the start gate records of the app of the last 3 days: the artifacts start-gate-<limits file> of
+#   start-gate.yml. A day is past the limits when half of its records have a pass by a commit of main. The limits derive
+#   again when the 2 latest days with a read are days in a row, and each is past the limits (start-drift.ts).
+# - The check does not start a derivation when a pull request of a derivation is open, or when another run of this
+#   workflow is in progress.
+# - The limits need jobs of 2 CI runs (START_LIMIT_BATCHES). Thus the first run measures 5 jobs and starts the second run
+#   with its id. The second run measures 5 more jobs, derives the limits from the 10 jobs, and opens a pull request.
+# - The derivation keeps the budgets of the earlier file (keepBudget). When a median grew by more than 5 % since the
+#   earlier limits (START_GROWTH_BUDGET), the pull request needs the yes of the app. Else it merges when its checks pass.
+#
+# A person starts a derivation by hand with a list of limits files and, if needed, the commit of the app:
+#     gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f derive='[{"limits":"alerts-tail-gate.limits.json"}]'
+name: Start limits
+
+on:
+  # after the nightly gate of alerts at 07:35, and its jobs of approximately 90 min
+  schedule:
+    - cron: "59 10 * * *"
+  workflow_dispatch:
+    inputs:
+      derive:
+        description: 'The limits files to derive again, as a JSON list: [{"limits":"<file>","commit":"<commit of the app>"}]. An empty commit takes the head of the app. Empty runs the drift check.'
+        required: false
+        type: string
+        default: ""
+      first:
+        description: The id of the CI run of the first batch. The first run gives it to the second run. A person leaves it empty.
+        required: false
+        type: string
+        default: ""
+      capacity:
+        description: The commit of this repository that the first run measured. The first run gives it to the second run.
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Each run has its own group: the job check stops a second derivation.
+concurrency:
+  group: start-limits-${{ github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.commits.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.capacity || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The start gate records of the apps of the last 3 days
+        if: ${{ inputs.derive == '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECORDS: ${{ runner.temp }}/records
+        run: |
+          since=$(date -u -d '3 days ago' +%FT%TZ)
+          for file in packages/capacity/limits/*.limits.json; do
+            jq -e '.format == "capacity-start-limits/1" and .app != null' "$file" > /dev/null || continue
+            name=$(basename "$file")
+            repo=$(jq -er .app "$file" | sed -E 's#^https://github.com/##; s#\.git$##')
+            gh api --paginate "repos/$repo/actions/artifacts?name=start-gate-$name&per_page=100" \
+              --jq ".artifacts[] | select(.expired == false and .created_at >= \"$since\") | .id" > "$RUNNER_TEMP/ids"
+            echo "$name: $(wc -l < "$RUNNER_TEMP/ids") records of $repo since $since."
+            while read -r id; do
+              mkdir -p "$RECORDS/$name/$id"
+              gh api "repos/$repo/actions/artifacts/$id/zip" > "$RUNNER_TEMP/record.zip"
+              unzip -q -o "$RUNNER_TEMP/record.zip" -d "$RECORDS/$name/$id"
+            done < "$RUNNER_TEMP/ids"
+          done
+          mkdir -p "$RECORDS"
+      - id: check
+        name: The drift check
+        env:
+          DERIVE: ${{ inputs.derive }}
+          RECORDS: ${{ runner.temp }}/records
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$DERIVE" ]; then
+            echo "derive=$(jq -c . <<< "$DERIVE")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=()
+          for file in packages/capacity/limits/*.limits.json; do
+            jq -e '.format == "capacity-start-limits/1" and .app != null' "$file" > /dev/null && files+=(--limits "$file")
+          done
+          node packages/lab/src/start-drift.main.ts check "${files[@]}" --records "$RECORDS" > "$RUNNER_TEMP/check.md"
+          cat "$RUNNER_TEMP/check.md"
+          open=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("start-limits/"))] | length')
+          busy=$(gh run list -R "$GITHUB_REPOSITORY" --workflow start-limits.yml --json databaseId,status --jq "[.[] | select(.status != \"completed\" and .databaseId != $GITHUB_RUN_ID)] | length")
+          if [ "$open" != "0" ] || [ "$busy" != "0" ]; then
+            echo "A derivation is in work: $open open pull requests and $busy other runs. Thus the check starts no derivation." | tee -a "$GITHUB_STEP_SUMMARY"
+            sed -i 's/^derive=.*/derive=[]/' "$GITHUB_OUTPUT"
+          fi
+      - id: commits
+        name: The commit of the app of each limits file
+        env:
+          DERIVE: ${{ steps.check.outputs.derive }}
+        run: |
+          matrix='[]'
+          while read -r entry; do
+            name=$(jq -er .limits <<< "$entry")
+            case "$name" in ''|*/*|.*) echo "::error::The limits file is not the name of a file in packages/capacity/limits: $name."; exit 1 ;; esac
+            app=$(jq -er .app "packages/capacity/limits/$name")
+            commit=$(jq -r '.commit // ""' <<< "$entry")
+            if [ -z "$commit" ]; then commit=$(git ls-remote "$app" HEAD | cut -f1); fi
+            case "$commit" in *[!0-9a-f]*|'') echo "::error::The commit of $name is not 40 hexadecimal digits: $commit."; exit 1 ;; esac
+            [ ${#commit} -eq 40 ] || { echo "::error::The commit of $name is not 40 hexadecimal digits: $commit."; exit 1; }
+            matrix=$(jq -c --arg limits "$name" --arg commit "$commit" '. + [{limits: $limits, commit: $commit}]' <<< "$matrix")
+          done < <(jq -c '.[]' <<< "$DERIVE")
+          echo "The derivations: $matrix" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  measure:
+    needs: check
+    if: ${{ needs.check.outputs.matrix != '[]' }}
+    strategy:
+      fail-fast: false
+      # the called workflow runs 3 jobs at once: one derivation at a time keeps the convention of the shared runners
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.matrix) }}
+    uses: ./.github/workflows/start-gate.yml
+    with:
+      commit: ${{ matrix.commit }}
+      # the base at the same commit: the A/A copy of the arm of the limits
+      base: ${{ matrix.commit }}
+      capacity: ${{ inputs.capacity || github.sha }}
+      limits: ${{ matrix.limits }}
+      gate: false
+
+  # The first run starts the second run: the limits need jobs of 2 CI runs.
+  next:
+    needs: [check, measure]
+    if: ${{ !cancelled() && inputs.first == '' && needs.check.outputs.matrix != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: The second run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MATRIX: ${{ needs.check.outputs.matrix }}
+          CAPACITY: ${{ inputs.capacity || github.sha }}
+        run: gh workflow run start-limits.yml -R "$GITHUB_REPOSITORY" --ref main -f derive="$MATRIX" -f first="$GITHUB_RUN_ID" -f capacity="$CAPACITY"
+
+  # The second run derives the limits from the jobs of the 2 runs and opens the pull request.
+  derive:
+    needs: [check, measure]
+    if: ${{ !cancelled() && inputs.first != '' && needs.check.outputs.matrix != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.capacity || github.sha }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The jobs of the first run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-*
+          path: ${{ runner.temp }}/runs/first
+          run-id: ${{ inputs.first }}
+          github-token: ${{ github.token }}
+      - name: The jobs of this run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-*
+          path: ${{ runner.temp }}/runs/second
+      - id: limits
+        name: The new limits
+        env:
+          MATRIX: ${{ needs.check.outputs.matrix }}
+          RUNS: ${{ runner.temp }}/runs
+          EARLIER: ${{ runner.temp }}/earlier
+          FIRST: ${{ inputs.first }}
+        run: |
+          mkdir -p "$EARLIER"
+          over=false
+          {
+            echo "## The new start limits"
+            echo
+            echo "The jobs come from the CI runs $FIRST and $GITHUB_RUN_ID of this repository (CAP-132)."
+            echo
+          } > "$RUNNER_TEMP/body.md"
+          while read -r entry; do
+            name=$(jq -er .limits <<< "$entry")
+            commit=$(jq -er .commit <<< "$entry")
+            file="packages/capacity/limits/$name"
+            plan=$(jq -er .plan "$file")
+            cp "$file" "$EARLIER/$name"
+            node packages/lab/src/start-drift.main.ts plan --limits "$file" --commit "$commit"
+            {
+              echo "### \`$name\` at \`${commit:0:7}\`"
+              echo
+              node packages/lab/src/start-limits.main.ts limits --runs "$RUNS/first" --runs "$RUNS/second" --plan "$plan" --out "$file"
+              echo
+              GITHUB_OUTPUT="$RUNNER_TEMP/growth" node packages/lab/src/start-drift.main.ts growth --earlier "$EARLIER/$name" --limits "$file"
+              echo
+            } >> "$RUNNER_TEMP/body.md"
+            if grep -q '^over=true$' "$RUNNER_TEMP/growth"; then over=true; fi
+          done < <(jq -c '.[]' <<< "$MATRIX")
+          # the limits files are exported files of the package capacity: new values are a PATCH (before 1.0.0, a fix raises PATCH)
+          version=$(node -p 'const v = require("./packages/capacity/package.json").version.split("."); `${v[0]}.${v[1]}.${Number(v[2]) + 1}`')
+          node -e 'const f = "packages/capacity/package.json", fs = require("node:fs"), p = JSON.parse(fs.readFileSync(f, "utf8")); p.version = process.argv[1]; fs.writeFileSync(f, JSON.stringify(p, null, 2) + "\n")' "$version"
+          {
+            echo "\`@mark1russell7/capacity\` $version: PATCH, new values of exported limits files."
+            echo
+            if [ "$over" = true ]; then
+              echo "A median grew by more than 5 % since the earlier limits. Thus this pull request needs the yes of the app, and it does not merge by itself."
+            else
+              echo "Each median grew by 5 % or less. Thus this pull request merges when its checks pass. Then the app moves its pin of capacity to the merge commit."
+            fi
+          } >> "$RUNNER_TEMP/body.md"
+          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "over=$over" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # The pull request of the App starts the checks. A pull request of the token of the workflow starts no workflow.
+      - name: Make the token of the App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.VERSION_PR_APP_ID }}
+          private-key: ${{ secrets.VERSION_PR_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+      - name: The pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          OVER: ${{ steps.limits.outputs.over }}
+          VERSION: ${{ steps.limits.outputs.version }}
+          MATRIX: ${{ needs.check.outputs.matrix }}
+          FIRST: ${{ inputs.first }}
+        run: |
+          branch="start-limits/$GITHUB_RUN_ID"
+          names=$(jq -r '[.[] | "\(.limits | sub("\\.limits\\.json$"; "")) at \(.commit[0:7])"] | join(", ")' <<< "$MATRIX")
+          title="feat(lab): the start limits of $names (CAP-132)"
+          git config user.name "start-limits[bot]"
+          git config user.email "start-limits@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add packages/capacity/limits packages/lab/plans packages/capacity/package.json
+          git commit -q -m "$title" -m "The new derivation of the start limits from the CI runs $FIRST and $GITHUB_RUN_ID. capacity $VERSION: PATCH, new values of exported limits files."
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          url=$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          echo "The pull request: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$OVER" != true ]; then gh pr merge "$url" --auto --squash --delete-branch; fi

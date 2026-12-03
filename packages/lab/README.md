@@ -1022,6 +1022,24 @@ The job gate reads the latest try of each job. Thus a rerun of a lost runner giv
 gh workflow run start-gate.yml -R metrograph-labs/capacity --ref main -f commit=<app commit>
 ```
 
+##### The new derivation of the limits (CAP-132)
+
+Main of the app moves past its limits after many small merges. The workflow `start-limits.yml` finds that case and derives the limits again, with no person.
+
+- **The record of each gate.** The job gate writes its verdict with the facts of its CI run: the event, the ref and the default branch of the app. It uploads the record as the artifact `start-gate-<limits file>` (`startGateRecordOf`).
+- **A pass by main.** The arm `base` is always a commit of main: the merge base of a pull request, or the commit of the limits. The head is a commit of main only in a run on the default branch, for example the nightly run. A pass counts with the rule of 2 runs (`startPastOf`).
+- **The check.** Each day at 10:59 UTC, the job check reads the records of the last 3 days. A day is past the limits when half of its records with a read have a pass by main (`START_DRIFT_SHARE`). The limits derive again when the 2 latest days with a read are days in a row, and each is past the limits (`startDriftOf`).
+- **Old pins do not count.** The check reads only the records against the limits of the current commit. Thus a new derivation does not start again before the app moves its pin. The check also stops when a pull request of a derivation is open.
+- **Two CI runs.** The first run measures 5 jobs at the head of the app, with the arm `base` at the same commit. Then it starts the second run with its id. The second run measures 5 more jobs and derives the limits from the 10 jobs.
+- **The pull request.** It moves the arms of the plan to the new commit. It writes the new limits with the budgets of the earlier file. It raises the PATCH of `@mark1russell7/capacity`. Its body tells the growth of each median (`startGrowthOf`).
+- **The yes of the app.** When a median grew by more than 5 % (`START_GROWTH_BUDGET`), the pull request waits for the yes of the app. Else it merges when its checks pass.
+
+A person starts a derivation by hand:
+
+```sh
+gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f derive='[{"limits":"alerts-tail-gate.limits.json"}]'
+```
+
 ##### The tail gate of alerts
 
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
