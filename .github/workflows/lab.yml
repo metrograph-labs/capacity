@@ -102,7 +102,7 @@ jobs:
       smoke: ${{ steps.smoke.outputs.match }}
     steps:
       - id: changes
-        uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        uses: mark1russell7/template/.github/actions/changes@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           # The lockfile and this file are paths of the step smoke, not of this step: each renovate pull request changes
           # the lockfile, and each template sync changes this file. The push of the merge to main starts the plans
@@ -118,7 +118,7 @@ jobs:
       # package file of the lab), the laws and their plans, and the gate of the model. Each path is also a path of the
       # step changes. A schedule, a push and a dispatch give a match.
       - id: gate
-        uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        uses: mark1russell7/template/.github/actions/changes@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           paths: |
             packages/lab/package.json
@@ -134,7 +134,7 @@ jobs:
       # The files of the smoke run: the runner, the image and the harness can break with them. The smoke run starts only
       # when the step changes gives no match. A schedule, a push and a dispatch give a match of the step changes.
       - id: smoke
-        uses: mark1russell7/template/.github/actions/changes@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        uses: mark1russell7/template/.github/actions/changes@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           paths: |
             .github/workflows/lab.yml
@@ -159,7 +159,7 @@ jobs:
         with:
           persist-credentials: false
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -172,7 +172,7 @@ jobs:
       - id: way
         name: Give way to the earlier Lab runs
         if: github.event_name != 'push'
-        uses: mark1russell7/template/.github/actions/give-way@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        uses: mark1russell7/template/.github/actions/give-way@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           workflow: ${{ github.event_name == 'schedule' && 'pull-request.yml' || 'lab.yml' }}
           events: ${{ github.event_name == 'schedule' && 'pull_request' || 'workflow_dispatch' }}
@@ -244,7 +244,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -289,7 +289,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -325,7 +325,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -361,7 +361,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -405,7 +405,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -441,7 +441,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -477,7 +477,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -509,7 +509,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -539,7 +539,7 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           needs: ${{ toJSON(needs) }}
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
