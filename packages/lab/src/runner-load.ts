@@ -91,7 +91,7 @@ export function runsOption(reads: readonly InService[]): string[] {
 }
 
 /** This time is the merge of the one workflow of pull requests (PR 199, CAP-126). The runs before it are of the earlier workflows. */
-export const ONE_PULL_SINCE = Date.parse("2026-12-02T09:53:49Z");
+export const ONE_PULL_SINCE: number = Date.parse("2026-12-02T09:53:49Z");
 
 /** This number is one day, in milliseconds. */
 const DAY = 86_400_000;
