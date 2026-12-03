@@ -237,7 +237,7 @@ jobs:
       max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # the setup, the build of the image of the harness, and the longest window of each run of the plan (planMinutes)
     timeout-minutes: ${{ matrix.minutes }}
     steps:
@@ -319,7 +319,7 @@ jobs:
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.gate.outputs.again) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: ${{ matrix.minutes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -397,7 +397,7 @@ jobs:
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.bench) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       # the worktree of the base commit needs the history
@@ -469,7 +469,7 @@ jobs:
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.bench-gate.outputs.again) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
     steps:
       # the worktree of the base commit needs the history
