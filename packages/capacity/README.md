@@ -1117,9 +1117,25 @@ A 24 h series of the cloud copy measured its resident set each 5 minutes (AL-190
 
 - The rule before AL-172 gave 473 [462, 484] MB. The highest value of the children 1 to 3 was 486 MB.
 - The rule after AL-172 gives 324 MB. The median of the child 4 is 368 MB, and its highest value is 406 MB. Thus the rule is low by approximately 44 MB.
-- The laws come from a start and its watch in the lab. The cloud copy operates for hours, with its live incidents, routes and config. The rule does not explain the gap yet. CAP-104 finds its cause.
 - The small cloud machine gives 676 MB to the app. With 20 % of headroom, the limit is 541 MB. The highest value of the child 4 is below it.
-- 44 MB is approximately 3.2 events each second of the memory law. Thus at the live log, one copy holds approximately 12.6 events each second until CAP-104 ends.
+
+##### The cause of the gap: the open incidents (CAP-104)
+
+The live setup of the rule had 10 open incidents, the base of the incidents law. The cloud copy had more than 800. The copies import the reports of each other, and the cloud config is the same as the home config. Thus the home log gives the open incidents of the cloud copy. The home log of 2026-11-25 and 2026-11-26 gave these counts, with the fold of alerts at each hour. A live incident is an open incident that is not retired. The rule has 66 feeds, the feeds of the home copy in that time.
+
+| The hour (UTC) | Open incidents | Live incidents | The median of the hour in the series | The rule at the live incidents |
+| --- | --- | --- | --- | --- |
+| 11-25 18:00 | 1176 | 840 | 364 MB | 402 MB |
+| 11-26 00:00 | 1292 | 860 | 353 MB | 403 MB |
+| 11-26 03:00 | 1320 | 879 | 363 MB | 404 MB |
+| 11-26 08:00 | 1492 | 1203 | 358 MB | 423 MB, an extrapolation |
+| 11-26 13:00 | 1814 | 1537 | 395 MB | 440 MB, an extrapolation |
+
+- **The cause.** The open incidents explain the gap and the rise. The live incidents rose from 879 to 1537 between 03:00 and 13:00. In that time, the resident set of the child 4 rose by 32 MB, approximately 0.049 MB for each incident. The incidents law gives 0.055 MB for each incident.
+- **Not the hours.** The child 3 operated for 7 hours at night with a flat resident set, and its live incidents stayed between 840 and 860. Thus the age of the process does not cause the rise.
+- **Not the feeds.** The rule gives 3 MB more at 74 feeds than at 5 feeds.
+- **The rule is high at the live incidents.** At each hour, the rule at the live incidents is 38 MB to 66 MB above the median of the hour. The rule gives the highest memory of a start and its watch, and the series has no value of the first 10 minutes of a child.
+- **The end of the law.** The incidents law ends at 1000 incidents. Thus the rule at more incidents is an extrapolation. CAP-135 measures the incidents up to 3000.
 
 #### A second copy
 
@@ -1153,9 +1169,10 @@ At this setup, one copy on the small cloud machine holds these events each secon
 | 382 MiB, the end of the log laws | 14.7 [12.8, 17.0] |
 | 815.6 MB, the home log | 13.8 [12.0, 15.9], an extrapolation |
 
-- **The mean fits.** Less the gap of 44 MB of CAP-104, one copy holds approximately 10.6 events each second. The mean of 7 days is approximately 17 times less.
-- **The highest 5 minutes fit.** 8.54 events each second is less than 10.6.
-- **The highest minute is not in the laws.** 34.7 events each second is more than 10.6. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
+- **The open incidents.** These rows have 10 open incidents. The live copy has more than 800 (CAP-104). One copy with 74 feeds holds 9.4 [8.1, 11.3] events each second at 1000 incidents, the end of the incidents law. At 1537 incidents, it holds 7.4 [5.5, 9.4] events each second, an extrapolation.
+- **The mean fits.** At 1537 incidents, one copy holds approximately 7.4 events each second. The mean of 7 days is approximately 12 times less.
+- **The highest 5 minutes are near the limit.** 8.54 events each second is more than 7.4 and in the interval. The rule is high at the live incidents, thus the copy probably holds them. CAP-135 gives a value with no extrapolation.
+- **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
 - **The instance.** The small cloud machine of 1 GB holds the live load. The catalog has no smaller instance file. Other machine types need CAP-39.
 - **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. CAP-127 measures logs up to 1 GB with the seed store of alerts.
 
@@ -1176,7 +1193,7 @@ The plan `alerts-start-config` measures the start of alerts at the live log, at 
 
 The rule does not tell these parts yet:
 
-- The cause of the gap of 44 MB between the rule and the cloud copy (CAP-104).
+- The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
 - The logs past 382 MiB (CAP-127).
 - The memory of a short burst of events (CAP-128).
