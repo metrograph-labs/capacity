@@ -21,7 +21,7 @@ export const PLAN_FORMAT = "capacity-plan/1";
  * These triggers are the events that start a plan with no selection by hand. A dispatch by hand can
  * start each plan by its id.
  *
- * - `pull_request`: a pull request that changes a law or a subject, and a push of such a change to the default branch.
+ * - `pull_request`: a pull request that changes a law or a subject.
  * - `schedule`: the timed runs of each night.
  */
 export const PLAN_TRIGGERS = ["pull_request", "schedule"] as const;
@@ -305,10 +305,10 @@ export interface Selection {
   readonly gates?: boolean;
 }
 
-/** This function gives the trigger of an event: a push and a dispatch with no ids are as a pull request. */
+/** This function gives the trigger of an event: a dispatch with no ids is as a pull request. */
 const triggerOf = (event: string): PlanTrigger => {
   if (event === "schedule") return "schedule";
-  if (event === "pull_request" || event === "push" || event === "workflow_dispatch") return "pull_request";
+  if (event === "pull_request" || event === "workflow_dispatch") return "pull_request";
   throw new RangeError(`The event "${event}" does not start a plan.`);
 };
 

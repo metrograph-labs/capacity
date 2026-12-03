@@ -25,7 +25,7 @@ describe("the share of the runners", () => {
     // pull-request.yml calls lab.yml on each pull request, so lab.yml has no class pull of its own.
     const [peak] = workflowPeaks(lab === undefined ? [] : [lab], { burst: 1, called: calledJobs(TEMPLATE_CALLED) });
     const classes = Object.entries(peak?.classes ?? {});
-    expect(classes.map(([kind]) => kind).sort()).toEqual(["other", "push"]);
+    expect(classes.map(([kind]) => kind).sort()).toEqual(["other"]);
     for (const [kind, value] of classes) expect({ kind, peak: value.peak }).toEqual({ kind, peak: RUN_PEAK });
   });
 

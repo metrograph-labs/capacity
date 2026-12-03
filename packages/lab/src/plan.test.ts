@@ -403,9 +403,9 @@ describe("the selection of the plans", () => {
   const ALL = [CONTROL, NIGHT, HAND];
   const ids = (event: string, chosen: readonly string[] = []): readonly string[] => selectPlans(ALL, { event, ids: chosen }).map((each) => each.id);
 
-  it("gives the plans of the trigger of the event: a push and a dispatch with no ids are as a pull request", () => {
+  it("gives the plans of the trigger of the event: a dispatch with no ids is as a pull request", () => {
     expect(ids("pull_request")).toEqual(["control"]);
-    expect(ids("push")).toEqual(["control"]);
+    expect(() => ids("push")).toThrow(RangeError);
     expect(ids("workflow_dispatch")).toEqual(["control"]);
     expect(ids("schedule")).toEqual(["control", "night"]);
   });
