@@ -143,7 +143,7 @@ jobs:
           fetch-depth: 2
       - id: pass
         if: github.event_name != 'workflow_dispatch'
-        uses: mark1russell7/template/.github/actions/pass-stamp@34a3fc5ff9c4d0e7709614a5ab14eb866f8d4f31 # main
+        uses: mark1russell7/template/.github/actions/pass-stamp@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           mode: check
           name: lab
@@ -557,7 +557,7 @@ jobs:
     timeout-minutes: 2
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@34a3fc5ff9c4d0e7709614a5ab14eb866f8d4f31 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           needs: ${{ toJSON(needs) }}
           gate: speed
@@ -568,7 +568,7 @@ jobs:
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.
       - if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''
-        uses: mark1russell7/template/.github/actions/pass-stamp@34a3fc5ff9c4d0e7709614a5ab14eb866f8d4f31 # main
+        uses: mark1russell7/template/.github/actions/pass-stamp@12ac1962ca7159d30a07d62b7e2a86a636992332 # main
         with:
           mode: save
           name: lab
