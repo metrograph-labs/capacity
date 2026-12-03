@@ -26,20 +26,20 @@ const firstProblem = (demand: Demand, owner = ""): WorkloadProblem | undefined =
 
 /**
  * This function gives a demand with a change of each rate and each level. The variables of the
- * requests stay. The function `change` gets the name of a level, and no name for a rate. It gives
- * undefined for an amount that it cannot change.
+ * requests and the other fields of each class stay. The function `change` gets the id of the class
+ * of a rate, or the name of a level. It gives undefined for an amount that it cannot change.
  */
 const changed = (
   demand: Demand,
-  change: (amount: Quantity, level?: string) => Quantity | undefined,
+  change: (amount: Quantity, name: string) => Quantity | undefined,
 ): Result<Demand, WorkloadProblem> => {
   const classes: WorkloadClass[] = [];
   for (const [index, entry] of demand.classes.entries()) {
-    const rate = change(entry.rate);
+    const rate = change(entry.rate, entry.id);
     if (rate === undefined) {
       return err(workloadProblem("amount", `classes[${index}].rate`, `The rate of the class "${entry.id}" is not finite after the change.`));
     }
-    classes.push({ id: entry.id, rate, request: entry.request });
+    classes.push({ ...entry, rate });
   }
   const levels: Record<string, Quantity> = {};
   for (const [name, amount] of Object.entries(demand.levels)) {
@@ -67,20 +67,38 @@ export const scaleDemand = (demand: Demand, by: number): Result<Demand, Workload
   });
 };
 
-/** These options name the levels that do not divide between instances. Each instance has the whole of such a level. */
+/**
+ * These options name the parts of a demand that do not divide between instances: levels, and classes by their ids. Each
+ * instance has the whole of such a part. For example, each replica of a service that does each request has the whole
+ * rate of each class.
+ */
 export interface ShareOptions {
   readonly whole?: readonly string[];
 }
 
 /**
+ * This function gives the text of the problem of the names of `whole` for a demand, or undefined. Each name must be a
+ * level or the id of a class of the demand, and not both.
+ */
+export const wholeProblem = (demand: Demand, whole: readonly string[]): string | undefined => {
+  for (const name of whole) {
+    const level = Object.hasOwn(demand.levels, name);
+    const isClass = demand.classes.some((entry) => entry.id === name);
+    if (!level && !isClass) return `The demand has no level and no class "${name}".`;
+    if (level && isClass) return `"${name}" names a level and a class of the demand. Thus the part that does not divide is not clear.`;
+  }
+  return undefined;
+};
+
+/**
  * This function gives the demand on one instance when `instances` equal instances serve a demand:
  * each rate and each level, divided by the count. The variables of the requests stay.
  *
- * A level in `options.whole` does not divide. For example, each instance of an app that keeps all
+ * A level or a class in `options.whole` does not divide. For example, each instance of an app that keeps all
  * open incidents in memory has the whole level.
  *
  * It gives a problem for a demand that is not correct. It gives a problem for a count that is not
- * a whole number of 1 or more. It gives a problem for a name in `options.whole` that is not a level.
+ * a whole number of 1 or more. It gives a problem for a name in `options.whole` that `wholeProblem` refuses.
  */
 export const shareOf = (demand: Demand, instances: number, options: ShareOptions = {}): Result<Demand, WorkloadProblem> => {
   const bad = firstProblem(demand);
@@ -89,23 +107,21 @@ export const shareOf = (demand: Demand, instances: number, options: ShareOptions
     return err(workloadProblem("factor", "instances", `The count of instances ${instances} is not a whole number of 1 or more.`));
   }
   const whole = options.whole ?? [];
-  const unknown = whole.find((name) => !Object.hasOwn(demand.levels, name));
-  if (unknown !== undefined) return err(workloadProblem("variable", "whole", `The demand has no level "${unknown}".`));
-  return changed(demand, (amount, level) =>
-    level !== undefined && whole.includes(level) ? amount : quantity(amount.value / instances, amount.unit),
-  );
+  const found = wholeProblem(demand, whole);
+  if (found !== undefined) return err(workloadProblem("variable", "whole", found));
+  return changed(demand, (amount, name) => (whole.includes(name) ? amount : quantity(amount.value / instances, amount.unit)));
 };
 
 /**
  * This function gives a portion of a demand for a search. Each rate and each level is times
- * `shared`, and each level in `whole` is times `kept`. It does not examine the demand or the names.
+ * `shared`, and each level and each class in `whole` is times `kept`. It does not examine the demand or the names.
  *
  * The demand on one of `n` instances at `s` times the load is the portion with `shared` equal to
  * `s / n` and `kept` equal to `s`.
  */
 export const portionOf = (demand: Demand, shared: number, kept: number, whole: readonly string[]): Result<Demand, WorkloadProblem> =>
-  changed(demand, (amount, level) => {
-    const product = scale(amount, level !== undefined && whole.includes(level) ? kept : shared);
+  changed(demand, (amount, name) => {
+    const product = scale(amount, whole.includes(name) ? kept : shared);
     return finite(product.value) ? product : undefined;
   });
 

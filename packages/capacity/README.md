@@ -1094,6 +1094,44 @@ A 24 h series of the cloud copy measured its resident set each 5 minutes (AL-190
 - The small cloud machine gives 676 MB to the app. With 20 % of headroom, the limit is 541 MB. The highest value of the child 4 is below it.
 - 44 MB is approximately 3.2 events each second of the memory law. Thus at the live log, one copy holds approximately 12.6 events each second until CAP-104 ends.
 
+#### A second copy
+
+A copy of alerts is one runtime on one computer. Each copy loads the same configuration, fetches each source with its own account and keeps its own log. Thus the copies are replicas for failover (AL-16 of alerts), and no event divides between them.
+
+- **The events are whole.** The rule gives `whole: ["event"]` to `scaleRule` and `countReach`. Then 2 copies on the small cloud machine hold 18.4 events each second, the same as one copy.
+- **A second copy adds no events.** At 25 events each second, no count of copies holds the load. A rule that divides the events gives 2 copies, and that count is wrong. The test `src/scale-files.test.ts` holds the two answers.
+- **The step past the reach of one copy is a larger instance.** The count of copies comes from the failure domains, not from the load.
+- **One copy on each computer.** The lock of the home folder stops a second runtime on one folder, because SQLite has one writer. A second folder on one computer needs its own ports, its own accounts and the memory of a second start.
+- **The model.** A name in `whole` is a level or the id of a class. Thus the rule of a replicated service with request classes also keeps each rate whole.
+
+#### The live load
+
+The home copy of alerts gave the counts of its log on 2026-12-02, for the 7 days to 04:02 UTC. Each copy fetches and logs on its own, thus the cloud copy has approximately the same rates.
+
+| Measure | Value |
+| --- | --- |
+| The mean of 7 days | 0.62 events each second |
+| The mean of 24 h | 0.78 events each second |
+| The highest minute | 34.7 events each second, on 2026-11-28 at 20:14 UTC |
+| The highest 5 minutes | 8.54 events each second |
+| The feeds | 74 |
+| The persons | 2 |
+| The log | 815.6 MB: 729,834 events in 16.3 days |
+
+At this setup, one copy on the small cloud machine holds these events each second. The memory binds first in each row.
+
+| The log | Events each second |
+| --- | --- |
+| 188 MiB | 15.5 [13.6, 18.0] |
+| 382 MiB, the end of the log laws | 14.7 [12.8, 17.0] |
+| 815.6 MB, the home log | 13.8 [12.0, 15.9], an extrapolation |
+
+- **The mean fits.** Less the gap of 44 MB of CAP-104, one copy holds approximately 10.6 events each second. The mean of 7 days is approximately 17 times less.
+- **The highest 5 minutes fit.** 8.54 events each second is less than 10.6.
+- **The highest minute is not in the laws.** 34.7 events each second is more than 10.6. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
+- **The instance.** The small cloud machine of 1 GB holds the live load. The catalog has no smaller instance file. Other machine types need CAP-39.
+- **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. CAP-127 measures logs up to 1 GB with the seed store of alerts.
+
 #### The start of the new config
 
 The plan `alerts-start-config` measures the start of alerts at the live log, at the commit `621d741`. The point `old` has the old config. Each other point adds one level of the new config, and the point `all` adds the three levels. The first Lab run (2026-11-26, 5 jobs, 30 children at each point) gave these means.
@@ -1109,14 +1147,12 @@ The plan `alerts-start-config` measures the start of alerts at the live log, at 
 - **The levels.** The three levels add 0.5 MB of live heap and approximately 10 MB of resident set at the start. They do not change the readiness.
 - **The heap of the start.** AL-172 of alerts decreased the live heap at ready from 177 MB to 80 MB. The laws of [The laws of alerts after AL-172](#the-laws-of-alerts-after-al-172) have this change.
 
-The rule does not tell these parts yet. CAP-37 adds them:
+The rule does not tell these parts yet:
 
-- The test that the levels add: the events, the persons and the feeds together (CAP-67).
-- The laws of the polls and the bursts, and the lag of the event loop (CAP-36 and CAP-68).
 - The cause of the gap of 44 MB between the rule and the cloud copy (CAP-104).
 - The failed starts in the fit of the laws (CAP-103).
-- The live load of the cloud copy, and the smallest instance type that holds it.
-- What stops a second copy of alerts. Until then, the count of copies is 1.
+- The logs past 382 MiB (CAP-127).
+- The memory of a short burst of events (CAP-128).
 
 ## The homes of the parts
 

@@ -89,6 +89,17 @@ describe("the scale rule", () => {
     ]);
   });
 
+  it("gives replicas no more reach: each replica does each request, and holds each level", () => {
+    const whole = ["read", "connections"];
+    // One instance holds 1 core at a headroom of 0.5, thus 2000 requests each second.
+    const small = must(scaleRule(MODEL, demandOf(1000, 100), { whole }));
+    expect(small).toMatchObject({ count: { value: 1 }, binding: null, next: { count: 1, binding: "cpu" } });
+    expect(small.next?.factor.value).toBeCloseTo(2, 6);
+    expect(must(countReach(MODEL, 3, demandOf(1000, 100), { whole })).factor.value).toBeCloseTo(2, 6);
+    // No count of replicas holds a load past the reach of one: the step is a larger instance.
+    expect(must(scaleRule(MODEL, DEMAND, { whole }))).toMatchObject({ count: { value: null }, binding: "cpu", next: null });
+  });
+
   it("gives a null count past the largest count of the search", () => {
     const rule = must(scaleRule(MODEL, DEMAND, { most: 4 }));
     expect(rule).toMatchObject({ most: 4, count: { value: null }, binding: "cpu", next: null });

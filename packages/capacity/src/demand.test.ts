@@ -88,6 +88,25 @@ describe("shareOf", () => {
     });
   });
 
+  it("keeps the whole rate of a class that does not divide: each replica does each request of the class", () => {
+    expect(shareOf(sample(), 4, { whole: ["write"] })).toMatchObject({
+      tag: "ok",
+      value: { classes: [{ rate: { value: 225 } }, { rate: { value: 6000 } }], levels: { connections: { value: 100 } } },
+    });
+    // A demand with each part whole is the same on each count of replicas.
+    expect(shareOf(sample(), 4, { whole: ["read", "write", "connections"] })).toEqual({ tag: "ok", value: sample() });
+  });
+
+  it("keeps each field of a class", () => {
+    const named: Demand = { classes: [{ id: "read-small", of: "read", rate: { value: 6, unit: "{request}/s" }, request: {} }], levels: {} };
+    expect(shareOf(named, 3)).toMatchObject({ tag: "ok", value: { classes: [{ id: "read-small", of: "read", rate: { value: 2 } }] } });
+  });
+
+  it("refuses a whole name that is a level and a class", () => {
+    const both: Demand = { ...sample(), levels: { ...sample().levels, read: { value: 1, unit: "{connection}" } } };
+    expect(shareOf(both, 4, { whole: ["read"] })).toMatchObject({ tag: "err", error: { code: "variable", path: "whole" } });
+  });
+
   it("refuses a whole level that the demand does not have", () => {
     expect(shareOf(sample(), 4, { whole: ["incidents"] })).toMatchObject({ tag: "err", error: { code: "variable", path: "whole" } });
     expect(shareOf(sample(), 4, { whole: ["constructor"] })).toMatchObject({ tag: "err", error: { code: "variable", path: "whole" } });

@@ -12,7 +12,7 @@ import {
   type FlatPart,
   type Prepared,
 } from "./composition.ts";
-import { portionOf } from "./demand.ts";
+import { portionOf, wholeProblem } from "./demand.ts";
 import type { Instance, Limit, LimitProblemCode } from "./instance.ts";
 import { MAX_STEPS, amountTest, openValueOf, rowOf, searchGrid, type Curve, type OpenValue } from "./knee.ts";
 import { DEFAULT_LEVEL, type Problem } from "./law.ts";
@@ -43,7 +43,7 @@ export interface ScaleModel {
 
 /**
  * These options set a scale query. The field `given` gives the state of each instance, for example
- * its heap. A level in `whole` does not divide between the instances, as in `shareOf`.
+ * its heap. A level or a class in `whole` does not divide between the instances, as in `shareOf`.
  *
  * The count search goes up to `most` instances. The load search goes from `1 / most` to `most`
  * times the demand. Each search has a grid of `steps` steps on a log scale. The level of the
@@ -200,8 +200,8 @@ const setupOf = (model: ScaleModel, demand: Demand, options: ScaleOptions): Resu
   const badDemand = demandProblems(demand)[0];
   if (badDemand !== undefined) return err(under(badDemand, "demand"));
   const whole = options.whole ?? [];
-  const unknown = whole.find((name) => !Object.hasOwn(demand.levels, name));
-  if (unknown !== undefined) return err(problem("variable", "whole", `The demand has no level "${unknown}".`));
+  const badWhole = wholeProblem(demand, whole);
+  if (badWhole !== undefined) return err(problem("variable", "whole", badWhole));
   if (model.limits.length === 0) return err(problem("measure", "limits", "The model has no limit."));
   const twice = repeated(model.limits.map((limit) => limit.id));
   if (twice !== undefined) return err(problem("id", "limits", `Two limits have the id "${twice}".`));
@@ -431,7 +431,7 @@ const countsOf = (share: OpenValue, most: number): OpenValue => ({
  * The search goes along the share of the demand on one instance: the share of `n` instances is
  * `1 / n`. It starts at the share of `most` instances and goes up to the share of one instance. The
  * count of a row comes from the first share where one limit of the row breaks. Thus the count holds
- * each limit, and each larger count also holds each limit. A level in `options.whole` does not divide.
+ * each limit, and each larger count also holds each limit. A level or a class in `options.whole` does not divide.
  *
  * Each row of the doubt of the laws has its own search, and the rows of the limits pair, as in
  * `countReach`. The interval of the count is the share `level` of the counts of the replicates, made
@@ -515,7 +515,7 @@ export interface LimitLadder {
 }
 
 /**
- * A scale ladder is the scale rule of a service at each load of a range, from one search. With no level in `whole`, the
+ * A scale ladder is the scale rule of a service at each load of a range, from one search. With no name in `whole`, the
  * demand on one of `n` instances at `f` times the load is the demand at `f / n` times the load. Thus each row of each
  * limit breaks at one load on one instance, and a count needs only arithmetic.
  *
@@ -555,7 +555,7 @@ const loadsIn = (rows: readonly number[], times: number, low: number, high: numb
  * The values of the ladder agree with `scaleRule` and `countReach` to the precision of their bisections. They can differ
  * when two crossings are in one step of a grid, because the grids are different.
  *
- * The function gives each problem of `scaleRule`. It also gives a problem for a level in `options.whole`. With such a level,
+ * The function gives each problem of `scaleRule`. It also gives a problem for a name in `options.whole`. With such a part,
  * the demand on one instance does not depend only on the load over the count. It gives a problem for a range that does not
  * go from a number above 0 to a larger finite number.
  */
@@ -564,7 +564,7 @@ export const scaleLadder = (model: ScaleModel, demand: Demand, range: Range, opt
   if (found.tag === "err") return found;
   const setup = found.value;
   if (setup.whole.length > 0) {
-    return err(problem("variable", "whole", "A ladder needs a demand that divides between the instances. Use scaleRule for a level in whole."));
+    return err(problem("variable", "whole", "A ladder needs a demand that divides between the instances. Use scaleRule for a level or a class in whole."));
   }
   if (!(range.low > 0 && Number.isFinite(range.high) && range.low < range.high)) {
     return err(problem("factor", "range", `The range goes from ${range.low} to ${range.high}. It must go from a number above 0 to a larger finite number.`));
