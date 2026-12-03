@@ -42,7 +42,7 @@ jobs:
       # One slot: the run waits while one earlier run of this file is open. The run with the lowest id goes first, so
       # the wait ends. At 15 minutes the run goes on, and a notice names the runs that it counted.
       - name: Give way to the earlier runs of pull requests
-        uses: mark1russell7/template/.github/actions/give-way@8a9d8ff3dcf942949dfd77b7303578a7fdc51ba9 # main
+        uses: mark1russell7/template/.github/actions/give-way@e6faccf55f864e49124502595929e8947edde46d # main
         with:
           workflow: pull-request.yml
           events: pull_request
