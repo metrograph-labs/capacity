@@ -44,6 +44,13 @@ export const START_BLOCK_RUNS = 2;
 export const START_ONE_RUN_USE = 2;
 
 /**
+ * This function tells if the passes of one measure block. They block when they are in `START_BLOCK_RUNS` runs or more.
+ * They also block when one pass has a use of `START_ONE_RUN_USE` or more. A smaller pass in one run is an outlier: a slow runner gives it often.
+ */
+export const startPassesBlock = (passes: readonly { readonly run: string; readonly use: { readonly use: number } }[]): boolean =>
+  new Set(passes.map((each) => each.run)).size >= START_BLOCK_RUNS || passes.some((each) => each.use.use >= START_ONE_RUN_USE);
+
+/**
  * This share is the growth budget of a start since the commit of its limits (CAP-131). A drift line tells the growth of
  * the base above the median of the runs of the limits. Above this share, a new derivation needs the yes of the app (CAP-132).
  */
@@ -278,13 +285,10 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   for (const { run, point, use } of drifts.values()) {
     add("drift", run, point, `The base passes the ceiling of ${use.measure} too: ${use.value.value} ${use.value.unit} (use ${use.use.toFixed(3)}).${growthOf(limits, point, use)} Thus the head does not block on it. Derive the limits again at the new main.`);
   }
-  // A measure blocks when its passes are in START_BLOCK_RUNS runs, or one pass has a use of START_ONE_RUN_USE or more.
-  const blocksOf = (found: readonly StartGateUse[]): boolean =>
-    new Set(found.map((each) => each.run)).size >= START_BLOCK_RUNS || found.some((each) => each.use.use >= START_ONE_RUN_USE);
   const passes = over(limits.arm).filter((each) => !drifts.has(keyOf(each)));
   for (const measure of new Set(passes.map((each) => each.use.measure))) {
     const found = passes.filter((each) => each.use.measure === measure);
-    const blocks = blocksOf(found);
+    const blocks = startPassesBlock(found);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above its ceiling ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}), and the base holds it.`;
       if (blocks) add(accept ? "accepted" : "block", run, point, message);
@@ -295,7 +299,7 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   const spends = budget.filter((each) => !each.use.holds);
   for (const measure of new Set(spends.map((each) => each.use.measure))) {
     const found = spends.filter((each) => each.use.measure === measure);
-    const blocks = blocksOf(found);
+    const blocks = startPassesBlock(found);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above the budget of the app, ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}).`;
       if (blocks) add("block", run, point, `${message} A budget blocks on any base and with accept. To change it, change the budgets of the limits file.`);

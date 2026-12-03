@@ -3,7 +3,7 @@
  * It also compares the head with its base in the same runs (CAP-105).
  *
  * ```text
- * node src/start-gate.main.ts gate --limits <file> --runs <folder> [--runs <folder>] --commit <commit> [--base <commit>] [--count <number>] [--accept true|false]
+ * node src/start-gate.main.ts gate --limits <file> --runs <folder> [--runs <folder>] --commit <commit> [--base <commit>] [--count <number>] [--accept true|false] [--record <file>]
  * ```
  *
  * - `--limits` is a start limits file of the package `capacity`, for example `limits/alerts-start-gate.limits.json`.
@@ -14,25 +14,30 @@
  * - `--accept true` accepts a change of the start: a limit that the head passes does not block. The default is false.
  * - In CI, the try of the gate is `GITHUB_RUN_ATTEMPT`. The summary tells each record of an earlier try.
  * - The command writes the summary into `GITHUB_STEP_SUMMARY`. A block, a no read or a problem gives the exit code 1.
+ * - `--record` is the file of the start gate record (`startGateRecordOf`): the verdict with the facts of the CI run. The
+ *   drift check reads these records (CAP-132). The facts come from `GITHUB_EVENT_NAME`, `GITHUB_REF`, `START_MAIN` (the
+ *   default branch of the app) and the URL of the run.
  */
-import { appendFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { basename, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { errorMessage } from "@mark1russell7/text";
 import { readJobs } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
+import { startGateRecordOf } from "./start-drift.ts";
 import { startGateOf, startGateSummaryOf } from "./start-gate.ts";
 import { readStartLimits } from "./start-limits.ts";
 
 /** This folder holds the plan files of the lab. */
 const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 
-const USAGE = "node src/start-gate.main.ts gate --limits <file> --runs <folder> [--runs <folder>] --commit <commit> [--base <commit>] [--count <number>] [--accept true|false]";
+const USAGE = "node src/start-gate.main.ts gate --limits <file> --runs <folder> [--runs <folder>] --commit <commit> [--base <commit>] [--count <number>] [--accept true|false] [--record <file>]";
 
 const gate = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
-    options: { limits: { type: "string" }, runs: { type: "string", multiple: true }, commit: { type: "string" }, base: { type: "string" }, count: { type: "string" }, accept: { type: "string", default: "false" } },
+    options: { limits: { type: "string" }, runs: { type: "string", multiple: true }, commit: { type: "string" }, base: { type: "string" }, count: { type: "string" }, accept: { type: "string", default: "false" }, record: { type: "string" } },
   });
   const { limits: file, runs: folders, commit } = values;
   if (file === undefined || folders === undefined || folders.length === 0 || commit === undefined) {
@@ -55,6 +60,15 @@ const gate = (args: readonly string[]): void => {
     ...(attempt === undefined ? {} : { attempt }),
   };
   const result = startGateOf(limits, plan, folders.flatMap((folder) => readJobs(folder, { latest: true })), options);
+  if (values.record !== undefined) {
+    const env = process.env;
+    const server = env["GITHUB_SERVER_URL"];
+    const url = server && env["GITHUB_REPOSITORY"] && env["GITHUB_RUN_ID"] ? `${server}/${env["GITHUB_REPOSITORY"]}/actions/runs/${env["GITHUB_RUN_ID"]}` : null;
+    const run = { limits: basename(file), event: env["GITHUB_EVENT_NAME"] ?? "", ref: env["GITHUB_REF"] ?? "", main: env["START_MAIN"] ?? "main", at: new Date().toISOString(), url };
+    mkdirSync(dirname(values.record), { recursive: true });
+    writeFileSync(values.record, `${JSON.stringify(startGateRecordOf(result, run), null, 2)}
+`);
+  }
   const summary = startGateSummaryOf(result);
   process.stdout.write(summary);
   const out = process.env["GITHUB_STEP_SUMMARY"];

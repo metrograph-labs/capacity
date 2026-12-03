@@ -44,6 +44,9 @@
 # The job plan gives the matrix: one job for each run, with the time limit of the plan at the new commits (timed.main.ts
 # plan --arm). Each job measures the plan on its own runner and uploads its records as lab-<plan>-<run>-<attempt>. The
 # job gate reads the latest try of each job (start-gate.main.ts).
+#
+# The job gate uploads its verdict with the facts of the CI run as the artifact start-gate-<limits file> (CAP-132). The
+# drift check of start-limits.yml reads these records of the app, and it derives the limits again when main is past them.
 name: Start gate
 
 on:
@@ -77,6 +80,11 @@ on:
         required: false
         type: string
         default: alerts-start-gate.limits.json
+      gate:
+        description: Run the job gate. The new derivation of the limits (start-limits.yml) measures with no gate.
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch:
     inputs:
       commit:
@@ -231,7 +239,7 @@ jobs:
   gate:
     needs: [plan, lab]
     # also after a job that failed: the gate tells each run with no record, and a no read fails the job
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.gate != false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -259,4 +267,16 @@ jobs:
           COUNT: ${{ inputs.runs }}
           LIMITS: ${{ inputs.limits }}
           ACCEPT: ${{ inputs.accept }}
-        run: node packages/lab/src/start-gate.main.ts gate --limits "packages/capacity/limits/$LIMITS" --runs "$RECORDS" --commit "$COMMIT" --base "$BASE" --count "$COUNT" --accept "$ACCEPT"
+          # the default branch of the app: a head on it is a commit of main (start-drift.ts)
+          START_MAIN: ${{ github.event.repository.default_branch }}
+          RECORD: ${{ runner.temp }}/start-gate/start-gate.record.json
+        run: node packages/lab/src/start-gate.main.ts gate --limits "packages/capacity/limits/$LIMITS" --runs "$RECORDS" --commit "$COMMIT" --base "$BASE" --count "$COUNT" --accept "$ACCEPT" --record "$RECORD"
+      - name: The record of the gate
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start-gate-${{ inputs.limits }}
+          path: ${{ runner.temp }}/start-gate
+          if-no-files-found: warn
+          # a rerun of the gate replaces the record of the earlier try
+          overwrite: true
