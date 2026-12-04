@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { LAW_SUFFIX, readJobs, readLawFile, readLaws } from "./jobs.ts";
+import { LAW_SUFFIX, readAgainJobs, readJobs, readLawFile, readLaws } from "./jobs.ts";
 import { BASE, EPYC, runOf, timedOf } from "./law-fixtures.ts";
 import { MANIFEST, type Timed } from "./manifest.ts";
 
@@ -58,6 +58,33 @@ describe("the reader of the jobs of a folder", () => {
     expect(readJobs(folder)).toEqual([]);
     writeJob("bad", "2026-11-22T06:01:00Z", { format: "capacity-timed/0" as Timed["format"] });
     expect(() => readJobs(folder)).toThrow(/is not a manifest of the format/);
+  });
+});
+
+// The class of the bug: a step that reads the artifacts of a job that can upload none. Lab run 47230713744 of capacity#213:
+// each again job got a runner of another CPU model, measured nothing, and gate-final threw on the missing folder.
+describe("the reader of the jobs of the second look", () => {
+  it("gives no job and a reason for a missing folder, not an error", () => {
+    folder = mkdtempSync(join(tmpdir(), "capacity-jobs-"));
+    const again = readAgainJobs(join(folder, "gate-again"));
+    expect(again.jobs).toEqual([]);
+    expect(again.reason).toMatch(/does not exist: no again job uploaded a record/);
+  });
+
+  it("gives no job and a reason for an empty folder", () => {
+    folder = mkdtempSync(join(tmpdir(), "capacity-jobs-"));
+    mkdirSync(join(folder, "gate-again"));
+    const again = readAgainJobs(join(folder, "gate-again"));
+    expect(again.jobs).toEqual([]);
+    expect(again.reason).toMatch(/has no manifest timed.json: no again job measured/);
+  });
+
+  it("gives the jobs and no reason for a folder with a job", () => {
+    folder = mkdtempSync(join(tmpdir(), "capacity-jobs-"));
+    writeJob("lab-again-rate-1-1", "2026-11-22T06:01:00Z");
+    const again = readAgainJobs(folder, { latest: true });
+    expect(again.jobs.map((each) => each.timed.at.started)).toEqual(["2026-11-22T06:01:00Z"]);
+    expect(again.reason).toBeUndefined();
   });
 });
 
