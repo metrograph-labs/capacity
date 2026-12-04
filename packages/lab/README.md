@@ -127,6 +127,7 @@ The measures of the driver are also in `classes`, for each class of the demand.
 - **The idle cost** of the subject is in each measure of a run. A run of an idle subject needs a hold with no load in the harness. Thus the idle base is CAP-48.
 - **The cpuset measures** come from `/proc/stat` between the readings of the resources, in the window of `elapsed`. `busy` is the CPUs less their idle time and their wait for the disk. The other measures are the parts of `busy`. A record of a lab before harness 0.16.23 has no cpuset measures.
 - **The loop measures** come from the lines `loop` of the subject. Each subject writes one line each 100 ms with `watchEventLoop` of `@mark1russell7/lag/node`.
+  - The watch reads only the delay and the busy part (`SUBJECT_WATCH_DEPS` of `loop.ts`). The default deps of lag 0.5.4 also read the CPU time, the page faults and the pauses of the garbage collector. In two A/B pairs of `gate-rate`, those reads raised `cpu.request` above its law (CAP-140).
   - The lag of a sample is its delay less the 10 ms step of the timer of the watch. A delay below the step gives a lag of 0.
   - `loop.lag.mean` adds the mean of each span times its count. Thus the mean of a run has no error.
   - Only the spans in the window of `elapsed` count. A record of a lab before CAP-68 has no loop measures.

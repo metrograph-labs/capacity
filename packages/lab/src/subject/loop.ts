@@ -15,8 +15,15 @@ import { emit } from "./lines.ts";
 /** This time is the length of each span of the watch, in ms. */
 export const LOOP_PERIOD_MS = 100;
 
-// The A/B test of CAP-140: the watch has only the delay and the busy reads, with no CPU, fault or GC reads.
-const DELAY_AND_BUSY: EventLoopWatchDeps<NodeJS.Timeout> = {
+/**
+ * The deps of the watch of a subject: the delay and the busy part only. The watch reads no CPU time, no page faults and no
+ * pauses of the garbage collector. The default deps of lag 0.5.4 read the CPU time and the faults at each tick of 10 ms, and
+ * they observe each pause. In two A/B pairs of the plan `gate-rate`, those reads raised `cpu.request` above its law: 11 of
+ * 60 reads above, against 2 of 44 with these deps (CAP-140). A subject has no instrument of its own (docs/METHOD.md), and
+ * the lines `loop` use only these two reads. This copy of the timers and the histogram ends when lag gives an option that
+ * turns its other reads off.
+ */
+export const SUBJECT_WATCH_DEPS: EventLoopWatchDeps<NodeJS.Timeout> = {
   clock: performance,
   setTimeout: (handler, ms) => setTimeout(handler, ms),
   clearTimeout: (timer) => {
@@ -31,7 +38,7 @@ const DELAY_AND_BUSY: EventLoopWatchDeps<NodeJS.Timeout> = {
  * that stops the watch. The timer does not keep the process alive.
  */
 export const watchLoop = (periodMs: number = LOOP_PERIOD_MS): (() => void) => {
-  const watch = watchEventLoop({}, DELAY_AND_BUSY);
+  const watch = watchEventLoop({}, SUBJECT_WATCH_DEPS);
   const timer = setInterval(() => {
     const span = watch.span();
     emit("loop", {
