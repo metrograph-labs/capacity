@@ -88,12 +88,20 @@ export interface StartDriftDay {
   readonly runs: readonly string[];
 }
 
+/**
+ * The outcome of the drift check for one limits file. `derive` tells that main is past the limits. `keep` tells that main
+ * holds the limits on a day of the check. `no-read` tells that the records cannot decide: too few days with a read, or no
+ * fresh day. A no read is not a keep (CAP-141).
+ */
+export type StartDriftOutcome = "derive" | "keep" | "no-read";
+
 /** A start drift is the decision of the drift check for one limits file. */
 export interface StartDrift {
   readonly limits: string;
   readonly case: string;
   readonly commit: string;
-  /** This flag tells that the limits derive again. */
+  readonly outcome: StartDriftOutcome;
+  /** This flag tells that the limits derive again: the outcome is `derive`. */
   readonly derive: boolean;
   readonly reason: string;
   /** These days are the days with records of the limits, the latest first. */
@@ -119,6 +127,8 @@ const dayBefore = (date: string): string => new Date(Date.parse(`${date}T00:00:0
  * - A day of records is past the limits when `START_DRIFT_SHARE` of its records with a read have a pass by main (`startPastOf`).
  * - The limits derive again when the `START_DRIFT_DAYS` latest days with a read are days in a row, and each is past the limits.
  *   Also, the latest day is today or the day before.
+ * - Fewer than `START_DRIFT_DAYS` days with a read, or a latest day before the day before `today`, give no read. Then
+ *   no gate of the app gave a record of these limits. Its pin of capacity can be older than the records (CAP-132).
  */
 export const startDriftOf = (limits: StartLimits, file: string, records: readonly StartGateRecord[], options: StartDriftOptions): StartDrift => {
   const own = records.filter((each) => each.limits === file && each.gate.case === limits.case && each.gate.limitsCommit === limits.commit);
@@ -136,24 +146,36 @@ export const startDriftOf = (limits: StartLimits, file: string, records: readonl
     .filter((day) => day.reads > 0)
     .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   const latest = days.slice(0, START_DRIFT_DAYS);
-  const base = { limits: file, case: limits.case, commit: limits.commit, days, ignored: records.filter((each) => each.limits === file).length - own.length };
-  if (latest.length < START_DRIFT_DAYS) return { ...base, derive: false, reason: `The records of the limits have reads on ${latest.length} days, and the check needs ${START_DRIFT_DAYS}.` };
+  const ignored = records.filter((each) => each.limits === file).length - own.length;
+  const base = { limits: file, case: limits.case, commit: limits.commit, days, ignored };
+  const keep = (reason: string): StartDrift => ({ ...base, outcome: "keep", derive: false, reason });
+  const noRead = (reason: string): StartDrift => ({ ...base, outcome: "no-read", derive: false, reason: `${reason} ${noReadCauseOf(ignored, limits.commit)}` });
+  if (latest.length < START_DRIFT_DAYS) return noRead(`The records of the limits have reads on ${latest.length} days, and the check needs ${START_DRIFT_DAYS}.`);
   const fresh = latest[0]!.date === options.today || latest[0]!.date === dayBefore(options.today);
-  if (!fresh) return { ...base, derive: false, reason: `The latest day with a read is ${latest[0]!.date}, before the day before ${options.today}.` };
+  if (!fresh) return noRead(`The latest day with a read is ${latest[0]!.date}, before the day before ${options.today}.`);
   for (let index = 1; index < latest.length; index += 1) {
     if (latest[index]!.date !== dayBefore(latest[index - 1]!.date)) {
-      return { ...base, derive: false, reason: `The days ${latest[index]!.date} and ${latest[index - 1]!.date} are not days in a row.` };
+      return keep(`The days ${latest[index]!.date} and ${latest[index - 1]!.date} are not days in a row.`);
     }
   }
   const held = latest.filter((day) => !day.drift);
-  if (held.length > 0) return { ...base, derive: false, reason: `Main holds the limits on ${held.map((day) => day.date).join(", ")}.` };
-  return { ...base, derive: true, reason: `Main is past the limits on ${latest.map((day) => day.date).join(", ")}: the ${START_DRIFT_DAYS} latest days with a read.` };
+  if (held.length > 0) return keep(`Main holds the limits on ${held.map((day) => day.date).join(", ")}.`);
+  return { ...base, outcome: "derive", derive: true, reason: `Main is past the limits on ${latest.map((day) => day.date).join(", ")}: the ${START_DRIFT_DAYS} latest days with a read.` };
 };
+
+/** This function gives the probable cause of a no read of the drift check, from the count of ignored records. */
+const noReadCauseOf = (ignored: number, commit: string): string =>
+  ignored > 0
+    ? `${ignored} records are of the limits of another commit than ${commit.slice(0, 7)}: the gates of the app use older limits.`
+    : "No gate of the app gave a record of these limits. Its pin of capacity can be older than the records, or its gate did not run.";
+
+/** These words tell each outcome of the drift check in its summary. */
+const DRIFT_WORDS: Readonly<Record<StartDriftOutcome, string>> = { derive: "derive again", keep: "keep", "no-read": "no read" };
 
 /** This function gives the summary of a drift check, in Markdown. */
 export const startDriftSummaryOf = (drift: StartDrift): string => {
   const lines = [
-    `The limits ${escapeMarkdown(drift.limits)} of ${escapeMarkdown(drift.case)} at ${drift.commit.slice(0, 7)}: ${drift.derive ? "derive again" : "keep"}. ${drift.reason}`,
+    `The limits ${escapeMarkdown(drift.limits)} of ${escapeMarkdown(drift.case)} at ${drift.commit.slice(0, 7)}: ${DRIFT_WORDS[drift.outcome]}. ${drift.reason}`,
     "",
   ];
   if (drift.days.length > 0) {

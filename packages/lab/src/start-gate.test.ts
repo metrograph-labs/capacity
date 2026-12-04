@@ -6,11 +6,12 @@ import { fileURLToPath } from "node:url";
 import { LIMITS_FORMAT } from "@mark1russell7/capacity";
 import { quantity } from "@mark1russell7/quantity";
 import { random, type Random } from "@mark1russell7/rigor-generators";
+import { median } from "@mark1russell7/rigor-statistics";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { armCommitOf, matrixOf, planMinutes, withArmCommit } from "./plan.ts";
 import { COMMAND_TIME, START_GATE_CASE as CASE, START_GATE_PLAN as PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
-import { START_BASE_ARM, START_BLOCK_RUNS, START_ONE_RUN_USE, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
+import { START_BASE_ARM, START_BLOCK_RUNS, START_BUDGET_BLOCK_RUNS, START_NEAR_ROOM, START_ONE_RUN_USE, START_PAIRED_LIMITS, startGateOf, startGateSummaryOf } from "./start-gate.ts";
 import { START_LIMIT_MEASURES, startCaseOf, startLimitsOf, type StartLimits } from "./start-limits.ts";
 import type { StartRecord } from "./start-measure.ts";
 
@@ -131,7 +132,7 @@ describe("the start gate", () => {
     const one = startGateOf(budgetOf(323_000_000), PLAN, grown, { commit: HEAD });
     expect(one.outcome).toBe("pass");
     expect(one.findings.find((each) => each.kind === "outlier")?.message).toBe(
-      "start.peak is 323400002.1 B, above the budget of the app, 323000000 B (use 1.001). Only this run passes the budget of start.peak, with a use below 2. Thus it does not block.",
+      "start.peak is 323400002.1 B, above the budget of the app, 323000000 B (use 1.001). Only this run passes the budget of start.peak, with a use below 2: a slow runner gives it. Thus it does not block.",
     );
     // A budget holds only its points: a stress point can be above the budget of the real host.
     const elsewhere = startGateOf(budgetOf(300_000_000, ["live-1844"]), PLAN, grown, { commit: HEAD });
@@ -188,8 +189,9 @@ describe("the start gate", () => {
   });
 
   // One slow runner of 5 passes a ceiling of the worst of 10 runs plus the spread often. It blocked alerts PR 769 two times (CAP-119).
-  it("gives an outlier for one run above a ceiling, and blocks on 2 runs, on one run far above it and on a child that did not fit the target", () => {
-    expect({ START_BLOCK_RUNS, START_ONE_RUN_USE }).toEqual({ START_BLOCK_RUNS: 2, START_ONE_RUN_USE: 2 });
+  // Two slow runners of 5 blocked 10 pull requests of alerts from 11-29 to 12-03. Thus a ceiling blocks on 3 runs (CAP-141).
+  it("gives an outlier for 1 or 2 runs above a ceiling, and blocks on 3 runs, on one run far above it and on a child that did not fit the target", () => {
+    expect({ START_BLOCK_RUNS, START_BUDGET_BLOCK_RUNS, START_ONE_RUN_USE }).toEqual({ START_BLOCK_RUNS: 3, START_BUDGET_BLOCK_RUNS: 2, START_ONE_RUN_USE: 2 });
     const live = (value: number, jobs: readonly number[]) => startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (jobs.includes(job) ? withReading(record, "live-1844", "live", quantity(value, "B")) : record)), { commit: HEAD });
     const one = live(200_000_000, [2]);
     expect(one.outcome).toBe("pass");
@@ -202,13 +204,20 @@ describe("the start gate", () => {
       },
     ]);
     expect(startGateSummaryOf(one)).toContain(`- Outlier (${escapeMarkdown("60/3/1 at live-1844")}): `);
-    const two = live(200_000_000, [1, 2]);
-    expect(two.outcome).toBe("block");
-    expect(two.findings.filter((each) => each.kind === "block")).toEqual([
-      { kind: "block", run: "60/2/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." },
-      { kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it." },
+    // The jobs 3 and 4 keep the paired claim within: a head 2 times its base in the jobs 1 and 2 gives "cannot decide".
+    const two = live(200_000_000, [3, 4]);
+    expect(two.outcome).toBe("pass");
+    const twoWords =
+      "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it. Only 2 runs pass a ceiling of start.live, each with a use below 2, and a block needs 3 runs. Slow runners give them. Thus they do not block.";
+    expect(two.findings).toEqual([
+      { kind: "outlier", run: "60/4/1", point: "live-1844", message: twoWords },
+      { kind: "outlier", run: "60/5/1", point: "live-1844", message: twoWords },
     ]);
-    expect(startGateSummaryOf(two)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")}`);
+    const three = live(200_000_000, [2, 3, 4]);
+    expect(three.outcome).toBe("block");
+    expect(three.findings.filter((each) => each.kind === "block").map((each) => each.run)).toEqual(["60/3/1", "60/4/1", "60/5/1"]);
+    expect(three.findings.every((each) => each.kind === "block" && each.message === "start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")).toBe(true);
+    expect(startGateSummaryOf(three)).toContain(`- Block (${escapeMarkdown("60/3/1 at live-1844")}): ${escapeMarkdown("start.live is 200000000 B, above its ceiling 108002000 B (use 1.852), and the base holds it.")}`);
     const far = live(216_004_000, [2]);
     expect(far.outcome).toBe("block");
     expect(far.findings).toEqual([{ kind: "block", run: "60/3/1", point: "live-1844", message: "start.live is 216004000 B, above its ceiling 108002000 B (use 2.000), and the base holds it." }]);
@@ -220,6 +229,35 @@ describe("the start gate", () => {
     );
     expect(failed.outcome).toBe("block");
     expect(failed.findings.map((each) => each.message)).toContain("The child of main~aa on knee-192, round 1, did not fit the target: memory.");
+  });
+
+  // A share of the ceiling cannot tell a ceiling with no room: the median of start.live at alerts uses 0.990 of its ceiling at the derivation.
+  it(`gives the finding near when the median of an arm uses ${START_NEAR_ROOM} of the room of a ceiling, and does not block`, () => {
+    const derivation = LIMITS.points.find((each) => each.id === "live-1844")!.derivations["start.live"]!;
+    const middle = median(derivation.values);
+    const ceiling = 108_002_000;
+    const at = (share: number) => Math.round(middle + share * (ceiling - middle));
+    /** Each reading of start.live at live-1844 of the arms `arms` has the value `value`. */
+    const fixed = (arms: readonly string[], value: number) =>
+      startGateOf(LIMITS, PLAN, headJobsOf(5, (record) => ({ ...record, readings: record.readings.map((each) => (each.point === "live-1844" && arms.includes(each.arm) ? { ...each, measures: { ...each.measures, live: quantity(value, "B") } } : each)) })), { commit: HEAD });
+    const both = fixed(["main", "main~aa", START_BASE_ARM], at(0.95));
+    expect(both.outcome).toBe("pass");
+    expect(both.findings.map((each) => [each.kind, each.run, each.point])).toEqual([
+      ["near", null, "live-1844"],
+      ["near", null, "live-1844"],
+    ]);
+    expect(both.findings[0]?.message).toBe(
+      `The median of the head in 5 runs is ${at(0.95)} B, near the ceiling of start.live, ${ceiling} B. It uses 0.950 of the room from ${middle} B, the median of the runs of the limits at 2caa281, to the ceiling. Thus a slow runner passes the ceiling often. When the head is a commit of main, derive the limits again.`,
+    );
+    expect(both.findings[1]?.message).toContain("The median of the base in 5 runs is ");
+    expect(startGateSummaryOf(both)).toContain(`- Near (${escapeMarkdown("live-1844")}): `);
+    // Below the share, there is no finding. Above the ceiling, the passes tell it: a block of the head, or a drift of the base.
+    expect(fixed(["main", "main~aa", START_BASE_ARM], at(0.85)).findings).toEqual([]);
+    const over = fixed(["main", "main~aa", START_BASE_ARM], ceiling + 1000);
+    expect(over.findings.some((each) => each.kind === "drift")).toBe(true);
+    expect(over.findings.some((each) => each.kind === "near")).toBe(false);
+    // A gate with too few runs gives no near.
+    expect(startGateOf(LIMITS, PLAN, headJobsOf(4), { commit: HEAD }).findings.some((each) => each.kind === "near")).toBe(false);
   });
 
   it("gives no read for a run of another commit, for a run two times, and for fewer runs than the count", () => {
@@ -303,13 +341,15 @@ const watchBlocksOf = (seed: string, draws: number, fault: number): number => {
 
 describe("the value of a cell under a law of the watch block with spikes (CAP-112)", () => {
   // The value was the largest of 6 readings. One spike of a runner then blocked a head with no change, as on alerts PR 684.
-  // In 400 draws of this law, the largest reading gave 62 blocks, and the upper third gives 5. The median gave 0.
+  // In 400 draws of this law, the largest reading gave 62 blocks, and the upper third gave 5. The median gave 0.
+  // With the rule of 3 runs of CAP-141, the upper third gives 3 blocks.
   it("blocks a head that is equal to its base in 2% of draws or fewer", { timeout: 60_000 }, () => {
     expect(watchBlocksOf("cap112-equal", 400, 0)).toBeLessThanOrEqual(8);
   });
 
   // The fault of AL-222 comes in some starts, not in all. A long block in 2 or more of 6 readings moves the value.
   // The median of the readings blocked only 127 of 200 heads with the fault in a sixth of their readings.
+  // With the rule of 3 runs of CAP-141, the upper third blocks 98 of 100 with the fault in a third, and 97 in a sixth.
   it("blocks a head with 10 times the block in a third or a sixth of its readings in 90% of draws or more", { timeout: 60_000 }, () => {
     expect(watchBlocksOf("cap112-third", 100, 1 / 3)).toBeGreaterThanOrEqual(95);
     expect(watchBlocksOf("cap112-sixth", 100, 1 / 6)).toBeGreaterThanOrEqual(90);
@@ -344,7 +384,7 @@ describe("the command of the start gate", () => {
       expect(pass.stderr).toBe("");
       expect(pass.status).toBe(0);
       expect(pass.stdout).toContain("in 5 runs: pass");
-      writeStartJobs(join(folder, "block"), headJobsOf(5, (record, job) => (job >= 3 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)));
+      writeStartJobs(join(folder, "block"), headJobsOf(5, (record, job) => (job >= 2 ? withReading(record, "live-1844", "live", quantity(200_000_000, "B")) : record)));
       const block = run("block");
       expect(block.status).toBe(1);
       expect(block.stdout).toContain("in 5 runs: block");
