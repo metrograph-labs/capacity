@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import type { Composition, Law } from "@mark1russell7/capacity";
 import { readComposition, readLaw } from "@mark1russell7/capacity/schema";
@@ -70,6 +70,25 @@ export const readJobs = (folder: string, options: ReadOptions = {}): readonly La
       const starts = all.filter((record): record is StartRecord => record.format === START_RECORD_FORMAT);
       return { timed, records, starts };
     });
+
+/** The jobs of the second look of a gate. The reason tells why the folder gives no job. */
+export interface AgainJobs {
+  readonly jobs: readonly LawJob[];
+  /** This text tells why the folder gives no job. It is absent when the folder gives one job or more. */
+  readonly reason?: string;
+}
+
+/**
+ * This function gives the jobs of the second look of a gate (`readJobs`). A missing folder or a folder with no manifest gives
+ * no job and a reason, not an error. An again job measures only on a runner of its CPU models. On a runner of another
+ * model, it measures nothing and uploads no artifact, so the download makes no folder.
+ */
+export const readAgainJobs = (folder: string, options: ReadOptions = {}): AgainJobs => {
+  if (!existsSync(folder)) return { jobs: [], reason: `The folder ${folder} of the second look does not exist: no again job uploaded a record.` };
+  const jobs = readJobs(folder, options);
+  if (jobs.length > 0) return { jobs };
+  return { jobs: [], reason: `The folder ${folder} of the second look has no manifest ${MANIFEST}: no again job measured.` };
+};
 
 /**
  * This function reads one law file with `readLaw` of `@mark1russell7/capacity`. It throws an `Error` for a file that is not a

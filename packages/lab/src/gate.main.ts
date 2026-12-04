@@ -27,7 +27,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { gateAgainOf } from "./gate-again.ts";
 import { gateSummaryOf, planGate, type PlanGate } from "./gate.ts";
 import { idleBasesOf } from "./idle.ts";
-import { readJobs, readLaws } from "./jobs.ts";
+import { readAgainJobs, readJobs, readLaws } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
 
 /** This folder holds the plan files of the lab. */
@@ -46,7 +46,8 @@ const main = (): void => {
   if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
   const latest = values.latest === true;
   const jobs = folders.flatMap((folder) => readJobs(folder, { latest }));
-  const second = values.again === undefined ? [] : readJobs(values.again, { latest });
+  const again = values.again === undefined ? { jobs: [] } : readAgainJobs(values.again, { latest });
+  const second = again.jobs;
   const all = [...jobs, ...second];
   const laws = readLaws(values.laws ?? LAWS);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
@@ -54,6 +55,10 @@ const main = (): void => {
     process.stdout.write(text);
     if (summary) appendFileSync(summary, text);
   };
+  if (again.reason !== undefined) {
+    write(`${again.reason} An again job measures only on a runner of its CPU models, so a runner of another model gives no record. The gate keeps the first look.
+`);
+  }
   const gates = plans.filter((plan) => plan.gate !== undefined && all.some((job) => job.timed.plan === plan.id));
   if (gates.length === 0) {
     write(`No job of the ${all.length} jobs of the records is a job of a gate plan. A gate with no read is not a pass.\n`);

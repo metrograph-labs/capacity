@@ -127,6 +127,7 @@ The measures of the driver are also in `classes`, for each class of the demand.
 - **The idle cost** of the subject is in each measure of a run. A run of an idle subject needs a hold with no load in the harness. Thus the idle base is CAP-48.
 - **The cpuset measures** come from `/proc/stat` between the readings of the resources, in the window of `elapsed`. `busy` is the CPUs less their idle time and their wait for the disk. The other measures are the parts of `busy`. A record of a lab before harness 0.16.23 has no cpuset measures.
 - **The loop measures** come from the lines `loop` of the subject. Each subject writes one line each 100 ms with `watchEventLoop` of `@mark1russell7/lag/node`.
+  - The watch reads only the delay and the busy part (`SUBJECT_WATCH_DEPS` of `loop.ts`). The default deps of lag 0.5.4 also read the CPU time, the page faults and the pauses of the garbage collector. In two A/B pairs of `gate-rate`, those reads raised `cpu.request` above its law (CAP-140).
   - The lag of a sample is its delay less the 10 ms step of the timer of the watch. A delay below the step gives a lag of 0.
   - `loop.lag.mean` adds the mean of each span times its count. Thus the mean of a run has no error.
   - Only the spans in the window of `elapsed` count. A record of a lab before CAP-68 has no loop measures.
@@ -367,11 +368,12 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 
 | Event | The plans |
 | --- | --- |
-| The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule` |
+| The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule`, on `main`. A red run on `main` tells the owner. |
 | A pull request that changes the lab, the model or the laws, other than Markdown and tests | Each plan with the trigger `pull_request`. A gate plan starts only for a change of a file of the gate. |
 | A pull request that changes only the lockfile or `lab.yml` | The smoke run: one job of the plan `control`, with no bench and no gate. It finds a break of the runner, the image or the harness. |
-| A push to `main` of such a change, of the lockfile or of the workflow | Each plan with the trigger `pull_request`. A red run on `main` tells the owner. |
 | A dispatch by hand, with the input `plans` | The plans of the input. With no input, each plan with the trigger `pull_request`. |
+
+A push to `main` starts no run: the next night measures each merge of the day in one run. A schedule or a pull request with the stamp of an earlier pass starts no plan ("The stamp of a pass").
 
 The input `runs` of a dispatch is a JSON list of numbers. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
 
@@ -388,6 +390,17 @@ The workflow has three steps:
 
 A rerun of the failed jobs of a run uploads only the artifacts of those jobs, with the next try. The other artifacts keep their first try. Thus the gates download the artifacts of all tries. With `--latest`, `gate.main.ts` and the bench gate read only the latest try of each artifact (`latestAttempts`).
 
+### The stamp of a pass
+
+The stamp is the SHA-256 of the inputs of the timed runs: the action `pass-stamp` of the template makes it in the job `changes`.
+
+- **The inputs.** The stamp holds each file of the paths of the step `changes`, the lockfile and `lab.yml`. It also holds the label of the runner and the Node.js major. The limits of the bench are in `packages/lab`.
+- **The commits.** A pull request stamps its merge commit and its base, because the bench times the two. A schedule stamps `main`.
+- **The skip.** A run with the stamp of an earlier pass starts no plan, no gate and no smoke run. The summary `Lab OK` names the run that passed.
+- **The record.** The job `Lab OK` keeps the stamp of each run that started its plans and passed, in the cache of GitHub Actions. A record of `main` is for all runs. A record of a pull request is for that pull request only.
+- **A dispatch** gets no stamp: it always starts its plans.
+- **A fault** of the stamp gives no stamp. Then the plans start.
+
 ### The share of the runners
 
 The runners of the owner of the repository are a pool of 60 jobs, and the repositories of the owner share it. This repository uses at most 60 % of the pool: 36 jobs at one time.
@@ -395,17 +408,16 @@ The runners of the owner of the repository are a pool of 60 jobs, and the reposi
 | Event | The group of the run | A newer run of the group |
 | --- | --- | --- |
 | A pull request | `pull-request-<ref>` of `pull-request.yml`, which calls this workflow | It cancels the run in progress. |
-| A push to `main` | `lab-push` | It waits. GitHub keeps the run in progress and the newest run that waits. |
-| The schedule | `lab-schedule` | It waits, as a push. |
+| The schedule | `lab-schedule` | It waits. GitHub keeps the run in progress and the newest run that waits. |
 | A dispatch | `lab-workflow_dispatch-<run>` | It cancels nothing. |
 
-- **A burst of merges.** The newest push holds the changes of each push that GitHub cancelled. Thus a burst of merges starts one run, not one run for each merge.
+- **A burst of merges.** A push to `main` starts no run. The next night measures each merge of the day in one run.
 - **The peak of a run.** Each matrix starts at most 3 jobs at one time (the rule `runner-budget` of `@mark1russell7/conventions`). The bench starts after the lab, its gate and the second look of the gate (CAP-37, CAP-120). Thus a run has at most 3 jobs at one time. The test `runner-share.test.ts` holds this peak.
 - **One workflow of pull requests.** `pull-request.yml` is the only workflow with the event `pull_request` (CAP-126). Its job `give-way` lets one run past at a time. Then it calls `ci.yml`, and after it `security.yml`, `lab.yml` and `rigs.yml`. Thus a run holds at most 7 jobs, and 8 runs that wait hold 1 runner each: 15 runners. The test `runner-share.test.ts` holds this peak.
 - **The rule.** At most 2 dispatches go on at one time, next to the one run of a pull request. Each run that waits holds 1 more runner. The schedule starts at 06:37 UTC, when the other runs are few.
 - **The measure.** On 1 December 2026 at 18:09 UTC, the Lab runs of pull requests held 18 runners at one time. At 21:55 UTC, the shared pool had 60 jobs in progress and 398 queued jobs. Thus the rule went from 3 runs to 2 runs (CAP-120).
-- **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier dispatches are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted. A push does not wait.
-- **A late schedule.** GitHub can start the schedule many hours late: on 30 November 2026 at 19:42 UTC. Then a run of `pull-request.yml` that is queued or in progress comes first. The same step gives `clear=false`: the schedule run plans no job, and its notice names these runs. The next night starts the plans again. A schedule run that starts holds at most 3 runners: the other jobs of its matrix wait in the run.
+- **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier dispatches are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted.
+- **The schedule does not wait.** It is the one measure of `main`. GitHub can start it many hours late: on 30 November 2026 at 19:42 UTC. A schedule run holds at most 3 runners: the other jobs of its matrix wait in the run. A night with the stamp of an earlier pass starts no plan.
 
 ### The runs at one time
 
@@ -549,7 +561,7 @@ The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the
 - The base side must have the subject `base` of the law, the conditions of the service side and the same rate. A rule that cuts either side cuts the read.
 - The second plan adds 100 µs to each request of the service side, thus its gate must block.
 - The update of `@mark1russell7/service` changes `packages/lab/package.json`. Thus the plan `gate-overhead` starts on the pull request of the update, and a law that moves blocks it.
-- A change of only the lockfile or of `lab.yml` starts only the smoke run in its pull request. The push of its merge to `main` starts the plans. To try all the plans on a change of `lab.yml`, start a dispatch on its branch.
+- A change of only the lockfile or of `lab.yml` starts only the smoke run in its pull request. The next night starts the plans on `main`. To try all the plans on a change of `lab.yml`, start a dispatch on its branch.
 
 The plans `gate-rate` and `gate-overhead` also start on a pull request that changes a file of the gate (CAP-60). The step `gate` of the job `changes` finds these files:
 
