@@ -8,18 +8,30 @@
 //   The count and the mean of each span give the mean of a run, with no error.
 // - `active` and `idle` are the busy and the idle time of the loop in the span, in ms, or null.
 
-import { watchEventLoop } from "@mark1russell7/lag/node";
+import { monitorEventLoopDelay, performance } from "node:perf_hooks";
+import { type EventLoopWatchDeps, watchEventLoop } from "@mark1russell7/lag/node";
 import { emit } from "./lines.ts";
 
 /** This time is the length of each span of the watch, in ms. */
 export const LOOP_PERIOD_MS = 100;
+
+// The A/B test of CAP-140: the watch has only the delay and the busy reads, with no CPU, fault or GC reads.
+const DELAY_AND_BUSY: EventLoopWatchDeps<NodeJS.Timeout> = {
+  clock: performance,
+  setTimeout: (handler, ms) => setTimeout(handler, ms),
+  clearTimeout: (timer) => {
+    clearTimeout(timer);
+  },
+  histogram: (resolutionMs) => monitorEventLoopDelay({ resolution: resolutionMs }),
+  activity: () => performance.eventLoopUtilization(),
+};
 
 /**
  * This function starts the watch of the event loop, and it writes one line `loop` at each period. It gives the function
  * that stops the watch. The timer does not keep the process alive.
  */
 export const watchLoop = (periodMs: number = LOOP_PERIOD_MS): (() => void) => {
-  const watch = watchEventLoop();
+  const watch = watchEventLoop({}, DELAY_AND_BUSY);
   const timer = setInterval(() => {
     const span = watch.span();
     emit("loop", {
