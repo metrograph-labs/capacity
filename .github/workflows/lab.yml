@@ -157,7 +157,7 @@ jobs:
             .github/workflows/lab.yml
             pnpm-lock.yaml
           extra: |
-            ubuntu-26.04
+            ubuntu-24.04
             node 26
 
   plan:
@@ -255,7 +255,8 @@ jobs:
       max-parallel: 3
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
-    runs-on: ubuntu-26.04
+    # the runner of the laws: the laws hold the CPU model of the runner, and Renovate does not change it (renovate.json)
+    runs-on: ubuntu-24.04
     # the setup, the build of the image of the harness, and the longest window of each run of the plan (planMinutes)
     timeout-minutes: ${{ matrix.minutes }}
     steps:
@@ -337,7 +338,8 @@ jobs:
       max-parallel: 3
       matrix:
         include: ${{ fromJSON(needs.gate.outputs.again) }}
-    runs-on: ubuntu-26.04
+    # the runner of the laws, as the job lab. In Lab run 47230713744, each of 26 jobs on ubuntu-26.04 got an AMD EPYC 7763.
+    runs-on: ubuntu-24.04
     timeout-minutes: ${{ matrix.minutes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

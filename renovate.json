@@ -1,5 +1,29 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>mark1russell7/template//renovate/default"],
-  "schedule": ["before 6am on tuesday"]
+  "extends": [
+    "github>mark1russell7/template//renovate/default"
+  ],
+  "schedule": [
+    "before 6am on tuesday"
+  ],
+  "packageRules": [
+    {
+      "description": "Each law of the lab has the version of the harness as a condition. A new harness needs new laws, so it is no update of Renovate.",
+      "matchPackageNames": [
+        "@mark1russell7/harness"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "The laws of the lab hold the CPU model of the runner of the lab jobs. Another runner image gives other CPU models, so it is no update of Renovate.",
+      "matchFileNames": [
+        ".github/workflows/lab.yml",
+        ".github/workflows/start-gate.yml"
+      ],
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "enabled": false
+    }
+  ]
 }
