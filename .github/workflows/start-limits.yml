@@ -157,7 +157,7 @@ jobs:
     needs: [check, measure]
     if: ${{ !cancelled() && inputs.first == '' && needs.check.outputs.matrix != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: write
     steps:
