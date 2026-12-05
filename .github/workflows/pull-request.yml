@@ -89,7 +89,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: [give-way, ci, security, lab, rigs]
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 10
     permissions: {}
     steps:
       - name: Each job passed
