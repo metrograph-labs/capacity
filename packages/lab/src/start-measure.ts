@@ -391,9 +391,9 @@ export const CHECK_PROGRAM: string = [
   'const fs = require("node:fs"), os = require("node:os"), v8 = require("node:v8");',
   'const read = (path) => { try { return fs.readFileSync(path, "utf8").trim(); } catch { return null; } };',
   'const swap = /SwapTotal:\\s+(\\d+) kB/.exec(read("/proc/meminfo") ?? "");',
-  "console.log(JSON.stringify({ uptime: process.uptime() * 1000, node: process.version,",
+  "process.stdout.write(JSON.stringify({ uptime: process.uptime() * 1000, node: process.version,",
   '  memoryMax: read("/sys/fs/cgroup/memory.max"), swapMax: read("/sys/fs/cgroup/memory.swap.max"),',
-  "  hostSwap: swap === null ? null : Number(swap[1]) * 1024, heapLimit: v8.getHeapStatistics().heap_size_limit, cpus: os.availableParallelism() }));",
+  "  hostSwap: swap === null ? null : Number(swap[1]) * 1024, heapLimit: v8.getHeapStatistics().heap_size_limit, cpus: os.availableParallelism() }) + \"\\n\");",
 ].join("\n");
 
 /** This function reads the line of the check child, and the time of its command in milliseconds. It throws for a line that it cannot read. */

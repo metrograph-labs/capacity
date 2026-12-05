@@ -50,6 +50,10 @@
         "burst": 9,
         "pushBurst": 1,
         "reason": "The repository takes at most 36 of the 60 jobs of the runner pool of its owner (CAP-94). The burst of pull requests is the measured 9 Lab runs at one time (CAP-123). The strict status checks let one merge past for each CI run, so the burst of push is 1 (CAP-126)."
+      },
+      "no-console": {
+        "baseline": 0,
+        "reason": "The source has no console call: output for a person goes to the printer of @mark1russell7/text/print, and the check child writes its line to stdout. A baseline of 0 holds it."
       }
     }
   }
