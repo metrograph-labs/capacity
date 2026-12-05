@@ -1,7 +1,7 @@
 {
   "$schema": "https://json.schemastore.org/package",
   "name": "@mark1russell7/capacity",
-  "version": "0.2.8",
+  "version": "0.2.9",
   "description": "Performance and capacity models: the cost of one request as laws over each load variable, with intervals.",
   "keywords": [
     "performance",

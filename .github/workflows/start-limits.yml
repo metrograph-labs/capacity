@@ -65,7 +65,7 @@ jobs:
         with:
           ref: ${{ inputs.capacity || github.sha }}
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@6377ef32cac725389d29637ed872a61dbff38152 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
@@ -157,7 +157,7 @@ jobs:
     needs: [check, measure]
     if: ${{ !cancelled() && inputs.first == '' && needs.check.outputs.matrix != '[]' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: write
     steps:
@@ -182,7 +182,7 @@ jobs:
         with:
           ref: ${{ inputs.capacity || github.sha }}
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@e6faccf55f864e49124502595929e8947edde46d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@6377ef32cac725389d29637ed872a61dbff38152 # main
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
