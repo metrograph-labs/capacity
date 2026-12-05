@@ -1,0 +1,124 @@
+# The weekly refresh of the measured runs at one time (CAP-129). The rule runner-peak of @mark1russell7/conventions counts
+# the jobs that the workflows of this repository hold in a busy minute. Its option runs gives the measured runs at one time
+# of each workflow and class. They replace the burst of the rule.
+#
+# - The job reads the Actions records of the runs of the last 8 days, with one query for each day: the API gives at most
+#   1000 runs for each query.
+# - runner-load.main.ts --refresh measures the runs of the 7 days before the read (REFRESH_DAYS) with the model inService
+#   of capacity. It writes the values into the option runs of the rule in the root package.json.
+# - The refresh waits with no change until the 7 days start after the merge of the one workflow of pull requests
+#   (ONE_PULL_SINCE, CAP-126): the runs before it are of other workflows.
+# - A change of the values opens a pull request with the token of the App. The check of the conventions in its CI is the
+#   gate: when the measured runs pass the share of the repository, the pull request does not merge. Else it merges.
+# - The job does not open a second pull request while a pull request of a refresh is open.
+#
+# A person starts a refresh by hand:
+#     gh workflow run runner-load.yml -R metrograph-labs/capacity --ref main
+name: Runner load
+
+on:
+  # each Wednesday: the first refresh with 7 days of the one workflow of pull requests is on 9 December 2026
+  schedule:
+    - cron: "11 12 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runner-load
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: The run records of the last 8 days
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ runner.temp }}/runs.jsonl
+        run: |
+          : > "$RUNS"
+          for back in 0 1 2 3 4 5 6 7 8; do
+            day=$(date -u -d "$back days ago" +%F)
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs?created=$day&per_page=100" --jq '.workflow_runs[]' >> "$RUNS"
+          done
+          echo "$(wc -l < "$RUNS") run records of 9 days."
+      - id: refresh
+        name: The measured runs at one time
+        env:
+          RUNS: ${{ runner.temp }}/runs.jsonl
+        run: node packages/lab/src/runner-load.main.ts "$RUNS" --refresh package.json
+      - id: change
+        name: The change of the option
+        if: ${{ steps.refresh.outputs.refresh == 'done' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- package.json; then
+            echo "The measured runs are the same as the option runs. Thus the refresh opens no pull request." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          open=$(gh pr list -R "$GITHUB_REPOSITORY" --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("runner-load/"))] | length')
+          if [ "$open" != "0" ]; then
+            echo "A pull request of a refresh is open. Thus this refresh opens no second pull request." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "open=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff -- package.json
+          echo "open=true" >> "$GITHUB_OUTPUT"
+      # The pull request of the App starts the checks. A pull request of the token of the workflow starts no workflow.
+      - name: Make the token of the App
+        id: app
+        if: ${{ steps.change.outputs.open == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.VERSION_PR_APP_ID }}
+          private-key: ${{ secrets.VERSION_PR_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ github.event.repository.name }}
+      - name: The pull request
+        if: ${{ steps.change.outputs.open == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          branch="runner-load/$GITHUB_RUN_ID"
+          title="ci(runner-peak): the measured runs at one time of the last 7 days (CAP-129)"
+          runs=$(jq -r '.conventions.rules["runner-peak"].runs | map("- `" + . + "`") | join("\n")' package.json)
+          {
+            echo "## The measured runs at one time"
+            echo
+            echo "The weekly refresh of the option runs of the rule runner-peak, from the Actions records of the 7 days before the CI run $GITHUB_RUN_ID (CAP-129)."
+            echo
+            echo "$runs"
+            echo
+            echo "The check of the conventions in CI is the gate. When the measured runs pass the share of the repository, this pull request does not merge. Else it merges when its checks pass."
+          } > "$RUNNER_TEMP/body.md"
+          git config user.name "runner-load[bot]"
+          git config user.email "runner-load@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add package.json
+          git commit -q -m "$title" -m "The weekly refresh from the Actions records of the 7 days before the CI run $GITHUB_RUN_ID."
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
+          url=$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          echo "The pull request: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh pr merge "$url" --auto --squash --delete-branch

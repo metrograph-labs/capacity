@@ -49,7 +49,7 @@
         "share": 36,
         "burst": 9,
         "pushBurst": 1,
-        "reason": "The repository takes at most 36 of the 60 jobs of the runner pool of its owner (CAP-94). The burst of pull requests is the measured 9 Lab runs at one time (CAP-123). The strict status checks let one merge past for each CI run, so the burst of push is 1 (CAP-126)."
+        "reason": "The repository takes at most 36 of the 60 jobs of the runner pool of its owner (CAP-94). The burst of pull requests is the measured 9 Lab runs at one time (CAP-123). The strict status checks let one merge past for each CI run, so the burst of push is 1 (CAP-126). From 9 December 2026, the option runs holds the measured runs at one time of each workflow and class of the last 7 days, and runner-load.yml refreshes it each week (CAP-129)."
       }
     }
   }

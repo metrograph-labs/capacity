@@ -434,6 +434,18 @@ node src/runner-load.main.ts runs.jsonl --from 2026-11-25 --to 2026-12-02
 - **The coverage.** The command stops when the first run is more than one day after `--from`. Then a query lost its oldest days at the cap of 1000 runs.
 - **The output.** The last line is JSON: the values of the option `runs` of the rule `runner-peak` of `@mark1russell7/conventions`.
 
+#### The weekly refresh (CAP-129)
+
+```sh
+node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
+```
+
+- **The window.** The option `--refresh` reads the runs of the 7 days before the read (`REFRESH_DAYS`).
+- **The wait.** The runs before the merge of the one workflow of pull requests are of other workflows (`ONE_PULL_SINCE`, CAP-126). Thus the refresh waits until its 7 days start after that merge, on 9 December 2026.
+- **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
+- **The workflow.** Each Wednesday, `runner-load.yml` fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
+- **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+
 ### The folder of a run
 
 | File | What it is |
