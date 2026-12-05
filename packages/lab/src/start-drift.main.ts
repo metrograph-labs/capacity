@@ -9,6 +9,7 @@
  *
  * - `check` reads the start gate records of the app in the folder `--records` (`readStartGateRecords`) and gives the decision
  *   of each limits file (`startDriftOf`). It writes `derive=<JSON list of the file names to derive>` into `GITHUB_OUTPUT`.
+ *   It also writes `noread=<JSON list>`: the files whose records cannot decide. Each such file gives a warning.
  *   The default of `--today` is the UTC date of the run.
  * - `plan` writes the commit `--commit` into each arm of the case of the limits, in the plan file of the lab (`withStartCommit`).
  * - `growth` compares the medians of new limits with the earlier limits (`startGrowthOf`). It writes `over=true` into
@@ -59,13 +60,18 @@ const check = (args: readonly string[]): void => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) throw new Error(`--today is not a date of the form YYYY-MM-DD: ${today}`);
   const { records, problems } = readStartGateRecords(values.records);
   const derive: string[] = [];
+  const noRead: string[] = [];
   for (const file of values.limits) {
     const drift = startDriftOf(limitsAt(file), basename(file), records, { today });
     tell(startDriftSummaryOf(drift));
-    if (drift.derive) derive.push(basename(file));
+    if (drift.outcome === "derive") derive.push(basename(file));
+    if (drift.outcome === "no-read") noRead.push(basename(file));
   }
   if (problems.length > 0) tell(`The check ignored ${problems.length} files:\n\n${problems.map((each) => `- ${each}`).join("\n")}\n\n`);
+  // A no read does not stop the check of the other files. The warning shows it on the page of the run (CAP-141).
+  for (const file of noRead) process.stdout.write(`::warning title=No read of the drift check::The records cannot decide the limits ${file}. See the summary of the run.\n`);
   output("derive", JSON.stringify(derive));
+  output("noread", JSON.stringify(noRead));
 };
 
 const plan = (args: readonly string[]): void => {

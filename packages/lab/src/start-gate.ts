@@ -27,28 +27,50 @@ export const START_BASE_ARM = "base";
 export const START_PAIRED_LIMITS: Readonly<Record<string, number>> = { "start.live": 1.02 };
 
 /**
- * A head blocks on a measure when it passes a ceiling of the measure in this count of runs or more (CAP-119).
+ * A head blocks on a measure when it passes a ceiling of the measure in this count of runs or more (CAP-119, CAP-141).
  *
  * The limits are the worst value of 10 to 15 runs plus the spread. Thus one slow runner of 5 passes a ceiling
  * often. In 200 draws of the law of the watch block at 10 limit runs, one run over a ceiling blocked 19 equal heads.
  * Alerts PR 769 blocked two times so, on a runner with a cold start of 15 s, and its pairs showed no change.
+ *
+ * The rule was 2 runs until CAP-141. Alerts had 20 failed tail gates from 11-29 to 12-03. The rule of 3 runs removes
+ * their 10 blocks of pull requests, and the 3 blocks of main on `start.live` stay. The tests of CAP-112 have 400 draws
+ * of equal heads. The rule of 3 runs or `START_ONE_RUN_USE` blocks 3 of them. The rule of 2 runs blocked 5.
  */
-export const START_BLOCK_RUNS = 2;
+export const START_BLOCK_RUNS = 3;
+
+/**
+ * A head blocks on a budget of a measure when it passes the budget in this count of runs or more (CAP-131).
+ * The app sets its budget, and a pass of it is a cost of the app. Thus a budget keeps the rule of 2 runs.
+ */
+export const START_BUDGET_BLOCK_RUNS = 2;
 
 /**
  * A head blocks on a measure when one run passes a ceiling of the measure with this use or more (CAP-119).
  *
  * In 200 draws at 10 limit runs, the rule of 2 runs or this use blocks 3 equal heads. It blocks 99 of 100 heads
  * with 10 times the block in a sixth of their readings. With 2 runs alone, it blocked 84 of 100.
+ * The rule of 3 runs or this use blocks 97 of 100 such heads in the draws of the tests (CAP-141).
+ * With 3 runs alone, it blocked 59 of 100. Thus this use stays with the rule of 3 runs.
  */
 export const START_ONE_RUN_USE = 2;
 
 /**
- * This function tells if the passes of one measure block. They block when they are in `START_BLOCK_RUNS` runs or more.
- * They also block when one pass has a use of `START_ONE_RUN_USE` or more. A smaller pass in one run is an outlier: a slow runner gives it often.
+ * This share is the use of the room of a ceiling at which the gate gives the finding `near` (CAP-141). The room is
+ * the distance from the median of the runs of the limits to the ceiling. The finding does not block.
+ *
+ * A share of the ceiling cannot tell it. The median of `start.live` uses 0.990 to 0.998 of its ceiling at the
+ * derivation, because its spread is small. Thus a rule of 0.9 of the ceiling fires in each run.
  */
-export const startPassesBlock = (passes: readonly { readonly run: string; readonly use: { readonly use: number } }[]): boolean =>
-  new Set(passes.map((each) => each.run)).size >= START_BLOCK_RUNS || passes.some((each) => each.use.use >= START_ONE_RUN_USE);
+export const START_NEAR_ROOM = 0.9;
+
+/**
+ * This function tells if the passes of one measure block. They block when they are in `runs` runs or more. The default of
+ * `runs` is `START_BLOCK_RUNS`. They also block when one pass has a use of `START_ONE_RUN_USE` or more. Smaller passes in
+ * fewer runs are outliers: a slow runner gives them often.
+ */
+export const startPassesBlock = (passes: readonly { readonly run: string; readonly use: { readonly use: number } }[], runs: number = START_BLOCK_RUNS): boolean =>
+  new Set(passes.map((each) => each.run)).size >= runs || passes.some((each) => each.use.use >= START_ONE_RUN_USE);
 
 /**
  * This share is the growth budget of a start since the commit of its limits (CAP-131). A drift line tells the growth of
@@ -77,16 +99,18 @@ export interface StartGateUse {
  * A start gate finding is one fact of the verdict. A finding of the whole gate has no run and no point.
  *
  * - `block` and `no-read` give the outcome.
- * - `outlier` tells that one run of the head passes a ceiling with a use below `START_ONE_RUN_USE`. An outlier does
- *   not block: one slow runner gives it often (CAP-119). The other runs and the paired claims still hold the head.
+ * - `outlier` tells that fewer than `START_BLOCK_RUNS` runs of the head pass a ceiling, each with a use below
+ *   `START_ONE_RUN_USE`. An outlier does not block: a slow runner gives it often (CAP-119). The paired claims still hold the head.
  * - `drift` tells that the base also passes a ceiling. Then the ceiling cannot tell the change of the head, and the limits
  *   need a new derivation at the new main. A drift does not block, and a paired claim still holds the change of the head.
+ * - `near` tells that the median of an arm over the runs uses `START_NEAR_ROOM` of the room of a ceiling or more, and
+ *   holds the ceiling. Then a slow runner passes the ceiling often. When the arm is a commit of main, derive the limits again (CAP-141).
  * - `accepted` tells a block that the option `accept` removed: the app accepts this change of its start.
  * - `earlier` tells that records come from an earlier try of the CI run than the gate. A rerun of the failed jobs
  *   reads the same records, thus it does not measure again. It does not change the outcome (CAP-112).
  */
 export interface StartGateFinding {
-  readonly kind: "block" | "no-read" | "drift" | "accepted" | "earlier" | "outlier";
+  readonly kind: "block" | "no-read" | "drift" | "accepted" | "earlier" | "outlier" | "near";
   readonly run: string | null;
   readonly point: string | null;
   readonly message: string;
@@ -184,6 +208,41 @@ const pairedRecordsOf = (record: StartRecord, run: string, arm: string, measure:
 };
 
 /**
+ * This function gives the words of an outlier: the passes of one measure that do not block. `what` names the limit, and
+ * `runs` is the count of runs that blocks.
+ */
+const outlierWordsOf = (found: readonly StartGateUse[], runs: number, what: string): string => {
+  const count = new Set(found.map((each) => each.run)).size;
+  return count === 1
+    ? `Only this run passes ${what}, with a use below ${START_ONE_RUN_USE}: a slow runner gives it. Thus it does not block.`
+    : `Only ${count} runs pass ${what}, each with a use below ${START_ONE_RUN_USE}, and a block needs ${runs} runs. Slow runners give them. Thus they do not block.`;
+};
+
+/**
+ * This function gives the words of the finding `near` for the uses of one arm at one point and measure, one use for each
+ * run. The room is the distance from the median of the runs of the limits to the ceiling. The function gives no words
+ * when the median of the uses holds less than `START_NEAR_ROOM` of the room, or passes the ceiling.
+ * A point or a measure with no derivation gives no words.
+ */
+const nearOf = (limits: StartLimits, who: string, group: readonly StartGateUse[]): string | undefined => {
+  const first = group[0];
+  if (first === undefined) return undefined;
+  const derivation = limits.points.find((each) => each.id === first.point)?.derivations[first.use.measure];
+  if (derivation === undefined || derivation.values.length === 0) return undefined;
+  const middle = median(derivation.values);
+  const ceiling = valueIn(first.use.amount, derivation.unit);
+  if (!(ceiling > middle)) return undefined;
+  const value = median(group.map((each) => valueIn(each.use.value, derivation.unit)));
+  const share = (value - middle) / (ceiling - middle);
+  if (share < START_NEAR_ROOM || value > ceiling) return undefined;
+  return (
+    `The median of ${who} in ${group.length} runs is ${value} ${derivation.unit}, near the ceiling of ${first.use.measure}, ${ceiling} ${derivation.unit}. ` +
+    `It uses ${share.toFixed(3)} of the room from ${middle} ${derivation.unit}, the median of the runs of the limits at ${limits.commit.slice(0, 7)}, to the ceiling. ` +
+    `Thus a slow runner passes the ceiling often. When ${who} is a commit of main, derive the limits again.`
+  );
+};
+
+/**
  * This function gives the verdict of a start gate. The arm of the limits has the commit `commit` in the runs: the head. The
  * arm `START_BASE_ARM` has the commit `base`. The jobs come from `readJobs`. The function ignores a job of another plan.
  *
@@ -191,12 +250,14 @@ const pairedRecordsOf = (record: StartRecord, run: string, arm: string, measure:
  * - A use of the head above 1 blocks the gate when the base holds that limit in each run. When the base passes it in a run,
  *   the use is a drift, and it does not block. Thus a change of main does not block the next heads.
  * - A measure blocks only when the head passes its ceilings in `START_BLOCK_RUNS` runs, or in one run with a use of
- *   `START_ONE_RUN_USE` or more. A smaller pass in one run gives the finding `outlier`, and it does not block.
+ *   `START_ONE_RUN_USE` or more. Smaller passes in fewer runs give the finding `outlier`, and they do not block.
  * - A paired claim of `START_PAIRED_LIMITS` that is `beyond` blocks the gate. A claim that cannot decide gives no read.
  * - A child that did not fit the target blocks the gate.
  * - A head that passes the budget of its point blocks the gate on any base, also in a drift and with `accept` (CAP-131).
- *   The rule of `START_BLOCK_RUNS` and `START_ONE_RUN_USE` applies to it too.
+ *   The rule of `START_BUDGET_BLOCK_RUNS` and `START_ONE_RUN_USE` applies to it.
  * - A drift tells the growth of the base since the commit of the limits.
+ * - An arm whose median holds a ceiling with `START_NEAR_ROOM` of its room or more gives the finding `near`. A point and a
+ *   measure with a drift give no `near`. A `near` needs the records of `runs` runs, and it does not block.
  * - With `accept`, a ceiling or a paired limit that the head passes does not block. The finding `accepted` tells it.
  * - These give no read: a record of another version of the case, a record with a problem and a point with no value.
  *   Fewer runs than `runs` also give no read.
@@ -289,21 +350,34 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   for (const measure of new Set(passes.map((each) => each.use.measure))) {
     const found = passes.filter((each) => each.use.measure === measure);
     const blocks = startPassesBlock(found);
+    const few = outlierWordsOf(found, START_BLOCK_RUNS, `a ceiling of ${measure}`);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above its ceiling ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}), and the base holds it.`;
       if (blocks) add(accept ? "accepted" : "block", run, point, message);
-      else add("outlier", run, point, `${message} Only this run passes a ceiling of ${use.measure}, with a use below ${START_ONE_RUN_USE}: a slow runner gives it. Thus it does not block.`);
+      else add("outlier", run, point, `${message} ${few}`);
     }
   }
   // The budget is absolute: neither the base nor accept removes a pass of it (CAP-131).
   const spends = budget.filter((each) => !each.use.holds);
   for (const measure of new Set(spends.map((each) => each.use.measure))) {
     const found = spends.filter((each) => each.use.measure === measure);
-    const blocks = startPassesBlock(found);
+    const blocks = startPassesBlock(found, START_BUDGET_BLOCK_RUNS);
+    const few = outlierWordsOf(found, START_BUDGET_BLOCK_RUNS, `the budget of ${measure}`);
     for (const { run, point, use } of found) {
       const message = `${use.measure} is ${use.value.value} ${use.value.unit}, above the budget of the app, ${use.amount.value} ${use.amount.unit} (use ${use.use.toFixed(3)}).`;
       if (blocks) add("block", run, point, `${message} A budget blocks on any base and with accept. To change it, change the budgets of the limits file.`);
-      else add("outlier", run, point, `${message} Only this run passes the budget of ${use.measure}, with a use below ${START_ONE_RUN_USE}. Thus it does not block.`);
+      else add("outlier", run, point, `${message} ${few}`);
+    }
+  }
+  // A median near a ceiling tells that the room of the ceiling is gone, before a pass blocks (CAP-141).
+  if (read.length >= need) {
+    for (const arm of [limits.arm, START_BASE_ARM]) {
+      const groups = new Map<string, StartGateUse[]>();
+      for (const each of uses.filter((use) => use.arm === arm && !drifts.has(keyOf(use)))) groups.set(keyOf(each), [...(groups.get(keyOf(each)) ?? []), each]);
+      for (const group of groups.values()) {
+        const words = nearOf(limits, arm === START_BASE_ARM ? "the base" : "the head", group);
+        if (words !== undefined) add("near", null, group[0]!.point, words);
+      }
     }
   }
   const pairs: StartGatePair[] = [];
@@ -352,7 +426,15 @@ const OUTCOME_WORDS: Readonly<Record<StartGateOutcome, string>> = {
 };
 
 /** These words start the line of each kind of finding in the summary. */
-const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = { block: "Block", "no-read": "No read", drift: "Drift", accepted: "Accepted", earlier: "Earlier try", outlier: "Outlier" };
+const FINDING_WORDS: Readonly<Record<StartGateFinding["kind"], string>> = {
+  block: "Block",
+  "no-read": "No read",
+  drift: "Drift",
+  accepted: "Accepted",
+  earlier: "Earlier try",
+  outlier: "Outlier",
+  near: "Near",
+};
 
 /**
  * This function gives the summary of a start gate: the outcome, the paired claims, the use of each limit and each finding.
