@@ -11,14 +11,17 @@
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { errorMessage } from "@mark1russell7/text";
+import { createPrinter } from "@mark1russell7/text/print";
 import { swapCommandsOf, swapFileMiB, swapNeedOf, swapTotalOf } from "./swap.ts";
+
+/** The lines of the command for the log of the workflow. */
+const printer = createPrinter({ out: process.stdout, err: process.stderr });
 
 try {
   const need = swapNeedOf(process.argv[2]);
   const mib = swapFileMiB(need, swapTotalOf(readFileSync("/proc/meminfo", "utf8")));
   for (const [command, ...args] of swapCommandsOf(mib)) execFileSync(command, args, { stdio: "inherit" });
 } catch (error) {
-  console.error(errorMessage(error));
+  printer.error(error);
   process.exitCode = 1;
 }
