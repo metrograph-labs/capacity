@@ -210,8 +210,8 @@ importers:
         specifier: ^0.1.9
         version: 0.1.16
       '@mark1russell7/text':
-        specifier: ^0.0.36
-        version: 0.0.36
+        specifier: ^0.0.37
+        version: 0.0.37
       '@swc/core':
         specifier: ^1.15.0
         version: 1.16.22
@@ -235,7 +235,7 @@ importers:
     dependencies:
       '@mark1russell7/optional':
         specifier: ^1.2.0
-        version: 1.6.0
+        version: 1.7.0
       '@mark1russell7/quantity':
         specifier: ^0.4.6
         version: 0.4.8(zod@4.6.7)
@@ -299,7 +299,7 @@ importers:
         version: 0.5.4
       '@mark1russell7/optional':
         specifier: ^1.3.0
-        version: 1.6.0
+        version: 1.7.0
       '@mark1russell7/quantity':
         specifier: ^0.4.3
         version: 0.4.8(zod@4.6.7)
@@ -319,8 +319,8 @@ importers:
         specifier: ^0.11.8
         version: 0.11.9(@grpc/grpc-js@1.14.7)(zod@4.6.7)
       '@mark1russell7/text':
-        specifier: ^0.0.36
-        version: 0.0.36
+        specifier: ^0.0.37
+        version: 0.0.37
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -689,8 +689,8 @@ packages:
       async-browser-context:
         optional: true
 
-  '@mark1russell7/optional@1.6.0':
-    resolution: {integrity: sha512-IODICW4PK5rOYNA0WOOhHEWsjauGbEk95zBcq8jJdidoCmzQbORTvOXF2P8YiRW0gaQf2LndeBm5k2lrWc9zKg==}
+  '@mark1russell7/optional@1.7.0':
+    resolution: {integrity: sha512-HA4K5DP6Tbdgkz5yNl4aYnLSE5HwLwS1W5u9KV9vo6mzNF570pSs5jf/BaVq4uUl9aPcnzCjB4WKXjJgAjPuGQ==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/prober@0.3.7':
@@ -895,8 +895,8 @@ packages:
     resolution: {integrity: sha512-x6vrJCnxFwesvCGyQGyx0V4Wqcv+fJwSPx9578vIBb+BZo6JDJo5zl5vzWWC0O92lWN166DMHG8d5MCQS8x9mw==}
     engines: {node: '>=22.12'}
 
-  '@mark1russell7/text@0.0.36':
-    resolution: {integrity: sha512-sbIsh2yR80momNH4/fxqo2aY/RuhpanAdxKhSffEABAmtEyM55dJH/CHanL/up/kMFWiZFa+zEZg6zY+DBiI+Q==}
+  '@mark1russell7/text@0.0.37':
+    resolution: {integrity: sha512-6fxRkLsuc6QtBWcCZWrWOLoVrP49TzzB6kRzKx2xaDCbkK5NHjBPMBtI8rLxN98b1Z0oL0vVGQkOOY2jG1OzSg==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.6':
@@ -2578,7 +2578,7 @@ snapshots:
   '@mark1russell7/collections@0.10.2(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.6.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.1.29
     transitivePeerDependencies:
       - zod
@@ -2586,7 +2586,7 @@ snapshots:
   '@mark1russell7/collections@0.11.6(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.8.10(zod@4.6.7)
-      '@mark1russell7/optional': 1.6.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.2.42
     transitivePeerDependencies:
       - zod
@@ -2634,7 +2634,7 @@ snapshots:
     dependencies:
       page-lifecycle-tracker: 0.1.3
 
-  '@mark1russell7/optional@1.6.0': {}
+  '@mark1russell7/optional@1.7.0': {}
 
   '@mark1russell7/prober@0.3.7(zod@4.6.7)':
     dependencies:
@@ -2723,7 +2723,7 @@ snapshots:
   '@mark1russell7/site-pages@0.9.3':
     dependencies:
       '@mark1russell7/files': 0.0.13
-      '@mark1russell7/optional': 1.6.0
+      '@mark1russell7/optional': 1.7.0
       '@mark1russell7/rigor-statistics': 0.2.42
       '@mark1russell7/text': 0.0.35
 
@@ -2742,7 +2742,7 @@ snapshots:
 
   '@mark1russell7/text@0.0.35': {}
 
-  '@mark1russell7/text@0.0.36': {}
+  '@mark1russell7/text@0.0.37': {}
 
   '@mark1russell7/text@0.0.6': {}
 
