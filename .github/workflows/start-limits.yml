@@ -65,7 +65,7 @@ jobs:
         with:
           ref: ${{ inputs.capacity || github.sha }}
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@97e6072556859691d529b1d8ad7b52d7227e1eda # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@a552125417bbe63535588bbaef9c6cea26cb7334 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -182,7 +182,7 @@ jobs:
         with:
           ref: ${{ inputs.capacity || github.sha }}
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@97e6072556859691d529b1d8ad7b52d7227e1eda # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@a552125417bbe63535588bbaef9c6cea26cb7334 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
