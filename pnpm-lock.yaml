@@ -213,8 +213,8 @@ importers:
         specifier: ^0.1.9
         version: 0.1.17
       '@mark1russell7/text':
-        specifier: ^0.0.39
-        version: 0.0.39
+        specifier: ^0.0.40
+        version: 0.0.40
       '@swc/core':
         specifier: ^1.15.0
         version: 1.16.22
@@ -322,8 +322,8 @@ importers:
         specifier: ^0.11.8
         version: 0.11.9(@grpc/grpc-js@1.14.7)(zod@4.6.7)
       '@mark1russell7/text':
-        specifier: ^0.0.39
-        version: 0.0.39
+        specifier: ^0.0.40
+        version: 0.0.40
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -969,6 +969,10 @@ packages:
 
   '@mark1russell7/text@0.0.39':
     resolution: {integrity: sha512-M/z7uBlAtOVNuBym/FLT6CUfun+09qH/c1pOBV/PZIBEYPvhhqG/ivCGzYK2qKDXdWILp6zsslJPVmsCCZ6mXg==}
+    engines: {node: '>=22.12'}
+
+  '@mark1russell7/text@0.0.40':
+    resolution: {integrity: sha512-YwqEX0rKmUx0FZxwn3iXZ1N9VLdpnnix8VTYAaRowHGalpP39bYttUARkUDxWepuI3tN6kmUa2IUwLfz5lXO2g==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.6':
@@ -2959,6 +2963,8 @@ snapshots:
   '@mark1russell7/text@0.0.30': {}
 
   '@mark1russell7/text@0.0.39': {}
+
+  '@mark1russell7/text@0.0.40': {}
 
   '@mark1russell7/text@0.0.6': {}
 
