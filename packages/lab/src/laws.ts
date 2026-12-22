@@ -12,6 +12,7 @@ import {
   lawValue,
   leastCount,
   leastGroups,
+  lawDrift,
   loadPointOf,
   type ConditionValue,
   type FormRank,
@@ -35,6 +36,7 @@ import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { connectionsOf, isIdleCase, sideOf, type Case } from "./case.ts";
 import { FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
+import { LOAD_UNITS } from "./grid.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
 import { caseValue, runValues } from "./reads.ts";
@@ -116,7 +118,7 @@ export interface LawVariable {
  * model. The field `laws` of a plan holds it.
  *
  * Each case of the plan is a case of load with one class, the class `class`. The demand of each case
- * gives the value of the variable (`loadPointOf`). The records give the conditions of each law. The
+ * gives the value of the variable (`loadPointOf`). The time of the runs gives the variable `age` (`ageOf`). The records give the conditions of each law. The
  * field `conditions` adds the facts that the records do not hold.
  *
  * A set with the field `base` gives the laws of an overhead. Each case is a side of a pair, with the id `<pair>/<side>`.
@@ -178,6 +180,26 @@ const isRecordCondition = (name: string): boolean =>
 
 /** This function gives the part of a law that a load point reads, for the variable of a law set. */
 export const pointLawOf = (id: string, variable: LawVariable): PointLaw => ({ id, variables: [{ id: variable.id, unit: variable.unit }] });
+
+/** This name is the variable of a law set that the time of the runs of a case gives. */
+export const AGE_VARIABLE = "age";
+
+/**
+ * This function gives the age of the process of a case, in ms, at the end of its middle counted run. All runs of a case go to one
+ * process, one after the other. The first run is the warm-up, and no measure counts it. Thus a case of one run of the time `T`
+ * gives the age `2T`, and a case of three runs gives `3T`. The measure of a case is the median over its runs, thus the middle run is its age.
+ * The time between two runs is not in the age.
+ */
+export const ageOf = (value: Pick<Case, "duration" | "runs">): number => (1 + (value.runs + 1) / 2) * valueIn(value.duration, "ms");
+
+/**
+ * This function gives the load point of a case for the variable of a law set. With the variable `AGE_VARIABLE`, the time of the runs
+ * gives the amount (`ageOf`). The demand of the case gives each other variable (`loadPointOf`).
+ */
+export const casePointOf = (value: Case, set: LawSet, id: string): ReturnType<typeof loadPointOf> => {
+  const given = set.variable.id === AGE_VARIABLE ? { [AGE_VARIABLE]: { value: ageOf(value), unit: LOAD_UNITS.age } } : {};
+  return loadPointOf(value.demand, set.class, pointLawOf(id, set.variable), given);
+};
 
 /** This function tells if a measure name is the name of a quantile measure of the driver. */
 const isQuantile = (id: string): id is QuantileMeasure => Object.hasOwn(QUANTILE_MEASURES, id);
@@ -317,7 +339,7 @@ export const lawSetProblems = (laws: unknown, cases: readonly (Case | StartCase)
     if (classes.length !== 1 || classes[0] !== set.class) {
       return void problems.push({ code: "laws", path: `${path}.demand.classes`, message: `The case "${value.id}" has the classes ${classes.join(", ")}. A case of a law set has one class, "${set.class}".` });
     }
-    const point = loadPointOf(value.demand, set.class, pointLawOf(value.id, set.variable));
+    const point = casePointOf(value, set, value.id);
     if (point.tag === "err") problems.push({ code: "laws", path: `${path}.demand`, message: point.error.message });
   });
   for (const [pair, found] of sides) {
@@ -458,13 +480,13 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
  * This function gives the conditions of a law from one record. They are the class, the CPU model, the
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
  * and the version of the harness are conditions too. Each amount of the request and each level of the demand, other than
- * the variable, is a condition too.
+ * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
  */
 export const conditionsOf = (record: CaseRecord, set: LawSet): Readonly<Record<string, ConditionValue>> => {
   const value = record.case;
   const conditions: Record<string, ConditionValue> = { class: set.class, "cpu.model": record.machine.cpu };
   for (const [name, amount] of Object.entries(value.instance.resources)) conditions[`${name}.limit`] = amount;
-  conditions["duration"] = value.duration;
+  if (set.variable.id !== AGE_VARIABLE) conditions["duration"] = value.duration;
   conditions["arrivals"] = value.arrivals.arrivals;
   const connections = connectionsOf(value);
   conditions["connections"] = connections.mode;
@@ -636,7 +658,7 @@ export interface LawPoint {
 
 /**
  * This function gives the point of a measure at one record, with the rules of the measure. The value of the variable comes from
- * the demand of the case (`loadPointOf`). The value of the measure is the value of the fit (`netValueOf`), with the idle bases `bases`
+ * the case (`casePointOf`). The value of the measure is the value of the fit (`netValueOf`), with the idle bases `bases`
  * and the idle base of the law `law`.
  * A record that a rule of the measure leaves out (`served`, `tail`) gives its cut. A read that fails gives a problem.
  */
@@ -650,7 +672,7 @@ export const lawPointOf = (
 ): LawPoint | CutPoint | LawsProblem => {
   const [first] = cutsOf(measure, record, job);
   if (first !== undefined) return "code" in first ? { code: "read", path: record.case.id, message: `${first.path}: ${first.message}` } : first;
-  const point = loadPointOf(record.case.demand, set.class, pointLawOf(record.case.id, set.variable));
+  const point = casePointOf(record.case, set, record.case.id);
   if (point.tag === "err") return { code: "case", path: record.case.id, message: point.error.message };
   const value = netValueOf(measure, record, job, bases, law);
   if (typeof value !== "number") return value;
@@ -670,7 +692,7 @@ const pointsOf = (set: LawSet, base: string, jobs: readonly LawJob[], side?: str
   const timeds: Timed[] = [];
   let first: { readonly facts: Facts; readonly id: string } | undefined;
   const xOf = (record: CaseRecord, timed: Timed): number | undefined => {
-    const point = loadPointOf(record.case.demand, set.class, pointLawOf(base, set.variable));
+    const point = casePointOf(record.case, set, base);
     if (point.tag === "ok") return point.value[set.variable.id]!;
     problems.push({ code: "case", path: base, message: `The case "${record.case.id}" of ${jobName(timed)}: ${point.error.message}` });
     return undefined;
@@ -1076,6 +1098,14 @@ const cutList = <Rule extends CutPoint["rule"]>(
   if (each.length > 0) lines.push(title, "", ...each, "");
 };
 
+/** This function gives the cells of the drift of a law: its verdict, and its rate with its interval. A law with no drift gives the reason. */
+const driftCells = (law: Law): readonly [string, string] => {
+  const drift = lawDrift(law);
+  if (drift.tag === "err") return ["no read", drift.error.message];
+  const { verdict, rate, interval, unit } = drift.value;
+  return [verdict, `${short(rate)} [${short(interval.low)}, ${short(interval.high)}] ${unit}`];
+};
+
 /**
  * This function gives the summary of the laws of a plan as Markdown. It gives a table of the laws, with
  * the interval of each constant. A second table gives the range of each law, the values at its ends
@@ -1106,6 +1136,12 @@ export const lawsSummaryOf = (plan: string, laws: Laws): string => {
         const variable = law.variables[0];
         if (variable !== undefined) row([law.id, String(law.conditions["base"]), overheadText(law, variable.min), overheadText(law, variable.max)]);
       }
+    }
+    const drifts = laws.laws.filter(({ law }) => law.variables[0]?.id === AGE_VARIABLE);
+    if (drifts.length > 0) {
+      lines.push("", "A drift with an interval that holds 0 is no drift that the runs can find. A rise of the memory is a leak, with its rate.", "");
+      lines.push("| Law of the age | Drift | Rate |", "| --- | --- | --- |");
+      for (const { law } of drifts) row([law.id, ...driftCells(law)]);
     }
     lines.push("");
     cutList(lines, laws.laws, "served", "The points that a law leaves out, because the subject served a smaller share than the field `served` of the measure:", (point) =>

@@ -244,6 +244,21 @@ The Lab run 44964347304 gives the use of the CPUs at each rate. Four of its five
 - **The work outside the subject.** Approximately a third of CPU 0 is work outside the control group of the subject (`cpuset.busy` less `cores`). Its softirq is approximately 0.1 cores.
 - **The driver is not the limit.** Its CPUs are 2.37 busy of 3 at 36000. Its user time stays at approximately 1.6 cores from 20000 requests each second. Thus its CPU time for each request falls under load.
 
+### The process age
+
+The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The age | The end of the middle counted run (`ageOf`): 10 s to 1200 s | A case has one process for all its runs, and the first run is the warm-up. Thus a case of one counted run of the time `T` has the age `2T`. |
+| The runs | 1, after one warm-up run | More runs of a case have more ages, and their median hides the drift. |
+| The measures | `memory`, `loop.lag.mean`, `cpu.request` and `latency.p50` | A largest value (`loop.lag.max`, `memory.high`) grows with the count of its samples, thus a long run raises it with no drift. |
+| The forms | `linear` and `drift` | Each one has a steady slope. `lawDrift` of `@mark1russell7/capacity` reads it. |
+
+- **The drift.** The summary of the laws gives a verdict for each law of the age. An interval of the slope that holds zero is no drift. A rise of the memory is a leak, with its rate in `B/s`.
+- **The conditions.** The duration changes between the cases. Thus it is not a condition of a law of the age.
+- The plan has no trigger: a person starts it. Its cases need approximately 105 minutes. The first runs must show that the lag of the driver stays under `RATE_LAG_LIMIT` in a run of 600 s.
+
 ### The overhead of the runner
 
 The plan `overhead` measures the cost of the service runner (CAP-29). Each pair of the plan sends one load to the bare subject and to the service subject, on one runner. Thus the difference of a pair is the cost of the runner at that load. Refer to [The service subject](#the-service-subject).
@@ -464,7 +479,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 }
 ```
 
-- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. Each measure must have a noise floor (`FLOOR_MEASURES`).
+- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. The time of the runs gives the variable `age`. Each measure must have a noise floor (`FLOOR_MEASURES`).
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.

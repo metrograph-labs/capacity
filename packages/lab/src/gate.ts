@@ -1,4 +1,4 @@
-import { GATE_JOBS, gateReadsFor, lawGate, loadPointOf, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
+import { GATE_JOBS, gateReadsFor, lawGate, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { arrivalsOf, caseCost, sideOf, type Case } from "./case.ts";
@@ -7,11 +7,11 @@ import type { JobIdleBase } from "./idle.ts";
 import {
   CPU_IDS,
   OVERHEAD_SUFFIX,
+  casePointOf,
   conditionsOf,
   differences,
   lawDifferences,
   lawPointOf,
-  pointLawOf,
   tailNeed,
   type CutPoint,
   type LawMeasure,
@@ -311,7 +311,7 @@ export const lawPointsOf = (set: LawSet, law: Law, cases: readonly Case[]): LawP
   const cut: string[] = [];
   for (const value of cases) {
     if (value.subject !== law.subject) continue;
-    const point = loadPointOf(value.demand, set.class, pointLawOf(value.id, set.variable));
+    const point = casePointOf(value, set, value.id);
     const x = point.tag === "ok" ? point.value[set.variable.id] : undefined;
     const arrivals = arrivalsOf(value);
     const least = value.arrivals.arrivals === "poisson" ? arrivals - TAIL_MARGIN * Math.sqrt(arrivals) : arrivals;

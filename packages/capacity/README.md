@@ -121,6 +121,25 @@ const answer = lawValue(law, { rate: 3000 }, { spread: "load" });
 
 A study left out each job in turn, for the 48 law files with points. At the level 0.95, 0.077 of the runs were outside the range of all loads. With the range of one load, 0.066 of them were outside. The width of the range changes with the law. For `latency.p50.overhead`, the median width fell to 0.08 of the width of all loads. For half of the laws, it is 1.02 or more of that width: their runs have almost the same spread at each load.
 
+## The drift of a law
+
+A drift is the steady change of a measure for each unit of its variable. For the memory of a process over its age, a drift above zero is a leak.
+
+```ts
+import { lawDrift } from "@mark1russell7/capacity";
+
+const drift = lawDrift(law);
+// drift.value: { variable: "age", verdict: "rise", rate: 500, interval: { low: 405, high: 595 }, unit: "B/s", level: 0.95 }
+```
+
+| Verdict | The interval of the slope |
+| --- | --- |
+| `none` | It holds zero. The runs show no drift. |
+| `rise` | It is above zero. The field `rate` tells how fast. |
+| `fall` | It is below zero. |
+
+The law has one variable and the form `linear` or `drift`. The form `drift` has a warm-up that settles, and the rate leaves the warm-up out. Each other form gives a problem.
+
 ## The knee of a law
 
 The knee is the first load where the cost of a request starts to grow fast. The edge is the first load where the law has no finite value, for example the capacity of a queue.

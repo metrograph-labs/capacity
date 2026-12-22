@@ -177,6 +177,21 @@ describe("the plan files of the lab", () => {
     expect(planMinutes(rate!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
   });
 
+  it("have the plan of the process age, with the check of the rate, by hand only: one load for longer and longer runs", () => {
+    const age = readPlans(PLANS).plans.find((each) => each.id === "age")!;
+    expect([age.check, age.triggers, age.laws?.variable.id]).toEqual(["rate", [], "age"]);
+    const cases = age.cases as readonly Case[];
+    const seconds = cases.map((each) => valueIn(each.duration, "s"));
+    expect(seconds).toEqual([5, 10, 20, 30, 60, 90, 120, 180, 300, 600]);
+    const first = cases[0]!;
+    cases.forEach((each, index) => {
+      expect(each.id).toBe(`age/${seconds[index]}`);
+      expect({ ...each, id: first.id, title: first.title, duration: first.duration }).toEqual(first);
+    });
+    expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBeLessThanOrEqual(MAX_ARRIVALS);
+    expect(planMinutes(age)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+  });
+
   it("have the plan of the start of alerts: no check, no trigger, only start cases, in the time of one job", () => {
     // CAP-62 retired the plans alerts-start-files, alerts-start-horizon, alerts-start-disk-mean and alerts-start-disk-peak. The README of the lab keeps their results.
     // CAP-62 also moved the log ladder to the contract of alerts, in the plan alerts-start-log.
