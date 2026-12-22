@@ -40,11 +40,11 @@ const cpuOf = (law: Law): string | undefined => {
 
 /** This function gives the names of the conditions that differ between two laws, without the CPU model. An amount is equal by its value and its unit. */
 const otherDifferences = (a: Law, b: Law): readonly string[] => {
-  const textOf = (law: Law, name: string): string => {
+  const conditionKey = (law: Law, name: string): string => {
     const value = law.conditions[name];
     return typeof value === "object" ? `${value.value} ${value.unit}` : `${typeof value} ${String(value)}`;
   };
-  return [...new Set([...Object.keys(a.conditions), ...Object.keys(b.conditions)])].filter((name) => name !== CPU && textOf(a, name) !== textOf(b, name));
+  return [...new Set([...Object.keys(a.conditions), ...Object.keys(b.conditions)])].filter((name) => name !== CPU && conditionKey(a, name) !== conditionKey(b, name));
 };
 
 /** This function gives the loads from `low` to `high`, at equal steps of the scale of the variable. */
