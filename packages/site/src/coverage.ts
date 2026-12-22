@@ -110,6 +110,7 @@ export const RECORD_MEASURES: readonly string[] = [
   "loop.busy",
   "gc.share",
   "gc.pause.max",
+  "gc.heap.limit",
 ];
 
 /**
