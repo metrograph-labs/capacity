@@ -25,7 +25,7 @@ const programFor = (expr: Expr): Program => {
 /** A record that a program reads: the values of the variables and the constants by name. */
 type Row = Readonly<Record<string, number>>;
 
-/** These keys are the keys of the longest list of records until now. The keys of a shorter list are its first keys. */
+/** These keys are the keys of the longest list of records that a program read. The keys of a shorter list are its first keys. */
 let known: readonly string[] = [];
 
 /** This function gives the first `count` keys of a list: the text of each index. A list of one record is the usual case of a search. */

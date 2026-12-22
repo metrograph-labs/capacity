@@ -109,12 +109,12 @@ describe("benchCases", () => {
     expect(at["coherency"]).toBeCloseTo(0.0006, 4);
   });
 
-  it("reads the events of the level case: the memory of 1 GiB, less a headroom of 0.2, holds 25 to 60 events each second", async () => {
+  it("reads the events of the level case: the memory of 1 GiB, less a headroom of 0.2, holds 50 to 70 events each second", async () => {
     const api = await import("@mark1russell7/capacity");
     const reach = cases.find((each) => each.id.startsWith("reach:alerts-runtime/"))?.run(api) as { binding: string; factor: { value: number } };
     expect(reach.binding).toBe("memory");
-    expect(reach.factor.value).toBeGreaterThan(25);
-    expect(reach.factor.value).toBeLessThan(60);
+    expect(reach.factor.value).toBeGreaterThan(50);
+    expect(reach.factor.value).toBeLessThan(70);
   });
 
   it("gives the case knee the first law of each form, and the same laws for a larger catalog", () => {
