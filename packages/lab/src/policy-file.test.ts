@@ -1,8 +1,9 @@
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { liveCheck, liveDrift, ratesAsLevels, type Amounts, type Demand } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { expectedScalePolicy, POLICY_SUFFIX } from "./policy-file.ts";
+import { expectedScalePolicy, policyFrom, policyModel, POLICY_SUFFIX } from "./policy-file.ts";
 import { LIMITS_FOLDER } from "./start-line.ts";
 
 /** One rule of alerts takes approximately 14 s, and a policy has two rules. */
@@ -32,4 +33,29 @@ describe("the scale policy files of the package capacity", () => {
       rmSync(folder, { recursive: true });
     }
   });
+});
+
+describe("the live check of alerts", () => {
+  it("reads the laws of alerts at a live load, and raises the flag for a memory that the laws do not give", () => {
+    const file = join(LIMITS_FOLDER, `alerts${POLICY_SUFFIX}`);
+    const policy = policyFrom(file);
+    const model = policyModel(join(file, "..", ".."), policy);
+    // A window of the live metrics gives the rate of the class "event", and the laws of alerts read this rate as a level.
+    const demand: Demand = ratesAsLevels({ classes: [{ id: "event", rate: { value: 2, unit: "{event}/s" }, request: {} }], levels: {} });
+    const checkAt = (values: Amounts) => {
+      const check = liveCheck(model, demand, { running: 1, values }, { given: policy.given, whole: policy.whole, most: 8 });
+      if (check.tag === "err") throw new Error(`${check.error.path}: ${check.error.message}`);
+      return check.value;
+    };
+    const laws = Object.fromEntries(checkAt({}).uses.map((use) => [use.measure, use.law.value]));
+    const good = checkAt(laws);
+    expect(good).toMatchObject({ running: 1, needed: { value: 1 }, enough: true, outside: false, unread: [] });
+    expect(good.reads.map((read) => read.measure)).toEqual(Object.keys(laws).sort());
+    expect(good.headroom).toBeGreaterThan(0);
+    expect(good.next.factor.value).toBeGreaterThan(1);
+    const memory = laws["memory"]!;
+    const bad = checkAt({ ...laws, memory: { ...memory, value: memory.value * 2 } });
+    expect(bad.reads.filter((read) => read.side === "high").map((read) => read.measure)).toEqual(["memory"]);
+    expect(liveDrift([bad, bad, bad]).measures.filter((each) => each.drifts !== null)).toMatchObject([{ measure: "memory", drifts: "high" }]);
+  }, POLICY_TIME);
 });

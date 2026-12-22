@@ -703,6 +703,11 @@ if (app.tag === "ok") {
 - The count of a class is the increase of its counter (`counterIncrease`). A value below the value before it is a new start of the process, thus the increase adds the whole value.
 - The mean of a request variable is the increase of its total, divided by the count of its class.
 - A level is the mean of the readings of its gauge, with the same weight for each reading. Item CAP-63 adds a weight for the time of each reading.
+- The option `without` names the classes that are not part of the load, for example a class that only the lab drives. Such a class needs no counter.
+
+`liveMeasures(app, window, readings)` gives the live value of each measure, from the series with the target `{ measure }`. A gauge gives its mean, or its largest reading for a measure in `options.peak`. A counter gives its increase in each second, and a counter of processor seconds gives busy cores.
+
+`ratesAsLevels(demand)` gives the rate of each class as a level, for a law that reads the rate as a level.
 
 ### A workload against its app
 
@@ -1274,6 +1279,40 @@ The rule does not tell these parts yet:
 - The failed starts in the fit of the laws (CAP-103).
 - The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
 - The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
+
+## The live check of a law
+
+`liveCheck(model, demand, state, options)` reads the laws at the live load of a service. The `state` is the count of the running instances and the live value of each measure on one instance.
+
+```ts
+import { liveCheck, liveDrift, liveMeasures } from "@mark1russell7/capacity";
+
+const values = liveMeasures(app, window, readings);
+if (values.tag === "ok") {
+  const check = liveCheck(model, demand, { running: 2, values: values.value });
+  // check.value.needed: { value: 2, interval: { low: 2, high: 2 } }, the instances that the load needs now
+  // check.value.headroom: 0.25, the free share of the limit that binds
+  // check.value.next.factor.value: 1.33, two instances hold the load up to 1.33 times the live load
+  // check.value.outside: true when a live value is outside the range of its laws
+}
+const drift = liveDrift(checks); // the checks of many windows
+// drift.drifts: true when a law does not agree with the live values
+```
+
+| Field | What it tells |
+| --- | --- |
+| `needed`, `enough` | The count that the live load needs, and if the running count is the high end of it or more. |
+| `next` | The load of the next step, as a factor of the live load. A factor below 1 tells that the running count is too small. |
+| `uses`, `headroom` | The use of each limit on one instance, from the laws and from the live value. The largest use sets the headroom. |
+| `reads`, `outside` | Each live value against the range of its laws for one run, with the side and the ratio. |
+| `unread` | The measures with a live value and no law. |
+
+- A correct law has 5 % of its windows outside a range of 95 %. Thus one window outside is not a drift.
+- `liveDrift` counts the windows on each side. It gives the exact binomial test of each side, with the Holm correction over the measures.
+- The chance of one false flag is 1 % for each call. Use windows that do not overlap, because the test counts them as independent.
+- A window past the range of a law does not count. The law has its end there, and the app did not change.
+
+The measure of a window and the measure of a law must be the same thing. For a law of a peak, use the peak of the gauge.
 
 ## The homes of the parts
 

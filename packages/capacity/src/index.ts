@@ -102,8 +102,8 @@ export type {
 } from "./app.ts";
 export { APP_FILE, APP_FORMAT, APP_LINE_KINDS } from "./app.ts";
 export { appWorkloadProblems, checkApp, fillPlaceholders, isHttps, metricsGaps, placeholdersOf, requestPath } from "./app-check.ts";
-export type { MetricsWindow, SeriesReading } from "./app-metrics.ts";
-export { counterIncrease, observationOf } from "./app-metrics.ts";
+export type { LiveMeasureOptions, MetricsWindow, ObservationOptions, SeriesReading } from "./app-metrics.ts";
+export { counterIncrease, liveMeasures, observationOf, ratesAsLevels } from "./app-metrics.ts";
 export type { Load, PointLaw, PointOptions, ShareOptions } from "./demand.ts";
 export { instancePointOf, loadPointOf, mergeDemands, scaleDemand, shareOf, totalRate } from "./demand.ts";
 export type {
@@ -145,3 +145,5 @@ export type { CountReach, LimitCount, LimitLadder, LimitReach, ScaleLadder, Scal
 export { SCALE_MOST, SCALE_STEPS, countReach, scaleLadder, scaleRule } from "./scale.ts";
 export type { ScaleLoads, ScalePolicy, ScalePolicyModel, ScalePolicyName, ScalePolicyOptions, ScalePolicyProblem, ScalePolicySource, ScaleStep } from "./scale-policy.ts";
 export { SCALE_POLICY_FORMAT, SCALE_POLICY_MOST, checkScalePolicy, scalePolicy } from "./scale-policy.ts";
+export type { LiveCheck, LiveDrift, LiveState, LiveUse, MeasureDrift, MeasureRead } from "./live-check.ts";
+export { DRIFT_ALPHA, liveCheck, liveDrift } from "./live-check.ts";
