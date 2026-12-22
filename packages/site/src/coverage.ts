@@ -25,6 +25,7 @@ export const SUBJECTS: readonly Subject[] = [
     ids: ["documents-bare", "documents-http", "documents-websocket", "documents-mcp"],
   },
   { id: "alerts", title: "alerts", note: "The alerts app, with fakes of its outside services.", ids: ["alerts", "alerts-runtime"] },
+  { id: "sink", title: "The OTLP sink", note: "The sink of OpenTelemetry signals, with its store on SQLite.", ids: ["otel-sink"] },
 ];
 
 /** A row is one load variable of the goal, or a variable of one app. */
@@ -311,6 +312,7 @@ export const ITEMS: Readonly<Record<string, NextItem>> = {
   host: { title: "The overhead of the procedures host" },
   lag: { id: "CAP-68", title: "The event-loop lag of a subject" },
   alerts: { id: "CAP-36", title: "The laws of alerts" },
+  sink: { id: "CAP-42", title: "The next apps" },
 };
 
 const ITEM_OF_VARIABLE: Readonly<Record<string, string>> = {
