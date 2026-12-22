@@ -1,6 +1,6 @@
 diff --git a/.github/workflows/start-law-gate.yml b/.github/workflows/start-law-gate.yml
 new file mode 100644
-index 0000000..6f6df1f
+index 0000000..ca00b6f
 --- /dev/null
 +++ b/.github/workflows/start-law-gate.yml
 @@ -0,0 +1,137 @@
@@ -15,7 +15,7 @@ index 0000000..6f6df1f
 +
 +on:
 +  schedule:
-+    - cron: "23 3 * * 6"
++    - cron: "44 3 * * 6"
 +  workflow_dispatch:
 +    inputs:
 +      commit:
@@ -79,7 +79,7 @@ index 0000000..6f6df1f
 +    needs: plan
 +    strategy:
 +      fail-fast: false
-+      max-parallel: 6
++      max-parallel: 3
 +      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
 +    runs-on: ubuntu-24.04
 +    timeout-minutes: ${{ matrix.minutes }}

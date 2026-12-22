@@ -1,6 +1,6 @@
 diff --git a/.github/workflows/runner-load.yml b/.github/workflows/runner-load.yml
 new file mode 100644
-index 0000000..0f7dd11
+index 0000000..78fc85b
 --- /dev/null
 +++ b/.github/workflows/runner-load.yml
 @@ -0,0 +1,124 @@
@@ -23,7 +23,7 @@ index 0000000..0f7dd11
 +name: Runner load
 +
 +on:
-+  # each Wednesday: the first refresh with 7 days of the one workflow of pull requests is on 9 December 2026
++  # each Wednesday
 +  schedule:
 +    - cron: "11 12 * * 3"
 +  workflow_dispatch:
@@ -51,12 +51,12 @@ index 0000000..0f7dd11
 +      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 +        with:
 +          persist-credentials: false
-+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
 +        with:
 +          node-version: 26
 +          cache: pnpm
-+      - run: pnpm install --frozen-lockfile
++      - uses: mark1russell7/template/.github/actions/pnpm-install@e7f6cdb4a60cef957d2c78c3476da67251367df7 # main
 +      - name: The run records of the last 8 days
 +        env:
 +          GH_TOKEN: ${{ github.token }}
