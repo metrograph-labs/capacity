@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Wire } from "@capacity/documents";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { buildSync } from "esbuild";
 
@@ -27,10 +28,18 @@ export interface LabSubject {
    * The stock image has no packages. Thus `packageFiles` puts each one into `node_modules` as JavaScript, as npm installs it.
    */
   readonly packages?: readonly string[];
+  /**
+   * This wire is the way of each call to a subject of the document service (`@capacity/documents`). The driver of that
+   * package then sends the calls. With no value, the requests are the requests of `subject/class.ts`, from the client `load`.
+   */
+  readonly wire?: Wire;
 }
 
-/** This image is the stock image of Node of each subject: the Node image of the lab clients of `@mark1russell7/harness`, by the same digest. */
-const NODE_IMAGE = "node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1";
+/**
+ * This image is the stock image of Node of each subject and of the driver of the document service. It is the image of the
+ * lab clients of `@mark1russell7/harness`, by the same digest.
+ */
+export const NODE_IMAGE = "node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1";
 
 /**
  * This subject is the bare subject of layer 1: a server of `node:http` on the stock image of Node. Its one package is the
@@ -59,6 +68,66 @@ export const NODE_HTTP_SERVICE: LabSubject = {
   packages: ["@mark1russell7/lag/node", "@mark1russell7/service", "@mark1russell7/service/http"],
 };
 
+const DOCUMENT_FILES: readonly string[] = ["class.ts", "documents.ts", "lines.ts", "loop.ts", "perform.ts"];
+
+/**
+ * This subject is the document service on a bare handler of `node:http`, with its store in memory. It is the base of the
+ * three subjects of the procedures host. Each one gives the same answers to the same calls.
+ */
+export const DOCUMENTS_BARE: LabSubject = {
+  name: "documents-bare",
+  image: NODE_IMAGE,
+  files: [...DOCUMENT_FILES, "documents-bare.main.ts"],
+  program: "documents-bare.main.ts",
+  ready: '"ev":"listening"',
+  packages: ["@mark1russell7/lag/node", "@capacity/documents/bare", "@capacity/documents/store"],
+  wire: "bare",
+};
+
+/** This function gives the subject of the document service on the procedures host for one wire. The program is the same for each wire. */
+const documentsHost = (name: string, wire: Wire): LabSubject => ({
+  name,
+  image: NODE_IMAGE,
+  files: [...DOCUMENT_FILES, "documents-host.main.ts"],
+  program: "documents-host.main.ts",
+  ready: '"ev":"listening"',
+  // @procedures/client loads `ws` by its name when a host has the face of the WebSocket
+  packages: ["@mark1russell7/lag/node", "@capacity/documents/host", "@capacity/documents/store", "ws"],
+  wire,
+});
+
+/** This subject is the document service on the procedures host. The driver sends each call as JSON over HTTP. */
+export const DOCUMENTS_HTTP: LabSubject = documentsHost("documents-http", "http");
+
+/** This subject is the document service on the procedures host. The driver sends each call on an open WebSocket. */
+export const DOCUMENTS_WEBSOCKET: LabSubject = documentsHost("documents-websocket", "websocket");
+
+/** This subject is the document service on the procedures host. The driver sends each call in an open session of MCP. */
+export const DOCUMENTS_MCP: LabSubject = documentsHost("documents-mcp", "mcp");
+
+let driver: string | undefined;
+
+/**
+ * This function gives the program of the driver of the document service as one text of JavaScript. The driver imports only
+ * Node. Thus its container is the stock image, and the text is an argument of `node -e`. The function makes the text one time.
+ */
+export const driverProgram = (): string => {
+  driver ??= buildSync({
+    stdin: {
+      contents: 'import { main } from "@capacity/documents/driver"; process.exit(await main(process.argv.slice(1), (text) => process.stdout.write(text)));',
+      resolveDir: fileURLToPath(new URL("./", import.meta.url)),
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    target: "node24",
+    minifySyntax: true,
+    write: false,
+    logLevel: "silent",
+  }).outputFiles[0]?.text as string;
+  return driver;
+};
+
 /** This function gives the package and the export of an import: `@a/b/c` gives `@a/b` and `./c`, and `a` gives `a` and `.`. */
 const exportOf = (entry: string): { readonly name: string; readonly path: string; readonly file: string } => {
   const parts = entry.split("/");
@@ -66,6 +135,13 @@ const exportOf = (entry: string): { readonly name: string; readonly path: string
   const rest = parts.slice(size).join("/");
   return { name: parts.slice(0, size).join("/"), path: rest === "" ? "." : `./${rest}`, file: rest === "" ? "index" : rest };
 };
+
+/** This text is in each output of esbuild that loads a module with `require` when it starts. An ES module of Node has no `require`. */
+const DYNAMIC_REQUIRE = "Dynamic require of";
+
+/** This function gives a module a `require` of Node when its code uses one. Each other module stays as it is. */
+const withRequire = (text: string): string =>
+  text.includes(DYNAMIC_REQUIRE) ? `import { createRequire as nodeRequire } from "node:module";\nconst require = nodeRequire(import.meta.url);\n${text}` : text;
 
 const installs = new Map<string, Readonly<Record<string, string>>>();
 
@@ -77,6 +153,7 @@ const installs = new Map<string, Readonly<Record<string, string>>>();
  * - The exports share their common modules, as Node loads one copy of each module.
  * - The modules keep each module of the imports (`treeShaking: false`). Thus the code in memory is the code of the packages.
  * - Each package gets a `package.json` with its exports.
+ * - A bundled CommonJS module can load a module of Node with `require`. A module with such a load gets a `require` of Node.
  *
  * The function makes the files of one list of exports one time.
  */
@@ -104,7 +181,7 @@ export const packageFiles = (entries: readonly string[]): Readonly<Record<string
     logLevel: "silent",
   });
   const files: Record<string, string> = {};
-  for (const file of result.outputFiles) files[`${SUBJECT_FOLDER}/node_modules/${relative(out, file.path).split(sep).join("/")}`] = file.text;
+  for (const file of result.outputFiles) files[`${SUBJECT_FOLDER}/node_modules/${relative(out, file.path).split(sep).join("/")}`] = withRequire(file.text);
   for (const name of new Set(exports.map((each) => each.name))) {
     const map = Object.fromEntries(exports.filter((each) => each.name === name).map((each) => [each.path, `./${each.file}.mjs`]));
     files[`${SUBJECT_FOLDER}/node_modules/${name}/package.json`] = `${JSON.stringify({ name, type: "module", exports: map }, null, 2)}\n`;

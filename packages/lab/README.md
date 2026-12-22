@@ -287,6 +287,29 @@ The values of one job are not a law. The law set of the plan has the field `base
 - A law needs 5 jobs on one CPU model. A runner gets a random CPU model. Thus the laws pool the jobs of more than one run of the plan.
 - Each law has the digest of the files of the two sides as the conditions `subject.files` and `base.files`. A fit refuses the runs of two versions of a side. Refer to "The version of a subject".
 
+### The overhead of the procedures host
+
+The plan `overhead-host` measures the cost of a typed call. Each pair of the plan sends the same calls to four sides on one runner. The sides are the bare handler, and the procedures host over HTTP, WebSocket and MCP. Refer to [The subjects of the document service](#the-subjects-of-the-document-service).
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The pairs | 10 rates: 100, 200, 300, 400, 500, 600, 800, 1000, 1500 and 2000 calls each second | A law needs 40 points from 5 jobs. The run at 300 calls each second has 1200 calls, thus 12 calls above its 99th percentile. The 8 rates from 300 give the law of that percentile 40 points. |
+| The call | `doc.get` of a document with a body of 1 KiB | The host examines the input and the output of the call, and it writes the document as JSON. |
+| The order | The four cases of a pair are next to each other. The first side of a pair is the second side of the pair before it. | A drift of the runner in a job goes to each side in turn. |
+| The load | Poisson arrivals with the seed `rate`, a pool of 64 connections, 4 s, 3 runs after one warm-up run, one core and 512 MiB | It is the load of the plan `overhead`, with a longer run for the lower rates. |
+
+The check `overhead-host` (`hostOverheadCheck`) has the rules of the check `overhead`, with the four sides of `HOST_SIDES`. It gives these values:
+
+| Value | What it is |
+| --- | --- |
+| `<pair>/<side>.<measure>.overhead` | The value of the side less the value of the side `bare`, at the load of the pair. |
+| `<side>.<measure>.overhead` | The median of the overheads of the side over the pairs. |
+
+- The law set has the base `bare`. Thus each wire gets its own laws, for example `documents-mcp/overhead-host/<cpu>/cpu.request.overhead`.
+- The three host sides start the same program with the same faces. Thus the difference of two wires is the cost of the wire, and not of the code in memory.
+- The driver runs on Node, and its own work is in each latency. It is the same driver on the four sides. Read the difference of two sides, and not the latency of one side.
+- The plan has no trigger and no laws yet: a person starts it.
+
 ### The idle base
 
 The plan `idle` measures the idle base of each subject (CAP-48): the CPU time and the memory of the process with no request. A case of load mixes the idle part and the part of the requests. Thus the idle base comes from its own kind of case.
@@ -1346,6 +1369,22 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
 
+## The subjects of the document service
+
+The document service is in the package [`@capacity/documents`](../documents/README.md). It has three operations over a store in memory: put, get and list. Four subjects start it.
+
+| Subject | The program | One call |
+| --- | --- | --- |
+| `documents-bare` | `documents-bare.main.ts`: a handler on `node:http` | `POST /doc/get` |
+| `documents-http` | `documents-host.main.ts`: the procedures host | `POST /api/doc/get` |
+| `documents-websocket` | `documents-host.main.ts` | A `request` frame on an open WebSocket |
+| `documents-mcp` | `documents-host.main.ts` | A `tools/call` in an open session of MCP |
+
+- **The flags and the lines** are the flags and the lines of the bare subject. The time of `--cost` goes into each call of the store.
+- **The wire.** The field `wire` of the subject names the way of each call. The cell of such a case has the driver of the package as its client (`wireClient`), on the stock image of Node. The client `load` cannot open a session of MCP or a WebSocket.
+- **The request.** A request with `body` is a put, and a request with `reply` is a get of a document of that size. A request with the two, or with `alloc`, `work` or `wait`, is a problem of the case. The case needs a pool of connections.
+- **The package `ws`.** The procedures host loads `ws` by its name at its start. Thus `ws` is one of the packages of the host subjects.
+
 ## The request classes
 
 A request class is the work that one request asks of a synthetic subject. Each field is one load variable, thus a law can move one variable alone.
@@ -1406,7 +1445,7 @@ The file `src/subject/perform.ts` does the work of a class, with no transport. E
 
 ### The version of a subject
 
-`subjectDigest(subject)` gives the version of a subject: a SHA-256 hash of its files, its image and its program. The files include the packages of the subject. Thus a change of the source, of a package or of Node gives a new digest.
+`subjectDigest(subject)` gives the version of a subject: a SHA-256 hash of its files, its image and its program. The files include the packages of the subject. Thus a change of the source, of a package or of Node gives a new digest. The digest does not read the names that pnpm and esbuild make (`digestFiles`). These names are the folder of a package in the store, and the hash of a chunk. Thus another package in the lockfile gives no new digest.
 
 - Each record of a case keeps the digest in the field `files`. Each law has it as the condition `subject.files`.
 - A fit refuses to pool the records of two versions. The problem names `subject.files`, or `base.files` for the base side of a pair.

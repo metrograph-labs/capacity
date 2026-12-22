@@ -3,7 +3,7 @@ import { constant } from "@mark1russell7/rigor-chaos";
 import { describe, expect, it } from "vitest";
 import { CASE_FORMAT, type Case } from "./case.ts";
 import { DRAIN, READING_PERIOD, SUBJECT_PORT, cellOf, commandOf, cpuSetsOf, streamArrivals, streamsOf, windowOf } from "./cell.ts";
-import { NODE_HTTP, subjectFiles } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_MCP, NODE_HTTP, NODE_IMAGE, driverProgram, subjectFiles } from "./subjects.ts";
 
 const MEMORY = { value: 268_435_456, unit: "B" };
 
@@ -134,6 +134,23 @@ describe("the cell of a case", () => {
     // the checks of the harness: the limits of the two containers and the image of the subject
     expect(environmentProblems(cell)).toEqual([]);
     expect(imageProblems({ kind: "pinned", image: NODE_HTTP.image })).toEqual([]);
+  });
+
+  it("gives a subject with a wire the driver of the document service, and the same calls for each wire", () => {
+    const call: Case = {
+      ...CASE,
+      subject: DOCUMENTS_MCP.name,
+      connections: { mode: "pool", size: 64 },
+      demand: { classes: [{ id: "rate", rate: { value: 200, unit: "{request}/s" }, request: { reply: { value: 1024, unit: "B" } } }], levels: {} },
+    };
+    const cell = cellOf(call, { cpus: 4 });
+    expect(cell.client).toEqual({ image: NODE_IMAGE, command: ["node", "--input-type=module", "-e", driverProgram(), "--", "--wire", "mcp"] });
+    expect(cell.probe.streams?.map((stream) => stream.requests)).toEqual([['{"operation":"get","input":{"id":"reply-1024"}}']]);
+    expect(streamsOf({ ...call, subject: DOCUMENTS_BARE.name })).toEqual(streamsOf(call));
+    expect(environmentProblems(cell)).toEqual([]);
+    // Linux takes at most 128 KiB in one argument of a command
+    expect(Buffer.byteLength(driverProgram())).toBeLessThan(64 * 1024);
+    expect([...driverProgram().matchAll(/ from "([^"]+)"/g)].every((match) => match[1]?.startsWith("node:"))).toBe(true);
   });
 
   it("gives the quota of a part of a core, on one CPU", () => {

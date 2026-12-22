@@ -2,13 +2,13 @@ import { controlCheck } from "./control.ts";
 import { floorCheck } from "./floor.ts";
 import { gateCheck } from "./gate.ts";
 import { idleCheck } from "./idle.ts";
-import { overheadCheck } from "./overhead.ts";
+import { hostOverheadCheck, overheadCheck } from "./overhead.ts";
 import { rateCheck } from "./rate.ts";
 import type { CaseRecord } from "./record.ts";
 import { recordProblems, type Check, type CheckName, type Verdict } from "./verdict.ts";
 
 /** These checks are the checks that a plan can name, by their names. The names are `CHECK_NAMES` of `verdict.ts`, in the same order. */
-export const CHECKS: Readonly<Record<string, Check>> = { control: controlCheck, floor: floorCheck, rate: rateCheck, gate: gateCheck, overhead: overheadCheck, idle: idleCheck } satisfies Readonly<Record<CheckName, Check>>;
+export const CHECKS: Readonly<Record<string, Check>> = { control: controlCheck, floor: floorCheck, rate: rateCheck, gate: gateCheck, overhead: overheadCheck, "overhead-host": hostOverheadCheck, idle: idleCheck } satisfies Readonly<Record<CheckName, Check>>;
 
 /**
  * This function gives the verdict of the records of a plan. First it gives the problems of each

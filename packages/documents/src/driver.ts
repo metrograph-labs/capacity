@@ -4,7 +4,7 @@
 //
 //   HOST PORT --wire WIRE --plan PATH [--go PATH] [--max-s N]
 //
-// - The driver opens each connection of each pool, and it makes one call on each. It writes the documents that the plan
+// - The driver opens each connection of each pool, and it makes `WARM_CALLS` calls on each. It writes the documents that the plan
 //   reads. Then it writes `ready` and waits for the file --go.
 // - It sends each arrival at its time. A send does not wait for the replies of other connections (coordinated omission).
 // - `sent` and `replied` name the stream (k) and the arrival (i). `wait` is the time that the arrival waited for an idle
@@ -22,6 +22,9 @@ const PLAN_FORMAT = "systems-load/1";
 
 /** In this time before an arrival, in ms, the driver turns its loop and uses no timer. A timer of Node can be 1 ms late. */
 const SPIN = 2;
+
+/** This count is the calls of each connection before a run. A new process of Node starts with slow code, and that code makes a send late. */
+export const WARM_CALLS = 8;
 
 /** A stream of a plan is its key, its calls and the size of its pool. The times of its arrivals are in ms from the start. */
 export interface DriverStream {
@@ -126,8 +129,12 @@ export const drive = async ({ host, port, wire, streams, go, emit }: DriveOption
       if (status !== 200) throw new Error(`The call doc.${call.operation} before the run has the status ${status}.`);
     };
     for (const seed of seedsOf(streams.flatMap(({ calls }) => calls))) await expect(first, seed);
-    // One small call on each link opens its connection
-    await Promise.all(links.map((link) => expect(link, { operation: "get", input: { id: "absent" } })));
+    // The first call on each link opens its connection
+    await Promise.all(
+      links.map(async (link) => {
+        for (let count = 0; count < WARM_CALLS; count += 1) await expect(link, { operation: "get", input: { id: "absent" } });
+      }),
+    );
     emit("ready", now());
     await go();
     const start = now();

@@ -81,7 +81,9 @@ A subject is a server that the lab measures under load. The bare subject `node-h
 5. Add a plan with the cases of the subject and a law set. Each measure of the law set needs a noise floor.
 6. Start the plan in CI, fit the laws, and put the files into a pull request.
 
-The records of the two subjects are in [The bare subject](../packages/lab/README.md#the-bare-subject) and [The service subject](../packages/lab/README.md#the-service-subject).
+A subject with calls that are not plain HTTP gives its own driver. The document service does this for WebSocket and MCP. Refer to [The subjects of the document service](../packages/lab/README.md#the-subjects-of-the-document-service).
+
+The records of the first two subjects are in [The bare subject](../packages/lab/README.md#the-bare-subject) and [The service subject](../packages/lab/README.md#the-service-subject).
 
 ## How to add an app
 

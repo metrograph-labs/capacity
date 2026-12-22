@@ -31,5 +31,5 @@ The driver reads the plan of the client `load` of `@mark1russell7/harness`, and 
 
 - **One driver for each wire.** The four wires have one loop, one pool and one clock. Thus the difference of two latencies is not a difference of two drivers.
 - **The arrivals.** The driver sends each arrival at its planned time. An arrival with no idle connection waits for one, and the line `sent` gives that wait.
-- **Before the run.** The driver opens each connection, writes the documents that the plan reads, and makes one small call on each connection. Then it writes `ready`.
+- **Before the run.** The driver opens each connection, writes the documents that the plan reads, and makes 8 small calls on each connection. Then it writes `ready`.
 - **The latency.** The driver runs on Node, thus its own work is in each latency. Compare the latencies of two wires, and do not read one of them as the latency of a server alone.
