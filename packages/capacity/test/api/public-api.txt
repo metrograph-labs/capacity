@@ -1124,6 +1124,7 @@ interface LawPart extends PartBase {
   readonly law: string;
   readonly class: string | null;
   readonly base: boolean;
+  readonly idle?: string;
   readonly outside: readonly string[];
 }
 
@@ -1137,6 +1138,7 @@ interface LawTerm {
   readonly load?: Load | undefined;
   readonly factor?: number | undefined;
   readonly base?: Amounts | undefined;
+  readonly idle?: string | undefined;
 }
 
 ### build/scale-policy.chunk.d.ts#LawValue

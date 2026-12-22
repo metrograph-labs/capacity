@@ -121,8 +121,9 @@ export const shareOf = (demand: Demand, instances: number, options: ShareOptions
  */
 export const portionOf = (demand: Demand, shared: number, kept: number, whole: readonly string[]): Result<Demand, WorkloadProblem> =>
   changed(demand, (amount, name) => {
-    const product = scale(amount, whole.includes(name) ? kept : shared);
-    return finite(product.value) ? product : undefined;
+    // A search reads thousands of portions. The product of two floats is near enough, and the exact product of scale is slow.
+    const value = amount.value * (whole.includes(name) ? kept : shared);
+    return finite(value) ? quantity(value, amount.unit) : undefined;
   });
 
 /** This function gives the sum of two amounts, or the problem that stops it. */
@@ -288,6 +289,13 @@ const pointOf = (demand: Demand, law: PointLaw, rate: Quantity | "total", reques
 };
 
 /**
+ * This function gives the point of a law for one class of a demand, or for the whole instance with a null class. It does
+ * not examine the demand. A search examines its demand one time, and it reads the point at each load.
+ */
+export const partPointOf = (demand: Demand, entry: WorkloadClass | null, law: PointLaw, given: Amounts, load: Load): Result<LoadPoint, WorkloadProblem> =>
+  entry === null ? pointOf(demand, law, "total", {}, given) : pointOf(demand, law, load === "class" ? entry.rate : "total", entry.request, given);
+
+/**
  * This function gives the load point of one class of a demand for a law. The point has one number
  * for each variable of the law, in the unit of that variable.
  *
@@ -311,7 +319,7 @@ export const loadPointOf = (
   if (bad !== undefined) return err(bad);
   const entry = demand.classes.find((candidate) => candidate.id === id);
   if (entry === undefined) return err(workloadProblem("class", "classes", `The demand has no class "${id}".`));
-  return pointOf(demand, law, (options.load ?? "class") === "class" ? entry.rate : "total", entry.request, given);
+  return partPointOf(demand, entry, law, given, options.load ?? "class");
 };
 
 /**
@@ -324,5 +332,5 @@ export const loadPointOf = (
 export const instancePointOf = (demand: Demand, law: PointLaw, given: Amounts = {}): Result<LoadPoint, WorkloadProblem> => {
   const bad = firstProblem(demand);
   if (bad !== undefined) return err(bad);
-  return pointOf(demand, law, "total", {}, given);
+  return partPointOf(demand, null, law, given, "total");
 };

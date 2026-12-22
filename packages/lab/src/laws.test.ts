@@ -545,7 +545,7 @@ describe("the laws of an overhead", () => {
 });
 
 describe("the command of the laws", () => {
-  // The plan rate has 39 forms of 6 laws, and their fits on the Vex interpreter are slow (CAP-55 compiles the bases).
+  // The plan rate has 39 forms of 6 laws, and each of its fits has a bootstrap.
   // Thus the test fits 40 points, the least count of a law: the 8 lowest rates of 5 jobs, the least count of jobs.
   // The median of the plan has a known mark of a flat column (CAP-57). Thus the median of the jobs has one value in each run.
   it("writes a correct law file of each measure of the plan rate from the folders of the jobs, and exits 0 for a known problem", () => {

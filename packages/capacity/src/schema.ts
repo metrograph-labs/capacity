@@ -106,6 +106,7 @@ export const compositionSchema: z.ZodType<Composition> = z.strictObject({
         load: z.enum(["class", "total"]).optional(),
         factor: factorSchema,
         base: z.lazy(() => amountsSchema).optional(),
+        idle: z.string().optional(),
       }),
       z.strictObject({ composition: z.string(), factor: factorSchema }),
     ]),

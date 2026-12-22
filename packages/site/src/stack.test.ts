@@ -37,6 +37,13 @@ describe("the layers of a composition", () => {
     expect(load).toEqual(["alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-peak"]);
   });
 
+  it("leaves an idle measure out of the laws that move with the load", () => {
+    const terms = [{ law: "a/net", over: "each" }, { law: "b/net", over: "instance", idle: "cpu.rate" }] as const;
+    const composition: Composition = { ...COMPOSITIONS[0]!, terms };
+    expect(lawIdsOf(composition, [])).toEqual(["a/net", "b/net"]);
+    expect(lawIdsOf(composition, [], "load")).toEqual(["a/net"]);
+  });
+
   it("gives the common range of the rate of the laws, or the reason for none", () => {
     expect(rateRangeOf([lawWith("a", rate(100, 36000)), lawWith("b", rate(50, 8000))])).toEqual({ min: 100, max: 8000, scale: "log" });
     expect(rateRangeOf([lawWith("a", rate(100, 200)), lawWith("b", rate(1, 300, "linear"))])).toEqual({ min: 100, max: 200, scale: "linear" });

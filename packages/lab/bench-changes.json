@@ -1,4 +1,35 @@
 {
   "format": "capacity-bench-changes/1",
-  "changes": []
+  "changes": [
+    {
+      "case": "scale:node-http-service/xeon-6975p-c/cpu",
+      "base": "e7371b6c568b7be8dde542a8fe2537a283720611a56c5fa22da0c58c6b06ab02",
+      "head": "08fd2dcb94d2e4fc677be8f4279efecbb744d58e1fbfbef1f0370abff18ee6a3",
+      "reason": "The share binds of a limit counts each replicate: a replicate with no break in the search counts for the limit with the largest use at the end of the search. With one limit the share is 1. No other field of the value changes."
+    },
+    {
+      "case": "slider:node-http-service/xeon-6975p-c/cpu",
+      "base": "13a380a1cd8ae1c9fdcf5231521f8048a894f51822886c2d377f53acab673e9a",
+      "head": "beacef482280a27d38f49cd4bca3d80e4d419cd7db81b8cef681847d8fbc9e08",
+      "reason": "The share binds of a limit counts each replicate: a replicate with no break in the search counts for the limit with the largest use at the end of the search. With one limit the share is 1. No other field of the value changes."
+    },
+    {
+      "case": "scale:node-http/xeon-6975p-c/cpu",
+      "base": "9d68b54bb7e318017cdbbf98729ad01391d68d0bb1fb5783682f471f902f0ae6",
+      "head": "d9a6c7515e33d6b07a85ffba830c5a941d441cd12a6ca2d1b021f0719af96f66",
+      "reason": "The share binds of a limit counts each replicate: a replicate with no break in the search counts for the limit with the largest use at the end of the search. With one limit the share is 1. No other field of the value changes."
+    },
+    {
+      "case": "slider:node-http/xeon-6975p-c/cpu",
+      "base": "522db046227a4bf4ab9885b50047c1879e640b0d27d75d578b4b73d2c1fb1d30",
+      "head": "8e6ff88d175481816077a7fdf2471490821d7c1a0d08a09c6affdc21c0ff354f",
+      "reason": "The share binds of a limit counts each replicate: a replicate with no break in the search counts for the limit with the largest use at the end of the search. With one limit the share is 1. No other field of the value changes."
+    },
+    {
+      "case": "reach:alerts-runtime/xeon-6975p-c/memory",
+      "base": "3a81d15104d0b7e2109cd3c5ba7a035a38bd3205b58ce78ba2a5e33f902de66e",
+      "head": "1db2c6c9ccba6136cc04e47eb2d6e52acca5d8f879c07c311636ee522fee3ede",
+      "reason": "The share binds of a limit counts each replicate: a replicate with no break in the search counts for the limit with the largest use at the end of the search. With one limit the share is 1. No other field of the value changes."
+    }
+  ]
 }

@@ -811,6 +811,23 @@ A ladder measures one level and holds the other levels at a base point. A law of
 - A demand and a state with no amount of a variable of `base` stay at the base point. Then the change is exactly 0.
 - The model of a sum of changes says that the levels add. The test of that model is CAP-67, the levels of alerts together.
 
+### A term with an idle measure adds the idle base
+
+A law with the condition `idle` "net" gives the value less the idle base of its process. A sum of net values alone is too low by that base. A term with an `idle` adds one idle measure of the law:
+
+```json
+[
+  { "law": "bare/cost", "over": "each" },
+  { "law": "bare/cost", "over": "instance", "idle": "cpu.rate" }
+]
+```
+
+- The name is a measure of the field `idle` of the law, for example `cpu.rate` or `memory.own.high`.
+- The term has the scope `instance`. Each instance has one idle base for all of its classes, thus the scale rule counts it in each instance.
+- The part names its measure in `idle`. The amount has no doubt of its own, thus its interval is its value.
+- A layer over a different layer has its own idle base. It adds its own idle measure, and it adds the idle measure of the lower layer with the `factor` -1.
+- A composition with a net law and no idle measure is a problem with the code `term`. A term with a `base` needs none, because the idle base cancels in its change.
+
 ### The units tell the weight of a part
 
 The weight of a part is the number that multiplies the value of its law. The quotient of the unit of the composition and the unit of the law decides it.
@@ -1073,6 +1090,7 @@ A scale model holds an instance, its limits, a composition for each measure of a
 | --- | --- |
 | `scaleRule(model, demand, options)` | The lowest count of instances that holds each limit at the demand, the limit that binds, and the load of the next step. |
 | `countReach(model, count, demand, options)` | The highest load that a count of instances holds, as a factor of the demand, and the limit that breaks first. |
+| `scaleLadder(model, demand, range, options)` | The two queries at each factor of the demand in a range, from one search for a demand that divides. |
 
 ```ts
 import { scaleRule } from "@mark1russell7/capacity";
@@ -1085,11 +1103,13 @@ const rule = scaleRule(model, workload, { whole: ["heap"] });
 ```
 
 - The demand divides between the instances, as in `shareOf`. A level in `options.whole` does not divide.
+- With a name in `whole`, the ladder has one search for each count of `reachAt`, and it keeps that search. Each `ruleAt` searches one time.
 - Each larger count also holds each limit. A null count is more than `options.most` instances, 2 to the power 20 when the options give none.
 - The binding limit needs the most instances. It is null when one instance holds each limit.
 - `next` is the reach of the count. The factor of `next` is the load where the service needs one more instance.
 - A count and a factor have an interval from the replicates of the laws. Row `i` of each limit reads row `i` of each law, thus the rows pair.
 - The field `binds` of each limit is the share of the replicates where that limit binds.
+- When one instance holds each limit in a replicate, the limit with the largest use binds there. Thus the shares of `binds` add to 1.
 - The flag `extrapolated` tells that a law reads a variable outside its range at the count.
 - The flag `edge` tells that a composition has no value past the count, and that the edge sets the count.
 
