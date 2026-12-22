@@ -10,6 +10,7 @@
  *   start bracket of the plan (`startBracketOf`) into the file `--out`. The variable is a run variable of the app, and the
  *   measure is a measure of a start record, for example `heapPeak`.
  * - `line` reads the spec of each line file, and it writes the file again with the line of its brackets (`expectedStartLine`).
+ *   A scale line gets the line of its laws (`expectedScaleLine`).
  * - A problem gives the exit code 1 and writes no file.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -19,6 +20,7 @@ import { parseArgs } from "node:util";
 import { errorMessage } from "@mark1russell7/text";
 import { readJobs } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
+import { expectedScaleLine, isScaleLine } from "./scale-line.ts";
 import { START_MEASURES, type StartMeasure } from "./start-measure.ts";
 import { expectedStartLine, readStartBracket, startBracketOf } from "./start-line.ts";
 
@@ -66,7 +68,14 @@ const bracket = (args: readonly string[]): void => {
 
 const line = (files: readonly string[]): void => {
   if (files.length === 0) throw new Error(`The command line needs one file or more.\n${USAGE}`);
-  const lines = files.map((file) => ({ file, line: expectedStartLine(file).expected }));
+  const scales = files.filter(isScaleLine).map((file) => ({ file, line: expectedScaleLine(file).expected }));
+  const lines = files.filter((file) => !isScaleLine(file)).map((file) => ({ file, line: expectedStartLine(file).expected }));
+  for (const { file, line: value } of scales) {
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    for (const point of value.points) {
+      for (const [id, hold] of Object.entries(point.holds)) process.stdout.write(`${file}: ${point.instance} holds ${hold.hold} ${id}, and ${hold.binding ?? "no limit"} binds first\n`);
+    }
+  }
   for (const { file, line: value } of lines) {
     writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
     for (const point of value.points) process.stdout.write(`${file}: ${point.ceiling} ${value.unit} holds ${point.hold} (${point.held}), fails at ${point.fail ?? "none"}\n`);

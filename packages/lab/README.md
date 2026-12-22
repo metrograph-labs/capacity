@@ -1172,6 +1172,7 @@ The routes line of a copy of alerts gives the routes that its heap limit holds (
 - **The hold.** A point holds when no start failed and its worst heap peak is not above 0.8 of the limit. The headroom of 0.2 comes from `alerts-scale.limits.json`.
 - **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
 - **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
+- **The scale line.** `limits/alerts-scale.line.json` has no bracket. It names its instances, and `start-line.main.ts line` writes it from the laws (`scaleLineOf`). The README of the package `capacity` tells its fields.
 
 The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU models, and 20 starts at each point.
 

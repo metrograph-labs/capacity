@@ -10,7 +10,7 @@ This package has the performance and capacity models. A law gives one measure of
 | --- | --- |
 | `@mark1russell7/capacity` | The records of a law, a workload, a composition, an instance type, a limit set and the contract of an app, with their checks. It also has the value of a law and of a composition, the catalog of forms, the fit of a law, the algebra of demands, the use of a limit and the jobs in service at one time. A browser can import it. |
 | `@mark1russell7/capacity/schema` | The schema of each file, with `readLaw`, `readWorkload`, `readComposition`, `readInstance`, `readLimits` and `readApp`. This entry needs `zod`. |
-| `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json` (CAP-116). |
+| `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json`. The file `alerts-scale.line.json` gives the persons, the feeds and the open incidents that one copy holds. |
 
 The package holds the models and the rules. It measures nothing, and it reads no file.
 
@@ -1136,6 +1136,27 @@ The live setup of the rule had 10 open incidents, the base of the incidents law.
 - **Not the feeds.** The rule gives 3 MB more at 74 feeds than at 5 feeds.
 - **The rule is high at the live incidents.** At each hour, the rule at the live incidents is 38 MB to 66 MB above the median of the hour. The rule gives the highest memory of a start and its watch, and the series has no value of the first 10 minutes of a child.
 - **The end of the law.** The incidents law ends at 1000 incidents. Thus the rule at more incidents is an extrapolation. CAP-135 measures the incidents up to 3000.
+
+#### The scale line
+
+The file `limits/alerts-scale.line.json` gives these reaches as data. Its format is `capacity-line/1`. An app reads the file in its configuration check, and it fits no law. Each point is one instance file, with its CPU, its memory ceiling and its heap limit. For each variable, the point has one hold with 0 events:
+
+| Field | What it is |
+| --- | --- |
+| `hold` | The amount to use: the low end of the interval, and not past the end of the laws |
+| `low`, `estimate` | The low end of the interval and the estimate of the reach, or null past the search |
+| `binding` | The limit that binds first |
+| `end` | The end of the laws of the variable |
+| `extrapolated` | True when the estimate is past the end of the laws. Then the reach is a forecast, and `hold` stays at the end of the laws. |
+
+| Instance type | Persons | Feeds | Open incidents |
+| --- | --- | --- | --- |
+| `small-cloud-1gb` | 281, `cpu` | 4415, `memory` | 1000, the end of the laws |
+| `lab-target-1gb` | 2401, `heap` | 10000, the end of the laws | 1000, the end of the laws |
+
+- Each hold is for one variable alone. The other variables stay at the base point of their laws. A copy that is near two holds at the same time needs its own query.
+- The hold of the open incidents is the end of their law. New laws up to 3000 incidents move it.
+- The command `start-line.main.ts line` of the lab writes the file. A test of the lab fails when the file is not the line of the laws, the compositions and the limits.
 
 #### A second copy
 
