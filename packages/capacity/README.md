@@ -1363,8 +1363,9 @@ The rule does not tell these parts yet:
 
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
-- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
-- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
+- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs, and the log terms then read them.
+- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs. Then the memory and the used heap get a term of the level `burst`.
+- The time of a full fold. The file `limits/alerts-fold.reach.json` asks for the events of the log where a fold passes 60 minutes. Its list `answers` is empty until the plan `alerts-fold` has laws.
 
 ## The live check of a law
 
