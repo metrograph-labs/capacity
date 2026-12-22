@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { APP_FILE, WORKLOAD_FORMAT, fillPlaceholders, placeholdersOf, type AppCommand, type AppContract, type AppLine, type AppReady, type Workload } from "@mark1russell7/capacity";
+import { APP_FILE, WORKLOAD_FORMAT, fillPlaceholders, placeholdersOf, requestPath, type AppCommand, type AppContract, type AppLine, type AppReady, type HttpEntry, type Workload } from "@mark1russell7/capacity";
 import { readApp } from "@mark1russell7/capacity/schema";
 import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
@@ -16,6 +16,12 @@ export const FAKES_PROGRAM = "fakes.main.ts";
 
 /** This port is the port of the fake of the first service of a contract. The fake of the service at the index `n` gets `FAKE_PORT + n`. */
 export const FAKE_PORT = 4100;
+
+/** This port is the port of the app in place of `{port}`, at a point with a load of HTTP. The driver of the sidecar sends its requests to it. */
+export const APP_PORT = 4099;
+
+/** This port is the control port of the driver of the requests of HTTP in the sidecar. The program `app-start` starts the load on it. */
+export const DRIVER_PORT = 4098;
 
 /**
  * This amount is the memory limit of the sidecar of the fakes when the case does not set its field `fakes`. The memory of
@@ -52,6 +58,11 @@ export interface AppRunFile {
   /** These units are the unit of each run variable of the contract, by its id. The line `amounts` gives these variables. */
   readonly units: Readonly<Record<string, string>>;
   readonly slots: { readonly store: string; readonly port?: string | undefined };
+  /**
+   * This field is the load of HTTP of the arm. At each point of `points`, the app gets the port `port`. The program
+   * starts the load on the control port when the watch starts. An arm with no such point has no field `load`.
+   */
+  readonly load?: { readonly port: number; readonly control: number; readonly points: readonly string[] } | undefined;
 }
 
 /** A fake of an arm is the fake of one service of its contract, with its port, its filled command and its absolute folder. */
@@ -64,10 +75,31 @@ export interface AppFake {
   readonly ready: AppReady;
 }
 
-/** The fakes file of an arm is the list of the fakes of its contract, for the program `fakes` of the sidecar. */
+/** The load of one class of HTTP at a point: its rate in requests each second, and one request with its amounts. */
+export interface HttpLoad {
+  /** This id is the id of the class. */
+  readonly id: string;
+  readonly rate: number;
+  readonly method: HttpEntry["method"];
+  /** This path is the path of the class with the amounts of the point in place of its variables. */
+  readonly path: string;
+  /** This count is the bytes of the body of a request. It is 0 for a class with no variable of the body. */
+  readonly bytes: number;
+}
+
+/** The load of HTTP of a point is the input of the driver: the classes, the port of the app and the control port. */
+export interface AppLoad {
+  readonly port: number;
+  readonly control: number;
+  readonly classes: readonly HttpLoad[];
+}
+
+/** The fakes file of an arm is the input of the program `fakes`: the fakes of its contract and its load of HTTP. */
 export interface AppFakesFile {
   readonly app: string;
   readonly fakes: readonly AppFake[];
+  /** A point with no load of HTTP has no field `load`. */
+  readonly load?: AppLoad | undefined;
 }
 
 /** These tokens are the tokens of `{store}` and `{port}` in a run file. An argument of a process cannot hold the character 0. */
@@ -107,19 +139,24 @@ export const runUnits = (app: AppContract): Readonly<Record<string, string>> =>
 /** This function gives the placeholders of the argv and of the environment of a command. */
 const commandPlaceholders = (command: AppCommand): readonly string[] => [...command.argv, ...Object.values(command.env)].flatMap(placeholdersOf);
 
+/** This function tells if the run of a contract has a port: its ready signal is `http`, or its command has the placeholder `{port}`. */
+const hasPort = (app: AppContract): boolean => app.start.run.ready.kind === "http" || commandPlaceholders(app.start.run).includes("port");
+
 /**
  * This function gives the run file of an arm from the contract of its tree in `dir`, and the options of Node of the run.
- * It throws a `RangeError` for a run with no script, which `appCaseProblems` refuses.
+ * It throws a `RangeError` for a run with no script, which `appCaseProblems` refuses. `points` are the ids of the points
+ * with a load of HTTP (`httpLoadOf`).
  */
-export const appRunOf = (tree: TreeApp, dir: string): { readonly file: AppRunFile; readonly options: readonly string[] } => {
+export const appRunOf = (tree: TreeApp, dir: string, points: readonly string[] = []): { readonly file: AppRunFile; readonly options: readonly string[] } => {
   const { run } = tree.app.start;
   const { options, script, args } = runParts(run.argv);
   if (script === undefined) throw new RangeError(`The run of the tree "${tree.tree}" has no script.`);
   const cwd = join(dir, run.cwd);
-  const port = run.ready.kind === "http" || commandPlaceholders(run).includes("port");
+  const port = hasPort(tree.app);
   const slots = { store: RUN_SLOTS.store, ...(port ? { port: RUN_SLOTS.port } : {}) };
   const filled = fillCommand({ argv: args, cwd: run.cwd, env: run.env }, { ...slots, ...serviceValues(tree.app) });
-  return { file: { app: tree.app.id, script: resolve(cwd, script), cwd, args: filled.argv, env: filled.env, ready: run.ready, lines: run.lines ?? [], units: runUnits(tree.app), slots }, options };
+  const load = points.length === 0 ? {} : { load: { port: APP_PORT, control: DRIVER_PORT, points } };
+  return { file: { app: tree.app.id, script: resolve(cwd, script), cwd, args: filled.argv, env: filled.env, ready: run.ready, lines: run.lines ?? [], units: runUnits(tree.app), slots, ...load }, options };
 };
 
 /**
@@ -129,14 +166,18 @@ export const appRunOf = (tree: TreeApp, dir: string): { readonly file: AppRunFil
 export const serviceValues = (app: AppContract): Readonly<Record<string, string>> =>
   Object.fromEntries(app.services.map((service, index) => [`service.${service.id}`, `http://127.0.0.1:${FAKE_PORT + index}`]));
 
-/** This function gives the fakes file of an arm from the contract of its tree in `dir`. `workload` is the path of the workload file of the fakes. */
-export const appFakesOf = (tree: TreeApp, dir: string, workload: string): AppFakesFile => ({
+/**
+ * This function gives the fakes file of an arm from the contract of its tree in `dir`. `workload` is the path of the
+ * workload file of the fakes. `classes` is the load of HTTP of the point (`httpLoadOf`).
+ */
+export const appFakesOf = (tree: TreeApp, dir: string, workload: string, classes: readonly HttpLoad[] = []): AppFakesFile => ({
   app: tree.app.id,
   fakes: tree.app.services.map((service, index): AppFake => {
     const port = FAKE_PORT + index;
     const { argv, env } = fillCommand(service.fake, { port: String(port), workload });
     return { service: service.id, argv, cwd: join(dir, service.fake.cwd), env, port, ready: service.fake.ready };
   }),
+  ...(classes.length === 0 ? {} : { load: { port: APP_PORT, control: DRIVER_PORT, classes } }),
 });
 
 /**
@@ -181,6 +222,27 @@ export const workloadOf = (app: AppContract, point: StartPoint): Workload => {
     classes,
     levels: levelsOf(app, point),
   };
+};
+
+/** This function gives the unit of a rate with the second as its time: `{request}/min` gives `{request}/s`. The contract holds that a rate is a count in a unit of time. */
+const perSecondOf = (unit: string): string => (convertible(unit, "/s") ? "/s" : `${unit.slice(0, unit.lastIndexOf("/"))}/s`);
+
+/**
+ * This function gives the load of HTTP of an app case at a point: each class of HTTP with a rate above 0. Each class
+ * has the path and the bytes of the body of one request. The point gives the amount of each request variable. The function throws a `RangeError`
+ * for a class whose path has a variable with no amount, which `appCaseProblems` refuses.
+ */
+export const httpLoadOf = (app: AppContract, point: StartPoint): readonly HttpLoad[] => {
+  const units = new Map(app.variables.map((each) => [each.id, each.unit]));
+  return workloadOf(app, point).classes.flatMap(({ id, rate, request }) => {
+    const entry = app.classes.find((each) => each.id === id)?.entry;
+    if (entry?.kind !== "http") return [];
+    const values = Object.fromEntries(Object.entries(request).map(([name, amount]) => [name, valueIn(amount, units.get(name) ?? amount.unit)]));
+    const path = requestPath(entry, values);
+    if (path === undefined) throw new RangeError(`The point "${point.id}" does not give each variable of the path "${entry.path}" of the class "${id}".`);
+    const body = entry.body === undefined ? undefined : request[entry.body];
+    return [{ id, rate: valueIn(rate, perSecondOf(rate.unit)), method: entry.method, path, bytes: body === undefined ? 0 : Math.round(valueIn(body, "B")) }];
+  });
 };
 
 /** A host command is an argv with no shell and the folder where it starts. */
@@ -260,8 +322,8 @@ export const seedsCase = (value: StartCase, tree: string): boolean =>
  * - The tree `seeder` can come from an older commit, thus it ignores a variable of a point that it does not have. An arm
  *   ignores a variable that it does not have when another tree of the case has it. Thus a base arm from before a new level
  *   passes. A variable that no tree has is a problem.
- * - A point can also name the load variables of each contract (`loadVariables`). A class with a rate above 0 comes from
- *   an outside service, and the point names each request variable of the class. The lab sends no request of HTTP yet (CAP-71).
+ * - A point can also name the load variables of each contract (`loadVariables`). For a class with a rate above 0, the point
+ *   names each request variable of the class. A class of HTTP with a rate above 0 needs a run with a port.
  * - Each amount of a point is in the range of each contract.
  * - The Node of the target is in the range `engines.node` of each tree that has the field.
  */
@@ -291,8 +353,8 @@ export const appCaseProblems = (value: StartCase, trees: readonly TreeApp[]): re
         problems.push(problem("point", path, `The point does not name the variable "${name}" of the contract of the tree "${tree}".`));
       }
       for (const entry of app.classes.filter((each) => Object.hasOwn(loadVariables(app).variables, each.id) && above(point.at[each.id]))) {
-        if (entry.entry.kind === "http") {
-          problems.push(problem("point", `${path}.${entry.id}`, `The class "${entry.id}" of the contract of the tree "${tree}" comes from HTTP. The lab sends no request of HTTP yet (CAP-71).`));
+        if (entry.entry.kind === "http" && !hasPort(app)) {
+          problems.push(problem("point", `${path}.${entry.id}`, `The class "${entry.id}" of the contract of the tree "${tree}" comes from HTTP, and the run of the contract has no {port}. The lab cannot send its requests.`));
         }
         for (const name of entry.request.filter((each) => !Object.hasOwn(point.at, each))) {
           problems.push(problem("point", path, `The point gives the class "${entry.id}" a rate, and it does not name its request variable "${name}".`));

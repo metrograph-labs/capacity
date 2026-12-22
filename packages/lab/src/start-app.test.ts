@@ -7,6 +7,8 @@ import { APP_CASE, FIXTURE } from "./app-fixtures.ts";
 import { startCaseProblems, type StartCase } from "./start.ts";
 import {
   FAKE_PORT,
+  APP_PORT,
+  DRIVER_PORT,
   RUN_SLOTS,
   appCaseProblems,
   appFakesOf,
@@ -14,6 +16,7 @@ import {
   appVariables,
   fillCommand,
   hostCommand,
+  httpLoadOf,
   levelsOf,
   readTreeApp,
   runParts,
@@ -295,14 +298,58 @@ describe("the load of a point", () => {
     expect(workloadOf(app, at({ eventBytes: { value: 2000, unit: "B" } })).classes).toEqual([]);
   });
 
-  it("accepts a point with a load, and refuses a rate with no request variable, a rate of HTTP, and a load out of its range", () => {
+  it("accepts a point with a load, and refuses a rate with no request variable, a rate of HTTP with no port, and a load out of its range", () => {
     const points = (more: Record<string, { value: number; unit: string }>): readonly string[] => appCaseProblems({ ...APP_CASE, points: [at(more)] }, [loaded()]).map((each) => `${each.code} ${each.path}: ${each.message}`);
     expect(points({ event: { value: 30, unit: "{event}/s" }, eventBytes: { value: 2000, unit: "B" } })).toEqual([]);
     expect(points({ event: { value: 0, unit: "{event}/s" } })).toEqual([]);
     expect(points({ event: { value: 30, unit: "{event}/s" } })).toEqual(['point points[0].at: The point gives the class "event" a rate, and it does not name its request variable "eventBytes".']);
-    expect(points({ hit: { value: 5, unit: "{event}/s" } })).toEqual(['point points[0].at.hit: The class "hit" of the contract of the tree "base" comes from HTTP. The lab sends no request of HTTP yet (CAP-71).']);
+    // The run of the tree has {port}, thus the driver can send the requests of the class of HTTP.
+    expect(points({ hit: { value: 5, unit: "{event}/s" } })).toEqual([]);
+    const { app } = loaded();
+    const portless: TreeApp = { ...loaded(), app: { ...app, start: { ...app.start, run: tree().app.start.run } } };
+    const refused = appCaseProblems({ ...APP_CASE, points: [at({ hit: { value: 5, unit: "{event}/s" } })] }, [portless]);
+    expect(refused.map((each) => `${each.path}: ${each.message}`)).toEqual(['points[0].at.hit: The class "hit" of the contract of the tree "base" comes from HTTP, and the run of the contract has no {port}. The lab cannot send its requests.']);
     expect(codes(appCaseProblems({ ...APP_CASE, points: [at({ event: { value: 300, unit: "{event}/s" }, eventBytes: { value: 2000, unit: "B" } })] }, [loaded()]))).toEqual(["point points[0].at.event"]);
     expect(codes(appCaseProblems({ ...APP_CASE, points: [at({ event: { value: 3, unit: "B" }, eventBytes: { value: 2000, unit: "B" } })] }, [loaded()]))).toEqual(["point points[0].at.event"]);
+  });
+});
+
+describe("the load of HTTP of a point", () => {
+  const amount = (id: string, unit: string) => ({ id, title: `The ${id} of a request`, kind: "request", unit, min: 0, max: 100000, scale: "linear" }) as const;
+  const rate = { unit: "{request}/min", min: 0, max: 6000, scale: "linear" } as const;
+  /** This function gives the tree of the tests with two classes of HTTP and a run with a port. */
+  const served = (): TreeApp => {
+    const { app } = tree();
+    return changed({
+      variables: [...app.variables, amount("limit", "{row}"), amount("upload", "B")],
+      classes: [
+        { id: "list", title: "A page of rows", rate, request: ["limit"], entry: { kind: "http", method: "GET", path: "/rows?limit={limit}" } },
+        { id: "save", title: "A save of a row", rate, request: ["upload"], entry: { kind: "http", method: "PUT", path: "/rows/1", body: "upload" } },
+      ],
+      start: { ...app.start, run: { ...app.start.run, argv: [...app.start.run.argv, "--port", "{port}"] } },
+    });
+  };
+  const point = { id: "busy", at: { log: { value: 1, unit: "KiB" }, list: { value: 120, unit: "{request}/min" }, limit: { value: 50, unit: "{row}" }, save: { value: 1, unit: "{request}/s" }, upload: { value: 2, unit: "KiB" } } };
+
+  it("has each class of HTTP with a rate above 0: the rate in requests each second, the filled path and the bytes of the body", () => {
+    const { app } = served();
+    expect(checkApp(app)).toEqual([]);
+    expect(appCaseProblems({ ...APP_CASE, points: [point] }, [served()])).toEqual([]);
+    expect(httpLoadOf(app, point)).toEqual([
+      { id: "list", rate: 2, method: "GET", path: "/rows?limit=50", bytes: 0 },
+      { id: "save", rate: 1, method: "PUT", path: "/rows/1", bytes: 2048 },
+    ]);
+    expect(httpLoadOf(app, { id: "idle", at: { ...point.at, list: { value: 0, unit: "{request}/min" }, save: { value: 0, unit: "{request}/s" } } })).toEqual([]);
+    const { limit: _limit, ...unnamed } = point.at;
+    expect(() => httpLoadOf(app, { id: "unnamed", at: unnamed })).toThrow(/does not give each variable of the path/);
+  });
+
+  it("goes into the fakes file with the port of the app and the control port, and the run file names the points with a load", () => {
+    const classes = httpLoadOf(served().app, point);
+    expect(appFakesOf(served(), FIXTURE, "/work/w.json", classes)).toEqual({ app: "fixture-app", fakes: [], load: { port: APP_PORT, control: DRIVER_PORT, classes } });
+    expect(appFakesOf(served(), FIXTURE, "/work/w.json")).toEqual({ app: "fixture-app", fakes: [] });
+    expect(appRunOf(served(), FIXTURE, ["busy"]).file.load).toEqual({ port: APP_PORT, control: DRIVER_PORT, points: ["busy"] });
+    expect(appRunOf(served(), FIXTURE).file).not.toHaveProperty("load");
   });
 });
 

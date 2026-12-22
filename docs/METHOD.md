@@ -94,7 +94,7 @@ An app gives its own contract. The lab reads the contract from the tree of the a
 3. Give each class of request its rate range, its request variables and its entry.
 4. Give the commands `install`, `check` and `seed`, and the process `run` with its ready signal. A command is a program and its arguments, with no shell.
 5. Make the seed write the store of a point. Its last line is a JSON record with the field `amounts`.
-6. Give a fake for each outside service. The lab starts each fake in a sidecar, with the workload of the point.
+6. Give a fake for each outside service. The lab starts each fake in a sidecar, with the workload of the point. The lab sends the requests of each class of HTTP, thus the run needs the placeholder `{port}`.
 7. Give each live series in `metrics`. Then the live metrics of the app give its workload.
 8. Add a test that reads the contract with `readApp`. A contract with a problem fails the test.
 

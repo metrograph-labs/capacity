@@ -677,7 +677,7 @@ The lab examines the contract of each tree before the seed, with `appCaseProblem
 
 - Each point names each store variable of the contract and each level variable of its seed, in the range of the contract.
 - A point can also name a load variable: the rate of a class, by the id of the class, or a request variable. Each amount is in the range of the contract.
-- A class with a rate above 0 comes from an outside service, and the point names each request variable of the class. The lab sends no request of HTTP yet (CAP-71).
+- For a class with a rate above 0, the point names each request variable of the class. A class of HTTP also needs a run with a port: the placeholder `{port}` or a ready signal `http`.
 - The Node of the target is in the range `engines.node` of the `package.json` of the tree.
 - The options of Node of the command `run` hold no placeholder. An option with a value has the form `--name=value`.
 - The command `run` does not set `NODE_OPTIONS`, because the process of the app has started when it sets the environment.
@@ -694,6 +694,30 @@ A contract can have outside services, for example a feed or a channel of message
 - The fakes get the workload of the point of the child (`workloadOf`). Each class with a rate above 0 at the point is a class of the workload, with the amounts of its requests.
 - A point with no rate gives the fakes no load. Thus a start case with no load variable measures the start of the app with no load.
 - Each pair of an arm and a point has its own sidecar. The record of the point has the load amounts in its sizes. Thus the rate of a class can be the variable of a start law.
+
+#### The requests of a class of HTTP
+
+A class of a contract can have the entry `http`: its requests come from a client of the app. The lab sends these requests at the rate of the point:
+
+- The driver runs in the sidecar of the child, on the CPUs that the child does not use. The child gets a sidecar also when the contract has no outside service.
+- The app gets the port `4099` in place of `{port}`. At a point with no load of HTTP, it gets a free port.
+- The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
+- The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
+- Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.
+- The header `x-capacity-class` names the class of the request.
+- After the watch, the driver waits 5 s at most for the last replies. This time is not in the measures of the watch.
+
+Each reading of the record has the field `load`: the read of the driver for each class. It has the counts, the median and the p99 of the latency, the bytes of the replies and the lag of the driver.
+
+A reading does not have the load of its point in these cases, and the record then has a problem. The laws do not use a job with a problem:
+
+- The driver did not send a request, or it sent one more than 19.4 ms after its time (`LAG_LIMIT`).
+- The app did not answer a request, or it answered with a status that is not 200 to 299.
+- The watch is too short for one request.
+
+A body has no format: it is the letter `x` again and again. An app that reads the body as JSON refuses it, thus such a class needs a path that accepts bytes.
+
+No plan drives a class of HTTP yet, because no app with a plan has one. The tests send real requests from the sidecar program to the app of the tests.
 
 #### The load ladder of events
 

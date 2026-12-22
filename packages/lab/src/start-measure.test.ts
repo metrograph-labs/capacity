@@ -7,7 +7,7 @@ import type { ChildExit, ContainerOptions, FreshSkip, StartChild } from "@mark1r
 import { afterEach, describe, expect, it } from "vitest";
 import { APP_CASE, FIXTURE } from "./app-fixtures.ts";
 import type { StartCase } from "./start.ts";
-import { APP_START_PROGRAM, RUN_SLOTS, type AppRunFile } from "./start-app.ts";
+import { APP_PORT, APP_START_PROGRAM, DRIVER_PORT, RUN_SLOTS, type AppRunFile } from "./start-app.ts";
 import {
   CHECK_PROGRAM,
   START_RECORD_FORMAT,
@@ -16,6 +16,7 @@ import {
   childLimitOf,
   loopMeasures,
   measureStart,
+  loadReadsOf,
   metricsOf,
   observationReads,
   samplesOf,
@@ -396,6 +397,58 @@ describe("measureStart", () => {
     expect(startRecordProblems(record)).toEqual([]);
   });
 
+  it("gives a point with a rate of a class of HTTP a sidecar with its driver, also with no outside service, and keeps the read of the driver", async () => {
+    // The contract of the tree gets a class of HTTP and a run with a port. It has no outside service.
+    const loaded = (text: string): string => {
+      const app = JSON.parse(text) as AppContract;
+      return JSON.stringify({
+        ...app,
+        classes: [{ id: "list", title: "A page of rows", rate: { unit: "{request}/s", min: 0, max: 100, scale: "linear" }, request: [], entry: { kind: "http", method: "GET", path: "/rows" } }],
+        start: { ...app.start, run: { ...app.start.run, argv: [...app.start.run.argv, "--port", "{port}"] } },
+      });
+    };
+    const points = [
+      { id: "idle", at: { log: { value: 1, unit: "KiB" }, list: { value: 0, unit: "{request}/s" } } },
+      { id: "busy", at: { log: { value: 1, unit: "KiB" }, list: { value: 30, unit: "{request}/s" } } },
+    ];
+    const loadCase: StartCase = { ...CASE, seeder: A, rounds: 1, observed: [], points };
+    const read = { planned: 3600, unsent: 0, unanswered: 0, failed: 0, failure: null, lagMs: 2, p50Ms: 1.5, p99Ms: 4, replyBytes: 7200 };
+    const placed = new Map<string, readonly string[]>();
+    const inner = fakeContainer([], []);
+    const container = (options: ContainerOptions): StartChild => {
+      const child = inner(options);
+      return async (argv, limits) => {
+        const exit = await child(argv, limits);
+        if (!argv.includes(APP_START)) return exit;
+        const point = flagOf(argv, "case");
+        placed.set(point, (options.sidecars ?? []).map((each) => basename(each.argv.at(-1) ?? "")));
+        return point === "busy" ? ok(`${JSON.stringify({ ...(JSON.parse(exit.stdout) as object), load: { list: read } })}\n`) : exit;
+      };
+    };
+    const folder = work();
+    const { record } = await measureStart(loadCase, { work: folder, start: fakeStart([], undefined, loaded), container, host: HOST, now: clock() });
+
+    expect(Object.fromEntries(placed)).toEqual({ idle: [], busy: [expect.stringMatching(/^(base|new)\.busy\.json$/)] });
+    const json = (path: string): unknown => JSON.parse(readFileSync(join(folder, path), "utf8"));
+    expect(json("fakes/new.busy.json")).toEqual({ app: "fixture-app", fakes: [], load: { port: APP_PORT, control: DRIVER_PORT, classes: [{ id: "list", rate: 30, method: "GET", path: "/rows", bytes: 0 }] } });
+    expect(json("runs/new.json")).toMatchObject({ load: { port: APP_PORT, control: DRIVER_PORT, points: ["busy"] } });
+    const busy = record.readings.filter((each) => each.point === "busy");
+    expect(busy.length).toBeGreaterThan(0);
+    for (const reading of busy) expect(reading.load).toEqual({ list: read });
+    for (const reading of record.readings.filter((each) => each.point === "idle")) expect(reading).not.toHaveProperty("load");
+    expect(startRecordProblems(record)).toEqual([]);
+    expect(startSummaryOf(record)).toContain("3600 requests of `list`, the median latency 1.5 ms, the p99 4 ms, the largest lag of the driver 2 ms.");
+
+    // A load that did not hold is a problem of the record, thus no law uses the job.
+    const bad = (more: object): readonly string[] =>
+      startRecordProblems({ ...record, readings: [{ ...busy[0]!, load: { list: { ...read, ...more } } }, ...record.readings.filter((each) => each !== busy[0])] }).map((each) => `${each.code}: ${each.message}`);
+    expect(bad({ unsent: 2 })).toEqual(["run: The driver did not send 2 of 3600 requests."]);
+    expect(bad({ unanswered: 3 })).toEqual(["run: The app did not answer 3 of 3600 requests."]);
+    expect(bad({ failed: 1, failure: "the status 503" })).toEqual(["run: 1 of 3600 requests failed. The first failure is the status 503."]);
+    expect(bad({ lagMs: 25 })).toEqual(["limit: The lag of the driver is 25 ms. Its limit is 19.4 ms."]);
+    expect(bad({ planned: 0 })).toEqual(["run: The watch is too short for one request at the rate of the point."]);
+  });
+
   it("throws before the seed for a tree whose contract does not fit the case", async () => {
     const calls: Call[] = [];
     const other = (text: string): string => text.replace('"id": "fixture-app"', '"id": "other-app"');
@@ -575,6 +628,12 @@ describe("seedPointOf, ballastsOf, samplesOf and metricsOf", () => {
     const routes = { value: 1001, unit: "{route}" };
     expect(amountsOf({ extra: { amounts: { routes, holds: 3, other: null } } })).toEqual({ routes });
     expect([amountsOf({}), amountsOf({ extra: { amounts: [routes] } })]).toEqual([undefined, undefined]);
+  });
+
+  it("loadReadsOf keeps each read with its counts, and gives undefined with no record", () => {
+    const read = { planned: 5, unsent: 0, unanswered: 1, failed: 0, replyBytes: 9 };
+    expect(loadReadsOf({ extra: { load: { list: { ...read, lagMs: 1, failure: 3 }, other: { planned: 5 }, none: null } } })).toEqual({ list: { ...read, failure: null, lagMs: 1, p50Ms: null, p99Ms: null } });
+    expect([loadReadsOf({}), loadReadsOf({ extra: { load: null } })]).toEqual([undefined, undefined]);
   });
 });
 
