@@ -21,6 +21,7 @@
     "vitest": "^5.0.3"
   },
   "dependencies": {
+    "@capacity/documents": "workspace:*",
     "@mark1russell7/capacity": "workspace:*",
     "@mark1russell7/conventions": "^0.70.0",
     "@mark1russell7/harness": "0.16.23",
