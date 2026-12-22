@@ -1516,6 +1516,14 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
 
+The plan `alerts-start-incidents-3000` moves the end of the incidents ladder from 1000 to 3000 open incidents. The home copy had more than 1000.
+
+- It has 9 rungs, and 5 rungs are above 1000. The rungs 0, 10 and 1000 are in the two ladders, thus the ladders compare there.
+- Its laws, its target and its watch are those of `alerts-start-incidents`. The base of the compositions is 10 incidents, thus the ladder holds that rung.
+- The contract of an older build refuses a count above 1000. Thus the seeder and the arm are one newer commit: <https://github.com/metrograph-labs/alerts/pull/947>.
+- At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
+- The plan has no run yet, thus the catalog has no law from it.
+
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
 - The target is the cloud machine: 1 GB of memory, a heap of 1536 MB, the mean byte rate of its disk and a cold cache.

@@ -198,6 +198,7 @@ describe("the plan files of the lab", () => {
     const plans = [
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
       ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
+      ["alerts-start-incidents-3000", ["alerts-start-incidents-3000/ladder"], ["main"]],
       ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
       ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
@@ -233,6 +234,25 @@ describe("the plan files of the lab", () => {
     // The other facts of the start are those of the old ladder, thus the two ladders compare.
     const before = (old?.cases ?? []).filter(isStartCase)[0]!;
     expect([ladder!.target, ladder!.watch, ladder!.probe]).toEqual([before.target, before.watch, before.probe]);
+  });
+
+  it("have an incidents ladder of alerts up to 3000: the laws and the facts of the old ladder, and one build that accepts the count", () => {
+    const plans = readPlans(PLANS).plans;
+    const old = plans.find((each) => each.id === "alerts-start-incidents");
+    const plan = plans.find((each) => each.id === "alerts-start-incidents-3000");
+    const [ladder] = (plan?.cases ?? []).filter(isStartCase);
+    const before = (old?.cases ?? []).filter(isStartCase)[0]!;
+    const counts = ladder!.points.map((point) => point.at["incidents"]!.value);
+    expect(counts).toEqual([0, 10, 500, 1000, 1400, 1800, 2200, 2600, 3000]);
+    // The old ladder ends at 1000. Thus the count 1000 compares the two ladders, and 5 rungs are above it.
+    expect(Math.max(...before.points.map((point) => point.at["incidents"]!.value))).toBe(1000);
+    expect(plan?.startLaws).toEqual(old?.startLaws);
+    // Each other level stays at the base point of the compositions. The newer contract also has the level tail, at 0.
+    const base = { ...before.points[0]!.at, tail: { value: 0, unit: "{event}" } };
+    for (const point of ladder!.points) expect({ ...point.at, incidents: base["incidents"] }).toEqual(base);
+    // The contract of an older build refuses a count above 1000. Thus the seeder and the arm are the same build.
+    expect(ladder!.arms.map((arm) => arm.commit)).toEqual([ladder!.seeder]);
+    expect([ladder!.target, ladder!.watch, ladder!.probe, ladder!.windows]).toEqual([before.target, before.watch, before.probe, before.windows]);
   });
 
   it("have a plan of the full fold of alerts: the events of the run, 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine", () => {
