@@ -779,6 +779,26 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
 - The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
 
+### New laws for a newer harness
+
+Each law has the version of `@mark1russell7/harness` as a condition. Thus one pull request moves the pin and the laws together. The test `harness-pin.test.ts` is red until the two agree.
+
+1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
+2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench.
+3. Start `laws.yml` on the same branch, with the id of the Lab run.
+4. Download the artifact `laws-<run>` into `packages/capacity/laws`. Examine each law that moved, then commit the files.
+5. Push the files. The gate plans of the pull request then compare new records with the new laws.
+
+```sh
+gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f bench=none -f runs="[$(seq -s, 24)]"
+gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
+gh run download <laws run> -R metrograph-labs/capacity -n laws-<laws run> -D packages/capacity/laws
+```
+
+- **The count of the runs.** A law needs 5 jobs on its CPU model, and 5 of 12 jobs get the model of the laws. `gateJobsFor(LAW_CPU_SHARE, GATE_MISS, 5)` gives 24 jobs. A plan with 5 jobs gets the 5 only 1 time in 80.
+- **Too few jobs.** Start the Lab run again, and give the ids of the two runs to `laws.yml`. The fit pools their jobs.
+- **A measure with no new law.** Its old file stays, and the test stays red. Do not write the new version into the old file: the condition tells what measured the law.
+
 ### The gate of the laws
 
 A gate plan measures the subject again at some points of the laws of another plan. The gate compares each value with the run range of its law (`planGate`). Thus a change of Node, of the runner or of the subject cannot move a law with no signal.

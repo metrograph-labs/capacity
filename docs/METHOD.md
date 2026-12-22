@@ -50,12 +50,14 @@ plan file  ->  Lab run (lab.yml)  ->  records  ->  fit (laws.yml)  ->  law file 
 6. **The check.** `checkLaw` examines each law before the workflow writes it. The workflow uploads the files as the artifact `laws-<run>`.
 7. **The pull request.** A pull request puts the files into `packages/capacity/laws/<subject>/<plan>/<cpu>/<measure>.law.json`. A test reads each file.
 
-A law needs 40 points or more and 5 jobs or more on one CPU model. Thus start a plan with 5 runs or more:
+A law needs 40 points or more and 5 jobs or more on one CPU model. A runner gets its CPU model at random, thus 5 runs are seldom sufficient. With 24 runs, a plan gets the 5 jobs 99 times in 100:
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity -f plans=<plan> -f runs='[1,2,3,4,5]'
+gh workflow run lab.yml -R metrograph-labs/capacity -f plans=<plan> -f runs="[$(seq -s, 24)]"
 gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<Lab run> <more Lab runs>'
 ```
+
+A newer harness needs new laws too. Refer to [New laws for a newer harness](../packages/lab/README.md#new-laws-for-a-newer-harness).
 
 The fit can pool the runs of one plan. Each record holds its own case. Thus a later run with more points adds to the earlier runs. The details are in [The laws](../packages/lab/README.md#the-laws) and [The laws of the start cases](../packages/lab/README.md#the-laws-of-the-start-cases).
 
