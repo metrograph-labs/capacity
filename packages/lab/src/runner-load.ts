@@ -90,6 +90,47 @@ export function runsOption(reads: readonly InService[]): string[] {
   return reads.map((read) => `${read.key}=${String(read.peak)}`);
 }
 
+/** This time is the merge of the one workflow of pull requests (PR 199, CAP-126). The runs before it are of the earlier workflows. */
+export const ONE_PULL_SINCE: number = Date.parse("2026-12-02T09:53:49Z");
+
+/** This number is one day, in milliseconds. */
+const DAY = 86_400_000;
+
+/** This number is the days of runs that each refresh of the option `runs` reads (CAP-129). */
+export const REFRESH_DAYS = 7;
+
+/** The window of a refresh, or the reason that the refresh waits. */
+export type RefreshWindow = { readonly from: number; readonly to: number } | { readonly problem: string };
+
+/**
+ * This function gives the window of a refresh: the `days` days before `now`. The window must start at `since` or later,
+ * because the runs before `since` are of other workflows. Else the function gives the reason that the refresh waits.
+ */
+export function refreshWindow(now: number, since: number = ONE_PULL_SINCE, days: number = REFRESH_DAYS): RefreshWindow {
+  const from = now - days * DAY;
+  if (from >= since) return { from, to: now };
+  const have = Math.max(0, (now - since) / DAY);
+  return {
+    problem: `The runs of the current workflows cover ${have.toFixed(1)} days of ${String(days)}. They start at ${new Date(since).toISOString()}, so the refresh waits until ${new Date(since + days * DAY).toISOString()}.`,
+  };
+}
+
+/** The rule of conventions that takes the option `runs`. */
+const RULE = "runner-peak";
+
+/**
+ * This function gives a copy of a root `package.json` with the option `runs` of the rule `runner-peak`, sorted by key.
+ * It throws an `Error` when the file has no options of the rule: then the rule is off, and a refresh has no use.
+ */
+export function withRunsOption(manifest: unknown, runs: readonly string[]): Record<string, unknown> {
+  const conventions = isRecord(manifest) ? manifest["conventions"] : undefined;
+  const rules = isRecord(conventions) ? conventions["rules"] : undefined;
+  const rule = isRecord(rules) ? rules[RULE] : undefined;
+  if (!isRecord(manifest) || !isRecord(conventions) || !isRecord(rules) || !isRecord(rule)) throw new Error(`The file has no options of the rule ${RULE} in conventions.rules.`);
+  const sorted = [...runs].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return { ...manifest, conventions: { ...conventions, rules: { ...rules, [RULE]: { ...rule, runs: sorted } } } };
+}
+
 /**
  * This function reads the text of run records. The text is a JSON array of runs or a JSON object with the array
  * `workflow_runs`. It can also be one JSON value on each line (`gh api --paginate --jq '.workflow_runs[]'`).

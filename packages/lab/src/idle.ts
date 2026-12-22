@@ -36,6 +36,8 @@ export interface IdleBase {
   readonly runs: number;
   /** This text is the load of the idle case: its instance and its connections (`loadOf`). A base applies only to a record with the same load. */
   readonly load: string;
+  /** This text is the digest of the files of the subject (`CaseRecord.files`). A base of an older record has none. */
+  readonly files?: string;
   readonly measures: Readonly<Record<IdleMeasure, Quantity>>;
 }
 
@@ -95,7 +97,7 @@ export const idleBaseOf = (record: CaseRecord): IdleBase | readonly CheckProblem
   const measures = Object.fromEntries(
     NAMES.map((name) => [name, quantity(median(runs.map((each) => (each[name] as Quantity).value)), IDLE_MEASURES[name])]),
   ) as Record<IdleMeasure, Quantity>;
-  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, load: loadOf(record.case), measures };
+  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, load: loadOf(record.case), ...(record.files === undefined ? {} : { files: record.files }), measures };
 };
 
 /**
@@ -239,7 +241,8 @@ export const lawIdleBase = (law: LawBase): IdleBase | undefined => {
  * 1. **`job`:** the base of the same job.
  * 2. **`law`:** the idle base of the law `law` (`lawIdleBase`), when the law has the subject and the load of the record.
  *    A gate run with no idle case reads the points of a net law with it.
- * 3. **`cpu`:** the median of each idle measure over the bases of the CPU model of the record.
+ * 3. **`cpu`:** the median of each idle measure over the bases of the CPU model of the record. Each base has the version of
+ *    the subject of the record (`files`). Thus the median does not mix two versions.
  *
  * With no such base, the function gives undefined.
  */
@@ -250,7 +253,7 @@ export const idleBaseFor = (bases: readonly JobIdleBase[], record: CaseRecord, j
   if (own !== undefined) return { base: own, rule: "job", count: 1 };
   const kept = law === undefined ? undefined : lawIdleBase(law);
   if (kept !== undefined && kept.subject === record.case.subject && kept.load === load) return { base: kept, rule: "law", count: law?.idle?.bases ?? 1 };
-  const model = fits.filter((each) => each.cpu === record.machine.cpu);
+  const model = fits.filter((each) => each.cpu === record.machine.cpu && each.files === record.files);
   const [first] = model;
   if (first === undefined) return undefined;
   const runs = model.reduce((sum, each) => sum + each.runs, 0);

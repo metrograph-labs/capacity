@@ -4739,5 +4739,45 @@
         "date": "2026-11-26T14:12:16Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T07:46:19Z"
+      },
+      "form": "linear",
+      "points": 36,
+      "constants": [
+        {
+          "id": "base",
+          "value": 119752723.60830943
+        },
+        {
+          "id": "slope",
+          "value": 37656.81677331532
+        }
+      ]
+    },
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45824688099",
+        "commit": "29924fe975827b33457bbbcbbb90d098e8bd90df",
+        "date": "2026-11-26T14:12:16Z"
+      },
+      "form": "linear",
+      "points": 27,
+      "constants": [
+        {
+          "id": "base",
+          "value": 119115568.556319
+        },
+        {
+          "id": "slope",
+          "value": 36910.478624552874
+        }
+      ]
+    }
+  ]
 }

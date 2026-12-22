@@ -1,4 +1,4 @@
-import { GATE_JOBS, gateReadsFor, lawGate, loadPointOf, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
+import { GATE_JOBS, gateReadsFor, lawGate, type GateJob, type GateRead, type Law, type LawGate, type LawGateOptions, type NoReadJob } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { arrivalsOf, caseCost, sideOf, type Case } from "./case.ts";
@@ -7,11 +7,11 @@ import type { JobIdleBase } from "./idle.ts";
 import {
   CPU_IDS,
   OVERHEAD_SUFFIX,
-  conditionsOf,
+  casePointOf,
   differences,
   lawDifferences,
   lawPointOf,
-  pointLawOf,
+  loadConditionsOf,
   tailNeed,
   type CutPoint,
   type LawMeasure,
@@ -117,7 +117,7 @@ const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseR
   const base = records.find((each) => isBaseSide(set, each) && sideOf(each.case.id).pair === pair);
   if (base === undefined) return `${record.case.id}: the job has no record of its base side "${pair}/${String(set.base)}".`;
   if (base.case.subject !== law.conditions["base"]) return `${base.case.id}: the base side has the subject ${base.case.subject}. The law is an overhead over ${String(law.conditions["base"])}.`;
-  const changed = differences({ subject: "", conditions: conditionsOf(base, set) }, { subject: "", conditions: conditionsOf(record, set) });
+  const changed = differences({ subject: "", conditions: loadConditionsOf(base, set) }, { subject: "", conditions: loadConditionsOf(record, set) });
   if (changed.length > 0) return `${base.case.id}: the base side differs from the case ${record.case.id} in ${changed.join(", ")}.`;
   const side = lawPointOf(set, rules, record, job, bases, law);
   if (!("x" in side)) return missText(side, rules);
@@ -178,6 +178,8 @@ const gateLoadCases = (plan: Plan, set: LawSet): readonly Case[] =>
  * - **The reads:** a record must have the subject and the conditions of the law (`lawDifferences`). A point that the
  *   rules of the law leave out (`served`, `tail`) gives no read. Each such record goes into the list `unread` of its job.
  * - **The overhead:** a read of an overhead law is a side less the base side of its pair, in one job.
+ * - **The run range:** the residuals at the load of a read give the width of its range (the spread `load`). A law file with
+ *   no points gives one width for all loads.
  * - **No read:** a gate with no case, or with too few jobs for a case, is "no read". It does not pass (`lawGate`).
  * - **More jobs:** each case gives `again`, the count of reads of one new job at the load points of the plan. A case with no
  *   power then gets `more` of `lawGate`. `gateAgainOf` makes the new jobs from it (CAP-122).
@@ -222,7 +224,7 @@ export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], law
     .filter((law) => byLaw.has(law.id) && (first === undefined || first.has(law.id)))
     .sort((a, b) => order(a.id, b.id))
     .map((law) => ({ law, jobs: byLaw.get(law.id) ?? [], again: lawPointsOf(set, law, points).read.length }));
-  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, levels), unread, cpus };
+  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, { spread: "load", ...levels }), unread, cpus };
 };
 
 /** This count is the most reads of the summary that the laws left out. The summary tells the count of the others. */
@@ -309,7 +311,7 @@ export const lawPointsOf = (set: LawSet, law: Law, cases: readonly Case[]): LawP
   const cut: string[] = [];
   for (const value of cases) {
     if (value.subject !== law.subject) continue;
-    const point = loadPointOf(value.demand, set.class, pointLawOf(value.id, set.variable));
+    const point = casePointOf(value, set, value.id);
     const x = point.tag === "ok" ? point.value[set.variable.id] : undefined;
     const arrivals = arrivalsOf(value);
     const least = value.arrivals.arrivals === "poisson" ? arrivals - TAIL_MARGIN * Math.sqrt(arrivals) : arrivals;
@@ -329,7 +331,8 @@ const lawPlaceOf = (law: Law): { readonly plan: string; readonly cpu: string } =
 
 /**
  * This function gives the problems of the power of a gate plan. For each law of its plan of the laws, on each CPU model, each
- * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of jobs is the count of jobs of the plan.
+ * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of points must be enough
+ * for the jobs of the plan and for 2 jobs (`GATE_JOBS`). When 2 jobs are enough, the others measure nothing (`gateEnoughOf`).
  * The count of laws is the count of laws of the plan of the laws on that CPU model. A job with fewer points cannot reject a
  * side of the law, thus the gate of the law gives no read, also with more jobs.
  *
@@ -345,7 +348,7 @@ export const gatePowerProblems = (plan: Plan, plans: readonly Plan[], laws: read
   const problems: PlanProblem[] = [];
   for (const cpu of [...new Set(own.map((law) => lawPlaceOf(law).cpu))].sort()) {
     const group = own.filter((law) => lawPlaceOf(law).cpu === cpu);
-    const need = gateReadsFor(jobs, group.length);
+    const need = Math.max(gateReadsFor(jobs, group.length), gateReadsFor(GATE_JOBS, group.length));
     for (const law of group) {
       const { read, cut } = lawPointsOf(set, law, cases);
       if (read.length >= need) continue;

@@ -1,7 +1,8 @@
 import { loadPlanOf, type CellResult, type Manifest, type ProbeEvent, type ResourceReading, type Run, type RunCpus, type RunStream } from "@mark1russell7/harness";
 import type { Quantity } from "@mark1russell7/quantity";
 import { describe, expect, it } from "vitest";
-import { CASE_FORMAT, type Case } from "./case.ts";
+import { CASE_FORMAT, SUBJECTS, type Case } from "./case.ts";
+import { subjectDigest } from "./subjects.ts";
 import { cellOf, streamsOf } from "./cell.ts";
 import { measureCase } from "./measure.ts";
 import { CPUSET_MEASURES, LOAD_MEASURES, LOOP_MEASURES, RECORD_FORMAT, RUN_MEASURES, cpusetMeasures, loadMeasures, loopMeasures, recordOf, runRecordOf } from "./record.ts";
@@ -306,6 +307,11 @@ describe("the record of a case", () => {
     });
     expect(record.runs.map((each) => each.index)).toEqual([0, 1]);
     expect(recordOf(CASE, resultOf([run(0)]), { cpu: "x", cores: 2 }).machine).not.toHaveProperty("runner");
+  });
+
+  it("keeps the digest of the files of its subject", () => {
+    const record = recordOf(CASE, resultOf([run(0)]), { cpu: "x", cores: 2 });
+    expect(record.files).toBe(subjectDigest(SUBJECTS[CASE.subject]!));
   });
 
   it("refuses a result with no manifest", () => {

@@ -61,7 +61,7 @@ const factorOf = (factor: { readonly value: number | null }): number => {
   return factor.value;
 };
 
-/** One query reads 1000 replicates of 3 laws, and it takes approximately 7 s (CAP-92). */
+/** One query reads 1000 replicates of 3 laws, and it takes approximately 2 s on a small machine. */
 const QUERY_TIME = 60_000;
 
 describe("the instance files", () => {

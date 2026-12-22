@@ -1,9 +1,10 @@
-import type { Cell, LoadStream, Target } from "@mark1russell7/harness";
+import { callOf, type Wire } from "@capacity/documents";
+import type { Cell, ClientImage, LoadStream, Target } from "@mark1russell7/harness";
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { constant, type ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { CASE_RATE, SUBJECTS, caseCost, caseLevel, caseProblems, isIdleCase, requestClassOf, type Case } from "./case.ts";
 import { requestOf } from "./subject/class.ts";
-import { SUBJECT_FOLDER, subjectFiles, type LabSubject } from "./subjects.ts";
+import { NODE_IMAGE, SUBJECT_FOLDER, driverProgram, subjectFiles, type LabSubject } from "./subjects.ts";
 
 /** This number is the port of the listener of a subject in its container. */
 export const SUBJECT_PORT = 8080;
@@ -85,14 +86,22 @@ export const streamArrivals = (arrivals: ScheduleOptions, key: string): Schedule
  * has the rate of its class for the duration of the case. Each request of a stream is the request of its class.
  * Each stream has the connections of the case. A case with no connections gives streams with no such field: a pipeline.
  * The classes of an idle case have the rate 0, thus their streams have no arrival.
+ *
+ * The request of a subject with a wire is a call of the document service as JSON (`callOf`). Its driver writes the call for its wire.
  */
 export const streamsOf = (value: Case): readonly LoadStream[] =>
   value.demand.classes.map((entry) => ({
     key: entry.id,
     plan: { profile: constant(valueIn(entry.rate, CASE_RATE), valueIn(value.duration, "ms")), options: streamArrivals(value.arrivals, entry.id) },
-    requests: [requestOf(requestClassOf(entry.request), `${value.subject}:${SUBJECT_PORT}`)],
+    requests: [subjectOf(value).wire === undefined ? requestOf(requestClassOf(entry.request), `${value.subject}:${SUBJECT_PORT}`) : JSON.stringify(callOf(requestClassOf(entry.request)))],
     ...(value.connections === undefined ? {} : { connections: value.connections }),
   }));
+
+/** This function gives the driver of a wire: the driver of the document service, on the stock image of Node. */
+export const wireClient = (wire: Wire): ClientImage => ({
+  image: NODE_IMAGE,
+  command: ["node", "--input-type=module", "-e", driverProgram(), "--", "--wire", wire],
+});
 
 /**
  * This function gives the longest time of one run of a case. For a case of load, it is two durations and the drain. For an
@@ -106,6 +115,7 @@ export const windowOf = (value: Case): Quantity =>
  * the record of the case with `recordOf`.
  *
  * - The subject has the CPU quota and the memory limit of the instance, on its own CPUs.
+ * - The driver is the client `load`, or the driver of the document service for a subject with a wire (`wireClient`).
  * - The driver sends each class as one stream, and the reader reads the subject at `READING_PERIOD`.
  *   The two have the other CPUs of the host.
  * - The cell predicts no detection. Its verdict is a measure, and the record keeps each measure.
@@ -138,7 +148,7 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
     name: `${value.id}: ${value.title}`,
     target,
     sysctls: {},
-    client: "load",
+    client: subject.wire === undefined ? "load" : wireClient(subject.wire),
     probe: { mode: "schedule", keepalive: false, streams: streamsOf(value) },
     fault: "none",
     // the harness waits for the driver for the window after the hold

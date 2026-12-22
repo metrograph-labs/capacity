@@ -10,7 +10,7 @@ This package has the performance and capacity models. A law gives one measure of
 | --- | --- |
 | `@mark1russell7/capacity` | The records of a law, a workload, a composition, an instance type, a limit set and the contract of an app, with their checks. It also has the value of a law and of a composition, the catalog of forms, the fit of a law, the algebra of demands, the use of a limit and the jobs in service at one time. A browser can import it. |
 | `@mark1russell7/capacity/schema` | The schema of each file, with `readLaw`, `readWorkload`, `readComposition`, `readInstance`, `readLimits` and `readApp`. This entry needs `zod`. |
-| `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json` (CAP-116). |
+| `@mark1russell7/capacity/limits/<id>.json` | Each limit file of the folder `limits`: the limit sets, the brackets and the lines that the lab measured. An app imports its file and uses the values, with no copy. Alerts reads `alerts-routes.line.json`. The file `alerts-scale.line.json` gives the persons, the feeds and the open incidents that one copy holds. |
 
 The package holds the models and the rules. It measures nothing, and it reads no file.
 
@@ -31,6 +31,7 @@ A law is plain data, thus a law file is JSON. Its format is `capacity-law/1`.
 | `replicates` | More fits of the constants, from resamples of the points. Each row has one number for each constant. |
 | `fit` | The method, the residuals of the law, and each form that lost with its error. |
 | `points` | Optional. Each point that the fit used, in the order of the residuals: its load, its value, the index of its run in `evidence.runs` and the start time of its job. |
+| `history` | Optional. The constants of the form for each run, in the order of the dates: the run, the form, the count of points, the constants and each condition with a different value in the law. |
 | `evidence` | The CI runs that measured the points: an address, a commit and a time for each. |
 | `noise` | The noise floor of the measure on one CPU model, the CPU model, and the CI runs that measured the floor. |
 | `idle` | Optional. The idle base of a law with the condition `idle` "net": its load, its CPU model, the counts `bases` and `runs`, and the median of each idle measure. |
@@ -95,6 +96,7 @@ if (law.tag === "ok") {
 | `level` | The level of the two ranges. It is 0.95 when the query gives none. |
 | `interval` | The doubt of the law: the share `level` of the values of the replicates. It always holds the value. |
 | `run` | Where one measured run falls: the interval, made wider by the residuals. A gate compares a new run with this range. |
+| `spread` | The residuals that give `run`: `all` or `load`. |
 | `outside` | The variables whose value is outside its range. With a name in this list, the value is an extrapolation. |
 
 `lawValue` gives a problem, not a value, in three cases:
@@ -104,6 +106,58 @@ if (law.tag === "ok") {
 - The program has no finite value at the point.
 
 `constantIntervals(law)` gives each constant with the interval of its replicates.
+
+### The run range at one load
+
+The runs at one load can agree better than the runs at a different load. The default `run` uses the residuals of all loads together. It is then too wide at a load with a low spread, and too narrow at a load with a high spread. The option `spread: "load"` gives the width of each load.
+
+```ts
+const answer = lawValue(law, { rate: 3000 }, { spread: "load" });
+```
+
+- **The size.** The size at a load is the root of the mean square of its residuals. The mean square of all residuals counts as one more residual, in a mean of logarithms. Thus a few runs that agree by chance do not give a range of no width.
+- **The range.** Each residual is divided by the size that the other residuals give at its load. The quantiles of these values times the size at the point give the range.
+- **Between two loads.** The size is on a line between the sizes of the two nearest loads. A log variable uses the logarithm of the load.
+- **The points.** The points of the law file (`points`) tell the load of each residual. A law with no points, or with more than one variable, gives the range of all residuals. The field `spread` of the answer is then `all`.
+
+A study left out each job in turn, for the 48 law files with points. At the level 0.95, 0.077 of the runs were outside the range of all loads. With the range of one load, 0.066 of them were outside. The width of the range changes with the law. For `latency.p50.overhead`, the median width fell to 0.08 of the width of all loads. For half of the laws, it is 1.02 or more of that width: their runs have almost the same spread at each load.
+
+## The drift of a law
+
+A drift is the steady change of a measure for each unit of its variable. For the memory of a process over its age, a drift above zero is a leak.
+
+```ts
+import { lawDrift } from "@mark1russell7/capacity";
+
+const drift = lawDrift(law);
+// drift.value: { variable: "age", verdict: "rise", rate: 500, interval: { low: 405, high: 595 }, unit: "B/s", level: 0.95 }
+```
+
+| Verdict | The interval of the slope |
+| --- | --- |
+| `none` | It holds zero. The runs show no drift. |
+| `rise` | It is above zero. The field `rate` tells how fast. |
+| `fall` | It is below zero. |
+
+The law has one variable and the form `linear` or `drift`. The form `drift` has a warm-up that settles, and the rate leaves the warm-up out. Each other form gives a problem.
+
+## A law on a different machine
+
+The cost of a request depends on the CPU model of the machine. `cpuFactor` compares two laws of one measure, each on its CPU model. `moveLaw` moves a law with that factor.
+
+```ts
+import { cpuFactor, moveLaw } from "@mark1russell7/capacity";
+
+const factor = cpuFactor(lawOnEpyc, lawOnXeon);
+// factor.value: { from: "AMD EPYC 7763", to: "Intel(R) Xeon(R) …", factor: 1.6, interval: { low: 1.57, high: 1.63 }, shape: { low: 0.98, high: 1.03 }, … }
+const moved = moveLaw(otherLawOnEpyc, factor.value, "node-http/reply/xeon-8370c/latency");
+```
+
+- **The factor.** It is the geometric mean of the ratio of the two laws, at 9 loads of the range that they share. Each pair of replicates gives one factor, and they give the interval.
+- **The shape.** The ratio at a load, divided by the factor, is in this range. A range far from 1 tells that one factor does not move the law well.
+- **Only the CPU model can differ.** A different version of Node or a different limit gives a problem, because the factor holds that difference too.
+- **The moved law.** The factor is a constant of the law, with its replicates. Thus the interval of a value holds the uncertainty of the law and of the factor.
+- **No run measured a moved law.** Its condition `cpu.measured` tells the CPU model of its runs. A law net of an idle base does not move.
 
 ## The knee of a law
 
@@ -197,6 +251,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - Each form that lost has an error, and the form of the law is not in that list.
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
+- A law with a history has one entry for each run, in the order of the dates. An entry with the form of the law has the constants of the law.
 - The noise has a floor of 0 or more and a CPU model. It names its runs as the evidence does.
 - A law with the condition `idle` "net" has an idle base, and a law with an idle base has the condition. The base has a load and a CPU model. It has 1 base or more, at least 1 run for each base and a finite amount of each measure.
 
@@ -273,6 +328,17 @@ if (result.tag === "ok") {
 - **The interval of a knee:** `constantIntervals` gives the interval of each constant from the replicates. For a hinge, this is the interval of its knee.
 
 A test fits a hinge with its knee between two loads. The interval of the knee holds the true knee, and `checkLaw` finds no problem in the law.
+
+### The history of a law
+
+The constants of a law come from the points of all its runs. The history tells the constants of each run, thus a change of Node or of the runner is visible.
+
+- `runFits` fits the form of a law to the points of each run. The form does not compete again, thus the constants of two runs have the same meaning.
+- A run gives no entry when its points are not more than the constants, or when its loads are fewer than the constants.
+- `lawHistory` also keeps the entries of an older law file with the same id. An entry of an older law keeps each condition with a different value in the new law.
+- `withHistory` gives the law with its history in the field `history`.
+
+The constants of one fit move together. For example, a smaller exponent and a larger scale can give the same cost. Thus read the value of the law at one load first, then the constants.
 
 ## The law files
 
@@ -434,7 +500,7 @@ const gate = lawGate([{ law, jobs: [{ job: "job 1", reads }, { job: "job 2", rea
 if (gate.outcome === "block") console.log(gate.reason);
 ```
 
-- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. A point outside the range of a variable gives no read.
+- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. The option `spread` selects the range of all loads or of one load. A point outside the range of a variable gives no read.
 - **A job.** A read of a job that agrees with its law falls on one side with a chance of `(1 - level) / 2` or less. The binomial test of the count of each side gives the p of the job.
 - **A side.** `partialConjunction` joins the p of the jobs for the claim "two jobs or more show this side" (`GATE_JOBS`). One job on an odd runner cannot block alone.
 - **The family.** `holm` corrects the tests of the two sides of each law at the level 0.01 (`GATE_ALPHA`). A rejected side is a block.
@@ -703,6 +769,11 @@ if (app.tag === "ok") {
 - The count of a class is the increase of its counter (`counterIncrease`). A value below the value before it is a new start of the process, thus the increase adds the whole value.
 - The mean of a request variable is the increase of its total, divided by the count of its class.
 - A level is the mean of the readings of its gauge, with the same weight for each reading. Item CAP-63 adds a weight for the time of each reading.
+- The option `without` names the classes that are not part of the load, for example a class that only the lab drives. Such a class needs no counter.
+
+`liveMeasures(app, window, readings)` gives the live value of each measure, from the series with the target `{ measure }`. A gauge gives its mean, or its largest reading for a measure in `options.peak`. A counter gives its increase in each second, and a counter of processor seconds gives busy cores.
+
+`ratesAsLevels(demand)` gives the rate of each class as a level, for a law that reads the rate as a level.
 
 ### A workload against its app
 
@@ -752,6 +823,23 @@ A ladder measures one level and holds the other levels at a base point. A law of
 - The two parts read the same replicate in each row. Thus the doubt of the constant of the law cancels, and the interval is the interval of the change.
 - A demand and a state with no amount of a variable of `base` stay at the base point. Then the change is exactly 0.
 - The model of a sum of changes says that the levels add. The test of that model is CAP-67, the levels of alerts together.
+
+### A term with an idle measure adds the idle base
+
+A law with the condition `idle` "net" gives the value less the idle base of its process. A sum of net values alone is too low by that base. A term with an `idle` adds one idle measure of the law:
+
+```json
+[
+  { "law": "bare/cost", "over": "each" },
+  { "law": "bare/cost", "over": "instance", "idle": "cpu.rate" }
+]
+```
+
+- The name is a measure of the field `idle` of the law, for example `cpu.rate` or `memory.own.high`.
+- The term has the scope `instance`. Each instance has one idle base for all of its classes, thus the scale rule counts it in each instance.
+- The part names its measure in `idle`. The amount has no doubt of its own, thus its interval is its value.
+- A layer over a different layer has its own idle base. It adds its own idle measure, and it adds the idle measure of the lower layer with the `factor` -1.
+- A composition with a net law and no idle measure is a problem with the code `term`. A term with a `base` needs none, because the idle base cancels in its change.
 
 ### The units tell the weight of a part
 
@@ -1015,6 +1103,7 @@ A scale model holds an instance, its limits, a composition for each measure of a
 | --- | --- |
 | `scaleRule(model, demand, options)` | The lowest count of instances that holds each limit at the demand, the limit that binds, and the load of the next step. |
 | `countReach(model, count, demand, options)` | The highest load that a count of instances holds, as a factor of the demand, and the limit that breaks first. |
+| `scaleLadder(model, demand, range, options)` | The two queries at each factor of the demand in a range, from one search for a demand that divides. |
 
 ```ts
 import { scaleRule } from "@mark1russell7/capacity";
@@ -1027,11 +1116,13 @@ const rule = scaleRule(model, workload, { whole: ["heap"] });
 ```
 
 - The demand divides between the instances, as in `shareOf`. A level in `options.whole` does not divide.
+- With a name in `whole`, the ladder has one search for each count of `reachAt`, and it keeps that search. Each `ruleAt` searches one time.
 - Each larger count also holds each limit. A null count is more than `options.most` instances, 2 to the power 20 when the options give none.
 - The binding limit needs the most instances. It is null when one instance holds each limit.
 - `next` is the reach of the count. The factor of `next` is the load where the service needs one more instance.
 - A count and a factor have an interval from the replicates of the laws. Row `i` of each limit reads row `i` of each law, thus the rows pair.
 - The field `binds` of each limit is the share of the replicates where that limit binds.
+- When one instance holds each limit in a replicate, the limit with the largest use binds there. Thus the shares of `binds` add to 1.
 - The flag `extrapolated` tells that a law reads a variable outside its range at the count.
 - The flag `edge` tells that a composition has no value past the count, and that the edge sets the count.
 
@@ -1040,6 +1131,62 @@ The interval tells the doubt of the laws. It does not tell the noise of one run.
 The search reads a grid along the share of one instance, `1 / n`, on a log scale. A bisection then finds each crossing. Two crossings in one step of the grid can hide the first.
 
 Tests hold the scale rule and the reach against each other on generated demands: the count holds the load, and one instance less does not.
+
+### The scale rule for infrastructure code
+
+`scalePolicy(name, model, loads, options)` gives the scale rule as a record that infrastructure code reads. The `loads` are the lowest and the highest load of the whole service. The record is plain data, and its format is `capacity-scale/1`.
+
+| Field | What it is |
+| --- | --- |
+| `instance` | The size of one instance: the id of its instance file and its resources |
+| `count` | The lowest and the highest count of instances |
+| `steps` | Each metric that adds an instance: the measure of one instance, its threshold, and the threshold as a share of the ceiling |
+| `extrapolated` | True when a law reads a variable outside its range at one of the loads |
+| `source`, `loads`, `given`, `whole`, `least` | The inputs of the rule |
+
+- A count is the high end of the interval of `scaleRule` at its load. Thus it holds each limit in the doubt of the laws.
+- `options.least` is the smallest count that the owner accepts, for example 2 for two failure domains.
+- A threshold is the ceiling of a limit, less its headroom. Add an instance when the mean of the metric over the instances is above it.
+- A policy with one count has no step. A load that no count holds gives a problem, because the next step is a larger instance.
+- `readScalePolicy` reads a policy file, and `checkScalePolicy` gives each problem of a policy.
+
+OpenTofu reads a policy file with `jsondecode`:
+
+```hcl
+locals {
+  scale = jsondecode(file("web.scale.json"))
+}
+
+resource "kubernetes_horizontal_pod_autoscaler_v2" "web" {
+  metadata { name = "web" }
+  spec {
+    min_replicas = local.scale.count.low
+    max_replicas = local.scale.count.high
+    scale_target_ref {
+      api_version = "apps/v1"
+      kind        = "Deployment"
+      name        = "web"
+    }
+    dynamic "metric" {
+      for_each = local.scale.steps
+      content {
+        type = "Resource"
+        resource {
+          name = metric.value.metric
+          target {
+            type                = "Utilization"
+            average_utilization = floor(100 * metric.value.share)
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+The percentage of that autoscaler is a share of the request of the container. Thus set the request of the container to the resource of `instance`.
+
+The file `limits/alerts.scale.json` is the policy of alerts on the small cloud machine, for 0.62 to 8 events each second at 1000 open incidents. The copies of alerts are replicas, so the events are whole. The policy is 1 copy with no step. Past 8.1 events each second, the interval of the laws reaches the memory limit, and the next step is a larger instance. The command `start-line.main.ts policy` of the lab writes the file, and a test holds it equal to the laws.
 
 ### The scale rule of alerts
 
@@ -1137,6 +1284,27 @@ The live setup of the rule had 10 open incidents, the base of the incidents law.
 - **The rule is high at the live incidents.** At each hour, the rule at the live incidents is 38 MB to 66 MB above the median of the hour. The rule gives the highest memory of a start and its watch, and the series has no value of the first 10 minutes of a child.
 - **The end of the law.** The incidents law ends at 1000 incidents. Thus the rule at more incidents is an extrapolation. CAP-135 measures the incidents up to 3000.
 
+#### The scale line
+
+The file `limits/alerts-scale.line.json` gives these reaches as data. Its format is `capacity-line/1`. An app reads the file in its configuration check, and it fits no law. Each point is one instance file, with its CPU, its memory ceiling and its heap limit. For each variable, the point has one hold with 0 events:
+
+| Field | What it is |
+| --- | --- |
+| `hold` | The amount to use: the low end of the interval, and not past the end of the laws |
+| `low`, `estimate` | The low end of the interval and the estimate of the reach, or null past the search |
+| `binding` | The limit that binds first |
+| `end` | The end of the laws of the variable |
+| `extrapolated` | True when the estimate is past the end of the laws. Then the reach is a forecast, and `hold` stays at the end of the laws. |
+
+| Instance type | Persons | Feeds | Open incidents |
+| --- | --- | --- | --- |
+| `small-cloud-1gb` | 281, `cpu` | 4415, `memory` | 1000, the end of the laws |
+| `lab-target-1gb` | 2401, `heap` | 10000, the end of the laws | 1000, the end of the laws |
+
+- Each hold is for one variable alone. The other variables stay at the base point of their laws. A copy that is near two holds at the same time needs its own query.
+- The hold of the open incidents is the end of their law. New laws up to 3000 incidents move it.
+- The command `start-line.main.ts line` of the lab writes the file. A test of the lab fails when the file is not the line of the laws, the compositions and the limits.
+
 #### A second copy
 
 A copy of alerts is one runtime on one computer. Each copy loads the same configuration, fetches each source with its own account and keeps its own log. Thus the copies are replicas for failover (AL-16 of alerts), and no event divides between them.
@@ -1172,9 +1340,9 @@ At this setup, one copy on the small cloud machine holds these events each secon
 - **The open incidents.** These rows have 10 open incidents. The live copy has more than 800 (CAP-104). One copy with 74 feeds holds 9.4 [8.1, 11.3] events each second at 1000 incidents, the end of the incidents law. At 1537 incidents, it holds 7.4 [5.5, 9.4] events each second, an extrapolation.
 - **The mean fits.** At 1537 incidents, one copy holds approximately 7.4 events each second. The mean of 7 days is approximately 12 times less.
 - **The highest 5 minutes are near the limit.** 8.54 events each second is more than 7.4 and in the interval. The rule is high at the live incidents, thus the copy probably holds them. CAP-135 gives a value with no extrapolation.
-- **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
+- **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute. The plan `alerts-start-burst` of the lab measures it.
 - **The instance.** The small cloud machine of 1 GB holds the live load. The catalog has no smaller instance file. Other machine types need CAP-39.
-- **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. CAP-127 measures logs up to 1 GB with the seed store of alerts.
+- **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. The plan `alerts-start-log-1gb` of the lab measures logs up to 1 GB.
 
 #### The start of the new config
 
@@ -1195,8 +1363,42 @@ The rule does not tell these parts yet:
 
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
-- The logs past 382 MiB (CAP-127).
-- The memory of a short burst of events (CAP-128).
+- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
+- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
+
+## The live check of a law
+
+`liveCheck(model, demand, state, options)` reads the laws at the live load of a service. The `state` is the count of the running instances and the live value of each measure on one instance.
+
+```ts
+import { liveCheck, liveDrift, liveMeasures } from "@mark1russell7/capacity";
+
+const values = liveMeasures(app, window, readings);
+if (values.tag === "ok") {
+  const check = liveCheck(model, demand, { running: 2, values: values.value });
+  // check.value.needed: { value: 2, interval: { low: 2, high: 2 } }, the instances that the load needs now
+  // check.value.headroom: 0.25, the free share of the limit that binds
+  // check.value.next.factor.value: 1.33, two instances hold the load up to 1.33 times the live load
+  // check.value.outside: true when a live value is outside the range of its laws
+}
+const drift = liveDrift(checks); // the checks of many windows
+// drift.drifts: true when a law does not agree with the live values
+```
+
+| Field | What it tells |
+| --- | --- |
+| `needed`, `enough` | The count that the live load needs, and if the running count is the high end of it or more. |
+| `next` | The load of the next step, as a factor of the live load. A factor below 1 tells that the running count is too small. |
+| `uses`, `headroom` | The use of each limit on one instance, from the laws and from the live value. The largest use sets the headroom. |
+| `reads`, `outside` | Each live value against the range of its laws for one run, with the side and the ratio. |
+| `unread` | The measures with a live value and no law. |
+
+- A correct law has 5 % of its windows outside a range of 95 %. Thus one window outside is not a drift.
+- `liveDrift` counts the windows on each side. It gives the exact binomial test of each side, with the Holm correction over the measures.
+- The chance of one false flag is 1 % for each call. Use windows that do not overlap, because the test counts them as independent.
+- A window past the range of a law does not count. The law has its end there, and the app did not change.
+
+The measure of a window and the measure of a law must be the same thing. For a law of a peak, use the peak of the gauge.
 
 ## The homes of the parts
 

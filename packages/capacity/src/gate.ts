@@ -2,7 +2,7 @@ import { err, ok, type Result } from "@mark1russell7/optional";
 import { gateOf, type Gate, type GateCaseOutcome, type LimitOutcome } from "@mark1russell7/rigor-bench";
 import { binomialTest, holm, partialConjunction } from "@mark1russell7/rigor-statistics";
 import { DEFAULT_LEVEL, type Law, type LawProblem } from "./law.ts";
-import { lawValue, type LevelOptions, type LoadPoint, type Range } from "./value.ts";
+import { lawValue, type LoadPoint, type Range, type ValueOptions } from "./value.ts";
 
 /** This level is the level of the family of tests of a gate. It is the chance of one false block or more in one run of the gate. */
 export const GATE_ALPHA = 0.01;
@@ -33,7 +33,7 @@ const problem = (code: LawProblem["code"], path: string, message: string): LawPr
  * The function gives a problem for a point outside the range of a variable, because there the law has no value to
  * compare. It also gives each problem of `lawValue`, and a problem for a value that is not finite.
  */
-export const lawRead = (law: Law, point: LoadPoint, value: number, options: LevelOptions = {}): Result<LawRead, LawProblem> => {
+export const lawRead = (law: Law, point: LoadPoint, value: number, options: ValueOptions = {}): Result<LawRead, LawProblem> => {
   if (!Number.isFinite(value)) return err(problem("value", "value", `The measured value ${value} is not finite.`));
   const found = lawValue(law, point, options);
   if (found.tag === "err") return found;
@@ -74,8 +74,8 @@ export interface GateCase {
   readonly again?: number;
 }
 
-/** These options set the level of the run range, the level of the family of tests and the count of jobs of a side. */
-export interface LawGateOptions extends LevelOptions {
+/** These options set the run range (its level and its spread), the level of the family of tests and the jobs of a side. */
+export interface LawGateOptions extends ValueOptions {
   /** This level is the level of the family of tests. The default is `GATE_ALPHA`. */
   readonly alpha?: number;
   /** This count is the jobs that each must show a side. The default is `GATE_JOBS`. */
@@ -160,14 +160,14 @@ export interface LawGate extends Gate {
 const short = (value: number): string => (Number.isInteger(value) ? String(value) : value.toPrecision(3));
 
 /** This function gives the counts of one job for one law, or the reason that the job gives no read. */
-const countOf = (law: Law, job: GateJob, level: number, share: number): JobCount | NoReadJob => {
+const countOf = (law: Law, job: GateJob, range: ValueOptions, share: number): JobCount | NoReadJob => {
   if (job.noRead !== undefined) return { job: job.job, reason: job.noRead };
   let high = 0;
   let low = 0;
   let reads = 0;
   const unread: string[] = [...(job.unread ?? [])];
   for (const each of job.reads) {
-    const found = lawRead(law, each.point, each.value, { level });
+    const found = lawRead(law, each.point, each.value, range);
     if (found.tag === "err") {
       unread.push(`${JSON.stringify(each.point)}: ${found.error.message}`);
       continue;
@@ -215,6 +215,7 @@ const moreOf = (reads: readonly number[], again: number, share: number, need: nu
  *
  * - **A read:** each value of a job falls `within`, `high` or `low` against the run range of its law (`lawRead`).
  *   A read of a job that agrees with its law falls on one side with a chance of `share`, `(1 - level) / 2`, or less.
+ *   With the spread `load`, this chance holds at each load, not only in the mean over the loads of the law.
  * - **A job:** for each side, the binomial test of the count of reads on that side gives the p of the job.
  *   A job with `noRead`, or with no read in the range of the law, gives no read.
  * - **A side:** `partialConjunction` joins the p of the jobs for the claim "`jobs` jobs or more show this side". Thus one
@@ -251,7 +252,7 @@ export const lawGate = (cases: readonly GateCase[], options: LawGateOptions = {}
   const decided = new Map((options.decided ?? []).filter((each) => each.outcome !== "cannot decide").map((each) => [each.case, each]));
 
   const counted: Counted[] = cases.map(({ law, jobs, again }) => {
-    const found = jobs.map((job) => countOf(law, job, level, share));
+    const found = jobs.map((job) => countOf(law, job, { level, ...(options.spread === undefined ? {} : { spread: options.spread }) }, share));
     return { law, jobs: found.filter((each): each is JobCount => "reads" in each), noRead: found.filter((each): each is NoReadJob => "reason" in each), again };
   });
   // A case of this look has enough jobs, and a best p at the first step of Holm or below. The best p depends only on the

@@ -91,6 +91,9 @@ export type Curve = (loads: readonly number[]) => readonly (number | undefined)[
 /** This number sets the farthest distance from a peak where the pole test reads the size of the law. It is a share of the width of the bracket. */
 const NEAR = 1e-6;
 
+/** This number sets the distance before the end of the grid where a search tests that a curve still grows. It is a share of the width of the bracket. */
+const TIP = 1e-12;
+
 /** Each distance of the pole test is this share of the distance before it. */
 const CLOSER = 1e-3;
 
@@ -124,6 +127,45 @@ const crossingOf = (test: (load: number) => boolean, low: number, high: number):
     if (middle <= a || middle >= b) break;
     if (test(middle)) b = middle;
     else a = middle;
+  }
+  return b;
+};
+
+/**
+ * This function gives the load where a curve goes above an amount, between `low` and `high`. The value is not above the
+ * amount at `low`, and it is above at `high`. The load is the load of `crossingOf` for a curve with one crossing in the bracket.
+ *
+ * A bisection reads the curve approximately 50 times. This search takes the load of the straight line between the two ends
+ * of the bracket. When one end stays two times, its height counts for half: the rule of Illinois. When three
+ * steps do not make the bracket 8 times shorter, the next step is a step of the bisection. Thus the search always ends.
+ */
+const amountCrossingOf = (curve: Curve, amount: number, low: number, high: number, lowValue: number, highValue: number): number => {
+  let [a, b] = [low, high];
+  let [below, above] = [lowValue - amount, highValue - amount];
+  let side = 0;
+  let checked = b - a;
+  let bisect = false;
+  for (let round = 0; round < ROUNDS; round += 1) {
+    const middle = a + (b - a) / 2;
+    if (middle <= a || middle >= b) break;
+    const line = a - (below * (b - a)) / (above - below);
+    const load = !bisect && line > a && line < b ? line : middle;
+    const value = valueOf(curve, load);
+    if (value !== undefined && value > amount) {
+      [b, above] = [load, value - amount];
+      if (side === 1) below /= 2;
+      side = 1;
+    } else {
+      // A load with no value does not pass the test, as in `amountTest`. Its height is unknown, thus the next step is a bisection.
+      [a, below] = [load, value === undefined ? Number.NaN : value - amount];
+      if (side === -1) above /= 2;
+      side = -1;
+    }
+    bisect = false;
+    if (round % 3 === 2) {
+      bisect = b - a > checked / 8;
+      checked = b - a;
+    }
   }
   return b;
 };
@@ -172,8 +214,11 @@ const diverges = (size: (load: number) => number, top: number, near: number): bo
  * value has an infinite size. The search examines each peak of the size on the grid, in order. A
  * golden-section search finds the top of the peak, and the pole test examines it. A peak with no
  * value at its top starts a region with no value.
+ *
+ * The option `until` is a load where the row already passes its test. A peak that starts at this load or after it is not read:
+ * its edge is after the crossing. The function then gives Infinity.
  */
-const edgeOf = (curve: Curve, grid: readonly number[], values: readonly (number | undefined)[], start: number): number => {
+const edgeOf = (curve: Curve, grid: readonly number[], values: readonly (number | undefined)[], start: number, until = Infinity): number => {
   const sizeOf = (value: number | undefined): number => (value === undefined ? Infinity : Math.abs(value - start));
   const size = (load: number): number => sizeOf(valueOf(curve, load));
   const noValue = (load: number): boolean => valueOf(curve, load) === undefined;
@@ -185,8 +230,11 @@ const edgeOf = (curve: Curve, grid: readonly number[], values: readonly (number 
     const peak = here > (sizes[index - 1] as number) && (index === last || missing || here >= (sizes[index + 1] as number));
     if (!peak) continue;
     const low = grid[index - 1] as number;
+    if (low >= until) return Infinity;
     const high = grid[missing ? index : Math.min(index + 1, last)] as number;
-    const top = peakOf(size, low, high);
+    // A curve that still grows at the end of the grid has the top of its peak there, and no search of the bracket finds a higher top.
+    const grows = index === last && !missing && size(high - TIP * (high - low)) < here;
+    const top = grows ? high : peakOf(size, low, high);
     if (noValue(top)) return crossingOf(noValue, low, top);
     if (diverges(size, top, NEAR * (high - low))) return top;
     if (missing) return crossingOf(noValue, low, grid[index] as number);
@@ -268,6 +316,25 @@ export const rowOf = (
   const test = testOf({ curve, start, path, from, unit, grid, values, edge });
   if (test.tag === "err") return test;
   return ok({ crossing: test.value === undefined ? undefined : firstHolds(test.value, grid, values, edge), edge });
+};
+
+/**
+ * This function gives the first load where one row goes above an amount, and the edge of the row, as `rowOf` with `amountTest`
+ * gives them. The edge is Infinity when it is after the crossing. Thus a row that goes above the amount before its
+ * last step does not search the top of a curve that only grows.
+ */
+export const amountRowOf = (curve: Curve, path: string, amount: number, grid: readonly number[], what: string): Result<{ readonly crossing: number; readonly edge: number }, LawProblem> => {
+  const values = curve(grid);
+  const start = values[0];
+  if (start === undefined) return err(problem("value", path, `The ${what} has no value at the start of the search, ${grid[0]}.`));
+  const above = values.findIndex((value) => value !== undefined && value > amount);
+  const edge = edgeOf(curve, grid, values, start, above < 0 ? Infinity : (grid[above] as number));
+  const before = above > 0 ? values[above - 1] : undefined;
+  if (above > 0 && before !== undefined && !Number.isFinite(edge)) {
+    return ok({ crossing: amountCrossingOf(curve, amount, grid[above - 1] as number, grid[above] as number, before, values[above] as number), edge });
+  }
+  const test: Test = (load, value = valueOf(curve, load)) => value !== undefined && value > amount;
+  return ok({ crossing: firstHolds(test, grid, values, edge), edge });
 };
 
 /** This function gives the test of a knee rule: the value or the slope is above its mark from the start of the search. */

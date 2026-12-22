@@ -6794,5 +6794,61 @@
         "date": "2026-11-26T12:59:54Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T06:33:42Z"
+      },
+      "form": "hinge",
+      "points": 42,
+      "constants": [
+        {
+          "id": "base",
+          "value": 124293085.52508792
+        },
+        {
+          "id": "slope",
+          "value": 7391101.756052537
+        },
+        {
+          "id": "bend",
+          "value": -7566162.58204444
+        },
+        {
+          "id": "knee",
+          "value": 46.19330015175022
+        }
+      ]
+    },
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45824688099",
+        "commit": "29924fe975827b33457bbbcbbb90d098e8bd90df",
+        "date": "2026-11-26T12:59:54Z"
+      },
+      "form": "hinge",
+      "points": 22,
+      "constants": [
+        {
+          "id": "base",
+          "value": 124430768.90783803
+        },
+        {
+          "id": "slope",
+          "value": 8329612.734735073
+        },
+        {
+          "id": "bend",
+          "value": -7924352.00778054
+        },
+        {
+          "id": "knee",
+          "value": 39.014092646102014
+        }
+      ]
+    }
+  ]
 }

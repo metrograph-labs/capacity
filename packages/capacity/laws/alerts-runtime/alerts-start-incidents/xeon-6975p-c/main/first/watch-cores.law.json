@@ -5671,5 +5671,53 @@
         "date": "2026-11-26T15:23:29Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T08:56:25Z"
+      },
+      "form": "power",
+      "points": 27,
+      "constants": [
+        {
+          "id": "base",
+          "value": 0.019493303759153917
+        },
+        {
+          "id": "scale",
+          "value": 0.00013206653172021795
+        },
+        {
+          "id": "exponent",
+          "value": 0.8925472238371522
+        }
+      ]
+    },
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45824688099",
+        "commit": "29924fe975827b33457bbbcbbb90d098e8bd90df",
+        "date": "2026-11-26T15:23:29Z"
+      },
+      "form": "power",
+      "points": 27,
+      "constants": [
+        {
+          "id": "base",
+          "value": 0.019971018647541586
+        },
+        {
+          "id": "scale",
+          "value": 0.00012315078992405736
+        },
+        {
+          "id": "exponent",
+          "value": 0.9124860600087585
+        }
+      ]
+    }
+  ]
 }

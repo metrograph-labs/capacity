@@ -3,7 +3,8 @@
  * plan takes minutes.
  *
  * ```text
- * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>]
+ * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
+ * node src/laws.main.ts history --laws <folder>
  * ```
  *
  * - `fit` reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the
@@ -13,15 +14,19 @@
  * - The idle records of each job give the idle bases (`idleBasesOf`). A measure with the net mark fits each point net of its base.
  *   The summary tells each bad idle record. A point with no idle base is a problem of its law.
  * - It writes each law into `<out>/<id>.law.json`, then it reads each file again with `readLaw`.
+ * - Each law keeps its history: the constants of each run (`withHistory`). The folder `--before` holds the older law files, and
+ *   the default is the folder of the laws of `@mark1russell7/capacity`. A run of an older file stays in the history.
+ * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
  *   The defaults are the defaults of `fitLaw`.
  */
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
+import { withHistory, type Law } from "@mark1russell7/capacity";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { idleBasesOf } from "./idle.ts";
 import { LAW_SUFFIX, readJobs, readLawFile } from "./jobs.ts";
@@ -32,7 +37,19 @@ import { startLawsOf } from "./start-laws.ts";
 /** This folder holds the plan files of the lab. */
 const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 
-const USAGE = "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>]";
+/** This folder holds the law files of the package capacity. The history of a new law starts from its file in this folder. */
+const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
+
+const USAGE =
+  "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
+  "node src/laws.main.ts history --laws <folder>";
+
+/** This function writes a law into its file, then it reads the file again. */
+const writeLaw = (file: string, law: Law): void => {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(law, null, 2)}\n`);
+  readLawFile(file);
+};
 
 /** This function gives a whole number from an option, or it throws. */
 const wholeOf = (name: string, text: string | undefined): number | undefined => {
@@ -45,7 +62,7 @@ const wholeOf = (name: string, text: string | undefined): number | undefined => 
 const fit = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
-    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" } },
+    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" }, before: { type: "string", default: LAWS } },
   });
   const { records: folders, out } = values;
   if (folders === undefined || folders.length === 0 || out === undefined) throw new Error(`The command needs --records and --out.\n${USAGE}`);
@@ -65,10 +82,9 @@ const fit = (args: readonly string[]): void => {
     if ((plan.laws === undefined && plan.startLaws === undefined) || own.length === 0) continue;
     const result = plan.startLaws === undefined ? lawsOf(plan, own, floors, options) : startLawsOf(plan, own, options);
     for (const { law } of result.laws) {
-      const file = join(out, `${law.id}${LAW_SUFFIX}`);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, `${JSON.stringify(law, null, 2)}\n`);
-      readLawFile(file);
+      const name = `${law.id}${LAW_SUFFIX}`;
+      const older = join(values.before, name);
+      writeLaw(join(out, name), withHistory(law, existsSync(older) ? readLawFile(older) : undefined));
     }
     count += result.laws.length;
     failed ||= result.problems.length > 0;
@@ -83,10 +99,28 @@ const fit = (args: readonly string[]): void => {
   if (failed || count === 0) process.exitCode = 1;
 };
 
+const history = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { laws: { type: "string" } } });
+  const folder = values.laws;
+  if (folder === undefined) throw new Error(`The command needs --laws.\n${USAGE}`);
+  let count = 0;
+  for (const name of readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((each) => each.endsWith(LAW_SUFFIX))) {
+    const file = join(folder, name);
+    const law = readLawFile(file);
+    if (law.history !== undefined) continue;
+    const next = withHistory(law);
+    if (next.history === undefined) continue;
+    writeLaw(file, next);
+    count += 1;
+  }
+  process.stdout.write(`${count} law files got their history.\n`);
+};
+
 const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "fit") return fit(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit.\n${USAGE}`);
+  if (command === "history") return history(rest);
+  throw new Error(`The command "${command ?? ""}" is not fit or history.\n${USAGE}`);
 };
 
 try {

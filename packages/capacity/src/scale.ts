@@ -14,7 +14,7 @@ import {
 } from "./composition.ts";
 import { portionOf, wholeProblem } from "./demand.ts";
 import type { Instance, Limit, LimitProblemCode } from "./instance.ts";
-import { MAX_STEPS, amountTest, openValueOf, rowOf, searchGrid, type Curve, type OpenValue } from "./knee.ts";
+import { MAX_STEPS, amountRowOf, openValueOf, searchGrid, type Curve, type OpenValue } from "./knee.ts";
 import { DEFAULT_LEVEL, type Problem } from "./law.ts";
 import { limitAmount } from "./limit.ts";
 import { repeated } from "./names.ts";
@@ -70,7 +70,10 @@ export interface LimitCount {
   readonly limit: string;
   readonly measure: string;
   readonly count: OpenValue;
-  /** This number is the share of the replicates where this limit needs more instances than each other limit. */
+  /**
+   * This number is the share of the replicates where this limit needs more instances than each other limit. A replicate where one
+   * instance holds each limit counts for the limit with the largest use on that instance. Thus the shares of the limits add to 1.
+   */
   readonly binds: number;
   /** This flag tells that the composition has no value past the share of the estimate. Then the edge of the composition sets the count. */
   readonly edge: boolean;
@@ -86,7 +89,10 @@ export interface LimitReach {
   readonly limit: string;
   readonly measure: string;
   readonly factor: OpenValue;
-  /** This number is the share of the replicates where this limit breaks before each other limit. */
+  /**
+   * This number is the share of the replicates where this limit breaks before each other limit. A replicate where no limit breaks in
+   * the search counts for the limit with the largest use at the end of the search. Thus the shares of the limits add to 1.
+   */
   readonly binds: number;
   /** This flag tells that the composition has no value past the factor of the estimate. Then the edge of the composition sets the factor. */
   readonly edge: boolean;
@@ -156,15 +162,20 @@ interface Setup {
 /** A path of demands gives the demand on one instance at each load of a search. */
 type DemandAt = (load: number) => Demand | undefined;
 
-/** The search of one limit: the first load where each row breaks the limit, and if the edge sets the load of the estimate. Row 0 is the estimate. */
+/**
+ * The search of one limit: the first load where each row breaks the limit, and if the edge sets the load of the estimate. Row 0 is the
+ * estimate. The function `uses` gives the use of the limit of each row at the end of the search. A row with no value there has an infinite use.
+ */
 interface LimitBreaks {
   readonly rows: readonly number[];
   readonly edge: boolean;
+  readonly uses: () => readonly number[];
 }
 
 /**
  * The summary holds the rows of all limits: the first load where each row breaks a limit. It also holds the limit that
- * breaks first in the estimate, and the share of the rows where each limit is first.
+ * breaks first in the estimate, and the share of the rows where each limit is first. A row that no limit breaks counts for
+ * the limit with the largest use at the end of the search.
  */
 interface Summary {
   readonly rows: readonly number[];
@@ -251,6 +262,15 @@ const partsAt = (setup: Setup, each: LimitSetup, demandAt: DemandAt, load: numbe
   return parts.tag === "ok" ? parts.value : undefined;
 };
 
+/** This function gives the use of a limit in each row at one load of a path. A load with no value gives an infinite use in each row. */
+const usesAt = (setup: Setup, each: LimitSetup, parts: readonly FlatPart[] | undefined): readonly number[] => {
+  const values = parts === undefined ? [] : rowValuesOf(parts, 0, setup.rows);
+  return Array.from({ length: setup.rows + 1 }, (_, row) => {
+    const value = values[row];
+    return value === undefined ? Infinity : each.per * value;
+  });
+};
+
 /**
  * This function searches each limit along a path of demands. For each row of each limit, it gives the first load
  * where the use of the limit is above 1. A load where the composition has no value also breaks the row.
@@ -267,25 +287,19 @@ const breaksOf = (setup: Setup, grid: readonly number[], demandAt: DemandAt): Re
       const first = flatPartsOf(each.prepared, demand, setup.given);
       if (first.tag === "err") return err(inComposition(first.error, each.at));
     }
-    // The loads of the grid repeat in each row. Thus the parts of a load are kept for the next row.
-    const known = new Map<number, readonly FlatPart[] | undefined>();
-    const cached = (load: number): readonly FlatPart[] | undefined => {
-      if (!known.has(load)) known.set(load, partsAt(setup, each, demandAt, load));
-      return known.get(load);
-    };
     // Each row reads each load of the grid. Thus the values of all the rows at a load of the grid come from one call.
-    // The loads of a bisection differ for each row, so they give the value of one row.
+    // The loads between two loads of the grid differ for each row, so they give the value of one row.
     const onGrid = new Set(grid);
     const gridRows = new Map<number, readonly (number | undefined)[] | undefined>();
     const valueAt = (load: number, row: number): number | undefined => {
       if (onGrid.has(load)) {
         if (!gridRows.has(load)) {
-          const parts = cached(load);
+          const parts = partsAt(setup, each, demandAt, load);
           gridRows.set(load, parts === undefined ? undefined : rowValuesOf(parts, 0, setup.rows));
         }
         return gridRows.get(load)?.[row];
       }
-      const parts = cached(load);
+      const parts = partsAt(setup, each, demandAt, load);
       return parts === undefined ? undefined : rowValueOf(parts, row);
     };
     const rows: number[] = [];
@@ -296,13 +310,14 @@ const breaksOf = (setup: Setup, grid: readonly number[], demandAt: DemandAt): Re
           const value = valueAt(load, row);
           return value === undefined ? undefined : each.per * value;
         });
-      const result = rowOf(curve, `${each.path}.rows[${row}]`, amountTest(1), grid, 0, "composition");
+      const result = amountRowOf(curve, `${each.path}.rows[${row}]`, 1, grid, "composition");
       if (result.tag === "err") return result;
-      const crossing = result.value.crossing ?? Infinity;
+      const { crossing } = result.value;
       if (row === 0) edge = result.value.edge <= crossing && Number.isFinite(result.value.edge);
       rows.push(Math.min(crossing, result.value.edge));
     }
-    found.push({ rows, edge });
+    const end = grid.at(-1) as number;
+    found.push({ rows, edge, uses: () => usesAt(setup, each, partsAt(setup, each, demandAt, end)) });
   }
   return ok(found);
 };
@@ -316,15 +331,27 @@ const leastOf = (values: readonly number[]): number | null => {
   return best;
 };
 
+/** This function gives the index of the largest value, the first on a tie. */
+const mostOf = (values: readonly number[]): number => values.reduce((best, value, index) => (value > (values[best] as number) ? index : best), 0);
+
 /** This function joins the rows of the limits. Each row breaks at the first load where one of its limits breaks. */
 const summaryOf = (breaks: readonly LimitBreaks[], rows: number): Summary => {
   const joined: number[] = [];
   const counts = new Array<number>(breaks.length).fill(0);
+  // A search with a break in each row does not read the uses at its end. One limit binds in each row with no comparison.
+  let uses: readonly (readonly number[])[] | undefined;
+  const nearest = (row: number): number => {
+    if (breaks.length === 1) return 0;
+    uses ??= breaks.map((each) => each.uses());
+    return mostOf(uses.map((each) => each[row] as number));
+  };
   for (let row = 0; row <= rows; row += 1) {
     const loads = breaks.map((each) => each.rows[row] as number);
     const first = leastOf(loads);
     joined.push(first === null ? Infinity : (loads[first] as number));
-    if (row > 0 && first !== null) counts[first] = (counts[first] as number) + 1;
+    if (row === 0) continue;
+    const binds = first ?? nearest(row);
+    counts[binds] = (counts[binds] as number) + 1;
   }
   const estimate = breaks.map((each) => each.rows[0] as number);
   const order = estimate.map((_, index) => index).sort((a, b) => (estimate[a] as number) - (estimate[b] as number) || a - b);
@@ -436,28 +463,31 @@ const countsOf = (share: OpenValue, most: number): OpenValue => ({
  * Each row of the doubt of the laws has its own search, and the rows of the limits pair, as in
  * `countReach`. The interval of the count is the share `level` of the counts of the replicates, made
  * wider to hold the count of the estimate. The field `binds` of each limit is the share of the
- * replicates where that limit sets the count.
+ * replicates where that limit sets the count. When one instance holds each limit in a replicate, the limit with the
+ * largest use on that instance binds.
  *
  * The function gives each problem of `countReach` that is not about a count.
  */
 export const scaleRule = (model: ScaleModel, demand: Demand, options: ScaleOptions = {}): Result<ScaleRule, ScaleProblem> => {
   const setup = setupOf(model, demand, options);
   if (setup.tag === "err") return setup;
-  const { most, whole } = setup.value;
-  const grid = searchGrid(1 / most, 1, setup.value.steps, true, "The share of one instance");
+  return ruleOf(setup.value, 1, (count) => reachOf(setup.value, count));
+};
+
+/**
+ * This function gives the scale rule at a factor of the demand of a setup, from a search along the share of one instance.
+ * A part in `whole` is times the factor, and each other part is also times the share.
+ */
+const ruleOf = (setup: Setup, factor: number, reachAt: (count: number) => Result<CountReach, ScaleProblem>): Result<ScaleRule, ScaleProblem> => {
+  const grid = searchGrid(1 / setup.most, 1, setup.steps, true, "The share of one instance");
   if (grid.tag === "err") return grid;
   const demandAt: DemandAt = (share) => {
-    const portion = portionOf(setup.value.demand, share, 1, whole);
+    const portion = portionOf(setup.demand, factor * share, factor, setup.whole);
     return portion.tag === "ok" ? portion.value : undefined;
   };
-  const breaks = breaksOf(setup.value, grid.value, demandAt);
+  const breaks = breaksOf(setup, grid.value, demandAt);
   if (breaks.tag === "err") return breaks;
-  return ruleFrom(
-    setup.value,
-    breaks.value,
-    (each, share) => outsideAt(setup.value, each, demandAt, share),
-    (count) => reachOf(setup.value, count),
-  );
+  return ruleFrom(setup, breaks.value, (each, share) => outsideAt(setup, each, demandAt, share), reachAt);
 };
 
 /** This function gives the scale rule from the breaks of each limit along the share of one instance, and the reach of a count. */
@@ -501,12 +531,12 @@ const ruleFrom = (
   });
 };
 
-/** A limit ladder holds, for each row of one limit, the first load on one instance where the row breaks the limit. */
+/** A limit ladder holds, for each row of one limit, the first load of one instance where the row breaks the limit. */
 export interface LimitLadder {
   readonly limit: string;
   readonly measure: string;
   /**
-   * Each value is the first load on one instance, as a factor of the demand, where one row breaks the limit. Row 0 is the
+   * Each value is the first load that breaks the limit when one instance serves all of it, as a factor of the demand. Row 0 is the
    * estimate. A load where the composition has no value also breaks the row. Infinity tells that the row holds on all of the search.
    */
   readonly rows: readonly number[];
@@ -515,20 +545,24 @@ export interface LimitLadder {
 }
 
 /**
- * A scale ladder is the scale rule of a service at each load of a range, from one search. With no name in `whole`, the
- * demand on one of `n` instances at `f` times the load is the demand at `f / n` times the load. Thus each row of each
- * limit breaks at one load on one instance, and a count needs only arithmetic.
+ * A scale ladder is the scale rule of a service at each load of a range. With no name in `whole`, the demand on one of
+ * `n` instances at `f` times the load is the demand at `f / n` times the load. Thus each row of each limit breaks at one
+ * load on one instance, one search serves each query, and a count needs only arithmetic.
+ *
+ * With a name in `whole`, the demand on one instance depends on the load and on the count. Then the ladder has one search
+ * for each count, and it keeps that search. The first reach of a count searches, and each later reach of that count needs
+ * only arithmetic. Each rule searches the share of one instance at its load, as `scaleRule` does.
  *
  * The function `ruleAt(f)` gives the value of `scaleRule` at the demand `scaleDemand(demand, f)`. The function
- * `reachAt(n, f)` gives the value of `countReach` for `n` instances at the same demand. Each of them reads the
- * compositions only for the flags `extrapolated`, one value for each limit.
+ * `reachAt(n, f)` gives the value of `countReach` for `n` instances at the same demand. After the search, each of them reads one
+ * load of each composition for the flags `extrapolated`. It reads the end of the search only when a row holds each limit.
  */
 export interface ScaleLadder {
   readonly level: number;
   readonly most: number;
   /** This range holds the factors of the demand that the ladder answers. */
   readonly range: Range;
-  /** This range holds the loads on one instance of the search, as factors of the demand. */
+  /** This range holds the loads of the search, as factors of the demand. */
   readonly search: Range;
   /** The limits are in the order of the model. */
   readonly limits: readonly LimitLadder[];
@@ -546,72 +580,112 @@ const loadsIn = (rows: readonly number[], times: number, low: number, high: numb
     return found > high ? Infinity : Math.max(found, low);
   });
 
+/** The search of one count of instances along the load: the breaks of each limit, and the demand on one instance at a load. */
+interface CountSearch {
+  readonly breaks: readonly LimitBreaks[];
+  readonly demandAt: DemandAt;
+}
+
+/** This function gives the breaks of a search of the load, for the factors from `low` to `high`. The load is `times` the factor. */
+const breaksIn = (setup: Setup, { breaks, demandAt }: CountSearch, times: number, low: number, high: number): LimitBreaks[] =>
+  breaks.map((each, index) => {
+    const limit = setup.limits[index] as LimitSetup;
+    const rows = loadsIn(each.rows, 1 / times, low, high);
+    return {
+      rows,
+      edge: each.edge && Number.isFinite(rows[0] as number),
+      uses: () => usesAt(setup, limit, partsAt(setup, limit, demandAt, times * high)),
+    };
+  });
+
 /**
  * This function gives the scale ladder of a service over the factors of the demand from `range.low` to `range.high`.
- * The search covers the loads on one instance that `scaleRule` and `countReach` read at each factor of the range: from
+ * The search covers the loads that `scaleRule` and `countReach` read at each factor of the range: from
  * `range.low / most` to `range.high * most`. Its grid has the density of the grid of `scaleRule`, up to the largest
  * count of steps.
+ *
+ * A level or a class in `options.whole` does not divide between the instances. The ladder then has one search for each
+ * count and for each rule, as `ScaleLadder` tells.
  *
  * The values of the ladder agree with `scaleRule` and `countReach` to the precision of their bisections. They can differ
  * when two crossings are in one step of a grid, because the grids are different.
  *
- * The function gives each problem of `scaleRule`. It also gives a problem for a name in `options.whole`. With such a part,
- * the demand on one instance does not depend only on the load over the count. It gives a problem for a range that does not
- * go from a number above 0 to a larger finite number.
+ * The function gives each problem of `scaleRule`. It gives a problem for a range that does not go from a number above 0
+ * to a larger finite number.
  */
 export const scaleLadder = (model: ScaleModel, demand: Demand, range: Range, options: ScaleOptions = {}): Result<ScaleLadder, ScaleProblem> => {
   const found = setupOf(model, demand, options);
   if (found.tag === "err") return found;
   const setup = found.value;
-  if (setup.whole.length > 0) {
-    return err(problem("variable", "whole", "A ladder needs a demand that divides between the instances. Use scaleRule for a level or a class in whole."));
-  }
   if (!(range.low > 0 && Number.isFinite(range.high) && range.low < range.high)) {
     return err(problem("factor", "range", `The range goes from ${range.low} to ${range.high}. It must go from a number above 0 to a larger finite number.`));
   }
-  const { most, level } = setup;
+  const { most, level, whole } = setup;
+  const divides = whole.length === 0;
   const search: Range = { low: range.low / most, high: range.high * most };
   // The grid of scaleRule has `steps` steps over the factor `most`. This grid keeps that count of steps for each factor.
   const steps = Math.min(MAX_STEPS, Math.max(setup.steps, Math.ceil((setup.steps * Math.log(search.high / search.low)) / Math.log(most))));
   const grid = searchGrid(search.low, search.high, steps, true, "The load on one instance");
   if (grid.tag === "err") return grid;
-  const demandAt: DemandAt = (load) => {
-    const portion = portionOf(setup.demand, load, load, []);
-    return portion.tag === "ok" ? portion.value : undefined;
+
+  /** This function searches the load of a count of instances. Each instance has its share of the load, and all of each part in `whole`. */
+  const searched = (count: number): Result<CountSearch, ScaleProblem> => {
+    const demandAt: DemandAt = (load) => {
+      const portion = portionOf(setup.demand, load / count, load, whole);
+      return portion.tag === "ok" ? portion.value : undefined;
+    };
+    const breaks = breaksOf(setup, grid.value, demandAt);
+    return breaks.tag === "err" ? breaks : ok({ breaks: breaks.value, demandAt });
   };
-  const breaks = breaksOf(setup, grid.value, demandAt);
-  if (breaks.tag === "err") return breaks;
-  const ladder = breaks.value;
-  const outsideOn = (each: LimitSetup, load: number): boolean => outsideAt(setup, each, demandAt, load);
+  const first = searched(1);
+  if (first.tag === "err") return first;
+  const one = first.value;
+  const searches = new Map<number, CountSearch>([[1, one]]);
+
   const inRange = (factor: number): Result<number, ScaleProblem> =>
     factor >= range.low && factor <= range.high
       ? ok(factor)
       : err(problem("factor", "factor", `The factor ${factor} is outside the range of the ladder, from ${range.low} to ${range.high}.`));
-  /** This function gives the breaks of each limit along the factor of a search from `low` to `high`. The load on one instance is `times` the factor. */
-  const breaksIn = (times: number, low: number, high: number): LimitBreaks[] =>
-    ladder.map((each) => {
-      const rows = loadsIn(each.rows, 1 / times, low, high);
-      return { rows, edge: each.edge && Number.isFinite(rows[0] as number) };
-    });
-  const reachIn = (count: number, factor: number): CountReach =>
-    reachFrom(setup, count, breaksIn(factor / count, 1 / most, most), (each, at) => outsideOn(each, (factor * at) / count));
+  /** This function gives the search that a count reads, and the load of that search at the factor 1 of a reach. */
+  const searchOf = (count: number, factor: number): Result<{ readonly from: CountSearch; readonly times: number }, ScaleProblem> => {
+    // A demand that divides has the load `factor / count` on one instance. Thus the search of one instance serves each count.
+    if (divides) return ok({ from: one, times: factor / count });
+    let from = searches.get(count);
+    if (from === undefined) {
+      const made = searched(count);
+      if (made.tag === "err") return made;
+      from = made.value;
+      searches.set(count, from);
+    }
+    return ok({ from, times: factor });
+  };
+  const reachIn = (count: number, factor: number): Result<CountReach, ScaleProblem> => {
+    const read = searchOf(count, factor);
+    if (read.tag === "err") return read;
+    const { from, times } = read.value;
+    return ok(reachFrom(setup, count, breaksIn(setup, from, times, 1 / most, most), (each, at) => outsideAt(setup, each, from.demandAt, times * at)));
+  };
   const reachAt = (count: number, factor: number): Result<CountReach, ScaleProblem> => {
     if (!Number.isSafeInteger(count) || count < 1) {
       return err(problem("factor", "count", `The count of instances ${count} is not a whole number of 1 or more.`));
     }
     const at = inRange(factor);
-    return at.tag === "err" ? at : ok(reachIn(count, factor));
+    return at.tag === "err" ? at : reachIn(count, factor);
   };
   const ruleAt = (factor: number): Result<ScaleRule, ScaleProblem> => {
     const at = inRange(factor);
     if (at.tag === "err") return at;
+    if (!divides) return ruleOf(setup, factor, (count) => reachIn(count, factor));
     return ruleFrom(
       setup,
-      breaksIn(factor, 1 / most, 1),
-      (each, share) => outsideOn(each, factor * share),
-      (count) => ok(reachIn(count, factor)),
+      breaksIn(setup, one, factor, 1 / most, 1),
+      (each, share) => outsideAt(setup, each, one.demandAt, factor * share),
+      (count) => reachIn(count, factor),
     );
   };
-  const limits = setup.limits.map((each, index): LimitLadder => ({ limit: each.limit.id, measure: each.limit.measure, ...(ladder[index] as LimitBreaks) }));
+  const limits = setup.limits.map((each, index): LimitLadder => {
+    const { rows, edge } = one.breaks[index] as LimitBreaks;
+    return { limit: each.limit.id, measure: each.limit.measure, rows, edge };
+  });
   return ok({ level, most, range, search, limits, ruleAt, reachAt });
 };

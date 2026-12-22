@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { compositionValue, limitUse, scaleDemand, scaleRule, type Composition, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { COMPOSITIONS, LAWS } from "./data.ts";
-import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, countText, loadOf, pointSentences, positionOf, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
+import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, countText, loadOf, pointSentences, positionOf, stateSentence, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
 
 const lawFile = (path: string): Law => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Law;
 const CATALOG = { laws: LAWS.map((each) => lawFile(each.path)), compositions: COMPOSITIONS };
@@ -57,6 +57,52 @@ describe("the slider on the real compositions", () => {
     expect(slider.measured).toMatchObject({ min: 0, max: 70 });
     expect(slider.load.demandAt(4)).toEqual({ classes: [], levels: { event: { value: 4, unit: "{event}/s" } } });
   }, 120_000);
+
+  it("offers the events, the persons and the feeds of alerts as the level of the slider, and the rate of Node", () => {
+    expect(SUBJECTS.map((each) => each.levels)).toEqual([["rate"], ["rate"], ["event", "persons", "feeds"]]);
+  });
+
+  it.each([
+    ["persons", "{person}", 3000, "feeds"],
+    ["feeds", "{feed}", 10_000, "persons"],
+  ] as const)("moves the %s of alerts, with the other levels as the state of each instance", (level, unit, end, other) => {
+    const alerts = SUBJECTS.find((each) => each.subject === "alerts-runtime")!.compositions;
+    const setting = settingOf("alerts-runtime");
+    const slider = sliderOf(alerts, setting, CATALOG, level);
+    if (typeof slider === "string") throw new Error(slider);
+    expect(slider.load).toMatchObject({ id: level, unit, min: 1, max: 100_000, start: end });
+    expect(sliderLoadOf(alerts, setting, CATALOG, level)).toMatchObject({ id: level, unit });
+    expect(slider.measured).toMatchObject({ min: 1, max: end });
+    // The ladders of the persons and the feeds had no events, 10 of the other level, 10 incidents and a log of 16 MiB.
+    expect(slider.state).toEqual({
+      event: { value: 0, unit: "{event}/s" },
+      [other]: { value: 10, unit: other === "feeds" ? "{feed}" : "{person}" },
+      log: { value: 16, unit: "MiB" },
+      incidents: { value: 10, unit: "{incident}" },
+    });
+    // The page gives the rule of the core with the events in `given`, not a rule that divides them.
+    const model = scaleModelOf(alerts, setting, CATALOG);
+    const given = { event: { value: 0, unit: "{event}/s" } };
+    for (const value of [10, 40_000]) {
+      const rule = scaleRule(model, slider.load.demandAt(value), { ...SLIDER_OPTIONS, given });
+      if (rule.tag === "err") throw new Error(rule.error.message);
+      const point = pointAt(slider, value);
+      expect(point.count, `${level} ${value}`).toEqual(rule.value.count);
+      expect(point.binding, `${level} ${value}`).toBe(rule.value.binding);
+      const memory = compositionValue(alerts.find((each) => each.measure.id === "memory")!, CATALOG, { classes: [], levels: { [level]: { value: value / point.count.value!, unit } } }, { given });
+      if (memory.tag === "err") throw new Error(memory.error.message);
+      const limit = 1024 * 1024 ** 2 * (1 - setting.headroom);
+      expect(point.fills.find((each) => each.limit === "memory")!.use, `${level} ${value}`).toBeCloseTo(memory.value.value / limit, 9);
+    }
+    expect(pointAt(slider, 40_000).count.value!).toBeGreaterThan(pointAt(slider, 10).count.value!);
+  }, 120_000);
+
+  it("gives the same slider for the first level and for no level, and a text for a level with no law", () => {
+    const alerts = SUBJECTS.find((each) => each.subject === "alerts-runtime")!.compositions;
+    expect(sliderLoadOf(alerts, DEFAULT_SETTING, CATALOG, "event")).toEqual({ ...(sliderLoadOf(alerts, DEFAULT_SETTING, CATALOG) as object), demandAt: expect.any(Function) });
+    expect(sliderOf(alerts, DEFAULT_SETTING, CATALOG, "routes")).toMatch(/has no law of the level routes/);
+    expect(sliderOf(SUBJECTS[0]!.compositions, DEFAULT_SETTING, CATALOG, "persons")).toMatch(/has no law of the level persons/);
+  });
 
   it("tells that an instance of 384 MiB is too small for alerts, not a count past the search", () => {
     // The memory of alerts is approximately 288 MiB at 1 event each second. 384 MiB less 30 % of headroom is 269 MiB.
@@ -214,6 +260,14 @@ describe("the text of a slider point", () => {
     const text = pointSentences(point({ count: { value: null, interval: { low: 200, high: null } }, next: null }), slider, 256).join(" ");
     expect(text).toContain("more than 256 instances");
     expect(text).toContain("The interval is 200 to more than 256.");
+  });
+
+  it("tells the state of each instance: the levels that the slider does not move", () => {
+    const state = { event: { value: 0, unit: "{event}/s" }, feeds: { value: 10, unit: "{feed}" }, log: { value: 16, unit: "MiB" } };
+    expect(stateSentence(state)).toBe("The other levels are the state of each instance: 0 events/s, 10 feeds and a log of 16 MiB.");
+    expect(stateSentence({})).toBeUndefined();
+    expect(pointSentences(point({}), { ...slider, state }, 256).at(-1)).toBe(stateSentence(state));
+    expect(pointSentences(point({}), slider, 256).join(" ")).not.toContain("state of each instance");
   });
 
   it("tells the load in the unit of a level, and each measure with no limit", () => {

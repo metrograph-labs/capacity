@@ -12,7 +12,8 @@ import {
 } from "@mark1russell7/harness";
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { latencyQuantile } from "@mark1russell7/rigor-chaos";
-import type { Case } from "./case.ts";
+import { SUBJECTS, type Case } from "./case.ts";
+import { subjectDigest } from "./subjects.ts";
 
 /** This text is the format of the record of a case. */
 export const RECORD_FORMAT = "capacity-record/1";
@@ -183,6 +184,8 @@ export interface CaseRecord {
   readonly format: typeof RECORD_FORMAT;
   readonly case: Case;
   readonly machine: Machine;
+  /** This text is the digest of the files of the subject (`subjectDigest`). A record of an older lab has none. */
+  readonly files?: string;
   readonly at: { readonly started: string; readonly ended: string };
   /** This count is the number of warm-up runs before the counted runs. */
   readonly warmups: number;
@@ -358,12 +361,14 @@ export const runRecordOf = (run: Run): RunRecord => {
 /**
  * This function gives the record of a case from the result of its cell (`cellOf`), on `host`. The
  * manifest of the first environment gives the kernel, the architecture, Docker and the harness.
+ * The record keeps the digest of the files of its subject, thus a later fit knows the version of the subject.
  *
  * It throws a `RangeError` for a result with no manifest: no environment opened.
  */
 export const recordOf = (value: Case, result: CellResult, host: Host): CaseRecord => {
   const manifest = result.manifests[0];
   if (manifest === undefined) throw new RangeError(`The result of the cell "${result.cell.name}" has no manifest.`);
+  const subject = SUBJECTS[value.subject];
   return {
     format: RECORD_FORMAT,
     case: value,
@@ -376,6 +381,7 @@ export const recordOf = (value: Case, result: CellResult, host: Host): CaseRecor
       docker: manifest.docker,
       harness: manifest.harness.version ?? null,
     },
+    ...(subject === undefined ? {} : { files: subjectDigest(subject) }),
     at: result.at,
     warmups: result.warmups.length,
     runs: result.runs.map(runRecordOf),

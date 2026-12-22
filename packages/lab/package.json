@@ -21,6 +21,7 @@
     "vitest": "^5.0.3"
   },
   "dependencies": {
+    "@capacity/documents": "workspace:*",
     "@mark1russell7/capacity": "workspace:*",
     "@mark1russell7/conventions": "^0.70.0",
     "@mark1russell7/harness": "0.16.23",
@@ -34,6 +35,7 @@
     "@mark1russell7/service": "^0.11.8",
     "@mark1russell7/text": "^0.0.40",
     "esbuild": "^0.28.2",
-    "semver": "^7.8.6"
+    "semver": "^7.8.6",
+    "ws": "^8.23.4"
   }
 }

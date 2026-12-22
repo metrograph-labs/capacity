@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { appWorkloadProblems, checkApp, fillPlaceholders, metricsGaps, placeholdersOf, requestPath } from "./app-check.ts";
-import { counterIncrease, observationOf, type SeriesReading } from "./app-metrics.ts";
+import { counterIncrease, liveMeasures, observationOf, ratesAsLevels, type SeriesReading } from "./app-metrics.ts";
 import type { AppContract } from "./app.ts";
 import { sampleApp } from "./app.fixture.ts";
 import { observedWorkload } from "./observe.ts";
@@ -254,5 +254,47 @@ describe("the observation of the live metrics", () => {
     expect(paths(observationOf(app, WINDOW, lonely))).toEqual(["readings.shop_write_total"]);
     expect(paths(observationOf(app, WINDOW, READINGS.filter((reading) => reading.series !== "shop_connections")))).toEqual(["readings.shop_connections"]);
     expect(paths(observationOf(app, { ...WINDOW, to: WINDOW.from }, READINGS))).toEqual(["window"]);
+  });
+
+  it("leaves out a class that is not part of the load, and refuses a name that is no class", () => {
+    const app = sampleApp();
+    const fewer = { ...app, metrics: app.metrics.filter((each) => each.id !== "shop_settle_total") };
+    expect(observationOf(fewer, WINDOW, READINGS)).toMatchObject({ tag: "err" });
+    expect(observationOf(fewer, WINDOW, READINGS, { without: ["settle"] })).toEqual(observationOf(app, WINDOW, READINGS));
+    expect(observationOf(app, WINDOW, READINGS, { without: ["refund"] })).toMatchObject({ tag: "err", error: [{ path: "without" }] });
+  });
+
+  it("gives the live value of each measure: busy cores from a counter of seconds, and the mean or the peak of a gauge", () => {
+    const app = sampleApp();
+    const more: AppContract = {
+      ...app,
+      metrics: [
+        ...app.metrics,
+        { id: "process_resident_memory_bytes", kind: "gauge", unit: "B", of: { measure: "memory" } },
+        { id: "process_network_bytes_total", kind: "counter", unit: "B", of: { measure: "network.tx" } },
+      ],
+    };
+    const readings = [
+      ...series("process_cpu_seconds_total", [100, 115, 130]),
+      ...series("process_resident_memory_bytes", [100, 400, 100]),
+      ...series("process_network_bytes_total", [0, 600, 6000]),
+    ];
+    expect(liveMeasures(more, WINDOW, readings)).toEqual({
+      tag: "ok",
+      value: { cpu: { value: 0.5, unit: "{core}" }, memory: { value: 200, unit: "B" }, "network.tx": { value: 100, unit: "B/s" } },
+    });
+    expect(liveMeasures(more, WINDOW, readings, { peak: ["memory"] })).toMatchObject({ value: { memory: { value: 400, unit: "B" } } });
+    expect(liveMeasures(more, WINDOW, [], { peak: ["cpu"] })).toMatchObject({
+      tag: "err",
+      error: [{ path: "peak" }, { path: "readings.process_cpu_seconds_total" }, { path: "readings.process_resident_memory_bytes" }, { path: "readings.process_network_bytes_total" }],
+    });
+    expect(liveMeasures(app, { ...WINDOW, to: WINDOW.from }, readings)).toMatchObject({ tag: "err", error: [{ path: "window" }] });
+  });
+
+  it("gives the rate of each class as a level, for a law that reads it as one", () => {
+    const { classes, levels } = sampleWorkload();
+    const demand = ratesAsLevels({ classes, levels });
+    expect(demand.classes).toEqual([]);
+    expect(demand.levels).toEqual({ ...levels, ...Object.fromEntries(classes.map((each) => [each.id, each.rate])) });
   });
 });
