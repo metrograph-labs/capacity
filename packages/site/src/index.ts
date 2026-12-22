@@ -14,6 +14,7 @@ import {
   pointSentences,
   positionOf,
   scaleSubjects,
+  LEVEL_NAMES,
   sliderLoadOf,
   sliderOf,
   stepsOfSlider,
@@ -300,6 +301,9 @@ whenNear(stacks, () => {
 
 const scaleBox = byId<HTMLDivElement>("scale");
 const scaleSubject = byId<HTMLSelectElement>("scale-subject");
+// A subject with one load has no choice of the level, thus its box is hidden.
+const scaleLevel = byId<HTMLSelectElement>("scale-level");
+const scaleLevelBox = byId<HTMLLabelElement>("scale-level-box");
 const scaleRate = byId<HTMLInputElement>("scale-rate");
 const scaleRateText = byId<HTMLOutputElement>("scale-rate-text");
 const scaleEnds = [byId<HTMLSpanElement>("scale-low"), byId<HTMLSpanElement>("scale-high")] as const;
@@ -317,7 +321,7 @@ for (const key of ["cores", "memory", "headroom"] as const) {
   for (const value of SETTING_CHOICES[key]) SETTING_SELECTS[key].append(new Option(SETTING_TEXT[key](value), String(value), false, value === DEFAULT_SETTING[key]));
 }
 
-// The slider moves the load of the shown subject: requests each second for Node, events each second for alerts.
+// The slider moves the load of the shown subject: requests each second for Node, and the selected level for alerts.
 let sliderLoad: Load = RATE_LOAD;
 /** This function puts the slider at the start of a load. */
 const startSlider = (load: Load): void => {
@@ -395,7 +399,15 @@ const showPoint = (): void => {
   else result.classList.remove("past");
 };
 
-/** This function shows the slider of the selected subject and instance on a CPU model. It loads the law files of the subject. */
+/** This function puts some choices in a select. It keeps the selected value when the choices have it. If not, it selects `first`. */
+const showChoices = (control: HTMLSelectElement, ids: readonly string[], names: Readonly<Record<string, string>>, first: string): void => {
+  if (control.options.length === ids.length && [...control.options].every((option, index) => option.value === ids[index])) return;
+  const keep = control.value;
+  control.replaceChildren(...ids.map((id) => new Option(names[id] ?? id, id)));
+  control.value = ids.includes(keep) ? keep : first;
+};
+
+/** This function shows the slider of the selected subject, level and instance on a CPU model. It loads the law files of the subject. */
 const showScale = async (cpu: string): Promise<void> => {
   const subjects = scaleSubjects(COMPOSITIONS, LAWS, cpu);
   if (subjects.length === 0) {
@@ -404,14 +416,13 @@ const showScale = async (cpu: string): Promise<void> => {
     return;
   }
   const names = subjects.map((each) => each.subject);
-  if (scaleSubject.options.length !== names.length || [...scaleSubject.options].some((option, index) => option.value !== names[index])) {
-    const keep = scaleSubject.value;
-    scaleSubject.replaceChildren(...names.map((subject) => new Option(SUBJECT_NAMES[subject] ?? subject, subject)));
-    scaleSubject.value = names.includes(keep) ? keep : (names.find((each) => each === "node-http-service") ?? names[0]!);
-  }
+  showChoices(scaleSubject, names, SUBJECT_NAMES, names.find((each) => each === "node-http-service") ?? names[0]!);
   const subject = subjects.find((each) => each.subject === scaleSubject.value)!;
+  showChoices(scaleLevel, subject.levels, LEVEL_NAMES, subject.levels[0]!);
+  scaleLevelBox.hidden = subject.levels.length < 2;
+  const level = scaleLevel.value;
   const setting = settingOf();
-  const key = JSON.stringify([cpu, subject.subject, setting]);
+  const key = JSON.stringify([cpu, subject.subject, level, setting]);
   let entry = sliders.get(key);
   if (entry === undefined) {
     const laws = await loadLaws(subject.laws);
@@ -419,12 +430,12 @@ const showScale = async (cpu: string): Promise<void> => {
     // The page paints its old state before the search, thus the controls do not freeze with no sign.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const catalog = { laws, compositions: COMPOSITIONS };
-    const load = sliderLoadOf(subject.compositions, setting, catalog);
-    entry = { slider: sliderOf(subject.compositions, setting, catalog), load: typeof load === "string" ? undefined : load };
+    const load = sliderLoadOf(subject.compositions, setting, catalog, level);
+    entry = { slider: sliderOf(subject.compositions, setting, catalog, level), load: typeof load === "string" ? undefined : load };
     sliders.set(key, entry);
     scaleBox.removeAttribute("aria-busy");
   }
-  if (key !== JSON.stringify([select.value, scaleSubject.value, settingOf()])) return;
+  if (key !== JSON.stringify([select.value, scaleSubject.value, scaleLevel.value, settingOf()])) return;
   const { slider, load } = entry;
   if (load !== undefined && load.id !== sliderLoad.id) startSlider(load);
   if (typeof slider === "string") {
@@ -455,7 +466,7 @@ whenNear(scaleBox, () => {
   loadScale();
 });
 scaleRate.addEventListener("input", showPoint);
-for (const control of [scaleSubject, ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
+for (const control of [scaleSubject, scaleLevel, ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
 showPoint();
 
 /** This function shows the page for the selected CPU model. */

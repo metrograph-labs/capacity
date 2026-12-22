@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { kneeRuleOf } from "./coverage.ts";
-import { amountText, axisUnit, curveOf, kneeSentence, linearTicks, logTicks, ruleText, runsOf, runsSentence, stepsOf, unitWords, type Curve } from "./curves.ts";
+import { amountText, axisUnit, countStep, curveOf, kneeSentence, linearTicks, logTicks, ruleText, runsOf, runsSentence, stepsOf, unitWords, type Curve } from "./curves.ts";
 import { LAWS, PLANS } from "./data.ts";
 
 const lawFile = (path: string): Law => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Law;
@@ -118,6 +118,9 @@ describe("the text of an amount and the unit of an axis", () => {
     expect(axisUnit("ms", 16)).toEqual({ unit: "ms", factor: 1 });
     expect(axisUnit("ms", 2500)).toEqual({ unit: "s", factor: 1000 });
     expect(axisUnit("{request}/s", 5)).toEqual({ unit: "{request}/s", factor: 1 });
+    expect(countStep(124e6)).toEqual({ word: "million", factor: 1e6 });
+    expect(countStep(-2e9)).toEqual({ word: "billion", factor: 1e9 });
+    expect(countStep(999)).toEqual({ word: "", factor: 1 });
     expect(unitWords("{request}/s")).toBe("requests/s");
   });
 });

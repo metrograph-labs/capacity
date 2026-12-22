@@ -3,7 +3,7 @@
  * (the axes, the ticks and the titles), one plot box and one hover. A chart draws at the width of its box, thus its text
  * keeps one size on a phone. A pointer or the arrow keys show the values at each step. A pointer on a run point shows its values.
  */
-import { amountText, axisUnit, kneeSentence, linearTicks, logTicks, runsSentence, significant, unitWords, type Curve } from "./curves.ts";
+import { amountText, axisUnit, countStep, kneeSentence, linearTicks, logTicks, runsSentence, significant, unitWords, type Curve } from "./curves.ts";
 import type { OpenValue } from "@mark1russell7/capacity";
 import { historySentence, lineText, runLabels, type HistoryLine } from "./history.ts";
 import type { Load, Step } from "./scale.ts";
@@ -73,7 +73,10 @@ const frameOf = (width: number, spec: FrameSpec): Frame => {
   // The axis of the value starts at 0, thus a flat law looks flat. A law with values below 0 shows its line of 0.
   // A close axis starts near the least value.
   const bottom = spec.close === true ? spec.bottom : Math.min(0, spec.bottom);
-  const shown = axisUnit(unit, Math.max(Math.abs(spec.top), Math.abs(bottom)));
+  const most = Math.max(Math.abs(spec.top), Math.abs(bottom));
+  // A value with no unit has its step in the title of the axis, thus the labels fit in the margin.
+  const step = countStep(spec.yTitle === undefined ? 0 : most);
+  const shown = spec.yTitle === undefined ? axisUnit(unit, most) : { unit, factor: step.factor };
   const yTicks = linearTicks(bottom / shown.factor, spec.top / shown.factor, height < HEIGHT ? 3 : 4);
   const yLow = Math.min(bottom / shown.factor, yTicks[0]!);
   const yHigh = Math.max(spec.top / shown.factor, yTicks.at(-1)!);
@@ -90,7 +93,7 @@ const frameOf = (width: number, spec: FrameSpec): Frame => {
     chart.append(label);
   }
   const yTitle = svg("text", { x: MARGIN.left, y: 14, class: "curve-label", "text-anchor": "start" });
-  yTitle.textContent = spec.yTitle ?? unitWords(shown.unit);
+  yTitle.textContent = spec.yTitle === undefined ? unitWords(shown.unit) : step.word === "" ? spec.yTitle : `${spec.yTitle}, ${step.word}`;
   chart.append(yTitle);
 
   const xTicks = names !== undefined ? xs : log ? logTicks(xLow, xHigh) : linearTicks(xLow, xHigh, Math.max(2, Math.floor(plotWidth / 90)));

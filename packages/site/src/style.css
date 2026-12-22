@@ -713,6 +713,10 @@ select {
   font-size: 0.9rem;
 }
 
+.scale-controls label[hidden] {
+  display: none;
+}
+
 .scale-controls select {
   width: 100%;
 }
