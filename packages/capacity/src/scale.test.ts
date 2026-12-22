@@ -114,6 +114,43 @@ describe("the scale rule", () => {
   });
 });
 
+describe("the share where a limit binds", () => {
+  const sum = (limits: readonly { readonly binds: number }[]): number => limits.reduce((total, { binds }) => total + binds, 0);
+  const cpuOnly: ScaleModel = { ...MODEL, limits: LIMITS.slice(0, 1) };
+
+  it("is 1 for the only limit, also when one instance holds it in the replicates", () => {
+    // At 1990 requests each second, one instance has a use of 0.995. The replicates of the cost change it by 2 %, thus only some break.
+    const rule = must(scaleRule(cpuOnly, demandOf(1990, 100)));
+    expect(rule).toMatchObject({ count: { value: 1 }, binding: null });
+    expect(rule.limits.map(({ limit, binds }) => [limit, binds])).toEqual([["cpu", 1]]);
+  });
+
+  it("counts a replicate where one instance holds each limit for the limit with the largest use", () => {
+    // One instance uses 0.05 of the CPU limit, and (40 + 0.05 * 40 000) / 3276.8 = 0.62 of the memory limit.
+    const rule = must(scaleRule(MODEL, demandOf(100, 40_000)));
+    expect(rule).toMatchObject({ count: { value: 1 }, binding: null });
+    expect(Object.fromEntries(rule.limits.map(({ limit, binds }) => [limit, binds]))).toEqual({ cpu: 0, memory: 1 });
+  });
+
+  it("counts a replicate that no limit breaks at the end of the search of a reach", () => {
+    // With 4 as the end of the search, 4 times the demand uses 0.2 of the CPU limit and 0.26 of the memory limit.
+    const reach = must(countReach(MODEL, 1, demandOf(100, 4000), { most: 4 }));
+    expect(reach.factor.value).toBeNull();
+    expect(Object.fromEntries(reach.limits.map(({ limit, binds }) => [limit, binds]))).toEqual({ cpu: 0, memory: 1 });
+  });
+
+  it("adds to 1 over the limits at each demand", () => {
+    fc.assert(
+      fc.property(uniformDouble({ min: 1, max: 4000 }), uniformDouble({ min: 1, max: 80_000 }), (rate, connections) => {
+        const rule = must(scaleRule(MODEL, demandOf(rate, connections), { steps: 16, most: 8 }));
+        expect(sum(rule.limits)).toBeCloseTo(1, 12);
+        if (rule.next !== null) expect(sum(rule.next.limits)).toBeCloseTo(1, 12);
+      }),
+      { numRuns: 25 },
+    );
+  });
+});
+
 describe("the reach of a count", () => {
   it("gives the first factor of the demand where a limit breaks", () => {
     const reach = must(countReach(MODEL, 4, DEMAND));

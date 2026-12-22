@@ -1032,6 +1032,7 @@ const rule = scaleRule(model, workload, { whole: ["heap"] });
 - `next` is the reach of the count. The factor of `next` is the load where the service needs one more instance.
 - A count and a factor have an interval from the replicates of the laws. Row `i` of each limit reads row `i` of each law, thus the rows pair.
 - The field `binds` of each limit is the share of the replicates where that limit binds.
+- When one instance holds each limit in a replicate, the limit with the largest use binds there. Thus the shares of `binds` add to 1.
 - The flag `extrapolated` tells that a law reads a variable outside its range at the count.
 - The flag `edge` tells that a composition has no value past the count, and that the edge sets the count.
 

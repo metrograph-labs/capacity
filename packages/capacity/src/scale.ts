@@ -70,7 +70,10 @@ export interface LimitCount {
   readonly limit: string;
   readonly measure: string;
   readonly count: OpenValue;
-  /** This number is the share of the replicates where this limit needs more instances than each other limit. */
+  /**
+   * This number is the share of the replicates where this limit needs more instances than each other limit. A replicate where one
+   * instance holds each limit counts for the limit with the largest use on that instance. Thus the shares of the limits add to 1.
+   */
   readonly binds: number;
   /** This flag tells that the composition has no value past the share of the estimate. Then the edge of the composition sets the count. */
   readonly edge: boolean;
@@ -86,7 +89,10 @@ export interface LimitReach {
   readonly limit: string;
   readonly measure: string;
   readonly factor: OpenValue;
-  /** This number is the share of the replicates where this limit breaks before each other limit. */
+  /**
+   * This number is the share of the replicates where this limit breaks before each other limit. A replicate where no limit breaks in
+   * the search counts for the limit with the largest use at the end of the search. Thus the shares of the limits add to 1.
+   */
   readonly binds: number;
   /** This flag tells that the composition has no value past the factor of the estimate. Then the edge of the composition sets the factor. */
   readonly edge: boolean;
@@ -156,15 +162,20 @@ interface Setup {
 /** A path of demands gives the demand on one instance at each load of a search. */
 type DemandAt = (load: number) => Demand | undefined;
 
-/** The search of one limit: the first load where each row breaks the limit, and if the edge sets the load of the estimate. Row 0 is the estimate. */
+/**
+ * The search of one limit: the first load where each row breaks the limit, and if the edge sets the load of the estimate. Row 0 is the
+ * estimate. The function `uses` gives the use of the limit of each row at the end of the search. A row with no value there has an infinite use.
+ */
 interface LimitBreaks {
   readonly rows: readonly number[];
   readonly edge: boolean;
+  readonly uses: () => readonly number[];
 }
 
 /**
  * The summary holds the rows of all limits: the first load where each row breaks a limit. It also holds the limit that
- * breaks first in the estimate, and the share of the rows where each limit is first.
+ * breaks first in the estimate, and the share of the rows where each limit is first. A row that no limit breaks counts for
+ * the limit with the largest use at the end of the search.
  */
 interface Summary {
   readonly rows: readonly number[];
@@ -251,6 +262,15 @@ const partsAt = (setup: Setup, each: LimitSetup, demandAt: DemandAt, load: numbe
   return parts.tag === "ok" ? parts.value : undefined;
 };
 
+/** This function gives the use of a limit in each row at one load of a path. A load with no value gives an infinite use in each row. */
+const usesAt = (setup: Setup, each: LimitSetup, parts: readonly FlatPart[] | undefined): readonly number[] => {
+  const values = parts === undefined ? [] : rowValuesOf(parts, 0, setup.rows);
+  return Array.from({ length: setup.rows + 1 }, (_, row) => {
+    const value = values[row];
+    return value === undefined ? Infinity : each.per * value;
+  });
+};
+
 /**
  * This function searches each limit along a path of demands. For each row of each limit, it gives the first load
  * where the use of the limit is above 1. A load where the composition has no value also breaks the row.
@@ -302,7 +322,8 @@ const breaksOf = (setup: Setup, grid: readonly number[], demandAt: DemandAt): Re
       if (row === 0) edge = result.value.edge <= crossing && Number.isFinite(result.value.edge);
       rows.push(Math.min(crossing, result.value.edge));
     }
-    found.push({ rows, edge });
+    const end = grid.at(-1) as number;
+    found.push({ rows, edge, uses: () => usesAt(setup, each, partsAt(setup, each, demandAt, end)) });
   }
   return ok(found);
 };
@@ -316,15 +337,27 @@ const leastOf = (values: readonly number[]): number | null => {
   return best;
 };
 
+/** This function gives the index of the largest value, the first on a tie. */
+const mostOf = (values: readonly number[]): number => values.reduce((best, value, index) => (value > (values[best] as number) ? index : best), 0);
+
 /** This function joins the rows of the limits. Each row breaks at the first load where one of its limits breaks. */
 const summaryOf = (breaks: readonly LimitBreaks[], rows: number): Summary => {
   const joined: number[] = [];
   const counts = new Array<number>(breaks.length).fill(0);
+  // A search with a break in each row does not read the uses at its end. One limit binds in each row with no comparison.
+  let uses: readonly (readonly number[])[] | undefined;
+  const nearest = (row: number): number => {
+    if (breaks.length === 1) return 0;
+    uses ??= breaks.map((each) => each.uses());
+    return mostOf(uses.map((each) => each[row] as number));
+  };
   for (let row = 0; row <= rows; row += 1) {
     const loads = breaks.map((each) => each.rows[row] as number);
     const first = leastOf(loads);
     joined.push(first === null ? Infinity : (loads[first] as number));
-    if (row > 0 && first !== null) counts[first] = (counts[first] as number) + 1;
+    if (row === 0) continue;
+    const binds = first ?? nearest(row);
+    counts[binds] = (counts[binds] as number) + 1;
   }
   const estimate = breaks.map((each) => each.rows[0] as number);
   const order = estimate.map((_, index) => index).sort((a, b) => (estimate[a] as number) - (estimate[b] as number) || a - b);
@@ -436,7 +469,8 @@ const countsOf = (share: OpenValue, most: number): OpenValue => ({
  * Each row of the doubt of the laws has its own search, and the rows of the limits pair, as in
  * `countReach`. The interval of the count is the share `level` of the counts of the replicates, made
  * wider to hold the count of the estimate. The field `binds` of each limit is the share of the
- * replicates where that limit sets the count.
+ * replicates where that limit sets the count. When one instance holds each limit in a replicate, the limit with the
+ * largest use on that instance binds.
  *
  * The function gives each problem of `countReach` that is not about a count.
  */
@@ -521,7 +555,7 @@ export interface LimitLadder {
  *
  * The function `ruleAt(f)` gives the value of `scaleRule` at the demand `scaleDemand(demand, f)`. The function
  * `reachAt(n, f)` gives the value of `countReach` for `n` instances at the same demand. Each of them reads the
- * compositions only for the flags `extrapolated`, one value for each limit.
+ * compositions only for the flags `extrapolated`, one value for each limit, and for the uses at the end of a search where a row holds.
  */
 export interface ScaleLadder {
   readonly level: number;
@@ -589,9 +623,10 @@ export const scaleLadder = (model: ScaleModel, demand: Demand, range: Range, opt
       : err(problem("factor", "factor", `The factor ${factor} is outside the range of the ladder, from ${range.low} to ${range.high}.`));
   /** This function gives the breaks of each limit along the factor of a search from `low` to `high`. The load on one instance is `times` the factor. */
   const breaksIn = (times: number, low: number, high: number): LimitBreaks[] =>
-    ladder.map((each) => {
+    ladder.map((each, index) => {
       const rows = loadsIn(each.rows, 1 / times, low, high);
-      return { rows, edge: each.edge && Number.isFinite(rows[0] as number) };
+      const uses = (): readonly number[] => usesAt(setup, setup.limits[index] as LimitSetup, partsAt(setup, setup.limits[index] as LimitSetup, demandAt, times * high));
+      return { rows, edge: each.edge && Number.isFinite(rows[0] as number), uses };
     });
   const reachIn = (count: number, factor: number): CountReach =>
     reachFrom(setup, count, breaksIn(factor / count, 1 / most, most), (each, at) => outsideOn(each, (factor * at) / count));
@@ -612,6 +647,6 @@ export const scaleLadder = (model: ScaleModel, demand: Demand, range: Range, opt
       (count) => ok(reachIn(count, factor)),
     );
   };
-  const limits = setup.limits.map((each, index): LimitLadder => ({ limit: each.limit.id, measure: each.limit.measure, ...(ladder[index] as LimitBreaks) }));
+  const limits = setup.limits.map((each, index): LimitLadder => ({ limit: each.limit.id, measure: each.limit.measure, rows: (ladder[index] as LimitBreaks).rows, edge: (ladder[index] as LimitBreaks).edge }));
   return ok({ level, most, range, search, limits, ruleAt, reachAt });
 };
