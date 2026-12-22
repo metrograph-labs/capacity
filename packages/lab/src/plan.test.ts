@@ -248,8 +248,9 @@ describe("the plan files of the lab", () => {
     expect(Math.max(...before.points.map((point) => point.at["incidents"]!.value))).toBe(1000);
     expect(plan?.startLaws).toEqual(old?.startLaws);
     // Each other level stays at the base point of the compositions. The newer contract also has the level tail, at 0.
-    const base = { ...before.points[0]!.at, tail: { value: 0, unit: "{event}" } };
-    for (const point of ladder!.points) expect({ ...point.at, incidents: base["incidents"] }).toEqual(base);
+    const zero = before.points[0]!.at;
+    const base = { ...zero, tail: { value: 0, unit: "{event}" } };
+    for (const point of ladder!.points) expect({ ...point.at, incidents: zero["incidents"] }).toEqual(base);
     // The contract of an older build refuses a count above 1000. Thus the seeder and the arm are the same build.
     expect(ladder!.arms.map((arm) => arm.commit)).toEqual([ladder!.seeder]);
     expect([ladder!.target, ladder!.watch, ladder!.probe, ladder!.windows]).toEqual([before.target, before.watch, before.probe, before.windows]);
