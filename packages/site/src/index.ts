@@ -173,7 +173,7 @@ const cellDetails = (matrix: SubjectMatrix, cell: Cell): HTMLElement => {
   }
   const next = nextItem(cell);
   const item = make("p", "next");
-  const link = make("a", "", `${next.id}: ${next.title}`);
+  const link = make("a", "", next.id === undefined ? next.title : `${next.id}: ${next.title}`);
   link.href = ROADMAP;
   item.append(cell.state === "law" ? "The item of this law: " : "The item that gives its law: ", link);
   box.append(item);
