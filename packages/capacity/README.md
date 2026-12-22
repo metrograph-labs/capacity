@@ -1015,6 +1015,7 @@ A scale model holds an instance, its limits, a composition for each measure of a
 | --- | --- |
 | `scaleRule(model, demand, options)` | The lowest count of instances that holds each limit at the demand, the limit that binds, and the load of the next step. |
 | `countReach(model, count, demand, options)` | The highest load that a count of instances holds, as a factor of the demand, and the limit that breaks first. |
+| `scaleLadder(model, demand, range, options)` | The two queries at each factor of the demand in a range, from one search for a demand that divides. |
 
 ```ts
 import { scaleRule } from "@mark1russell7/capacity";
@@ -1027,6 +1028,7 @@ const rule = scaleRule(model, workload, { whole: ["heap"] });
 ```
 
 - The demand divides between the instances, as in `shareOf`. A level in `options.whole` does not divide.
+- With a name in `whole`, the ladder has one search for each count of `reachAt`, and it keeps that search. Each `ruleAt` searches one time.
 - Each larger count also holds each limit. A null count is more than `options.most` instances, 2 to the power 20 when the options give none.
 - The binding limit needs the most instances. It is null when one instance holds each limit.
 - `next` is the reach of the count. The factor of `next` is the load where the service needs one more instance.
