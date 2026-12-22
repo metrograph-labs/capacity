@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -221,6 +221,19 @@ describe("the digest of a subject", () => {
     const image = { ...NODE_HTTP, image: NODE_HTTP.image.replace("24.", "25.") };
     const program = { ...NODE_HTTP, program: "node-http.ts" };
     expect(new Set([NODE_HTTP, fewer, more, image, program].map(subjectDigest)).size).toBe(5);
+  });
+
+  it("does not read the names that pnpm and esbuild make, and reads each other difference", () => {
+    const files = (peers: string, hash: string, code: string): Readonly<Record<string, string>> => ({
+      "/m/.chunks/chunk-AAAAAAAA.mjs": "export const one = 1;",
+      [`/m/.chunks/chunk-${hash}.mjs`]: `// ../../node_modules/.pnpm/lag@0.5.4_${peers}/node_modules/lag/index.js\n${code}`,
+      "/m/index.mjs": `import "./.chunks/chunk-${hash}.mjs";`,
+    });
+    const base = digestFiles(files("ws@8.0.0", "BBBBBBBB", "export const two = 2;"));
+    expect(digestFiles(files("ws@8.0.1_zod@4.0.0", "00000000", "export const two = 2;"))).toEqual(base);
+    expect(digestFiles(files("ws@8.0.0", "BBBBBBBB", "export const two = 3;"))).not.toEqual(base);
+    // the two chunks stay two texts
+    expect(base["/m/.chunks/chunk.mjs"]).toHaveLength(2);
   });
 
   it("has no path of this computer in its files, thus two computers give one digest", () => {

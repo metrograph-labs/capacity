@@ -125,18 +125,36 @@ export const subjectFiles = (subject: LabSubject): Readonly<Record<string, strin
   ...(subject.packages === undefined ? {} : packageFiles(subject.packages)),
 });
 
+/**
+ * This function removes from a text the names that the package manager and the bundler make. They are the folder of a package
+ * in the store of pnpm, which names the peers of the package, and the hash of a chunk. An added package can change the two
+ * names with no change of the code.
+ */
+const withNoMadeNames = (text: string): string => text.replaceAll(/\.pnpm\/[^/\s]+\//g, ".pnpm/").replaceAll(/\bchunk-[A-Z0-9]{8}\b/g, "chunk");
+
+/**
+ * This function gives the files of a subject with no made names, for its digest. The key of each file is its path. The chunks
+ * lose their hash, thus they go into one list in the order of their contents.
+ */
+export const digestFiles = (files: Readonly<Record<string, string>>): Readonly<Record<string, readonly string[]>> => {
+  const plain: Record<string, string[]> = {};
+  for (const [path, content] of Object.entries(files)) (plain[withNoMadeNames(path)] ??= []).push(withNoMadeNames(content));
+  return Object.fromEntries(Object.entries(plain).map(([path, contents]) => [path, contents.sort()]));
+};
+
 const digests = new Map<string, string>();
 
 /**
  * This function gives the digest of the version of a subject: a SHA-256 hash in hex. The hash covers the path and the
  * content of each file (`subjectFiles`), the image and the program. Thus a change of the source, of a package or of Node
- * gives a new digest. The function calculates the digest of one subject one time.
+ * gives a new digest. A change of only the names that pnpm and esbuild make gives the same digest (`digestFiles`).
+ * The function calculates the digest of one subject one time.
  */
 export const subjectDigest = (subject: LabSubject): string => {
   const key = canonicalHash(subject);
   const known = digests.get(key);
   if (known !== undefined) return known;
-  const digest = canonicalHash({ image: subject.image, program: subject.program, files: subjectFiles(subject) });
+  const digest = canonicalHash({ image: subject.image, program: subject.program, files: digestFiles(subjectFiles(subject)) });
   digests.set(key, digest);
   return digest;
 };
