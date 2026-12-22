@@ -149,6 +149,8 @@ export const CPU_IDS: Readonly<Record<string, string | null>> & { readonly other
   "6975P-C": "xeon-6975p-c",
   "8370C": "xeon-8370c",
   "8573C": "xeon-8573c",
+  // The arm64 runners of GitHub have this CPU. Its name comes from the part number of the CPU (`benchEnv` of rigor-bench).
+  "Neoverse-N2": "neoverse-n2",
   other: null,
 };
 
