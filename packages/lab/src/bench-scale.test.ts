@@ -90,12 +90,31 @@ describe("benchCases", () => {
   const catalog = { laws: readLaws(join(CAPACITY, "laws")), compositions: readCompositions(join(CAPACITY, "compositions")) };
   const cases = benchCases(catalog);
 
-  it("gives a scale case, a reach case and a slider case for each composition of the processor time over the rate, and the case knee", () => {
+  it("gives a scale case, a reach case and a slider case for each composition of the processor time over the rate, a reach case for each memory over the events, and the cases knee and fit", () => {
     const cpus = catalog.compositions.filter((each) => each.measure.id === "cpu" && readsRate(each, catalog)).map((each) => each.id);
     expect(cpus.length).toBeGreaterThan(0);
-    // The compositions of alerts read a level of events, not the rate of a class. The bench has no case for them.
+    // The compositions of alerts read a level of events, not the rate of a class. Their case is the reach of the memory.
     expect(catalog.compositions.filter((each) => each.measure.id === "cpu" && !readsRate(each, catalog)).map((each) => each.id)).toEqual(["alerts-runtime/xeon-6975p-c/cpu"]);
-    expect(cases.map((each) => each.id)).toEqual([...cpus.flatMap((id) => [`scale:${id}`, `reach:${id}`, `slider:${id}`]), "knee"]);
+    expect(cases.map((each) => each.id)).toEqual([...cpus.flatMap((id) => [`scale:${id}`, `reach:${id}`, `slider:${id}`]), "reach:alerts-runtime/xeon-6975p-c/memory", "knee", "fit"]);
+  });
+
+  it("fits the form of the case fit to its points, near the constants that made them", async () => {
+    const api = await import("@mark1russell7/capacity");
+    const fit = cases.find((each) => each.id === "fit")?.run(api) as { form: { id: string }; constants: readonly { id: string; value: number }[]; replicates: readonly unknown[] };
+    expect(fit.form.id).toBe("scalability");
+    expect(fit.replicates).toHaveLength(40);
+    const at = Object.fromEntries(fit.constants.map((each) => [each.id, each.value]));
+    expect(at["unit"]).toBeGreaterThan(850);
+    expect(at["unit"]).toBeLessThan(950);
+    expect(at["coherency"]).toBeCloseTo(0.0006, 4);
+  });
+
+  it("reads the events of the level case: the memory of 1 GiB, less a headroom of 0.2, holds 25 to 60 events each second", async () => {
+    const api = await import("@mark1russell7/capacity");
+    const reach = cases.find((each) => each.id.startsWith("reach:alerts-runtime/"))?.run(api) as { binding: string; factor: { value: number } };
+    expect(reach.binding).toBe("memory");
+    expect(reach.factor.value).toBeGreaterThan(25);
+    expect(reach.factor.value).toBeLessThan(60);
   });
 
   it("gives the case knee the first law of each form, and the same laws for a larger catalog", () => {

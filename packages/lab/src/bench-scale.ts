@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import type * as Capacity from "@mark1russell7/capacity";
-import type { Composition, Demand, KneeRule, Law, ScaleModel, ScaleOptions } from "@mark1russell7/capacity";
+import type { Composition, Demand, KneeRule, Law, Points, ScaleModel, ScaleOptions } from "@mark1russell7/capacity";
 import {
   aaLimits,
   aaStats,
@@ -45,7 +45,7 @@ export const BENCH_LIMIT = 1.1;
 /**
  * The functions of the package capacity that the bench times. The arm of the base imports them from its own checkout.
  */
-export type BenchApi = Pick<typeof Capacity, "scaleRule" | "countReach" | "lawKnee" | "scaleLadder">;
+export type BenchApi = Pick<typeof Capacity, "scaleRule" | "countReach" | "lawKnee" | "scaleLadder" | "fitLaw" | "FORMS">;
 
 /** These factors of the demand are the moves of the slider case. */
 export const SLIDER_FACTORS: readonly number[] = [0.25, 0.5, 2, 4];
@@ -72,6 +72,22 @@ const KNEE_RULES: readonly KneeRule[] = [
   { kind: "floor", share: 0.5 },
 ];
 
+/** This form is the form of the case `fit`. Each call of its design reads a law of two shape constants, thus a slow basis shows in its time. */
+const FIT_FORM = "scalability";
+
+/** This count is the count of the bootstrap runs of the case `fit`: the least count of the replicates of a law. A law of the lab has 1000 runs or more. */
+const FIT_RUNS = 40;
+
+/**
+ * This function gives the points of the case `fit`: the throughput at 8 concurrencies, 2 points for each. Each value is the
+ * scalability law with a fixed error of up to 2 %. Thus each arm fits the same points.
+ */
+export const fitPoints = (): Points => {
+  const x = [1, 2, 4, 8, 16, 24, 32, 64].flatMap((load) => [load, load]);
+  const y = x.map((load, index) => ((900 * load) / (1 + 0.04 * (load - 1) + 0.0006 * load * (load - 1))) * (1 + (((index * 7) % 5) - 2) / 100));
+  return { x, y };
+};
+
 /** This function gives a demand of one class of requests at a rate, with no levels. */
 export const demandAt = (rate: number): Demand => ({ classes: [{ id: "request", rate: { value: rate, unit: "{request}/s" }, request: {} }], levels: {} });
 
@@ -79,6 +95,20 @@ export const demandAt = (rate: number): Demand => ({ classes: [{ id: "request", 
 export const cpuModel = (composition: Composition, catalog: BenchCatalog): ScaleModel => ({
   instance: { resources: { cpu: { value: 2, unit: "{core}" } } },
   limits: [{ id: "cpu", measure: composition.measure.id, ceiling: { kind: "resource", resource: "cpu" }, headroom: 0.3 }],
+  compositions: [composition],
+  catalog: { laws: catalog.laws, compositions: catalog.compositions },
+});
+
+/** This demand is the load of the case of a level: one event each second. A reach is a factor of the demand, thus it is in events each second. */
+const ONE_EVENT: Demand = { classes: [], levels: { event: { value: 1, unit: "{event}/s" } } };
+
+/** These options are the options of the case of a level. The search ends at 1000 events each second, with the replicates of the laws. */
+const EVENT_OPTIONS: ScaleOptions = { most: 1000 };
+
+/** This function gives a scale model with one limit: the memory that an instance of 1 GiB has for the app, with a headroom of 0.2. */
+export const memoryModel = (composition: Composition, catalog: BenchCatalog): ScaleModel => ({
+  instance: { resources: { memory: { value: 2 ** 30, unit: "B" } } },
+  limits: [{ id: "memory", measure: composition.measure.id, ceiling: { kind: "resource", resource: "memory" }, headroom: 0.2 }],
   compositions: [composition],
   catalog: { laws: catalog.laws, compositions: catalog.compositions },
 });
@@ -108,6 +138,10 @@ export const readsRate = (composition: Composition, catalog: BenchCatalog): bool
     return nested !== undefined && readsRate(nested, catalog);
   });
 
+/** This function tells if a law of a composition reads the level of the events. The demand of the case of a level has that level only. */
+const readsEvent = (composition: Composition, catalog: BenchCatalog): boolean =>
+  composition.terms.some((term) => "law" in term && catalog.laws.find((law) => law.id === term.law)?.variables.some((variable) => variable.id === "event") === true);
+
 /**
  * This function gives the laws of the case `knee`: the first law of each form, in the order of the ids. The count of the forms
  * is small and it does not grow with the catalog. Thus the case keeps its size when the catalog grows, and it still times
@@ -121,8 +155,9 @@ export const kneeLaws = (laws: readonly Law[]): readonly Law[] => {
 };
 
 /**
- * This function gives the cases of the bench. Each composition of the processor time over the rate gives a scale case, a reach case and a slider case. The
- * case `knee` gives the knee of each law of `kneeLaws` by each rule. The order of the cases is the order of the compositions.
+ * This function gives the cases of the bench. Each composition of the processor time over the rate gives a scale case, a reach case and a slider case. Each
+ * composition of the memory over the events gives a reach case: the scale query of a service with a level and no class. The
+ * case `knee` gives the knee of each law of `kneeLaws` by each rule. The case `fit` gives a law of the form `scalability` from its points. The order of the cases is the order of the compositions.
  */
 export const benchCases = (catalog: BenchCatalog): readonly BenchCase[] => {
   const cpus = catalog.compositions.filter((composition) => composition.measure.id === "cpu" && readsRate(composition, catalog));
@@ -137,12 +172,24 @@ export const benchCases = (catalog: BenchCatalog): readonly BenchCase[] => {
       { id: `slider:${composition.id}`, run: (api) => sliderOf(`slider:${composition.id}`, api, model, demand) },
     ];
   });
+  const events = catalog.compositions
+    .filter((composition) => composition.measure.id === "memory" && readsEvent(composition, catalog))
+    .map((composition): BenchCase => {
+      const model = memoryModel(composition, catalog);
+      const id = `reach:${composition.id}`;
+      return { id, run: (api) => valueOf(id, api.countReach(model, 1, ONE_EVENT, EVENT_OPTIONS)) };
+    });
   const laws = kneeLaws(catalog.laws);
   const knee: BenchCase = {
     id: "knee",
     run: (api) => laws.flatMap((law) => KNEE_RULES.map((rule) => api.lawKnee(law, law.variables[0]?.id ?? "", rule))),
   };
-  return [...scales, knee];
+  const points = fitPoints();
+  const fit: BenchCase = {
+    id: "fit",
+    run: (api) => valueOf("fit", api.fitLaw(points, { forms: api.FORMS.filter((form) => form.id === FIT_FORM), runs: FIT_RUNS })),
+  };
+  return [...scales, ...events, knee, fit];
 };
 
 /**
