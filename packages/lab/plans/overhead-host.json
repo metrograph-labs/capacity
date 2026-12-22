@@ -1,0 +1,2111 @@
+{
+  "format": "capacity-plan/1",
+  "id": "overhead-host",
+  "title": "The overhead of the procedures host: a typed call to a bare handler, and to the host over HTTP, WebSocket and MCP, from 100 to 2000 calls each second",
+  "check": "overhead-host",
+  "triggers": [],
+  "laws": {
+    "class": "rate",
+    "variable": {
+      "id": "rate",
+      "unit": "{request}/s",
+      "scale": "log"
+    },
+    "base": "bare",
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of one request",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "The memory of the subject at the end of a run",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10
+      },
+      {
+        "id": "latency.p90",
+        "title": "The 90th percentile of the latency of a request",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10
+      },
+      {
+        "id": "latency.p99",
+        "title": "The 99th percentile of the latency of a request",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10
+      },
+      {
+        "id": "loop.lag.mean",
+        "title": "The mean lag of the event loop of the subject",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97
+      },
+      {
+        "id": "loop.lag.max",
+        "title": "The largest lag of the event loop of the subject in a run",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97
+      },
+      {
+        "id": "loop.busy",
+        "title": "The busy part of the event loop of the subject",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge"
+        ],
+        "served": 0.97
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/100/bare",
+      "title": "A document of 1 KiB at 100 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/100/http",
+      "title": "A document of 1 KiB at 100 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/100/websocket",
+      "title": "A document of 1 KiB at 100 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/100/mcp",
+      "title": "A document of 1 KiB at 100 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/200/http",
+      "title": "A document of 1 KiB at 200 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/200/websocket",
+      "title": "A document of 1 KiB at 200 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/200/mcp",
+      "title": "A document of 1 KiB at 200 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/200/bare",
+      "title": "A document of 1 KiB at 200 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/300/websocket",
+      "title": "A document of 1 KiB at 300 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/300/mcp",
+      "title": "A document of 1 KiB at 300 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/300/bare",
+      "title": "A document of 1 KiB at 300 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/300/http",
+      "title": "A document of 1 KiB at 300 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/400/mcp",
+      "title": "A document of 1 KiB at 400 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/400/bare",
+      "title": "A document of 1 KiB at 400 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/400/http",
+      "title": "A document of 1 KiB at 400 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/400/websocket",
+      "title": "A document of 1 KiB at 400 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/500/bare",
+      "title": "A document of 1 KiB at 500 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/500/http",
+      "title": "A document of 1 KiB at 500 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/500/websocket",
+      "title": "A document of 1 KiB at 500 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/500/mcp",
+      "title": "A document of 1 KiB at 500 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/600/http",
+      "title": "A document of 1 KiB at 600 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 600,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/600/websocket",
+      "title": "A document of 1 KiB at 600 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 600,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/600/mcp",
+      "title": "A document of 1 KiB at 600 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 600,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/600/bare",
+      "title": "A document of 1 KiB at 600 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 600,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/800/websocket",
+      "title": "A document of 1 KiB at 800 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 800,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/800/mcp",
+      "title": "A document of 1 KiB at 800 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 800,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/800/bare",
+      "title": "A document of 1 KiB at 800 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 800,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/800/http",
+      "title": "A document of 1 KiB at 800 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 800,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1000/mcp",
+      "title": "A document of 1 KiB at 1000 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1000/bare",
+      "title": "A document of 1 KiB at 1000 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1000/http",
+      "title": "A document of 1 KiB at 1000 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1000/websocket",
+      "title": "A document of 1 KiB at 1000 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1500/bare",
+      "title": "A document of 1 KiB at 1500 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1500/http",
+      "title": "A document of 1 KiB at 1500 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1500/websocket",
+      "title": "A document of 1 KiB at 1500 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/1500/mcp",
+      "title": "A document of 1 KiB at 1500 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1500,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/2000/http",
+      "title": "A document of 1 KiB at 2000 calls each second, to the procedures host over HTTP",
+      "subject": "documents-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/2000/websocket",
+      "title": "A document of 1 KiB at 2000 calls each second, to the procedures host over a WebSocket",
+      "subject": "documents-websocket",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/2000/mcp",
+      "title": "A document of 1 KiB at 2000 calls each second, to the procedures host over MCP",
+      "subject": "documents-mcp",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "overhead-host/2000/bare",
+      "title": "A document of 1 KiB at 2000 calls each second, to the bare handler",
+      "subject": "documents-bare",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2000,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "reply": {
+                "value": 1024,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

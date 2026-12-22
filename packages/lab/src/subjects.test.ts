@@ -5,8 +5,9 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { callOf } from "@capacity/documents";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, packageFiles, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -47,6 +48,8 @@ const start = (
   let closed = false;
   const lines = createInterface({ input: child.stdout as NodeJS.ReadableStream });
   lines.on("line", (text) => {
+    // a package can write a line that is not JSON, and the harness reads only the JSON lines
+    if (!text.startsWith("{")) return;
     const line = JSON.parse(text) as Line;
     const kind: Kind = line.ev === "loop" ? "loop" : "other";
     const waiter = waiters[kind].shift();
@@ -80,12 +83,14 @@ describe("NODE_HTTP", () => {
   it("names each file of the folder of the subjects in one subject or as the start program of an app, and its program is one of them", () => {
     const folder = fileURLToPath(new URL("./subject/", import.meta.url));
     const programs = readdirSync(folder).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
-    // The folder holds two subjects and the programs of the app cases. The service subject has its program and its
+    // The folder holds the subjects and the programs of the app cases. The service subject has its program and its
     // server, and the files of the bare subject that it uses. The app cases have the start program, the program of
     // the sidecar of the fakes with the driver of the HTTP classes, and their ready checks.
     const service = NODE_HTTP_SERVICE.files.filter((name) => !NODE_HTTP.files.includes(name));
     expect(service).toEqual(["node-http-service.main.ts", "node-http-service.ts"]);
-    expect([...NODE_HTTP.files, ...service, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    const documents = ["documents-bare.main.ts", "documents-host.main.ts", "documents.ts"];
+    expect([...new Set([DOCUMENTS_BARE, DOCUMENTS_HTTP].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name)).sort()).toEqual(documents);
+    expect([...NODE_HTTP.files, ...service, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });
@@ -205,4 +210,89 @@ describe("NODE_HTTP_SERVICE", () => {
     expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
     expect(await ended).toBe(0);
   }, 60_000);
+});
+
+describe("the subjects of the document service", () => {
+  it("have the program of the bare handler with no host in it, and one program of the host for the three wires", () => {
+    const filesText = (subject: LabSubject): string => Object.values(subjectFiles(subject)).join("\n");
+    expect(filesText(DOCUMENTS_BARE)).not.toMatch(/createProcedureHost|@procedures\//);
+    expect(filesText(DOCUMENTS_HTTP)).toContain("createProcedureHost");
+    for (const subject of [DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP]) expect(subjectDigest(subject)).toBe(subjectDigest(DOCUMENTS_HTTP));
+    expect([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => subject.wire)).toEqual(["bare", "http", "websocket", "mcp"]);
+  });
+
+  it.each([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP])(
+    "$name starts from its files, answers each call of the driver as its container starts it, and stops at a signal",
+    async (subject) => {
+      const { child, next, loop, ended } = start(["--port", "0", "--ballast", "1048576", "--keep-alive-timeout", "0", "--cost", "20"], subject);
+      const listening = await next();
+      expect(JSON.stringify(listening)).toContain(subject.ready);
+      expect(listening).toMatchObject({ ev: "listening", ballast: 1_048_576, cost: 20 });
+      const folder = mkdtempSync(join(tmpdir(), "capacity-driver-"));
+      folders.push(folder);
+      const plan = join(folder, "load.json");
+      const times = Array.from({ length: 50 }, (_, index) => index * 4);
+      const requests = [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call));
+      writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams: [{ key: "rate", schedule: { times }, requests, connections: { mode: "pool", size: 8 } }] }));
+      const args = ["--wire", String(subject.wire), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
+      const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
+      children.push(driver);
+      const code = new Promise((resolve) => driver.once("exit", resolve));
+      const seen: Line[] = [];
+      for await (const text of createInterface({ input: driver.stdout })) {
+        seen.push(JSON.parse(text) as Line);
+        if (seen.at(-1)?.ev === "ready") writeFileSync(join(folder, "go"), "");
+      }
+      expect(await code).toBe(0);
+      expect(seen.at(-1)?.ev).toBe("done");
+      const replied = seen.filter((line) => line.ev === "replied");
+      expect(replied).toHaveLength(times.length);
+      expect(new Set(replied.map((line) => line["status"]))).toEqual(new Set([200]));
+      expectLoop(await loop());
+      if (process.platform === "win32") {
+        child.kill();
+        await ended;
+        return;
+      }
+      child.kill("SIGTERM");
+      expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+      expect(await ended).toBe(0);
+    },
+    60_000,
+  );
+});
+
+describe("the digest of a subject", () => {
+  it("is a SHA-256 hash that is the same for the same files, and different for each subject", () => {
+    const digest = subjectDigest(NODE_HTTP);
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(subjectDigest({ ...NODE_HTTP })).toBe(digest);
+    expect(subjectDigest(NODE_HTTP_SERVICE)).not.toBe(digest);
+  });
+
+  it("changes with a file, a package, the image and the program", () => {
+    const fewer = { ...NODE_HTTP, files: NODE_HTTP.files.filter((name) => name !== "loop.ts") };
+    const more = { ...NODE_HTTP, packages: [...(NODE_HTTP.packages ?? []), "@mark1russell7/service"] };
+    const image = { ...NODE_HTTP, image: NODE_HTTP.image.replace("24.", "25.") };
+    const program = { ...NODE_HTTP, program: "node-http.ts" };
+    expect(new Set([NODE_HTTP, fewer, more, image, program].map(subjectDigest)).size).toBe(5);
+  });
+
+  it("does not read the names that pnpm and esbuild make, and reads each other difference", () => {
+    const files = (peers: string, hash: string, code: string): Readonly<Record<string, string>> => ({
+      "/m/.chunks/chunk-AAAAAAAA.mjs": "export const one = 1;",
+      [`/m/.chunks/chunk-${hash}.mjs`]: `// ../../node_modules/.pnpm/lag@0.5.4_${peers}/node_modules/lag/index.js\n${code}`,
+      "/m/index.mjs": `import "./.chunks/chunk-${hash}.mjs";`,
+    });
+    const base = digestFiles(files("ws@8.0.0", "BBBBBBBB", "export const two = 2;"));
+    expect(digestFiles(files("ws@8.0.1_zod@4.0.0", "00000000", "export const two = 2;"))).toEqual(base);
+    expect(digestFiles(files("ws@8.0.0", "BBBBBBBB", "export const two = 3;"))).not.toEqual(base);
+    // the two chunks stay two texts
+    expect(base["/m/.chunks/chunk.mjs"]).toHaveLength(2);
+  });
+
+  it("has no path of this computer in its files, thus two computers give one digest", () => {
+    const root = fileURLToPath(new URL("../../../", import.meta.url));
+    for (const subject of [NODE_HTTP, NODE_HTTP_SERVICE, DOCUMENTS_BARE, DOCUMENTS_HTTP]) for (const content of Object.values(subjectFiles(subject))) expect(content).not.toContain(root);
+  });
 });

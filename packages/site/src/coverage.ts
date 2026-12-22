@@ -5,7 +5,7 @@ import type { KneeRule } from "@mark1russell7/capacity";
  * This module has no browser code and reads no file. The page gives it the law files and the plans of the lab.
  */
 
-/** A subject is one layer of the goal: bare Node, the service runner, or one app. It has the subject ids of the lab. */
+/** A subject is one part of the goal: bare Node, the service runner, the procedures host, or one app. It has the subject ids of the lab. */
 export interface Subject {
   readonly id: string;
   readonly title: string;
@@ -18,6 +18,12 @@ export interface Subject {
 export const SUBJECTS: readonly Subject[] = [
   { id: "node", title: "Bare Node", note: "A Node HTTP server with no framework.", ids: ["node-http"] },
   { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service"] },
+  {
+    id: "host",
+    title: "The procedures host",
+    note: "A document service on a bare handler and on the procedures host, over HTTP, WebSocket and MCP. A law of this layer is the cost of a typed call above the bare handler.",
+    ids: ["documents-bare", "documents-http", "documents-websocket", "documents-mcp"],
+  },
   { id: "alerts", title: "alerts", note: "The alerts app, with fakes of its outside services.", ids: ["alerts", "alerts-runtime"] },
 ];
 
@@ -289,7 +295,8 @@ export const goalCells = (matrices: readonly SubjectMatrix[]): readonly Cell[] =
 
 /** A next item is the item of the roadmap that gives the law of a cell. */
 export interface NextItem {
-  readonly id: string;
+  /** This id is the id of the item, or undefined for an item that the page names by its title only. */
+  readonly id?: string;
   readonly title: string;
 }
 
@@ -301,6 +308,7 @@ export const ITEMS: Readonly<Record<string, NextItem>> = {
   heap: { id: "CAP-23", title: "Laws of the heap and garbage collection" },
   age: { id: "CAP-24", title: "Laws of the process age" },
   runner: { id: "CAP-29", title: "The overhead of the service runner" },
+  host: { title: "The overhead of the procedures host" },
   lag: { id: "CAP-68", title: "The event-loop lag of a subject" },
   alerts: { id: "CAP-36", title: "The laws of alerts" },
 };
@@ -317,7 +325,7 @@ const ITEM_OF_VARIABLE: Readonly<Record<string, string>> = {
   age: "age",
 };
 
-/** This function gives the item of the roadmap that gives the law of a cell. An app has one item for all its laws. */
+/** This function gives the item of the roadmap that gives the law of a cell. The procedures host and each app have one item for all their laws. */
 export const nextItem = (cell: Cell): NextItem => {
   if (cell.subject !== "node" && cell.subject !== "runner") return ITEMS[cell.subject] ?? ITEMS["alerts"]!;
   if (cell.family === "gc") return ITEMS["heap"]!;

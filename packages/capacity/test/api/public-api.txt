@@ -90,6 +90,7 @@ type LawIdle: build/scale-policy.chunk.d.ts#LawIdle
 type LawPart: build/scale-policy.chunk.d.ts#LawPart
 type LawProblem: build/scale-policy.chunk.d.ts#LawProblem
 type LawRead: build/index.d.ts#LawRead
+type LawRunFit: build/scale-policy.chunk.d.ts#LawRunFit
 type LawTerm: build/scale-policy.chunk.d.ts#LawTerm
 type LawValue: build/scale-policy.chunk.d.ts#LawValue
 type LevelOptions: build/scale-policy.chunk.d.ts#LevelOptions
@@ -220,6 +221,7 @@ isLawTerm: build/scale-policy.chunk.d.ts#isLawTerm
 kneeRuleProblem: build/scale-policy.chunk.d.ts#kneeRuleProblem
 lawDrift: build/index.d.ts#lawDrift
 lawGate: build/index.d.ts#lawGate
+lawHistory: build/index.d.ts#lawHistory
 lawKnee: build/scale-policy.chunk.d.ts#lawKnee
 lawReach: build/scale-policy.chunk.d.ts#lawReach
 lawRead: build/index.d.ts#lawRead
@@ -243,6 +245,7 @@ placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
 ratesAsLevels: build/index.d.ts#ratesAsLevels
 requestPath: build/index.d.ts#requestPath
+runFits: build/index.d.ts#runFits
 scaleDemand: build/scale-policy.chunk.d.ts#scaleDemand
 scaleLadder: build/scale-policy.chunk.d.ts#scaleLadder
 scalePolicy: build/scale-policy.chunk.d.ts#scalePolicy
@@ -252,6 +255,7 @@ shareOf: build/scale-policy.chunk.d.ts#shareOf
 slopeOf: build/index.d.ts#slopeOf
 startOf: build/index.d.ts#startOf
 totalRate: build/scale-policy.chunk.d.ts#totalRate
+withHistory: build/index.d.ts#withHistory
 
 ## ./schema (build/schema.d.ts): names
 
@@ -715,6 +719,9 @@ export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawD
 ### build/index.d.ts#lawGate
 export declare const lawGate: (cases: readonly GateCase[], options?: LawGateOptions) => LawGate;
 
+### build/index.d.ts#lawHistory
+export declare const lawHistory: (law: Law, before?: Law) => readonly LawRunFit[];
+
 ### build/index.d.ts#lawRead
 export declare const lawRead: (law: Law, point: LoadPoint, value: number, options?: ValueOptions) => Result<LawRead, LawProblem>;
 
@@ -763,6 +770,9 @@ export declare const ratesAsLevels: (demand: Demand) => Demand;
 ### build/index.d.ts#requestPath
 export declare const requestPath: (entry: HttpEntry, values: Readonly<Record<string, number>>) => string | undefined;
 
+### build/index.d.ts#runFits
+export declare const runFits: (law: Law) => readonly LawRunFit[];
+
 ### build/index.d.ts#separableOf
 export declare const separableOf: (form: CatalogForm, xs: readonly number[]) => SeparableModel<number>;
 
@@ -771,6 +781,9 @@ export declare const slopeOf: (form: CatalogForm, binding: Binding) => Expr;
 
 ### build/index.d.ts#startOf
 export declare const startOf: (form: CatalogForm, points: Points) => Result<Start, string>;
+
+### build/index.d.ts#withHistory
+export declare const withHistory: (law: Law, before?: Law) => Law;
 
 ### build/scale-policy.chunk.d.ts#APP_FILE
 declare const APP_FILE = "capacity-app.json";
@@ -1104,6 +1117,7 @@ interface Law {
   readonly replicates: readonly (readonly number[])[];
   readonly fit: Fit;
   readonly points?: readonly RunPoint[];
+  readonly history?: readonly LawRunFit[];
   readonly evidence: Evidence;
   readonly noise: Noise;
   readonly idle?: LawIdle;
@@ -1130,6 +1144,15 @@ interface LawPart extends PartBase {
 
 ### build/scale-policy.chunk.d.ts#LawProblem
 type LawProblem = Problem<ProblemCode>;
+
+### build/scale-policy.chunk.d.ts#LawRunFit
+interface LawRunFit {
+  readonly run: Run;
+  readonly form: string;
+  readonly points: number;
+  readonly constants: readonly Constant[];
+  readonly conditions?: Readonly<Record<string, ConditionValue>>;
+}
 
 ### build/scale-policy.chunk.d.ts#LawTerm
 interface LawTerm {
@@ -1309,7 +1332,7 @@ interface Problem<Code extends string> {
 }
 
 ### build/scale-policy.chunk.d.ts#ProblemCode
-type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "level" | "knee";
+type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "history" | "level" | "knee";
 
 ### build/scale-policy.chunk.d.ts#RATE
 declare const RATE = "rate";

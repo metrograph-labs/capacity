@@ -3,8 +3,9 @@
  * (the axes, the ticks and the titles), one plot box and one hover. A chart draws at the width of its box, thus its text
  * keeps one size on a phone. A pointer or the arrow keys show the values at each step. A pointer on a run point shows its values.
  */
-import { amountText, axisUnit, kneeSentence, linearTicks, logTicks, runsSentence, significant, unitWords, type Curve } from "./curves.ts";
+import { amountText, axisUnit, countStep, kneeSentence, linearTicks, logTicks, runsSentence, significant, unitWords, type Curve } from "./curves.ts";
 import type { OpenValue } from "@mark1russell7/capacity";
+import { historySentence, lineText, runLabels, type HistoryLine } from "./history.ts";
 import type { Load, Step } from "./scale.ts";
 import { RATE_UNIT, STACK_NAMES, bandText, stackSentence, type RateRange, type Stack } from "./stack.ts";
 
@@ -39,12 +40,21 @@ interface FrameSpec {
   readonly top: number;
   readonly bottom: number;
   readonly label: string;
+  /** This number is the height of the chart in pixels. The default is `HEIGHT`. */
+  readonly height?: number;
+  /** These texts are the labels of the steps of x, one for each step. With none, the ticks are round numbers. */
+  readonly names?: readonly string[];
+  /** This flag starts the axis of the value near the least value, not at 0. A small change of a constant is then visible. */
+  readonly close?: boolean;
+  /** This text replaces the words of the unit at the top of the axis of the value. */
+  readonly yTitle?: string;
 }
 
 /** A frame is the SVG of a chart with its axes. Its functions give the place of an amount of x and the place of a value. */
 interface Frame {
   readonly chart: SVGSVGElement;
   readonly width: number;
+  readonly height: number;
   readonly plotHeight: number;
   readonly xOf: (x: number) => number;
   readonly yOf: (value: number) => number;
@@ -52,23 +62,27 @@ interface Frame {
 
 /** This function makes the frame of a chart at one width: the grid, the ticks and the titles of the two axes. */
 const frameOf = (width: number, spec: FrameSpec): Frame => {
-  const { xs, log, unit } = spec;
+  const { xs, log, unit, names, height = HEIGHT } = spec;
   const plotWidth = width - MARGIN.left - MARGIN.right;
-  const plotHeight = HEIGHT - MARGIN.top - MARGIN.bottom;
+  const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const xLow = xs[0]!;
   const xHigh = xs.at(-1)!;
   const xOf = (x: number): number =>
     MARGIN.left + plotWidth * (log ? Math.log(x / xLow) / Math.log(xHigh / xLow) : (x - xLow) / (xHigh - xLow || 1));
 
   // The axis of the value starts at 0, thus a flat law looks flat. A law with values below 0 shows its line of 0.
-  const bottom = Math.min(0, spec.bottom);
-  const shown = axisUnit(unit, Math.max(Math.abs(spec.top), Math.abs(bottom)));
-  const yTicks = linearTicks(bottom / shown.factor, spec.top / shown.factor, 4);
+  // A close axis starts near the least value.
+  const bottom = spec.close === true ? spec.bottom : Math.min(0, spec.bottom);
+  const most = Math.max(Math.abs(spec.top), Math.abs(bottom));
+  // A value with no unit has its step in the title of the axis, thus the labels fit in the margin.
+  const step = countStep(spec.yTitle === undefined ? 0 : most);
+  const shown = spec.yTitle === undefined ? axisUnit(unit, most) : { unit, factor: step.factor };
+  const yTicks = linearTicks(bottom / shown.factor, spec.top / shown.factor, height < HEIGHT ? 3 : 4);
   const yLow = Math.min(bottom / shown.factor, yTicks[0]!);
   const yHigh = Math.max(spec.top / shown.factor, yTicks.at(-1)!);
   const yOf = (value: number): number => MARGIN.top + plotHeight * (1 - (value / shown.factor - yLow) / (yHigh - yLow || 1));
 
-  const chart = svg("svg", { width, height: HEIGHT, viewBox: `0 0 ${width} ${HEIGHT}`, class: "curve-svg", tabindex: 0, role: "img" });
+  const chart = svg("svg", { width, height: height, viewBox: `0 0 ${width} ${height}`, class: "curve-svg", tabindex: 0, role: "img" });
   chart.setAttribute("aria-label", spec.label);
 
   for (const tick of yTicks) {
@@ -79,29 +93,30 @@ const frameOf = (width: number, spec: FrameSpec): Frame => {
     chart.append(label);
   }
   const yTitle = svg("text", { x: MARGIN.left, y: 14, class: "curve-label", "text-anchor": "start" });
-  yTitle.textContent = unitWords(shown.unit);
+  yTitle.textContent = spec.yTitle === undefined ? unitWords(shown.unit) : step.word === "" ? spec.yTitle : `${spec.yTitle}, ${step.word}`;
   chart.append(yTitle);
 
-  const xTicks = log ? logTicks(xLow, xHigh) : linearTicks(xLow, xHigh, Math.max(2, Math.floor(plotWidth / 90)));
-  // On a narrow chart, each second tick of a log axis keeps its label, thus the labels do not touch.
-  const every = log && xTicks.length * 48 > plotWidth ? 2 : 1;
+  const xTicks = names !== undefined ? xs : log ? logTicks(xLow, xHigh) : linearTicks(xLow, xHigh, Math.max(2, Math.floor(plotWidth / 90)));
+  // On a narrow chart, each second tick of a log axis keeps its label, thus the labels do not touch. The names keep as many as fit.
+  const longest = Math.max(0, ...(names ?? []).map((each) => each.length)) * LABEL_WIDTH + 8;
+  const every = names !== undefined ? Math.max(1, Math.ceil((names.length - 1) / Math.max(1, Math.floor(plotWidth / longest)))) : log && xTicks.length * 48 > plotWidth ? 2 : 1;
   xTicks.forEach((tick, index) => {
     const x = xOf(tick);
-    chart.append(svg("line", { x1: x, x2: x, y1: HEIGHT - MARGIN.bottom, y2: HEIGHT - MARGIN.bottom + 4, class: "curve-axis" }));
+    chart.append(svg("line", { x1: x, x2: x, y1: height - MARGIN.bottom, y2: height - MARGIN.bottom + 4, class: "curve-axis" }));
     if (index % every !== 0) return;
-    const text = significant(tick);
+    const text = names?.[index] ?? significant(tick);
     // A label at an end of the axis that does not fit around its tick ends at the edge of the chart.
     const half = (text.length * LABEL_WIDTH) / 2;
     const anchor = x + half > width ? "end" : x - half < 0 ? "start" : "middle";
-    const label = svg("text", { x: anchor === "end" ? width - 1 : anchor === "start" ? 1 : x, y: HEIGHT - MARGIN.bottom + 17, class: "curve-label", "text-anchor": anchor });
+    const label = svg("text", { x: anchor === "end" ? width - 1 : anchor === "start" ? 1 : x, y: height - MARGIN.bottom + 17, class: "curve-label", "text-anchor": anchor });
     label.textContent = text;
     chart.append(label);
   });
-  chart.append(svg("line", { x1: MARGIN.left, x2: width - MARGIN.right, y1: HEIGHT - MARGIN.bottom, y2: HEIGHT - MARGIN.bottom, class: "curve-axis" }));
-  const xTitle = svg("text", { x: MARGIN.left + plotWidth / 2, y: HEIGHT - 4, class: "curve-label", "text-anchor": "middle" });
+  chart.append(svg("line", { x1: MARGIN.left, x2: width - MARGIN.right, y1: height - MARGIN.bottom, y2: height - MARGIN.bottom, class: "curve-axis" }));
+  const xTitle = svg("text", { x: MARGIN.left + plotWidth / 2, y: height - 4, class: "curve-label", "text-anchor": "middle" });
   xTitle.textContent = spec.xTitle;
   chart.append(xTitle);
-  return { chart, width, plotHeight, xOf, yOf };
+  return { chart, width, height, plotHeight, xOf, yOf };
 };
 
 /** This function gives the path of a band between two lines of values over the steps of x. */
@@ -143,9 +158,9 @@ const markOf = (target: EventTarget | null): number | undefined => {
  * A pointer on the hit target of a mark shows a ring at the mark and the tip of the mark.
  */
 const addHover = (frame: Frame, tip: HTMLElement, spec: HoverSpec): void => {
-  const { chart, xOf, yOf, width } = frame;
+  const { chart, xOf, yOf, width, height } = frame;
   const { xs } = spec;
-  const cross = svg("line", { y1: MARGIN.top, y2: HEIGHT - MARGIN.bottom, class: "curve-cross", visibility: "hidden" });
+  const cross = svg("line", { y1: MARGIN.top, y2: height - MARGIN.bottom, class: "curve-cross", visibility: "hidden" });
   const dots = spec.dots.map((dot) => svg("circle", { r: 5, class: `curve-dot ${dot.className}`, visibility: "hidden" }));
   const ring = svg("circle", { r: 6, class: "curve-run-ring", visibility: "hidden" });
   chart.append(cross, ...dots, ring);
@@ -169,7 +184,7 @@ const addHover = (frame: Frame, tip: HTMLElement, spec: HoverSpec): void => {
     ring.setAttribute("cy", String(place.y));
     ring.setAttribute("visibility", "visible");
     tip.replaceChildren(...marks.rows(index));
-    placeTip(place.x, Math.max(0, Math.min(place.y - 12, HEIGHT - MARGIN.bottom - tip.offsetHeight)));
+    placeTip(place.x, Math.max(0, Math.min(place.y - 12, height - MARGIN.bottom - tip.offsetHeight)));
   };
   const show = (index: number): void => {
     ring.setAttribute("visibility", "hidden");
@@ -347,6 +362,85 @@ export const curveChart = (curve: Curve, title: string): HTMLElement => {
     }, true),
   );
   return box;
+};
+
+/** This number is the height of a chart of the history, in pixels. A law has one chart for each constant. */
+const HISTORY_HEIGHT = 150;
+
+/**
+ * This function makes the chart of one line of the history of a law. It has a dot for each run and the interval of the law.
+ * A vertical line marks a run after a change of a condition, for example the version of Node.
+ */
+export const historyChart = (line: HistoryLine, title: string): HTMLElement => {
+  const { points } = line;
+  const xs = points.map((_, index) => index);
+  const names = runLabels(points.map((each) => each.date));
+  const top = Math.max(line.high, ...points.map((each) => each.value));
+  const bottom = Math.min(line.low, ...points.map((each) => each.value));
+  // A line with one value on each run still gets an axis with a height.
+  const room = (top - bottom || Math.abs(top) || 1) * 0.08;
+  const caption = historySentence(line);
+  const box = html("figure", "curve history");
+  const plot = plotBox((width, tip) => {
+    const frame = frameOf(width, {
+      xs,
+      log: false,
+      unit: line.unit ?? "1",
+      ...(line.unit === undefined ? { yTitle: line.id } : {}),
+      top: top + room,
+      bottom: bottom - room,
+      close: true,
+      names,
+      height: HISTORY_HEIGHT,
+      xTitle: "the runs, by date",
+      label: `${title}. ${line.title} over ${points.length} runs. ${caption}`,
+    });
+    const { chart, xOf, yOf } = frame;
+    chart.append(svg("path", { d: areaPath(frame, xs, () => line.high, () => line.low), class: "curve-band" }));
+    points.forEach((point, index) => {
+      if (point.changes.length === 0) return;
+      const x = (xOf(index - 1) + xOf(index)) / 2;
+      chart.append(svg("line", { x1: x, x2: x, y1: MARGIN.top, y2: HISTORY_HEIGHT - MARGIN.bottom, class: "curve-knee" }));
+    });
+    chart.append(svg("path", { d: linePath(frame, xs, (index) => points[index]!.value), class: "curve-line" }));
+    chart.append(...points.map((point, index) => svg("circle", { cx: xOf(index), cy: yOf(point.value), r: 4, class: "curve-dot" })));
+    addHover(frame, tip, {
+      xs,
+      dots: [{ className: "", value: (index) => points[index]!.value }],
+      rows: (index) => {
+        const point = points[index]!;
+        return [
+          html("strong", "", lineText(line, point.value)),
+          html("span", "", `the run of ${names[index]!}`),
+          html("span", "", `${point.points} points`),
+          ...point.changes.map((change) => html("span", "", change)),
+        ];
+      },
+    });
+    return chart;
+  });
+  box.append(html("h5", "", line.title), plot, html("figcaption", "curve-caption", caption), historyTable(line, names));
+  return box;
+};
+
+/** This function gives the table of a line of the history. Each run has a row with its link, its value, its points and its changes. */
+const historyTable = (line: HistoryLine, names: readonly string[]): HTMLElement => {
+  const details = html("details", "curve-table");
+  const table = html("table", "constants");
+  const head = html("tr");
+  head.append(...["run", "value", "points", "changes"].map((each) => html("th", "", each)));
+  table.append(head);
+  line.points.forEach((point, index) => {
+    const row = html("tr");
+    const link = html("a", "", names[index]!);
+    link.href = point.url;
+    const run = html("td");
+    run.append(link);
+    row.append(run, html("td", "", lineText(line, point.value)), html("td", "", String(point.points)), html("td", "quiet", point.changes.join(", ") || "none"));
+    table.append(row);
+  });
+  details.append(html("summary", "", "The values as a table"), table);
+  return details;
 };
 
 /** This function makes the chart of a stack: the base layer and the part that the composition adds, with a legend and a table. */

@@ -7,7 +7,20 @@
  * @packageDocumentation
  */
 export { EMPTY, FIELDS, LIMITS, UNITS, classOf, classProblems, pathOf, requestOf, type Field, type RequestClass } from "./subject/class.ts";
-export { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, packageFiles, subjectFiles, type LabSubject } from "./subjects.ts";
+export {
+  DOCUMENTS_BARE,
+  DOCUMENTS_HTTP,
+  DOCUMENTS_MCP,
+  DOCUMENTS_WEBSOCKET,
+  NODE_HTTP,
+  NODE_HTTP_SERVICE,
+  SUBJECT_FOLDER,
+  driverProgram,
+  packageFiles,
+  subjectDigest,
+  subjectFiles,
+  type LabSubject,
+} from "./subjects.ts";
 export {
   CASE_FORMAT,
   CASE_LEVELS,
@@ -82,7 +95,7 @@ export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
 export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, floorCheck, floorPair, type FloorMeasure, type FloorPair } from "./floor.ts";
 export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } from "./rate.ts";
-export { OVERHEAD_MEASURES, OVERHEAD_SIDES, overheadCheck, type OverheadMeasure } from "./overhead.ts";
+export { HOST_SIDES, OVERHEAD_MEASURES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck, type OverheadMeasure } from "./overhead.ts";
 export {
   IDLE_MEASURES,
   idleBaseFor,
@@ -112,6 +125,7 @@ export {
   lawSetProblems,
   lawsOf,
   lawsSummaryOf,
+  loadConditionsOf,
   netValueOf,
   type FittedLaw,
   type LawMeasure,

@@ -124,6 +124,22 @@ describe("the check of a case", () => {
     expect(codes({ ...idle, idle: "yes" } as unknown as Case)).toEqual(["demand demand.classes[0].rate", "idle idle"]);
   });
 
+  it("takes a case of the document service only with a body or a reply, and with a pool", () => {
+    const of = (request: Case["demand"]["classes"][number]["request"], connections: Case["connections"] = { mode: "pool", size: 64 }): Case => ({
+      ...CASE,
+      subject: "documents-mcp",
+      demand: { ...CASE.demand, classes: [{ ...CASE.demand.classes[0]!, request }] },
+      ...(connections === undefined ? {} : { connections }),
+    });
+    const kib = { value: 1024, unit: "B" };
+    for (const request of [{}, { body: kib }, { reply: kib }]) expect(codes(of(request))).toEqual([]);
+    expect(codes(of({ body: kib, reply: kib }))).toEqual(["request demand.classes[0].request"]);
+    expect(codes(of({ work: { value: 1, unit: "ms" } }))).toEqual(["request demand.classes[0].request"]);
+    expect(codes(of({ reply: kib }, { mode: "fresh" }))).toEqual(["connections connections"]);
+    const { connections: _, ...none } = of({ reply: kib });
+    expect(codes(none)).toEqual(["connections connections"]);
+  });
+
   it("refuses a case that plans more than MAX_ARRIVALS arrivals in its runs and its warm-up run", () => {
     const rate = (value: number, runs: number): Case => ({
       ...CASE,

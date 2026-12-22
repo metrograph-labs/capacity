@@ -31,6 +31,7 @@ A law is plain data, thus a law file is JSON. Its format is `capacity-law/1`.
 | `replicates` | More fits of the constants, from resamples of the points. Each row has one number for each constant. |
 | `fit` | The method, the residuals of the law, and each form that lost with its error. |
 | `points` | Optional. Each point that the fit used, in the order of the residuals: its load, its value, the index of its run in `evidence.runs` and the start time of its job. |
+| `history` | Optional. The constants of the form for each run, in the order of the dates: the run, the form, the count of points, the constants and each condition with a different value in the law. |
 | `evidence` | The CI runs that measured the points: an address, a commit and a time for each. |
 | `noise` | The noise floor of the measure on one CPU model, the CPU model, and the CI runs that measured the floor. |
 | `idle` | Optional. The idle base of a law with the condition `idle` "net": its load, its CPU model, the counts `bases` and `runs`, and the median of each idle measure. |
@@ -250,6 +251,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - Each form that lost has an error, and the form of the law is not in that list.
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
+- A law with a history has one entry for each run, in the order of the dates. An entry with the form of the law has the constants of the law.
 - The noise has a floor of 0 or more and a CPU model. It names its runs as the evidence does.
 - A law with the condition `idle` "net" has an idle base, and a law with an idle base has the condition. The base has a load and a CPU model. It has 1 base or more, at least 1 run for each base and a finite amount of each measure.
 
@@ -326,6 +328,17 @@ if (result.tag === "ok") {
 - **The interval of a knee:** `constantIntervals` gives the interval of each constant from the replicates. For a hinge, this is the interval of its knee.
 
 A test fits a hinge with its knee between two loads. The interval of the knee holds the true knee, and `checkLaw` finds no problem in the law.
+
+### The history of a law
+
+The constants of a law come from the points of all its runs. The history tells the constants of each run, thus a change of Node or of the runner is visible.
+
+- `runFits` fits the form of a law to the points of each run. The form does not compete again, thus the constants of two runs have the same meaning.
+- A run gives no entry when its points are not more than the constants, or when its loads are fewer than the constants.
+- `lawHistory` also keeps the entries of an older law file with the same id. An entry of an older law keeps each condition with a different value in the new law.
+- `withHistory` gives the law with its history in the field `history`.
+
+The constants of one fit move together. For example, a smaller exponent and a larger scale can give the same cost. Thus read the value of the law at one load first, then the constants.
 
 ## The law files
 

@@ -300,7 +300,30 @@ The values of one job are not a law. The law set of the plan has the field `base
 - The summary tells for each overhead law, at the two ends of its range, if its interval shows an overhead, a saving or 0.
 - The gate of the laws reads each overhead law with the plans `gate-overhead` and `gate-overhead-cost`. Refer to "The gate of the laws".
 - A law needs 5 jobs on one CPU model. A runner gets a random CPU model. Thus the laws pool the jobs of more than one run of the plan.
-- The conditions of a law do not identify the files of the subjects (CAP-69). Pool only the runs of one commit of the subjects.
+- Each law has the digest of the files of the two sides as the conditions `subject.files` and `base.files`. A fit refuses the runs of two versions of a side. Refer to "The version of a subject".
+
+### The overhead of the procedures host
+
+The plan `overhead-host` measures the cost of a typed call. Each pair of the plan sends the same calls to four sides on one runner. The sides are the bare handler, and the procedures host over HTTP, WebSocket and MCP. Refer to [The subjects of the document service](#the-subjects-of-the-document-service).
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The pairs | 10 rates: 100, 200, 300, 400, 500, 600, 800, 1000, 1500 and 2000 calls each second | A law needs 40 points from 5 jobs. The run at 300 calls each second has 1200 calls, thus 12 calls above its 99th percentile. The 8 rates from 300 give the law of that percentile 40 points. |
+| The call | `doc.get` of a document with a body of 1 KiB | The host examines the input and the output of the call, and it writes the document as JSON. |
+| The order | The four cases of a pair are next to each other. The first side of a pair is the second side of the pair before it. | A drift of the runner in a job goes to each side in turn. |
+| The load | Poisson arrivals with the seed `rate`, a pool of 64 connections, 4 s, 3 runs after one warm-up run, one core and 512 MiB | It is the load of the plan `overhead`, with a longer run for the lower rates. |
+
+The check `overhead-host` (`hostOverheadCheck`) has the rules of the check `overhead`, with the four sides of `HOST_SIDES`. It gives these values:
+
+| Value | What it is |
+| --- | --- |
+| `<pair>/<side>.<measure>.overhead` | The value of the side less the value of the side `bare`, at the load of the pair. |
+| `<side>.<measure>.overhead` | The median of the overheads of the side over the pairs. |
+
+- The law set has the base `bare`. Thus each wire gets its own laws, for example `documents-mcp/overhead-host/<cpu>/cpu.request.overhead`.
+- The three host sides start the same program with the same faces. Thus the difference of two wires is the cost of the wire, and not of the code in memory.
+- The driver runs on Node, and its own work is in each latency. It is the same driver on the four sides. Read the difference of two sides, and not the latency of one side.
+- The plan has no trigger and no laws yet: a person starts it.
 
 ### The idle base
 
@@ -483,7 +506,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
-- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. A case with other facts gives a problem.
+- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
 - **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve.
@@ -553,6 +576,8 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 
 - `node src/laws.main.ts fit --records <folder> --out <folder>` reads each manifest `timed.json` in the folder and in its subfolders.
 - It writes each law into `<out>/<id>.law.json`, then it reads the file again with `readLaw`.
+- Each law keeps its history: the constants of each run. The runs of the law file in the package capacity stay in the history. The option `--before` gives another folder of older law files.
+- `node src/laws.main.ts history --laws <folder>` adds the history to each law file that has the points of its fit and no history. It fits no new law.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
 - The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
@@ -567,6 +592,7 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The laws.** A job reads each law of its CPU model. A job on a CPU model with no law gives no read. The laws of the plan `rate` are on the Intel Xeon 6975P-C only.
 - **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws.
 - **The run range.** The gate uses the width of the runs at the load of the read (`spread: "load"`). A law file with no `points` gives one width for all loads, until a new fit writes its points.
+- **The version of the subject.** The gate does not compare the digest of the files of a subject. It measures a new version of the subject against the law of an older version.
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 
@@ -1455,6 +1481,22 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
 
+## The subjects of the document service
+
+The document service is in the package [`@capacity/documents`](../documents/README.md). It has three operations over a store in memory: put, get and list. Four subjects start it.
+
+| Subject | The program | One call |
+| --- | --- | --- |
+| `documents-bare` | `documents-bare.main.ts`: a handler on `node:http` | `POST /doc/get` |
+| `documents-http` | `documents-host.main.ts`: the procedures host | `POST /api/doc/get` |
+| `documents-websocket` | `documents-host.main.ts` | A `request` frame on an open WebSocket |
+| `documents-mcp` | `documents-host.main.ts` | A `tools/call` in an open session of MCP |
+
+- **The flags and the lines** are the flags and the lines of the bare subject. The time of `--cost` goes into each call of the store.
+- **The wire.** The field `wire` of the subject names the way of each call. The cell of such a case has the driver of the package as its client (`wireClient`), on the stock image of Node. The client `load` cannot open a session of MCP or a WebSocket.
+- **The request.** A request with `body` is a put, and a request with `reply` is a get of a document of that size. A request with the two, or with `alloc`, `work` or `wait`, is a problem of the case. The case needs a pool of connections.
+- **The package `ws`.** The procedures host loads `ws` by its name at its start. Thus `ws` is one of the packages of the host subjects.
+
 ## The request classes
 
 A request class is the work that one request asks of a synthetic subject. Each field is one load variable, thus a law can move one variable alone.
@@ -1512,6 +1554,15 @@ The file `src/subject/perform.ts` does the work of a class, with no transport. E
 | `ready` | The text of the line that tells that the subject serves. |
 
 `subjectFiles(NODE_HTTP)` gives the path of each file in the container, and its content. The files go into the container before it starts, thus the image stays stock. The files import only Node and each other, and Node starts the TypeScript source with no build.
+
+### The version of a subject
+
+`subjectDigest(subject)` gives the version of a subject: a SHA-256 hash of its files, its image and its program. The files include the packages of the subject. Thus a change of the source, of a package or of Node gives a new digest. The digest does not read the names that pnpm and esbuild make (`digestFiles`). These names are the folder of a package in the store, and the hash of a chunk. Thus another package in the lockfile gives no new digest.
+
+- Each record of a case keeps the digest in the field `files`. Each law has it as the condition `subject.files`.
+- A fit refuses to pool the records of two versions. The problem names `subject.files`, or `base.files` for the base side of a pair.
+- An idle base from another job must have the version of its record.
+- A record of an older lab has no digest. Thus a fit also refuses to pool it with a new record. A law file of an older lab stays correct.
 
 ### The program
 

@@ -25,6 +25,7 @@ export type {
   Law,
   LawIdle,
   LawProblem,
+  LawRunFit,
   Loser,
   Measure,
   Noise,
@@ -56,6 +57,7 @@ export {
 } from "./forms.ts";
 export type { FormRank, LawFit, LawFitOptions } from "./fit.ts";
 export { fitLaw } from "./fit.ts";
+export { lawHistory, runFits, withHistory } from "./history.ts";
 export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range, RunSpread, ValueOptions } from "./value.ts";
 export { constantIntervals, lawValue } from "./value.ts";
 export type { DriftVerdict, LawDrift } from "./drift.ts";
