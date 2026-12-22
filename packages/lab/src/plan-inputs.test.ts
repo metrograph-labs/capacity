@@ -20,7 +20,7 @@ const traceOf = (script: string): readonly string[] => {
   const folder = mkdtempSync(join(tmpdir(), "capacity-trace-"));
   try {
     const out = join(folder, "trace.json");
-    execFileSync(process.execPath, ["--import", pathToFileURL(join(ROOT, "packages/lab/test/fixtures/trace-reads.mjs")).href, "--input-type=module", "-e", script], {
+    execFileSync(process.execPath, ["--import", pathToFileURL(join(ROOT, "packages/lab/src/trace-reads.fixture.ts")).href, "--input-type=module", "-e", script], {
       cwd: join(ROOT, "packages/lab/src"),
       env: { ...process.env, TRACE_OUT: out },
       stdio: ["ignore", "ignore", "inherit"],

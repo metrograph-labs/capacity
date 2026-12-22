@@ -33,7 +33,7 @@ interface Text {
 const texts = new WeakMap<RequestClass, Text>();
 
 /** This function gives the text of a request class. It makes the text of one class one time, thus a large body is one buffer. */
-const textOf = (asked: RequestClass): Text => {
+const wireTextOf = (asked: RequestClass): Text => {
   const known = texts.get(asked);
   if (known !== undefined) return known;
   const text: Text = { path: pathOf(asked), method: asked.body === 0 ? "GET" : "POST", body: Buffer.alloc(asked.body, "x") };
@@ -48,7 +48,7 @@ const tlsLink = ({ host, port }: Address): LinkOf<RequestClass> => {
   return {
     call: (asked) =>
       new Promise((resolve, reject) => {
-        const { path, method, body } = textOf(asked);
+        const { path, method, body } = wireTextOf(asked);
         const sent = request({ host, port, agent, method, path, ...(body.length === 0 ? {} : { headers: { "content-length": body.length } }) }, (response) => {
           let bytes = 0;
           response.on("data", (chunk: Buffer) => {
@@ -77,7 +77,7 @@ const http2Link = async ({ host, port }: Address): Promise<LinkOf<RequestClass>>
   return {
     call: (asked) =>
       new Promise((resolve, reject) => {
-        const { path, method, body } = textOf(asked);
+        const { path, method, body } = wireTextOf(asked);
         const stream = session.request({ ":path": path, ":method": method, ...(body.length === 0 ? {} : { "content-length": body.length }) }, { endStream: body.length === 0 });
         let status = 500;
         let bytes = 0;
@@ -109,7 +109,7 @@ const frames = new WeakMap<RequestClass, Buffer<ArrayBuffer>>();
 
 /** This function gives the frame of a request class: its path, a line feed and its body. It makes the frame of one class one time. */
 const frameOf = (asked: RequestClass): Buffer<ArrayBuffer> => {
-  const frame = frames.get(asked) ?? Buffer.concat([Buffer.from(`${pathOf(asked)}${PATH_END}`), textOf(asked).body]);
+  const frame = frames.get(asked) ?? Buffer.concat([Buffer.from(`${pathOf(asked)}${PATH_END}`), wireTextOf(asked).body]);
   frames.set(asked, frame);
   return frame;
 };

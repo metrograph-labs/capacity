@@ -5,8 +5,8 @@ import { registerHooks, syncBuiltinESMExports } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const seen = new Set();
-const add = (path) => {
+const seen = new Set<string>();
+const add = (path: unknown): void => {
   if (path instanceof URL) seen.add(fileURLToPath(path));
   else if (typeof path === "string") seen.add(resolve(path));
 };
@@ -17,9 +17,10 @@ registerHooks({
   },
 });
 const { readFileSync, writeFileSync } = fs;
-fs.readFileSync = (path, ...rest) => {
-  add(path);
-  return readFileSync(path, ...rest);
+const traced = (...args: Parameters<typeof readFileSync>): ReturnType<typeof readFileSync> => {
+  add(args[0]);
+  return readFileSync(...args);
 };
+Object.assign(fs, { readFileSync: traced });
 syncBuiltinESMExports();
-process.on("exit", () => writeFileSync(process.env.TRACE_OUT, JSON.stringify([...seen])));
+process.on("exit", () => writeFileSync(process.env["TRACE_OUT"] as string, JSON.stringify([...seen])));
