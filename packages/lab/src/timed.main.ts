@@ -39,7 +39,8 @@ import { errorMessage } from "@mark1russell7/text";
 import { enoughBefore } from "./gate-enough.ts";
 import { CPU_IDS } from "./laws.ts";
 import { armCommitOf, matrixOf, readPlans, selectPlans, withArmCommit, type Plan } from "./plan.ts";
-import { START_RECORD_FORMAT, startSummaryOf, type StartRecord } from "./start-measure.ts";
+import type { StartRecord } from "./start-measure.ts";
+import { START_RECORD_FORMAT } from "./start-record.ts";
 import { summaryOf, timePlan } from "./timed.ts";
 
 /** This folder holds the plan files of the lab. */
@@ -125,7 +126,8 @@ const measure = async (args: readonly string[]): Promise<void> => {
   const starts = timed.files
     .map((each) => JSON.parse(readFileSync(join(out, each.record), "utf8")) as { readonly format?: unknown })
     .filter((record): record is StartRecord => record.format === START_RECORD_FORMAT);
-  const summary = [summaryOf(timed), ...starts.map(startSummaryOf)].join("\n");
+  const startSummaries = starts.length === 0 ? [] : starts.map((await import("./start-measure.ts")).startSummaryOf);
+  const summary = [summaryOf(timed), ...startSummaries].join("\n");
   process.stdout.write(summary);
   const file = process.env["GITHUB_STEP_SUMMARY"];
   if (file) appendFileSync(file, summary);

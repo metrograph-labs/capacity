@@ -95,7 +95,7 @@ export {
   type RunRecord,
 } from "./record.ts";
 export { measureCase, type MeasureOptions, type Measurement } from "./measure.ts";
-export { START_MEASURES, type StartMeasure } from "./start-measure.ts";
+export { START_MEASURES, type StartMeasure } from "./start-record.ts";
 export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
 export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, GC_FLOOR_MEASURES, LAW_MEASURES, floorCheck, floorLimit, floorPair, gcFloorCheck, type FloorMeasure, type FloorPair, type PlainMeasure } from "./floor.ts";
@@ -163,6 +163,7 @@ export {
   type PlanTrigger,
   type Selection,
 } from "./plan.ts";
+export { LAZY, planInputs, planRules, type PlanRule } from "./plan-inputs.ts";
 export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
 export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";

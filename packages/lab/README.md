@@ -541,6 +541,31 @@ The stamp is the SHA-256 of the inputs of the timed runs: the action `pass-stamp
 - **A dispatch** gets no stamp: it always starts its plans.
 - **A fault** of the stamp gives no stamp. Then the plans start.
 
+### The inputs of a plan
+
+The function `planInputs` gives the files that can change the records of a plan. The command `plan-inputs.main.ts` writes them as job rules (`planRules`), in the format of the selector of precise CI:
+
+```sh
+node packages/lab/src/plan-inputs.main.ts                 # each plan of the trigger pull_request
+node packages/lab/src/plan-inputs.main.ts --plans rate    # one plan
+```
+
+```json
+{ "workflow": "lab.yml", "job": "lab/rate", "packages": "none", "paths": ["packages/lab/plans/rate.json", "packages/lab/src/cell.ts"] }
+```
+
+- **The modules.** `esbuild` finds each module that the program of the job and the subjects of the plan load. Thus the list follows the code, and no person keeps it.
+- **The code of a start.** Only a plan with a start case loads `start-measure.ts`, with a lazy import. Thus a change of the code of a start starts no plan of load. The list `LAZY` names each lazy import, and a lazy import that is not in the list is an error.
+- **The data.** The rule has the plan file. A gate plan also has the plan of its laws, the plan `floor` and the law files.
+- **The check.** A test starts the program and makes the cells of a plan in a child process. A hook records each file that the child loads or reads. A file that the rule does not cover fails the test.
+- **What does not use the rules yet.** `lab.yml` starts its plans from the paths of the job `changes`. The action `select` of the template has no input for the job rules of a repository. Until it has one, the rules start no smaller run.
+
+| A pull request that changes only | The plans of the trigger `pull_request` that it can change |
+| --- | --- |
+| `src/start-measure.ts` or `src/subject/app-start.main.ts` | 0 of 3 |
+| `plans/rate.json` | 1 of 3: `gate-rate` |
+| `src/subject/node-http.ts` or `src/gate.ts` | 3 of 3 |
+
 ### The share of the runners
 
 The runners of the owner of the repository are a pool of 60 jobs, and the repositories of the owner share it. This repository uses at most 60 % of the pool: 36 jobs at one time.
