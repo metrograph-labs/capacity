@@ -45,6 +45,13 @@ const fitErrorSchema = z.strictObject({ mae: z.number(), rmse: z.number() });
 
 const runSchema = z.strictObject({ url: z.string(), commit: z.string(), date: z.string() });
 
+const conditionsSchema = z.record(
+  z.string(),
+  z.union([z.string(), z.number(), z.boolean(), z.strictObject({ value: z.number(), unit: z.string() })]),
+);
+
+const constantsSchema = z.array(z.strictObject({ id: z.string(), value: z.number() }));
+
 /**
  * This schema accepts the shape of a law file: each field with its type, and no other field. It
  * does not examine what the fields mean. The function `checkLaw` does that.
@@ -58,12 +65,9 @@ export const lawSchema: z.ZodType<Law> = z.strictObject({
   variables: z.array(
     z.strictObject({ id: z.string(), unit: z.string(), min: z.number(), max: z.number(), scale: z.enum(["linear", "log"]) }),
   ),
-  conditions: z.record(
-    z.string(),
-    z.union([z.string(), z.number(), z.boolean(), z.strictObject({ value: z.number(), unit: z.string() })]),
-  ),
+  conditions: conditionsSchema,
   form: z.strictObject({ id: z.string(), program: z.custom<Expr>(isProgram, "The program is not a Vex expression.") }),
-  constants: z.array(z.strictObject({ id: z.string(), value: z.number() })),
+  constants: constantsSchema,
   replicates: z.array(z.array(z.number())),
   fit: z.strictObject({
     method: z.string(),
@@ -72,6 +76,9 @@ export const lawSchema: z.ZodType<Law> = z.strictObject({
     losers: z.array(z.strictObject({ form: z.string(), error: fitErrorSchema })),
   }),
   points: z.array(z.strictObject({ load: z.record(z.string(), z.number()), value: z.number(), run: z.number(), job: z.string() })).exactOptional(),
+  history: z
+    .array(z.strictObject({ run: runSchema, form: z.string(), points: z.number(), constants: constantsSchema, conditions: conditionsSchema.exactOptional() }))
+    .exactOptional(),
   evidence: z.strictObject({ runs: z.array(runSchema) }),
   noise: z.strictObject({ floor: z.number(), cpu: z.string(), runs: z.array(runSchema) }),
   idle: z

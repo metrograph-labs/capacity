@@ -86,6 +86,7 @@ type LawIdle: build/instance.chunk.d.ts#LawIdle
 type LawPart: build/instance.chunk.d.ts#LawPart
 type LawProblem: build/instance.chunk.d.ts#LawProblem
 type LawRead: build/index.d.ts#LawRead
+type LawRunFit: build/instance.chunk.d.ts#LawRunFit
 type LawTerm: build/instance.chunk.d.ts#LawTerm
 type LawValue: build/instance.chunk.d.ts#LawValue
 type LevelOptions: build/instance.chunk.d.ts#LevelOptions
@@ -192,6 +193,7 @@ isHttps: build/index.d.ts#isHttps
 isLawTerm: build/instance.chunk.d.ts#isLawTerm
 kneeRuleProblem: build/index.d.ts#kneeRuleProblem
 lawGate: build/index.d.ts#lawGate
+lawHistory: build/index.d.ts#lawHistory
 lawKnee: build/index.d.ts#lawKnee
 lawReach: build/index.d.ts#lawReach
 lawRead: build/index.d.ts#lawRead
@@ -210,6 +212,7 @@ observedWorkload: build/index.d.ts#observedWorkload
 placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
 requestPath: build/index.d.ts#requestPath
+runFits: build/index.d.ts#runFits
 scaleDemand: build/instance.chunk.d.ts#scaleDemand
 scaleLadder: build/index.d.ts#scaleLadder
 scaleRule: build/index.d.ts#scaleRule
@@ -218,6 +221,7 @@ shareOf: build/instance.chunk.d.ts#shareOf
 slopeOf: build/index.d.ts#slopeOf
 startOf: build/index.d.ts#startOf
 totalRate: build/instance.chunk.d.ts#totalRate
+withHistory: build/index.d.ts#withHistory
 
 ## ./schema (build/schema.d.ts): names
 
@@ -744,6 +748,9 @@ export declare const kneeRuleProblem: (rule: unknown, path?: string) => LawProbl
 ### build/index.d.ts#lawGate
 export declare const lawGate: (cases: readonly GateCase[], options?: LawGateOptions) => LawGate;
 
+### build/index.d.ts#lawHistory
+export declare const lawHistory: (law: Law, before?: Law) => readonly LawRunFit[];
+
 ### build/index.d.ts#lawKnee
 export declare const lawKnee: (law: Law, variable: string, rule: KneeRule, options?: KneeOptions) => Result<Knee, LawProblem>;
 
@@ -783,6 +790,9 @@ export declare const programOf: (form: CatalogForm, binding: Binding) => Expr;
 ### build/index.d.ts#requestPath
 export declare const requestPath: (entry: HttpEntry, values: Readonly<Record<string, number>>) => string | undefined;
 
+### build/index.d.ts#runFits
+export declare const runFits: (law: Law) => readonly LawRunFit[];
+
 ### build/index.d.ts#scaleLadder
 export declare const scaleLadder: (model: ScaleModel, demand: Demand, range: Range, options?: ScaleOptions) => Result<ScaleLadder, ScaleProblem>;
 
@@ -797,6 +807,9 @@ export declare const slopeOf: (form: CatalogForm, binding: Binding) => Expr;
 
 ### build/index.d.ts#startOf
 export declare const startOf: (form: CatalogForm, points: Points) => Result<Start, string>;
+
+### build/index.d.ts#withHistory
+export declare const withHistory: (law: Law, before?: Law) => Law;
 
 ### build/instance.chunk.d.ts#APP_FILE
 declare const APP_FILE = "capacity-app.json";
@@ -1069,6 +1082,7 @@ interface Law {
   readonly replicates: readonly (readonly number[])[];
   readonly fit: Fit;
   readonly points?: readonly RunPoint[];
+  readonly history?: readonly LawRunFit[];
   readonly evidence: Evidence;
   readonly noise: Noise;
   readonly idle?: LawIdle;
@@ -1094,6 +1108,15 @@ interface LawPart extends PartBase {
 
 ### build/instance.chunk.d.ts#LawProblem
 type LawProblem = Problem<ProblemCode>;
+
+### build/instance.chunk.d.ts#LawRunFit
+interface LawRunFit {
+  readonly run: Run;
+  readonly form: string;
+  readonly points: number;
+  readonly constants: readonly Constant[];
+  readonly conditions?: Readonly<Record<string, ConditionValue>>;
+}
 
 ### build/instance.chunk.d.ts#LawTerm
 interface LawTerm {
@@ -1231,7 +1254,7 @@ interface Problem<Code extends string> {
 }
 
 ### build/instance.chunk.d.ts#ProblemCode
-type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "level" | "knee";
+type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "history" | "level" | "knee";
 
 ### build/instance.chunk.d.ts#RATE
 declare const RATE = "rate";

@@ -424,6 +424,22 @@ select {
   font-size: 0.95rem;
 }
 
+/* The history of a law: one small chart for the value and one for each constant. Two charts are side by side on a wide page. */
+.history-box h5 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+}
+
+.history-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0 1.5rem;
+}
+
+.history-charts > * {
+  min-width: 0;
+}
+
 /* The chart of the curve of a law. The palette validator of the dataviz method passes its two colors in each mode. */
 .curve {
   margin: 0.75rem 0;

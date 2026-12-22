@@ -4522,5 +4522,26 @@
         "date": "2026-11-26T10:29:25Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T10:29:25Z"
+      },
+      "form": "linear",
+      "points": 40,
+      "constants": [
+        {
+          "id": "base",
+          "value": 104187837.09256157
+        },
+        {
+          "id": "slope",
+          "value": 52803.21619755145
+        }
+      ]
+    }
+  ]
 }

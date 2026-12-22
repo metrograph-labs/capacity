@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkLaw } from "@mark1russell7/capacity";
+import { checkLaw, type Law } from "@mark1russell7/capacity";
 import { readLaw } from "@mark1russell7/capacity/schema";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
@@ -554,7 +554,16 @@ describe("the command of the laws", () => {
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
       writeJob(folder, "lab-floor-1-1", FLOORS[0]!, []);
       const out = join(folder, "out");
-      const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", folder, "--out", out, "--runs", "40"], { encoding: "utf8" });
+      const before = join(folder, "before");
+      const OLD = { ...runOf(0), date: "2026-11-01T06:00:00Z" };
+      const [old] = lawsOf(FAST_PLAN, jobsOf(OLD, EPYC, 1), FLOORS, OPTIONS).laws;
+      for (const measure of RATE.laws!.measures) {
+        const id = `node-http/rate/epyc-7763/${measure.id}`;
+        const law = { ...old!.law, id, measure: { id: measure.id, unit: recordOf(0, 1, EPYC).runs[0]!.measures[measure.id]!.unit }, conditions: { ...old!.law.conditions, node: "v24.0.0" } };
+        mkdirSync(join(before, "node-http", "rate", "epyc-7763"), { recursive: true });
+        writeFileSync(join(before, `${id}.law.json`), JSON.stringify(law));
+      }
+      const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", folder, "--out", out, "--runs", "40", "--before", before], { encoding: "utf8" });
       expect(result.stderr).toBe("");
       expect(result.stdout).not.toContain("The problems:");
       expect(result.stdout).toContain(escapeMarkdown("node-http/rate/epyc-7763/latency.p50: constants["));
@@ -567,6 +576,10 @@ describe("the command of the laws", () => {
       for (const name of files) {
         const law = readLaw(JSON.parse(readFileSync(join(out, "node-http", "rate", "epyc-7763", name), "utf8")));
         expect(law.tag).toBe("ok");
+        // the history has the one run of the jobs, and the run of the older file
+        const [older, own] = law.tag === "ok" ? (law.value.history ?? []) : [];
+        expect(own).toMatchObject({ run: runOf(1), form: law.tag === "ok" ? law.value.form.id : "", points: 40 });
+        expect(older).toMatchObject({ run: { url: OLD.url }, conditions: { node: "v24.0.0" } });
       }
     } finally {
       rmSync(folder, { recursive: true, force: true });
@@ -583,6 +596,30 @@ describe("the command of the laws", () => {
       const usage = spawnSync(process.execPath, [COMMAND, "fit", "--out", folder], { encoding: "utf8" });
       expect(usage.status).toBe(1);
       expect(usage.stderr).toContain("The command needs --records and --out.");
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe("the command history", () => {
+  it("adds the history to the law files with points one time, and changes no other field", () => {
+    const folder = mkdtempSync(join(tmpdir(), "capacity-laws-"));
+    try {
+      const law = lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1), FLOORS, OPTIONS).laws[0]!.law;
+      const { points: _, ...old } = law;
+      const file = join(folder, "cpu.law.json");
+      writeFileSync(file, JSON.stringify(law));
+      writeFileSync(join(folder, "old.law.json"), JSON.stringify(old));
+      const first = spawnSync(process.execPath, [COMMAND, "history", "--laws", folder], { encoding: "utf8" });
+      expect([first.stderr, first.stdout]).toEqual(["", "1 law files got their history.\n"]);
+      const { history, ...rest } = JSON.parse(readFileSync(file, "utf8")) as Law;
+      expect(rest).toEqual(law);
+      expect(history).toHaveLength(1);
+      expect(history?.[0]?.constants).toEqual(law.constants.map((constant) => ({ id: constant.id, value: expect.closeTo(constant.value, 9) })));
+      expect(JSON.parse(readFileSync(join(folder, "old.law.json"), "utf8"))).toEqual(old);
+      expect(spawnSync(process.execPath, [COMMAND, "history", "--laws", folder], { encoding: "utf8" }).stdout).toBe("0 law files got their history.\n");
+      expect(spawnSync(process.execPath, [COMMAND, "history"], { encoding: "utf8" }).stderr).toContain("The command needs --laws.");
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }

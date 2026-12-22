@@ -1,9 +1,10 @@
 import { constantIntervals, type Law } from "@mark1russell7/capacity";
 import { byId, copyText, setupTheme } from "@mark1russell7/site-pages/chrome";
-import { curveChart, stackChart, stepChart, type StepChart } from "./chart.ts";
+import { curveChart, historyChart, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { coverage, cpuModels, cpuName, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
 import { COMPOSITIONS, LAWS, PLANS, loadLaw, loadLaws } from "./data.ts";
+import { historyOf } from "./history.ts";
 import {
   DEFAULT_SETTING,
   LIMIT_NAMES,
@@ -90,7 +91,23 @@ const showDone = (matrices: readonly SubjectMatrix[]): void => {
   );
 };
 
-/** This function shows the details of a law: its curve and knee, its form, the interval of each constant, its range and its runs. */
+/** This function gives the history of a law: one chart for the value of the law and one for each constant, over the runs. */
+const historyBox = (law: Law, title: string): HTMLElement => {
+  const box = make("div", "history-box");
+  box.append(make("h5", "", "The history of the law"));
+  const lines = historyOf(law);
+  if (typeof lines === "string") {
+    box.append(make("p", "quiet", lines));
+    return box;
+  }
+  box.append(make("p", "quiet", "Each dot is a fit of the form of the law to the points of one run. The band is the interval of the law. A vertical line marks a change of a condition, for example of Node. The axis does not start at 0."));
+  const charts = make("div", "history-charts");
+  charts.append(...lines.map((line) => historyChart(line, title)));
+  box.append(charts);
+  return box;
+};
+
+/** This function shows the details of a law: its curve and knee, its form and the interval of each constant. It also shows the runs and the history. */
 const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
   const box = make("div", "law-box");
   box.append(make("h4", "", entry.title));
@@ -128,7 +145,7 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
         runs.append(link);
       });
       runs.append(`. The noise floor of the measure is ${amountText(law.noise.floor, law.measure.unit)}: a smaller change is not a result.`);
-      box.append(runs);
+      box.append(runs, historyBox(law, entry.title));
     },
     (error: unknown) => {
       facts.textContent = `The law file did not load: ${String(error)}`;

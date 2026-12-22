@@ -4583,5 +4583,45 @@
         "date": "2026-11-26T16:07:58Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T09:40:03Z"
+      },
+      "form": "logarithm",
+      "points": 27,
+      "constants": [
+        {
+          "id": "base",
+          "value": 88976132.85037765
+        },
+        {
+          "id": "scale",
+          "value": 2614304.9262393867
+        }
+      ]
+    },
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45824688099",
+        "commit": "29924fe975827b33457bbbcbbb90d098e8bd90df",
+        "date": "2026-11-26T16:07:58Z"
+      },
+      "form": "logarithm",
+      "points": 18,
+      "constants": [
+        {
+          "id": "base",
+          "value": 87360364.80945867
+        },
+        {
+          "id": "scale",
+          "value": 2346639.2749142367
+        }
+      ]
+    }
+  ]
 }

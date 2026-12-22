@@ -6582,5 +6582,34 @@
         "date": "2026-11-26T10:29:25Z"
       }
     ]
-  }
+  },
+  "history": [
+    {
+      "run": {
+        "url": "https://github.com/metrograph-labs/capacity/actions/runs/45768940420",
+        "commit": "b47c6cb2acc36e80b06fd29913f2617ed609fcae",
+        "date": "2026-11-26T10:29:25Z"
+      },
+      "form": "hinge",
+      "points": 40,
+      "constants": [
+        {
+          "id": "base",
+          "value": 261447929.73061037
+        },
+        {
+          "id": "slope",
+          "value": 383756.84971664083
+        },
+        {
+          "id": "bend",
+          "value": -306279.6685645798
+        },
+        {
+          "id": "knee",
+          "value": 56.99360111678172
+        }
+      ]
+    }
+  ]
 }

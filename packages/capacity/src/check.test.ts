@@ -1,7 +1,7 @@
 import { app, lit, offset, ref, type Expr } from "@mark1russell7/vex";
 import { describe, expect, it } from "vitest";
 import { checkLaw } from "./check.ts";
-import type { Law, RunPoint, Variable } from "./law.ts";
+import type { Law, LawRunFit, RunPoint, Variable } from "./law.ts";
 import { hinge, sampleLaw, samplePoints } from "./sample.fixture.ts";
 
 type Change = (law: Law) => Law;
@@ -32,6 +32,12 @@ const IDLE: NonNullable<Law["idle"]> = {
 
 /** This function gives the sample law net of its idle base, with a change of the base. */
 const withIdle = (change: Partial<typeof IDLE>): Change => (law) => ({ ...law, conditions: { ...law.conditions, idle: "net" }, idle: { ...IDLE, ...change } });
+
+/** This entry is a correct entry of the history of the sample law. */
+const ENTRY: LawRunFit = { run: sampleLaw().evidence.runs[0]!, form: "hinge", points: 60, constants: sampleLaw().constants };
+
+/** This function changes the one entry of the history of the sample law. */
+const withEntry = (change: Partial<LawRunFit>): Change => (law) => ({ ...law, history: [{ ...ENTRY, ...change }] });
 
 const withPoint = (change: (point: RunPoint) => RunPoint): Change => (law) => ({
   ...law,
@@ -181,6 +187,15 @@ const cases: readonly (readonly [name: string, change: Change, code: string, pat
   ["a point with a value that is not finite", withPoint((point) => ({ ...point, value: Number.NaN })), "point", "points[3].value"],
   ["a point with no run of the evidence", withPoint((point) => ({ ...point, run: 1 })), "point", "points[3].run"],
   ["a point with a run that is not an index", withPoint((point) => ({ ...point, run: 0.5 })), "point", "points[3].run"],
+  ["an entry of the history with a run that has no commit", withEntry({ run: { ...ENTRY.run, commit: "main" } }), "history", "history[0].run.commit"],
+  ["an entry of the history with a bad form", withEntry({ form: "The hinge" }), "id", "history[0].form"],
+  ["an entry of the history with no point", withEntry({ points: 0 }), "history", "history[0].points"],
+  ["an entry of the history with no constant", withEntry({ form: "linear", constants: [] }), "history", "history[0].constants"],
+  ["an entry of the history with a constant two times", withEntry({ form: "linear", constants: [{ id: "base", value: 1 }, { id: "base", value: 2 }] }), "history", "history[0].constants"],
+  ["an entry of the history with a constant that is not finite", withEntry({ form: "constant", constants: [{ id: "base", value: Number.NaN }] }), "history", "history[0].constants"],
+  ["an entry of the history with the form of the law and other constants", withEntry({ constants: [{ id: "base", value: 1 }] }), "history", "history[0].constants"],
+  ["a run two times in the history", (law) => ({ ...law, history: [ENTRY, ENTRY] }), "history", "history"],
+  ["a history that is not in the order of the dates", (law) => ({ ...law, history: [{ ...ENTRY, run: { ...ENTRY.run, url: `${ENTRY.run.url}2`, date: "2026-12-18T14:00:00Z" } }, ENTRY] }), "history", "history[1]"],
   ["a point with a job that is not a time", withPoint((point) => ({ ...point, job: "the second job" })), "point", "points[3].job"],
 ];
 
@@ -191,6 +206,10 @@ describe("checkLaw", () => {
 
   it("finds no problem in the sample law with the points of its fit", () => {
     expect(checkLaw({ ...sampleLaw(), points: samplePoints() })).toEqual([]);
+  });
+
+  it("finds no problem in a law with a history", () => {
+    expect(checkLaw(withEntry({})(sampleLaw()))).toEqual([]);
   });
 
   it("finds no problem in a law net of its idle base", () => {
