@@ -19,6 +19,12 @@ export const READING_PERIOD: Quantity = { value: 250, unit: "ms" };
  */
 export const DRAIN: Quantity = { value: 30, unit: "s" };
 
+/**
+ * These sysctls of the client give a case of fresh connections more local ports: 1024 to 65535. A closed connection keeps its port
+ * for one minute. Thus the ports are the limit of the connections of a case in all its runs.
+ */
+export const FRESH_PORTS = { first: 1024, last: 65_535 } as const;
+
 /** The options of a cell tell the host of the lab. */
 export interface CellOptions {
   /** This count is the CPUs of the host of the lab, for example from `availableParallelism()` of `node:os`. */
@@ -112,20 +118,29 @@ export const streamsOf = (value: Case): readonly LoadStream[] =>
   }));
 
 /** This function gives a driver on Node for one way of the requests, on the stock image of Node. */
-const nodeClient = (driver: Parameters<typeof driverProgram>[0], way: string): ClientImage => ({
+const nodeClient = (driver: Parameters<typeof driverProgram>[0], way: string, options: readonly string[] = []): ClientImage => ({
   image: NODE_IMAGE,
-  command: ["node", "--input-type=module", "-e", driverProgram(driver), "--", "--wire", way],
+  command: ["node", "--input-type=module", "-e", driverProgram(driver), "--", "--wire", way, ...options],
 });
+
+/** This count is the most processes of the driver of a protocol. A subject with one core leaves 3 CPUs on a runner with 4 CPUs. */
+export const DRIVER_PROCESSES = 3;
 
 /** This function gives the driver of a wire: the driver of the document service. */
 export const wireClient = (wire: Wire): ClientImage => nodeClient("documents", wire);
 
-/** This function gives the driver of a protocol: the driver of the request classes on TLS, HTTP/2 or a WebSocket. */
-export const protocolClient = (protocol: Protocol): ClientImage => nodeClient("protocols", protocol);
+/**
+ * This function gives the driver of a protocol: the driver of the request classes on TLS, HTTP/2 or a WebSocket. One process
+ * of the driver uses one core, as the subject does. Thus some processes send the plan together. The subject then comes to its limit first.
+ */
+export const protocolClient = (protocol: Protocol, processes: number = DRIVER_PROCESSES): ClientImage => nodeClient("protocols", protocol, ["--processes", String(processes)]);
 
-/** This function gives the client of a subject: the driver of its wire or of its protocol, or the client `load`. */
-const clientOf = ({ wire, protocol }: LabSubject): ClientImage | "load" => {
-  if (protocol !== undefined) return protocolClient(protocol);
+/**
+ * This function gives the client of a subject: the driver of its wire or of its protocol, or the client `load`. The driver of
+ * a protocol has one process for each of its CPUs, and at most `DRIVER_PROCESSES`.
+ */
+const clientOf = ({ wire, protocol }: LabSubject, cpus: number): ClientImage | "load" => {
+  if (protocol !== undefined) return protocolClient(protocol, Math.min(DRIVER_PROCESSES, cpus));
   return wire === undefined ? "load" : wireClient(wire);
 };
 
@@ -159,6 +174,7 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
   if (cpu === undefined || memory === undefined) throw new RangeError("The instance of the case has no cpu or no memory.");
   const cores = valueIn(cpu, "{core}");
   const sets = cpuSetsOf(cores, options.cpus);
+  const driverCpus = options.cpus - Math.max(1, Math.ceil(cores - 1e-9));
   const idle = isIdleCase(value);
   const target: Target = {
     image: subject.image,
@@ -173,8 +189,8 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
   return {
     name: `${value.id}: ${value.title}`,
     target,
-    sysctls: {},
-    client: clientOf(subject),
+    sysctls: value.connections?.mode === "fresh" ? { "net.ipv4.ip_local_port_range": `${FRESH_PORTS.first} ${FRESH_PORTS.last}` } : {},
+    client: clientOf(subject, driverCpus),
     probe: { mode: "schedule", keepalive: false, streams: streamsOf(value) },
     fault: "none",
     // the harness waits for the driver for the window after the hold

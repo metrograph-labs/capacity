@@ -1,11 +1,18 @@
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { openLoop } from "@capacity/documents/open-loop";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import type { Case } from "./case.ts";
+import { FRESH_PORTS } from "./cell.ts";
 import { MAX_JOB_MINUTES, planMinutes, readPlans, type Plan } from "./plan.ts";
 import { protocolWay, main } from "./protocol-driver.ts";
 import { PROTOCOLS, openProtocolLink, type Protocol } from "./protocol-links.ts";
+import { driverProgram } from "./subjects.ts";
 import { EMPTY, type RequestClass } from "./subject/class.ts";
 import { nodeHttp2 } from "./subject/node-http2.ts";
 import { nodeTls } from "./subject/node-tls.ts";
@@ -95,6 +102,76 @@ describe.each(PROTOCOLS)("the subject of %s", (protocol) => {
   });
 });
 
+describe("a driver with some processes", () => {
+  interface DriverLine {
+    readonly ev: string;
+    readonly t: number;
+    readonly k?: string;
+    readonly i?: number;
+    readonly status?: number;
+    readonly why?: string;
+    readonly processes?: number;
+  }
+
+  /** This function starts the program of the driver as its container does, and gives its lines and its exit code. */
+  const drive = async (port: number, streams: readonly unknown[], options: readonly string[]): Promise<{ readonly lines: readonly DriverLine[]; readonly code: unknown }> => {
+    const folder = mkdtempSync(join(tmpdir(), "capacity-processes-"));
+    onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
+    const [plan, go] = [join(folder, "load.json"), join(folder, "go")];
+    writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams }));
+    const child = spawn(process.execPath, ["--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "http2", ...options, HOST, String(port), "--plan", plan, "--go", go], { stdio: ["ignore", "pipe", "inherit"] });
+    onTestFinished(() => void child.kill());
+    const ended = new Promise((resolve) => child.once("exit", resolve));
+    const lines: DriverLine[] = [];
+    for await (const text of createInterface({ input: child.stdout })) {
+      lines.push(JSON.parse(text) as DriverLine);
+      if (lines.at(-1)?.ev === "ready") {
+        expect(existsSync(go)).toBe(false);
+        writeFileSync(go, "");
+      }
+    }
+    return { lines, code: await ended };
+  };
+  const times = (count: number, step: number): readonly number[] => Array.from({ length: count }, (_, i) => i * step);
+
+  it("sends each arrival one time from one start, with the pool of the plan and the lines of one driver", async () => {
+    const { port, opened } = servers.http2;
+    const before = opened();
+    const streams = [
+      { key: "a", schedule: { times: times(40, 5) }, requests: ["/?reply=9"], connections: { mode: "pool", size: 7 } },
+      { key: "b", schedule: { times: times(10, 20) }, requests: ["/"], connections: { mode: "pool", size: 1 } },
+    ];
+    const { lines, code } = await drive(port, streams, ["--processes", "3", "--max-s", "20"]);
+    expect(code).toBe(0);
+    expect(lines.filter(({ i }) => i === undefined).map(({ ev, processes }) => [ev, processes])).toEqual([["ready", 3], ["scheduled", undefined], ["done", undefined]]);
+    expect(lines.at(-1)?.ev).toBe("done");
+    const start = lines.find(({ ev }) => ev === "scheduled")?.t ?? 0;
+    for (const { key, schedule } of streams) {
+      for (const ev of ["sent", "replied"]) {
+        const each = lines.filter((line) => line.ev === ev && line.k === key);
+        expect(each.map(({ i }) => i).sort((a = 0, b = 0) => a - b)).toEqual(schedule.times.map((_, i) => i));
+        // no arrival leaves before its time on the clock that all processes share
+        for (const { i = 0, t } of each) expect((t - start) / 1e6).toBeGreaterThanOrEqual((schedule.times[i] as number) - 0.001);
+      }
+    }
+    expect(new Set(lines.filter(({ ev }) => ev === "replied").map(({ status }) => status))).toEqual(new Set([200]));
+    expect(opened() - before).toBe(8);
+  }, 20_000);
+
+  it("writes the line fail of the copy when no server listens, and ends a run at its deadline", async () => {
+    const gone = await serve("http2");
+    gone.stop();
+    const stream = { key: "a", schedule: { times: [0, 60_000] }, requests: ["/"], connections: { mode: "pool", size: 4 } };
+    const failed = await drive(gone.port, [stream], ["--processes", "2"]);
+    expect(failed.code).toBe(1);
+    expect(failed.lines.map(({ ev }) => ev)).toEqual(["fail"]);
+    expect(failed.lines[0]?.why).toMatch(/The driver process \d of 2: .*ECONNREFUSED/);
+    const late = await drive(servers.http2.port, [stream], ["--processes", "2", "--max-s", "2"]);
+    expect(late.code).toBe(0);
+    expect(late.lines.map(({ ev }) => ev)).toEqual(["ready", "scheduled", "sent", "replied", "deadline"]);
+  }, 20_000);
+});
+
 describe("a request that is not correct", () => {
   it("gets 400 on HTTP/2 and on a WebSocket, and the connection stays open", async () => {
     // a class that lies about its body: the path tells 5 bytes, and the driver sends none
@@ -159,8 +236,8 @@ describe("the plans of the protocols", () => {
     }
   });
 
-  it("send one ladder of rates on each protocol, inside the reach of the driver", () => {
-    const rates = loads("tls-rate");
+  it("send the ladder of the bare subject on each protocol, thus it passes the knee of a subject with one core", () => {
+    const rates = loads("rate");
     for (const protocol of PROTOCOLS) {
       expect(loads(`${protocol}-rate`)).toEqual(rates);
       for (const id of [`${protocol}-rate`, `${protocol}-body`]) for (const each of cases(id)) expect(each.subject).toBe(`node-${protocol}`);
@@ -168,12 +245,12 @@ describe("the plans of the protocols", () => {
   });
 
   it("use fewer connections for each case of fresh connections than the local ports of the driver", () => {
-    const [low, high] = [32_768, 60_999]; // net.ipv4.ip_local_port_range of Linux
+    const ports = FRESH_PORTS.last - FRESH_PORTS.first + 1;
     for (const [id, subject] of [["fresh-rate", "node-http"], ["tls-fresh-rate", "node-tls"]] as const) {
       for (const each of cases(id)) {
         expect(each.subject).toBe(subject);
         expect(each.connections).toEqual({ mode: "fresh" });
-        expect((each.demand.classes[0]?.rate.value ?? 0) * each.duration.value * (each.runs + 1)).toBeLessThan(high - low);
+        expect((each.demand.classes[0]?.rate.value ?? 0) * each.duration.value * (each.runs + 1)).toBeLessThan(ports);
       }
     }
   });

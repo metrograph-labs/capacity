@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "fresh-rate",
-  "title": "The laws of a new connection for each request: the bare request from 100 to 4000 connections each second on one core",
+  "title": "The laws of a new connection for each request: the bare request from 100 to 14000 connections each second on one core",
   "check": "rate",
   "triggers": [],
   "laws": {
@@ -653,6 +653,264 @@
             "id": "fresh-rate",
             "rate": {
               "value": 4000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/5000",
+      "title": "The bare request on a new connection at 5000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 5000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/6000",
+      "title": "The bare request on a new connection at 6000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 6000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/8000",
+      "title": "The bare request on a new connection at 8000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 8000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/10000",
+      "title": "The bare request on a new connection at 10000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 10000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/12000",
+      "title": "The bare request on a new connection at 12000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 12000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "fresh-rate/14000",
+      "title": "The bare request on a new connection at 14000 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 14000,
               "unit": "{request}/s"
             },
             "request": {}

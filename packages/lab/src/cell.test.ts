@@ -2,7 +2,7 @@ import { environmentProblems, imageProblems, loadPlanOf } from "@mark1russell7/h
 import { constant } from "@mark1russell7/rigor-chaos";
 import { describe, expect, it } from "vitest";
 import { CASE_FORMAT, type Case } from "./case.ts";
-import { DRAIN, READING_PERIOD, SUBJECT_PORT, cellOf, commandOf, cpuSetsOf, streamArrivals, streamsOf, windowOf } from "./cell.ts";
+import { DRAIN, DRIVER_PROCESSES, READING_PERIOD, SUBJECT_PORT, cellOf, commandOf, cpuSetsOf, streamArrivals, streamsOf, windowOf } from "./cell.ts";
 import { DOCUMENTS_BARE, DOCUMENTS_MCP, NODE_HTTP, NODE_IMAGE, driverProgram, subjectFiles } from "./subjects.ts";
 
 const MEMORY = { value: 268_435_456, unit: "B" };
@@ -166,7 +166,12 @@ describe("the cell of a case", () => {
       demand: { classes: [{ id: "rate", rate: { value: 200, unit: "{request}/s" }, request: { reply: { value: 1024, unit: "B" } } }], levels: {} },
     };
     const cell = cellOf(call, { cpus: 4 });
-    expect(cell.client).toEqual({ image: NODE_IMAGE, command: ["node", "--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "tls"] });
+    expect(cell.client).toEqual({ image: NODE_IMAGE, command: ["node", "--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "tls", "--processes", String(DRIVER_PROCESSES)] });
+    // the driver has no more processes than CPUs
+    expect(cellOf(call, { cpus: 3 }).client).toMatchObject({ command: expect.arrayContaining(["--processes", "2"]) });
+    // fresh connections keep their ports for one minute, thus they get more ports than the default of Linux
+    expect(cell.sysctls).toEqual({ "net.ipv4.ip_local_port_range": "1024 65535" });
+    expect(cellOf({ ...call, connections: { mode: "pool", size: 64 } }, { cpus: 4 }).sysctls).toEqual({});
     expect(cell.probe.streams?.map((stream) => [stream.requests, stream.connections])).toEqual([[["/?reply=1024"], { mode: "fresh" }]]);
     expect(environmentProblems(cell)).toEqual([]);
     expect(Buffer.byteLength(driverProgram("protocols"))).toBeLessThan(64 * 1024);

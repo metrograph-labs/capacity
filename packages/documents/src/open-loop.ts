@@ -2,7 +2,7 @@
 // `load` of @mark1russell7/harness sends only whole HTTP/1.1 texts on plain TCP. A driver of this file reads the plan of `load`
 // and writes the lines of `load`, thus the harness reads its runs in the same way.
 //
-//   HOST PORT --wire WIRE --plan PATH [--go PATH] [--max-s N]
+//   HOST PORT --wire WIRE --plan PATH [--go PATH] [--max-s N] [--processes N]
 //
 // - The driver opens each connection of each pool, and it makes `WARM_CALLS` calls on each. It makes the calls that the server
 //   needs before the plan (`seeds`). Then it writes `ready` and waits for the file --go.
@@ -11,10 +11,15 @@
 //   connection, in ns. That wait is not a lag of the driver.
 // - A fresh stream opens a new connection for each arrival at its time. The connect is a part of the latency.
 // - `done` tells that each stream has each reply, or has no connection. `deadline` ends a run after --max-s seconds.
+// - With --processes, some copies of the driver send the plan together (driver-processes.ts).
 
 import { existsSync, readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { partOf, processesOf, readPart, readProcesses, readStart, runCopies } from "./driver-processes.ts";
+import type { Emit, StreamOf } from "./stream.ts";
+
+export type { Emit, StreamConnections, StreamOf } from "./stream.ts";
 
 /** This text is the format of the plan: the format of the client `load` of the harness. */
 const PLAN_FORMAT = "systems-load/1";
@@ -52,17 +57,6 @@ export interface Way<C> {
   readonly seeds: (calls: readonly C[]) => readonly C[];
 }
 
-/** The connections of a stream are the size of its pool, or `fresh` for a new connection for each arrival. */
-export type StreamConnections = number | "fresh";
-
-/** A stream of a plan is its key, its calls and its connections. The times of its arrivals are in ms from the start. */
-export interface StreamOf<C> {
-  readonly key: string;
-  readonly times: readonly number[];
-  readonly calls: readonly C[];
-  readonly size: StreamConnections;
-}
-
 /**
  * This function reads the streams of the text of a plan. `callOf` reads each request of a stream. It throws for another
  * format, and for a stream with a pipeline: a link has one call in flight.
@@ -85,16 +79,13 @@ export const readStreams = <C>(text: string, callOf: (request: string) => C): re
   });
 };
 
-/** This function writes one line of the driver: the event, its time in ns on CLOCK_MONOTONIC, and its fields. */
-export type Emit = (ev: string, t: bigint, fields?: Readonly<Record<string, unknown>>) => void;
-
 /** The options of one run of an open loop. */
 export interface OpenLoopOptions<C> {
   readonly address: Address;
   readonly way: Way<C>;
   readonly streams: readonly StreamOf<C>[];
-  /** This promise resolves when the run can start, after the line `ready`. */
-  readonly go: () => Promise<void>;
+  /** This promise resolves when the run can start, after the line `ready`. It can give the time of the start, in ns on CLOCK_MONOTONIC. */
+  readonly go: () => Promise<bigint | void>;
   readonly emit: Emit;
 }
 
@@ -110,14 +101,14 @@ const callOnce = async <C>({ way, address }: Pick<OpenLoopOptions<C>, "way" | "a
   }
 };
 
-/** This function starts `send` for each arrival at its time. It stops when `ended` gives true. */
-const atEach = (times: readonly number[], start: bigint, ended: () => boolean, send: (i: number) => void): void => {
+/** This function starts `send` for each arrival at its time, with the number of the arrival. It stops when `ended` gives true. */
+const atEach = ({ times, numbers }: Pick<StreamOf<unknown>, "times" | "numbers">, start: bigint, ended: () => boolean, send: (i: number) => void): void => {
   let next = 0;
   const turn = (): void => {
     if (ended()) return;
     const at = Number(now() - start) / 1e6;
     while (next < times.length && (times[next] as number) <= at) {
-      send(next);
+      send(numbers?.[next] ?? next);
       next += 1;
     }
     if (next === times.length) return;
@@ -129,8 +120,9 @@ const atEach = (times: readonly number[], start: bigint, ended: () => boolean, s
 };
 
 /** This function sends the arrivals of one stream over its links. It resolves when each arrival has its reply, or no link is open. */
-const drivePool = <C>({ key, times, calls }: StreamOf<C>, links: readonly LinkOf<C>[], start: bigint, emit: Emit): Promise<void> =>
+const drivePool = <C>(stream: StreamOf<C>, links: readonly LinkOf<C>[], start: bigint, emit: Emit): Promise<void> =>
   new Promise((resolve) => {
+    const { key, times, calls } = stream;
     const idle = [...links];
     // The arrivals that are due and wait for a connection, each with the time from which it waits
     const queue: { readonly i: number; readonly since: bigint }[] = [];
@@ -157,7 +149,7 @@ const drivePool = <C>({ key, times, calls }: StreamOf<C>, links: readonly LinkOf
       );
     };
     if (ended()) return resolve();
-    atEach(times, start, ended, (i) => {
+    atEach(stream, start, ended, (i) => {
       const link = idle.shift();
       if (link === undefined) queue.push({ i, since: now() });
       else send(link, i, undefined);
@@ -165,8 +157,9 @@ const drivePool = <C>({ key, times, calls }: StreamOf<C>, links: readonly LinkOf
   });
 
 /** This function sends each arrival of one stream on a new connection. A failed connection is the `error` line of its arrival only. */
-const driveFresh = <C>({ key, times, calls }: StreamOf<C>, options: OpenLoopOptions<C>, start: bigint): Promise<void> =>
+const driveFresh = <C>(stream: StreamOf<C>, options: OpenLoopOptions<C>, start: bigint): Promise<void> =>
   new Promise((resolve) => {
+    const { key, times, calls } = stream;
     const { emit } = options;
     let ended = 0;
     const end = (): void => {
@@ -174,7 +167,7 @@ const driveFresh = <C>({ key, times, calls }: StreamOf<C>, options: OpenLoopOpti
       if (ended === times.length) resolve();
     };
     if (times.length === 0) return resolve();
-    atEach(times, start, () => false, (i) => {
+    atEach(stream, start, () => false, (i) => {
       emit("sent", now(), { k: key, i, wait: 0 });
       callOnce(options, calls[i % calls.length] as C)
         .then(
@@ -205,8 +198,7 @@ export const openLoop = async <C>(options: OpenLoopOptions<C>): Promise<void> =>
     );
     if (streams.some(({ size }) => size === "fresh")) for (let count = 0; count < WARM_CALLS; count += 1) await expect(callOnce(options, way.warm), way.warm);
     emit("ready", now());
-    await go();
-    const start = now();
+    const start = (await go()) ?? now();
     emit("scheduled", start);
     await Promise.all(streams.map((stream, index) => (stream.size === "fresh" ? driveFresh(stream, options, start) : drivePool(stream, pools[index] as readonly LinkOf<C>[], start, emit))));
     emit("done", now());
@@ -225,28 +217,41 @@ export interface DriverProgram<C, W extends string> {
 /**
  * This function starts a driver from a command line and gives its exit code. `write` gets the text of the lines. The
  * lines of one turn of the event loop go out as one text. A write for each line takes too much time of the driver.
+ *
+ * With `--processes N`, copies of the driver send the plan (`runCopies`). A copy has the option `--part`. It sends its part of each
+ * stream, and it reads the time of its start from its standard input. Only the first copy makes the calls before the plan (`seeds`).
  */
 export const runDriver = async <C, W extends string>(program: DriverProgram<C, W>, argv: readonly string[], write: (text: string) => void): Promise<number> => {
-  const { values, positionals } = parseArgs({ args: [...argv], options: { wire: { type: "string" }, plan: { type: "string" }, go: { type: "string" }, "max-s": { type: "string" }, mode: { type: "string" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ args: [...argv], options: { wire: { type: "string" }, plan: { type: "string" }, go: { type: "string" }, "max-s": { type: "string" }, mode: { type: "string" }, processes: { type: "string" }, part: { type: "string" } }, allowPositionals: true });
   let lines: string[] = [];
   const flush = (): void => {
     if (lines.length > 0) write(lines.join(""));
     lines = [];
   };
-  const emit: Emit = (ev, t, fields = {}) => {
+  const pass = (text: string): void => {
     if (lines.length === 0) setImmediate(flush);
-    lines.push(`${JSON.stringify({ ev, t: Number(t), ...fields })}\n`);
+    lines.push(text);
   };
+  const emit: Emit = (ev, t, fields = {}) => pass(`${JSON.stringify({ ev, t: Number(t), ...fields })}\n`);
   const [host, port] = positionals;
   const wire = program.wires.find((each) => each === values.wire);
   const goPath = values.go ?? "/tmp/go";
   const ended = new AbortController();
   try {
-    if (host === undefined || port === undefined || wire === undefined || values.plan === undefined) throw new Error(`The usage is HOST PORT --wire ${program.wires.join("|")} --plan PATH [--go PATH] [--max-s N].`);
+    if (host === undefined || port === undefined || wire === undefined || values.plan === undefined) throw new Error(`The usage is HOST PORT --wire ${program.wires.join("|")} --plan PATH [--go PATH] [--max-s N] [--processes N].`);
     const go = async (): Promise<void> => {
       while (!existsSync(goPath)) await sleep(1);
     };
-    const run = openLoop({ address: { host, port: Number(port) }, way: program.wayOf(wire), streams: readStreams(readFileSync(values.plan, "utf8"), program.callOf), go, emit });
+    const streams = readStreams(readFileSync(values.plan, "utf8"), program.callOf);
+    const processes = processesOf(streams, readProcesses(values.processes ?? "1"));
+    const options = { address: { host, port: Number(port) }, way: program.wayOf(wire), emit };
+    const part = values.part === undefined ? undefined : readPart(values.part);
+    const run =
+      part !== undefined
+        ? openLoop({ ...options, way: part.index === 0 ? { ...options.way, seeds: () => options.way.seeds(streams.flatMap(({ calls }) => calls)) } : { ...options.way, seeds: () => [] }, streams: partOf(streams, part), go: () => readStart(process.stdin) })
+        : processes > 1
+          ? runCopies({ argv, count: processes, go, emit, pass, signal: ended.signal })
+          : openLoop({ ...options, streams, go });
     const deadline = sleep(Number(values["max-s"] ?? 600) * 1000, "deadline" as const, { signal: ended.signal });
     deadline.catch(() => undefined);
     if ((await Promise.race([run, deadline])) === "deadline") emit("deadline", now());

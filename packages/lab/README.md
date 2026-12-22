@@ -1756,17 +1756,21 @@ The certificate of `node-tls` is new at each start (`subject/certificate.ts`). T
 
 The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driver `protocol-driver.ts` sends the requests of the three subjects. It uses the open loop of the driver of the document service, and it writes the lines of `load`.
 
+The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-processes.ts`). Each process sends its part of the arrivals over its part of the pool. The first process gives all of them one start time, and it writes their lines as the lines of one driver. One process has one core, as the subject has. Thus one process cannot take the subject to its limit.
+
 | Plans | The variable | The connections |
 | --- | --- | --- |
-| `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 8000 requests each second | A pool of 64 |
+| `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 36000 requests each second: the ladder of the plan `rate` | A pool of 64 |
 | `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
 | `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
-| `fresh-rate` | 100 to 4000 requests each second to `node-http` | A new TCP connection for each request |
-| `tls-fresh-rate` | 20 to 320 requests each second to `node-tls` | A new connection and a full handshake for each request |
+| `fresh-rate` | 100 to 14000 requests each second to `node-http` | A new TCP connection for each request |
+| `tls-fresh-rate` | 20 to 3200 requests each second to `node-tls` | A new connection and a full handshake for each request |
 
 - The plans `rate`, `size-body` and `size-reply` give the same laws of the bare subject. The change between two laws is the cost of the protocol.
-- One driver process makes each rate, and it uses one core. Its ladder thus ends before the limit of the subject. These plans give no knee of the subject.
-- A closed connection keeps a local port of the driver for one minute. Thus a case of fresh connections opens fewer connections than the driver has ports.
+- The ladders pass the expected limit of one core, thus the laws can have a knee. A quick run on a shared machine gave these limits: 13500 new connections each second, and 2000 full handshakes. The runs of the lab give the true values.
+- The WebSocket used 0.7 cores at 36000 requests each second in that quick run. Thus its ladder can end before the limit. A case plans at most 150000 arrivals (`MAX_ARRIVALS`).
+- A closed connection keeps a local port of the driver for one minute. Thus the cell gives the driver the ports 1024 to 65535 (`FRESH_PORTS`), and a case of fresh connections opens fewer connections than that.
+- The pool has one queue in each process. Thus an arrival can wait in one process while a connection of a different process is idle. This occurs only near the limit of the subject.
 - The latency of a request on a new connection includes the connect and the handshake.
 - The driver on Node is not the client `load`. Compare the CPU time and the memory of the subject. Do not compare a latency with a latency of `load`.
 
