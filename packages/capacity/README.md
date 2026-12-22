@@ -140,6 +140,24 @@ const drift = lawDrift(law);
 
 The law has one variable and the form `linear` or `drift`. The form `drift` has a warm-up that settles, and the rate leaves the warm-up out. Each other form gives a problem.
 
+## A law on a different machine
+
+The cost of a request depends on the CPU model of the machine. `cpuFactor` compares two laws of one measure, each on its CPU model. `moveLaw` moves a law with that factor.
+
+```ts
+import { cpuFactor, moveLaw } from "@mark1russell7/capacity";
+
+const factor = cpuFactor(lawOnEpyc, lawOnXeon);
+// factor.value: { from: "AMD EPYC 7763", to: "Intel(R) Xeon(R) …", factor: 1.6, interval: { low: 1.57, high: 1.63 }, shape: { low: 0.98, high: 1.03 }, … }
+const moved = moveLaw(otherLawOnEpyc, factor.value, "node-http/reply/xeon-8370c/latency");
+```
+
+- **The factor.** It is the geometric mean of the ratio of the two laws, at 9 loads of the range that they share. Each pair of replicates gives one factor, and they give the interval.
+- **The shape.** The ratio at a load, divided by the factor, is in this range. A range far from 1 tells that one factor does not move the law well.
+- **Only the CPU model can differ.** A different version of Node or a different limit gives a problem, because the factor holds that difference too.
+- **The moved law.** The factor is a constant of the law, with its replicates. Thus the interval of a value holds the uncertainty of the law and of the factor.
+- **No run measured a moved law.** Its condition `cpu.measured` tells the CPU model of its runs. A law net of an idle base does not move.
+
 ## The knee of a law
 
 The knee is the first load where the cost of a request starts to grow fast. The edge is the first load where the law has no finite value, for example the capacity of a queue.
