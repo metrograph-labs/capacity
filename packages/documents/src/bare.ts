@@ -2,6 +2,7 @@
 // the comparison, thus it does only what each caller needs: the token, the JSON of the two bodies and the store.
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { isRecord } from "@mark1russell7/optional/read";
 import { TENANT, TOKEN } from "./calls.ts";
 import { MAX_PAGE, type DocumentStore } from "./store.ts";
 
@@ -28,7 +29,7 @@ const send = (response: ServerResponse, status: number, value: unknown): void =>
 const inputOf = (text: string): Readonly<Record<string, unknown>> | undefined => {
   try {
     const value: unknown = JSON.parse(text);
-    return typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
+    return isRecord(value) ? value : undefined;
   } catch {
     return undefined;
   }

@@ -26,6 +26,7 @@
     "vitest": "^5.0.3"
   },
   "dependencies": {
+    "@mark1russell7/optional": "^1.5.0",
     "@mark1russell7/service": "^0.13.9",
     "@procedures/client": "^0.71.5",
     "@procedures/mcp-server": "^0.71.5",

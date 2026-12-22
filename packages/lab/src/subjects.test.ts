@@ -214,9 +214,9 @@ describe("NODE_HTTP_SERVICE", () => {
 
 describe("the subjects of the document service", () => {
   it("have the program of the bare handler with no host in it, and one program of the host for the three wires", () => {
-    const textOf = (subject: LabSubject): string => Object.values(subjectFiles(subject)).join("\n");
-    expect(textOf(DOCUMENTS_BARE)).not.toMatch(/createProcedureHost|@procedures\//);
-    expect(textOf(DOCUMENTS_HTTP)).toContain("createProcedureHost");
+    const filesText = (subject: LabSubject): string => Object.values(subjectFiles(subject)).join("\n");
+    expect(filesText(DOCUMENTS_BARE)).not.toMatch(/createProcedureHost|@procedures\//);
+    expect(filesText(DOCUMENTS_HTTP)).toContain("createProcedureHost");
     for (const subject of [DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP]) expect(subjectDigest(subject)).toBe(subjectDigest(DOCUMENTS_HTTP));
     expect([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => subject.wire)).toEqual(["bare", "http", "websocket", "mcp"]);
   });
