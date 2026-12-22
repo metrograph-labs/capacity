@@ -1499,7 +1499,7 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - Its laws, its target and its watch are those of `alerts-start-log`. Thus the two ladders compare at the rungs that they share.
 - The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
-- After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
+- After its laws are in the catalog, the command `compose.main.ts` gives the log terms of the compositions of alerts from them.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
@@ -1509,7 +1509,8 @@ The plan `alerts-fold` gives the time and the memory of a full fold as laws of t
 - The logs from 512 MiB have their own case, because they need a time limit of 1500 s. The two cases give one law.
 - A start that passes its time limit gives no reading. The result of the fit tells it in `skipped`.
 - `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
-- The plan has no run yet, thus the catalog has no law from it.
+- The file `limits/alerts-fold.reach.json` holds that question and two more: the memory of the machine and the heap limit. `start-line.main.ts reach` writes its answers from the laws.
+- The plan has no run yet, thus the catalog has no law from it, and the reach file has no answer.
 
 The plan `alerts-start-burst` gives the memory of a short burst of events. The highest minute of the live load had 34.7 events each second.
 
@@ -1517,6 +1518,7 @@ The plan `alerts-start-burst` gives the memory of a short burst of events. The h
 - The burst starts 60 s after the start of the load, and the watch is 180 s. Thus the watch holds the burst and the time after it.
 - `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
 - `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
+- After its laws are in the catalog, `compose.main.ts` adds the term of the burst to the compositions of the memory and the used heap. The CPU gets no term, because of that mean.
 - The plan has no run yet, thus the catalog has no law from it.
 
 A person starts a plan by hand, for example with 5 runs:
@@ -1545,6 +1547,24 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
+
+### The files that new laws change
+
+Four commands write the files of the package `capacity` that come from the laws of alerts. Start them in this order after new laws are in the folder `packages/capacity/laws`:
+
+```sh
+cd packages/lab
+node src/compose.main.ts
+node src/start-line.main.ts line ../capacity/limits/alerts-scale.line.json
+node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
+node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
+```
+
+- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come.
+- **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
+- **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
+- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 
 ## The subjects of the document service
 
