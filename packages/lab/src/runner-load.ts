@@ -4,8 +4,8 @@
  * as its option `runs`.
  */
 import { type InService, type InServiceOptions, inService, type Stay } from "@mark1russell7/capacity";
-import { eventClass } from "@mark1russell7/conventions";
-import { isRecord } from "@mark1russell7/optional/read";
+import { calledJobs, eventClass, type ParsedWorkflow, repositoryPeak, TEMPLATE_CALLED, workflowPeaks } from "@mark1russell7/conventions";
+import { arrayOf, isRecord, numberOf, readText, recordOf } from "@mark1russell7/optional/read";
 
 /** The folder of the workflow files of a repository. A run of another path (a dynamic workflow) has no workflow file. */
 const WORKFLOWS = ".github/workflows/";
@@ -129,6 +129,32 @@ export function withRunsOption(manifest: unknown, runs: readonly string[]): Reco
   if (!isRecord(manifest) || !isRecord(conventions) || !isRecord(rules) || !isRecord(rule)) throw new Error(`The file has no options of the rule ${RULE} in conventions.rules.`);
   const sorted = [...runs].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   return { ...manifest, conventions: { ...conventions, rules: { ...rules, [RULE]: { ...rule, runs: sorted } } } };
+}
+
+/** The jobs that the rule counts at one time with the values of a manifest, and the share that it lets the repository take. */
+export interface SharePeak {
+  readonly peak: number;
+  readonly share: number;
+  /** The value is true when the peak is not above the share. Then the check of the conventions passes. */
+  readonly fits: boolean;
+}
+
+/**
+ * This function gives the peak of the rule `runner-peak` with the options of a root `package.json`, before the check of the
+ * conventions reads them. Thus a refresh tells at once that its pull request cannot merge. A measured class `other` adds up
+ * in the rule, and a class with no measured runs counts one time. Thus measured runs can also raise the peak.
+ */
+export function sharePeak(workflows: readonly ParsedWorkflow[], manifest: Record<string, unknown>): SharePeak {
+  const rule = recordOf(recordOf(recordOf(manifest, "conventions"), "rules"), RULE);
+  const share = numberOf(rule, "share");
+  const burst = numberOf(rule, "burst");
+  if (share === undefined || burst === undefined) throw new Error(`The rule ${RULE} has no share or no burst.`);
+  const runs = arrayOf(rule, "runs", readText) ?? [];
+  const pushBurst = numberOf(rule, "pushBurst");
+  const peak = repositoryPeak(
+    workflowPeaks(workflows, { burst, ...(pushBurst === undefined ? {} : { pushBurst }), called: calledJobs(TEMPLATE_CALLED), runs: calledJobs(runs) }),
+  );
+  return { peak, share, fits: peak <= share };
 }
 
 /**

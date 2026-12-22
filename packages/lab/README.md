@@ -509,6 +509,21 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
 - **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
 - **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+- **The peak.** The command also tells the peak of the rule with the new values and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
+
+##### The first refresh
+
+The first refresh read the 252 runs of 15 to 22 December 2026. The rule then counts 40 jobs, and the share is 36. Thus `package.json` does not hold the values, and the burst stays.
+
+| Class | With the burst | With the measured runs |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 15 jobs, a burst of 9 runs | 14 jobs, 8 measured runs |
+| The classes `other` | 7 jobs, the largest class one time | 15 jobs, the sum of the measured classes and the largest other class |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 11 jobs |
+
+- **The cause.** The rule adds up each measured class `other`: `lab.yml`, `start-limits.yml`, `pages.yml` and `security.yml` give 8 jobs. Without the measured runs, the rule counts only the largest class.
+- **The true peak.** In the same 7 days, these four classes held at most 6 jobs at one time. The sum of 8 is thus a bound that the records did not reach.
+- **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient.
 
 ### The folder of a run
 

@@ -16,12 +16,16 @@
  * - `--refresh` reads the `REFRESH_DAYS` days before `--now` (`refreshWindow`). It writes the option `runs` into the root
  *   `package.json` (`withRunsOption`), and `refresh=done` into `GITHUB_OUTPUT` (CAP-129).
  * - The refresh waits when its window starts before the current workflows (`ONE_PULL_SINCE`). Then it writes `refresh=wait`.
+ * - After the write, it tells the peak of the rule with the new values and the share of the repository (`sharePeak`). It
+ *   writes `fits=true` or `fits=false` into `GITHUB_OUTPUT`. A peak above the share is not a problem of the command.
  * - A problem gives the exit code 1.
  */
-import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
+import { parseWorkflow } from "@mark1russell7/conventions";
 import { errorMessage } from "@mark1russell7/text";
-import { coverageProblem, parseRuns, refreshWindow, runnerLoad, runStays, runsOption, withRunsOption } from "./runner-load.ts";
+import { coverageProblem, parseRuns, refreshWindow, runnerLoad, runStays, runsOption, sharePeak, withRunsOption } from "./runner-load.ts";
 
 const USAGE = [
   "node src/runner-load.main.ts <runs file> [--from <time>] [--to <time>] [--now <time>] [--last <count>]",
@@ -46,6 +50,17 @@ const tell = (summary: string): void => {
 const output = (name: string, value: string): void => {
   const file = process.env["GITHUB_OUTPUT"];
   if (file) appendFileSync(file, `${name}=${value}\n`);
+};
+
+/** This function tells the peak of the rule with the new values, when the folder of the manifest has workflows. */
+const tellShare = (manifest: string, next: Record<string, unknown>): void => {
+  const folder = join(dirname(manifest), ".github/workflows");
+  if (!existsSync(folder)) return;
+  const files = readdirSync(folder).filter((name) => name.endsWith(".yml"));
+  const { peak, share, fits } = sharePeak(files.map((name) => parseWorkflow(name, readFileSync(join(folder, name), "utf8"))), next);
+  const verdict = fits ? "The check of the conventions passes." : "The check of the conventions fails, so a pull request with these values does not merge.";
+  tell(`With these values, the rule counts ${String(peak)} jobs at one time, and the share is ${String(share)}. ${verdict}\n`);
+  output("fits", String(fits));
 };
 
 const main = (): void => {
@@ -79,10 +94,12 @@ const main = (): void => {
   for (const read of reads) process.stdout.write(`${read.key}: ${read.peak} at one time (${read.expected.toFixed(2)}), ${read.stays} runs\n`);
   const option = runsOption(reads);
   if (manifest !== undefined) {
-    writeFileSync(manifest, `${JSON.stringify(withRunsOption(JSON.parse(readFileSync(manifest, "utf8")), option), null, 2)}\n`);
+    const next = withRunsOption(JSON.parse(readFileSync(manifest, "utf8")), option);
+    writeFileSync(manifest, `${JSON.stringify(next, null, 2)}\n`);
     const from = window.from === undefined ? "the first run" : new Date(window.from).toISOString();
     tell(`The option runs of the rule runner-peak, from the runs of ${from} to ${new Date(now).toISOString()}: ${option.join(", ")}\n`);
     output("refresh", "done");
+    tellShare(manifest, next);
   }
   process.stdout.write(`${JSON.stringify(option)}\n`);
 };
