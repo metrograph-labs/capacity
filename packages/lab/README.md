@@ -363,6 +363,27 @@ A service is stable if its load is below `C / (wL · wC)`. The theorem comes fro
 - A loop and a check have two ladders. Their interval holds the two costs, thus it is wide when the costs do not agree.
 - The CPU time of a request comes from `parts-decisions`, less its decisions. It holds the idle work of the runner at 100 requests each second.
 
+### The runs of a workflow runner
+
+Four plans give the laws of the workflow runner `@mark1russell7/workflow-runner` (CAP-141). The subject `node-http-runs` is the service subject with that runner. The procedure of each step does no work, and the store is in memory. Thus the cost is the cost of the runner.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `runs-open` | `open` | 50 to 3000 open runs of another runner | A sweep each 100 ms |
+| `runs-open-period` | `period` | 20 ms to 1 s between two sweeps | 500 open runs |
+| `runs-starts` | `starts`, for each request | 1 to 10 runs with one step | No sweep |
+| `runs-steps` | `steps`, for each run | 1 to 25 steps | One run for each request, and no sweep |
+
+- A sweep calls `recover` of the runner. It reads the record of each open run, and it takes each run with no live lease.
+- Each open run of the subject has the live lease of another runner. Thus a sweep reads each one and takes none.
+- The runs operate beside the reply. The subject drops the record of each run at its end, thus its memory does not grow with the count of runs.
+- At its stop, the subject writes the line `runs` with the count of sweeps, open runs, starts, ends and calls. The line shows that the runner did its work.
+- A store on a disk has a cost of its own. These laws do not hold it.
+
+The summary of the workflow `laws.yml` gives the CPU time of one read of an open run, one run and one more step (`partCostsOf`). The load of a service is the sum of its parts. For example, 300 open runs with a sweep each 20 s are 15 reads each second.
+
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
+
 ### The process age
 
 The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
@@ -706,7 +727,7 @@ The law sets have these measures:
 
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The six plans `parts-*` also have one. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The six plans `parts-*` and the four plans `runs-*` also have one. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {

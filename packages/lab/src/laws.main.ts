@@ -20,6 +20,7 @@
  * - The jobs of the plan `together` give a check of the composed laws (`togetherOf`). The check reads the laws of `--before` and the
  *   new laws. It writes the composition of each measure into `<out>/<id>.composition.json`, and the law of a pair of variables where the check finds one.
  * - The summary also has the CPU time of one round, one poll, one decision and one retry of the runner (`partCostsOf`).
+ *   It also has the CPU time of one run, one step and one read of an open run of a workflow runner.
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the

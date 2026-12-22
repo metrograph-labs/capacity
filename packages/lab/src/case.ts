@@ -4,14 +4,14 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, kindOf, valueIn, type Quantity } from "@mark1russell7/quantity";
 import type { ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { FIELDS, LIMITS, UNITS, type Field, type RequestClass } from "./subject/class.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, type LabSubject } from "./subjects.ts";
 
 /** This text is the format of a case file. */
 export const CASE_FORMAT = "capacity-case/1";
 
 /** These subjects are the subjects that a case can name, by their names. */
 export const SUBJECTS: Readonly<Record<string, LabSubject>> = Object.fromEntries(
-  [NODE_HTTP, NODE_HTTP_GC, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET, NODE_HTTP_SERVICE, NODE_HTTP_PARTS, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
+  [NODE_HTTP, NODE_HTTP_GC, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET, NODE_HTTP_SERVICE, NODE_HTTP_PARTS, NODE_HTTP_RUNS, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
 );
 
 /**
@@ -22,7 +22,7 @@ export const CASE_RESOURCES: Readonly<Record<string, string>> = { cpu: "{core}",
 
 /**
  * These levels are the levels of a demand that a subject holds, with the unit of each. `heap` is the live heap of the subject.
- * The other levels are the parts of the runner (`subject/parts.ts`). Only a subject that names a level takes it (`LabSubject.levels`).
+ * The other levels are the parts of the service runner (`subject/parts.ts`) and the runs of a workflow runner (`subject/runs.ts`). Only a subject that names a level takes it (`LabSubject.levels`).
  */
 export const CASE_LEVELS: Readonly<Record<string, string>> = {
   heap: "B",
@@ -31,6 +31,9 @@ export const CASE_LEVELS: Readonly<Record<string, string>> = {
   period: "ms",
   decisions: "{decision}/{request}",
   retries: "{retry}/{request}",
+  open: "{run}",
+  starts: "{run}/{request}",
+  steps: "{step}/{run}",
 };
 
 /** This unit is the unit of the rate of a class: the driver sends requests. */
@@ -251,7 +254,8 @@ const protocolProblems = (value: Case): readonly CaseProblem[] =>
 
 /**
  * This function gives the problems of the levels of a case for its subject. A subject takes the level `heap` and the levels
- * that it names. A case with loops or checks needs a `period` above 0, because the period is the time between two rounds.
+ * that it names. A case with loops, checks or open runs needs a `period` above 0, because the period is the time between two
+ * rounds. A case with runs needs `steps` above 0.
  */
 const levelProblems = (value: Case): readonly CaseProblem[] => {
   const taken = ["heap", ...(SUBJECTS[value.subject]?.levels ?? [])];
@@ -259,9 +263,11 @@ const levelProblems = (value: Case): readonly CaseProblem[] => {
     .filter((name) => !taken.includes(name))
     .map((name) => problem("level", `demand.levels.${name}`, `The subject "${value.subject}" does not take the level "${name}". It takes ${taken.join(", ")}.`));
   if (problems.length > 0) return problems;
-  return caseLevel(value, "loops") + caseLevel(value, "checks") > 0 && caseLevel(value, "period") === 0
-    ? [problem("level", "demand.levels.period", "The case has loops or checks, and no period above 0.")]
-    : [];
+  const some = (...names: readonly string[]): boolean => names.some((name) => caseLevel(value, name) > 0);
+  return [
+    ...(some("loops", "checks", "open") && !some("period") ? [problem("level", "demand.levels.period", "The case has loops, checks or open runs, and no period above 0.")] : []),
+    ...(some("open", "starts") && !some("steps") ? [problem("level", "demand.levels.steps", "The case has runs, and no steps above 0.")] : []),
+  ];
 };
 
 /**

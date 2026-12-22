@@ -81,6 +81,20 @@ describe("the check of a case", () => {
     expect(codes(parts({ loops, period }, "node-http-service"))).toEqual(["level demand.levels.loops", "level demand.levels.period"]);
   });
 
+  it("takes the levels of a workflow runner only for its subject, and an open run needs a period and a step", () => {
+    const runs = (levels: Case["demand"]["levels"], subject = "node-http-runs"): Case => ({ ...CASE, subject, demand: { ...CASE.demand, levels } });
+    const open = { value: 200, unit: "{run}" };
+    const period = { value: 20, unit: "s" };
+    const starts = { value: 2, unit: "{run}/{request}" };
+    const steps = { value: 3, unit: "{step}/{run}" };
+    expect(codes(runs({ open, period, starts, steps }))).toEqual([]);
+    expect(caseLevel(runs({ open, period, steps }), "period")).toBe(20_000);
+    expect(codes(runs({ open, steps }))).toEqual(["level demand.levels.period"]);
+    expect(codes(runs({ open, period }))).toEqual(["level demand.levels.steps"]);
+    expect(codes(runs({ starts }))).toEqual(["level demand.levels.steps"]);
+    expect(codes(runs({ open, period, steps }, "node-http-parts"))).toEqual(["level demand.levels.open", "level demand.levels.steps"]);
+  });
+
   it("refuses a duration, arrivals and runs that a run cannot take", () => {
     expect(codes({ ...CASE, duration: { value: 0, unit: "s" } })).toEqual(["duration duration"]);
     expect(codes({ ...CASE, duration: { value: 601, unit: "s" } })).toEqual(["duration duration"]);

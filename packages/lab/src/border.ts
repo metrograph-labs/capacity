@@ -2,6 +2,7 @@ import { lawValue, retryFactor, type Law, type Range, type Run } from "@mark1rus
 import { escapeMarkdown } from "@mark1russell7/text";
 import type { LawsProblem } from "./laws.ts";
 import { PART_LADDERS, partCostsOf, type PartCost, type PartId } from "./parts.ts";
+import { NODE_HTTP_PARTS } from "./subjects.ts";
 
 /** This text is the format of a border file. */
 export const BORDER_FORMAT = "capacity-border/1";
@@ -70,7 +71,8 @@ const weightOf = (costs: readonly PartCost[]): Weight | undefined => {
  * It reads the costs of `partCostsOf`, in the order of the ladders.
  */
 export const borderWeightsOf = (laws: readonly Law[]): BorderResult => {
-  const { costs, problems: found } = partCostsOf(laws);
+  // the costs of a workflow runner are not weights of the border
+  const { costs, problems: found } = partCostsOf(laws.filter((each) => each.subject === NODE_HTTP_PARTS.name));
   const problems = [...found];
   const weights: BorderWeights[] = [];
   const missing: { cpu: string; parts: readonly PartId[] }[] = [];

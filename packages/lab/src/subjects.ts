@@ -103,6 +103,19 @@ export const NODE_HTTP_PARTS: LabSubject = {
   levels: ["loops", "checks", "period", "decisions", "retries"],
 };
 
+/**
+ * This subject is the service subject with a workflow runner (`subject/runs.ts`). Each request starts runs, and a sweep reads
+ * the open runs of another runner. A case gives each amount as a level. The files of the service subject stay the same.
+ */
+export const NODE_HTTP_RUNS: LabSubject = {
+  ...NODE_HTTP_SERVICE,
+  name: "node-http-runs",
+  files: ["class.ts", "lines.ts", "loop.ts", "node-http-runs.main.ts", "node-http-service.ts", "parts.ts", "perform.ts", "runs.ts"],
+  program: "node-http-runs.main.ts",
+  packages: [...(NODE_HTTP_PARTS.packages ?? []), "@mark1russell7/workflow-runner"],
+  levels: ["open", "period", "starts", "steps"],
+};
+
 /** This function gives a protocol subject. It has the work, the flags and the lines of the bare subject, and its own server. */
 const protocolSubject = (protocol: Protocol, files: readonly string[], packages: readonly string[] = []): LabSubject => ({
   name: `node-${protocol}`,

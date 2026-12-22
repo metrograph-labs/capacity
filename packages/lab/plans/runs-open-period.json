@@ -1,0 +1,633 @@
+{
+  "format": "capacity-plan/1",
+  "id": "runs-open-period",
+  "title": "The laws of a workflow runner: 500 open runs of another runner, with a sweep each 20 ms to 1 s, at 100 requests each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "runs-open-period",
+    "variable": {
+      "id": "period",
+      "unit": "ms",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of the subject for each request, with the work of the runner",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm"
+        ]
+      },
+      {
+        "id": "loop.busy",
+        "title": "The busy share of the event loop",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/20",
+      "title": "The service subject with 500 open runs and a sweep each 20 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 20,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/30",
+      "title": "The service subject with 500 open runs and a sweep each 30 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 30,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/40",
+      "title": "The service subject with 500 open runs and a sweep each 40 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 40,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/60",
+      "title": "The service subject with 500 open runs and a sweep each 60 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 60,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/80",
+      "title": "The service subject with 500 open runs and a sweep each 80 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 80,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/100",
+      "title": "The service subject with 500 open runs and a sweep each 100 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/150",
+      "title": "The service subject with 500 open runs and a sweep each 150 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 150,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/250",
+      "title": "The service subject with 500 open runs and a sweep each 250 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 250,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/500",
+      "title": "The service subject with 500 open runs and a sweep each 500 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 500,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "runs-open-period/1000",
+      "title": "The service subject with 500 open runs and a sweep each 1000 ms",
+      "subject": "node-http-runs",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "runs-open-period",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "open": {
+            "value": 500,
+            "unit": "{run}"
+          },
+          "period": {
+            "value": 1000,
+            "unit": "ms"
+          },
+          "steps": {
+            "value": 1,
+            "unit": "{step}/{run}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "runs-open-period"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

@@ -6,19 +6,22 @@ import { CASE_LEVELS, caseLevel, caseProblems, type Case } from "./case.ts";
 import { EPYC, FAST_FORMS, FLOORS, OPTIONS, OTHER, recordFor, runOf, timedOf, wave } from "./law-fixtures.ts";
 import { lawsOf } from "./laws.ts";
 import type { LawJob } from "./manifest.ts";
-import { PART_LADDERS, PART_RATE, caseUnits, partCostsOf, partSummaryOf, unitsOf, type PartId } from "./parts.ts";
+import { PART_LADDERS, PART_RATE, RUN_LADDERS, caseUnits, partCostsOf, partSummaryOf, unitsOf, type LadderPart, type PartLadder } from "./parts.ts";
 import { MAX_JOB_MINUTES, planMinutes, readPlans } from "./plan.ts";
 
 const { plans, problems } = readPlans(fileURLToPath(new URL("../plans/", import.meta.url)));
+/** The ladders of each subject, with the name of the subject. */
+const LADDERS: readonly (readonly [string, PartLadder])[] = [...PART_LADDERS.map((each) => ["node-http-parts", each] as const), ...RUN_LADDERS.map((each) => ["node-http-runs", each] as const)];
+
 const planOf = (id: string) => plans.find((each) => each.id === id)!;
 
 /** The true CPU time of one unit of each part, in core-microseconds, and the true CPU time of a request with no part, in core-milliseconds. */
-const TRUE: Readonly<Record<PartId, number>> = { loop: 12, check: 9, decision: 0.4, retry: 15 };
+const TRUE: Readonly<Record<LadderPart, number>> = { loop: 12, check: 9, decision: 0.4, retry: 15, open: 4, run: 250, step: 60 };
 const REQUEST = 0.3;
 
 /** This function gives five jobs of a ladder with the true cost of its part and a small noise. */
 const jobsOf = (plan: string, cpu = EPYC): readonly LawJob[] => {
-  const ladder = PART_LADDERS.find((each) => each.plan === plan)!;
+  const [, ladder] = LADDERS.find(([, each]) => each.plan === plan)!;
   return Array.from({ length: 5 }, (_, job) => ({
     timed: timedOf(plan, runOf(70), cpu, `2026-12-22T07:0${job}:00Z`),
     records: (planOf(plan).cases as readonly Case[]).map((value, index) => {
@@ -42,7 +45,7 @@ const lawsFrom = (plan: string): readonly Law[] => {
 describe("the ladders of the parts of the runner", () => {
   it("are the plan files: each case holds the levels of its ladder, and each plan starts by hand only", () => {
     expect(problems).toEqual([]);
-    for (const ladder of PART_LADDERS) {
+    for (const [subject, ladder] of LADDERS) {
       const plan = planOf(ladder.plan);
       const cases = plan.cases as readonly Case[];
       expect(plan.triggers).toEqual([]);
@@ -52,7 +55,7 @@ describe("the ladders of the parts of the runner", () => {
       expect(5 * cases.length).toBeGreaterThanOrEqual(40);
       for (const each of cases) {
         expect(caseProblems(each)).toEqual([]);
-        expect(each.subject).toBe("node-http-parts");
+        expect(each.subject).toBe(subject);
         expect(each.demand.classes[0]!.rate.value).toBe(PART_RATE);
         expect(Object.fromEntries(Object.keys(each.demand.levels).filter((name) => name !== ladder.variable).map((name) => [name, caseLevel(each, name)]))).toEqual(ladder.held);
       }
@@ -60,18 +63,23 @@ describe("the ladders of the parts of the runner", () => {
   });
 
   it("count the units of a part for each request: the rounds of a loop follow its count and its period", () => {
-    const of = (plan: string) => PART_LADDERS.find((each) => each.plan === plan)!;
+    const of = (plan: string) => LADDERS.find(([, each]) => each.plan === plan)![1];
     // 200 loops with a period of 100 ms start 2000 rounds each second, thus 20 rounds for each of 100 requests
     expect(unitsOf(of("parts-loops"), 200)).toBe(20);
     expect(unitsOf(of("parts-loops-period"), 20)).toBe(50);
     expect(unitsOf(of("parts-checks-period"), 1000)).toBe(1);
     expect(unitsOf(of("parts-decisions"), 300)).toBe(300);
     expect(unitsOf(of("parts-retries"), 4)).toBe(4);
+    // 2000 open runs with a sweep each 100 ms are 20000 reads each second, thus 200 reads for each of 100 requests
+    expect(unitsOf(of("runs-open"), 2000)).toBe(200);
+    expect(unitsOf(of("runs-open-period"), 1000)).toBe(5);
+    expect(unitsOf(of("runs-starts"), 7)).toBe(7);
+    expect(unitsOf(of("runs-steps"), 12)).toBe(12);
   });
 });
 
 describe("the cost of a part", () => {
-  it.each(PART_LADDERS.map((each) => [each.plan, each.part] as const))("comes from the laws of the plan %s, with an interval that is near the true cost", (plan, part) => {
+  it.each(LADDERS.map(([, each]) => [each.plan, each.part] as const))("comes from the laws of the plan %s, with an interval that is near the true cost", (plan, part) => {
     const laws = lawsFrom(plan);
     expect(laws.flatMap(checkLaw)).toEqual([]);
     const found = partCostsOf(laws);
@@ -102,7 +110,7 @@ describe("the cost of a part", () => {
       noise: { floor: 0.01, cpu: OTHER, runs: [runOf(1)] },
     };
     expect(partCostsOf([law]).costs[0]).toMatchObject({ part: "retry", cpu: OTHER, cost: expect.closeTo(20, 9) });
-    const others = [{ ...law, subject: "node-http" }, { ...law, measure: { id: "memory.high", unit: "B" } }, { ...law, id: "node-http-parts/rate/epyc-7763/cpu.request" }];
+    const others = [{ ...law, subject: "node-http" }, { ...law, subject: "node-http-runs" }, { ...law, measure: { id: "memory.high", unit: "B" } }, { ...law, id: "node-http-parts/rate/epyc-7763/cpu.request" }];
     expect(partCostsOf(others)).toEqual({ costs: [], problems: [] });
     const few = partCostsOf([{ ...law, replicates: law.replicates.slice(0, 3) }]);
     expect(few.costs).toEqual([]);

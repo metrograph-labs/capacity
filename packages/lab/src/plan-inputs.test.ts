@@ -66,7 +66,7 @@ describe("planInputs", () => {
     expect(() => planInputs(planOf("rate"), {})).toThrow(/start-measure\.ts/);
   }, TIME);
 
-  it.each(["rate", "overhead", "parts-loops"])("covers each file that the program and the cells of the plan %s read", (id) => {
+  it.each(["rate", "overhead", "parts-loops", "runs-open"])("covers each file that the program and the cells of the plan %s read", (id) => {
     // The child loads the program with no plan command, and it makes the cell of each case. A cell reads the files of its subject.
     const files = traceOf(`
       process.argv.splice(1, 9, "timed.main.ts", "plan", "--event", "workflow_dispatch", "--plans", "${id}");

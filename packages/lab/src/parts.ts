@@ -2,26 +2,35 @@ import { lawChange, type Law, type Range } from "@mark1russell7/capacity";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { caseLevel, type Case } from "./case.ts";
 import type { LawsProblem } from "./laws.ts";
-import { NODE_HTTP_PARTS } from "./subjects.ts";
+import { NODE_HTTP_PARTS, NODE_HTTP_RUNS } from "./subjects.ts";
 
-/** The parts of the runner that a ladder counts. */
+/** The parts of the service runner that a ladder counts. */
 export type PartId = "loop" | "check" | "decision" | "retry";
 
+/** The parts of a workflow runner that a ladder counts. */
+export type RunPartId = "open" | "run" | "step";
+
+/** Each part that a ladder counts. */
+export type LadderPart = PartId | RunPartId;
+
 /** This title tells what one unit of each part is. */
-const UNIT_TITLES: Readonly<Record<PartId, string>> = {
+const UNIT_TITLES: Readonly<Record<LadderPart, string>> = {
   loop: "one round of a loop",
   check: "one poll of a check",
   decision: "one decision of a limiter",
   retry: "one retry",
+  open: "one read of an open run in a sweep",
+  run: "one run with one step",
+  step: "one more step of a run",
 };
 
 /** A part ladder is one plan that moves one amount of a part, with each other amount held. */
-export interface PartLadder {
+export interface PartLadder<Part extends LadderPart = LadderPart> {
   readonly plan: string;
   readonly title: string;
-  readonly part: PartId;
+  readonly part: Part;
   /** This level is the variable of the ladder: a level of the subject. */
-  readonly variable: "loops" | "checks" | "period" | "decisions" | "retries";
+  readonly variable: "loops" | "checks" | "period" | "decisions" | "retries" | "open" | "starts" | "steps";
   readonly rungs: readonly number[];
   /** These levels stay in each case of the ladder. */
   readonly held: Readonly<Record<string, number>>;
@@ -34,7 +43,7 @@ export const PART_RATE = 100;
  * These ladders give the laws of the parts of the runner. A loop and a check have two ladders: one moves the count, and one moves the
  * period. The two give the cost of one round in two ways. A cost that is not the same tells that the count or the period has its own cost.
  */
-export const PART_LADDERS: readonly PartLadder[] = [
+export const PART_LADDERS: readonly PartLadder<PartId>[] = [
   { plan: "parts-loops", title: "a count of loops from 10 to 700, each with a period of 100 ms", part: "loop", variable: "loops", rungs: [10, 25, 50, 100, 150, 200, 300, 400, 500, 700], held: { period: 100 } },
   { plan: "parts-loops-period", title: "100 loops with a period from 20 ms to 1 s", part: "loop", variable: "period", rungs: [20, 30, 40, 60, 80, 100, 150, 250, 500, 1000], held: { loops: 100 } },
   { plan: "parts-checks", title: "a count of checks from 10 to 700, each with a period of 100 ms", part: "check", variable: "checks", rungs: [10, 25, 50, 100, 150, 200, 300, 400, 500, 700], held: { period: 100 } },
@@ -43,12 +52,34 @@ export const PART_LADDERS: readonly PartLadder[] = [
   { plan: "parts-retries", title: "1 to 10 retries for each request", part: "retry", variable: "retries", rungs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], held: {} },
 ];
 
-/** This function gives the count of units of the part for each request, at one rung of a ladder. A loop and a check have one unit in each period. */
+/**
+ * These ladders give the laws of a workflow runner. The read of an open run has two ladders, as a loop has. One moves the count of the
+ * open runs, and one moves the period of the sweep. The runs of the other ladders end at once, because their procedure does no work.
+ */
+export const RUN_LADDERS: readonly PartLadder<RunPartId>[] = [
+  { plan: "runs-open", title: "50 to 3000 open runs of another runner, with a sweep each 100 ms", part: "open", variable: "open", rungs: [50, 100, 200, 400, 600, 800, 1000, 1500, 2000, 3000], held: { period: 100, steps: 1 } },
+  { plan: "runs-open-period", title: "500 open runs of another runner, with a sweep each 20 ms to 1 s", part: "open", variable: "period", rungs: [20, 30, 40, 60, 80, 100, 150, 250, 500, 1000], held: { open: 500, steps: 1 } },
+  { plan: "runs-starts", title: "1 to 10 runs for each request, each with one step", part: "run", variable: "starts", rungs: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], held: { steps: 1 } },
+  { plan: "runs-steps", title: "1 run with 1 to 25 steps for each request", part: "step", variable: "steps", rungs: [1, 2, 4, 6, 8, 10, 12, 15, 20, 25], held: { starts: 1 } },
+];
+
+/** These ladders are the ladders of each subject, by the name of the subject. */
+const LADDERS: ReadonlyMap<string, readonly PartLadder[]> = new Map<string, readonly PartLadder[]>([
+  [NODE_HTTP_PARTS.name, PART_LADDERS],
+  [NODE_HTTP_RUNS.name, RUN_LADDERS],
+]);
+
+/** These levels give the count of a part. */
+const COUNTS: Readonly<Record<LadderPart, string>> = { loop: "loops", check: "checks", decision: "decisions", retry: "retries", open: "open", run: "starts", step: "steps" };
+
+/** These parts have one unit in each period. Each other part has its count for each request. */
+const PERIODIC: ReadonlySet<LadderPart> = new Set<LadderPart>(["loop", "check", "open"]);
+
+/** This function gives the count of units of the part for each request, at one rung of a ladder. A loop, a check and an open run have one unit in each period. */
 export const unitsOf = (ladder: PartLadder, rung: number): number => {
   const levels: Readonly<Record<string, number>> = { ...ladder.held, [ladder.variable]: rung };
-  if (ladder.part === "decision") return levels["decisions"] as number;
-  if (ladder.part === "retry") return levels["retries"] as number;
-  const count = levels[ladder.part === "loop" ? "loops" : "checks"] as number;
+  const count = levels[COUNTS[ladder.part]] as number;
+  if (!PERIODIC.has(ladder.part)) return count;
   return (count * 1000) / (levels["period"] as number) / PART_RATE;
 };
 
@@ -58,7 +89,7 @@ export const caseUnits = (ladder: PartLadder, value: Case): number => unitsOf(la
 /** A part cost is the CPU time of one unit of a part on one CPU model, from the law of one ladder. */
 export interface PartCost {
   readonly plan: string;
-  readonly part: PartId;
+  readonly part: LadderPart;
   /** This id is the id of the law that gave the cost. */
   readonly law: string;
   readonly cpu: string;
@@ -91,9 +122,9 @@ export const partCostsOf = (laws: readonly Law[]): PartCosts => {
   const problems: LawsProblem[] = [];
   for (const law of laws) {
     const [, plan] = law.id.split("/");
-    const ladder = PART_LADDERS.find((each) => each.plan === plan);
+    const ladder = LADDERS.get(law.subject)?.find((each) => each.plan === plan);
     const [variable] = law.variables;
-    if (ladder === undefined || variable === undefined || law.subject !== NODE_HTTP_PARTS.name || law.measure.id !== MEASURE) continue;
+    if (ladder === undefined || variable === undefined || law.measure.id !== MEASURE) continue;
     const change = lawChange(law, { [variable.id]: variable.min }, { [variable.id]: variable.max });
     if (change.tag === "err") {
       problems.push({ code: "law", path: law.id, message: change.error.message });

@@ -102,6 +102,12 @@ describe("borderOf", () => {
     },
   );
 
+  it("reads no law of a workflow runner: such a law adds no weight, no missing CPU model and no problem", () => {
+    const laws = ALL.map((plan) => lawOf(plan));
+    const run: Law = { ...lawOf("parts-loops", "Other CPU"), id: "node-http-runs/runs-starts/other-cpu/cpu.request", subject: "node-http-runs", replicates: [] };
+    expect(borderWeightsOf([...laws, run])).toEqual(borderWeightsOf(laws));
+  });
+
   it("gives the border 0 when the loops use the whole CPU, and refuses a service that is not correct", () => {
     const { wC, border } = borderOf(weights, { loops: 1000, period: 1 });
     expect([wC.value, border.value]).toEqual([Number.POSITIVE_INFINITY, 0]);
