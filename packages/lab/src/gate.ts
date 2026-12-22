@@ -178,6 +178,8 @@ const gateLoadCases = (plan: Plan, set: LawSet): readonly Case[] =>
  * - **The reads:** a record must have the subject and the conditions of the law (`lawDifferences`). A point that the
  *   rules of the law leave out (`served`, `tail`) gives no read. Each such record goes into the list `unread` of its job.
  * - **The overhead:** a read of an overhead law is a side less the base side of its pair, in one job.
+ * - **The run range:** the residuals at the load of a read give the width of its range (the spread `load`). A law file with
+ *   no points gives one width for all loads.
  * - **No read:** a gate with no case, or with too few jobs for a case, is "no read". It does not pass (`lawGate`).
  * - **More jobs:** each case gives `again`, the count of reads of one new job at the load points of the plan. A case with no
  *   power then gets `more` of `lawGate`. `gateAgainOf` makes the new jobs from it (CAP-122).
@@ -222,7 +224,7 @@ export const planGate = (plan: Plan, lawPlan: Plan, jobs: readonly LawJob[], law
     .filter((law) => byLaw.has(law.id) && (first === undefined || first.has(law.id)))
     .sort((a, b) => order(a.id, b.id))
     .map((law) => ({ law, jobs: byLaw.get(law.id) ?? [], again: lawPointsOf(set, law, points).read.length }));
-  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, levels), unread, cpus };
+  return { plan: plan.id, laws: lawPlan.id, expected: expectedOf(plan), gate: lawGate(cases, { spread: "load", ...levels }), unread, cpus };
 };
 
 /** This count is the most reads of the summary that the laws left out. The summary tells the count of the others. */

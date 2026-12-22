@@ -15,7 +15,7 @@ import { instancePointOf, loadPointOf, totalRate, type Load } from "./demand.ts"
 import { DEFAULT_LEVEL, type Law, type Measure, type Problem, type ProblemCode } from "./law.ts";
 import { NAME, SLUG, finite, repeated } from "./names.ts";
 import { recordOf, valuesAt } from "./program.ts";
-import { edgePointOf, edgeValuesOf, heldValue, intervalOf, levelProblem, pointValuesOf, runOf, type LevelOptions, type LoadPoint, type Range } from "./value.ts";
+import { edgePointOf, edgeValuesOf, heldValue, intervalOf, levelProblem, pointValuesOf, rangeOf, runOf, type LevelOptions, type LoadPoint, type Range } from "./value.ts";
 import { demandProblems } from "./workload-check.ts";
 import { RATE, type Amounts, type Demand, type WorkloadClass, type WorkloadProblemCode } from "./workload.ts";
 
@@ -528,7 +528,7 @@ const sumOf = (tree: Tree, rows: number, level: number, sums: Map<Tree, Sum>): R
     const [estimate, ...all] = evaluated.value.values;
     const spread = all.slice(0, rows);
     const interval = intervalOf(estimate, spread, level);
-    const run = runOf(node.law, interval, level);
+    const run = runOf(node.law, interval, rangeOf(node.law.fit.residuals, level));
     const change = { low: run.low - interval.low, high: run.high - interval.high };
     const scaled = times(interval, by);
     const scaledChange = times(change, by);

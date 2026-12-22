@@ -12,9 +12,27 @@ export interface Range {
   readonly high: number;
 }
 
+/**
+ * A run spread tells which residuals give the range of one run of a law.
+ *
+ * - `all`: each residual counts in the same way at each load. A load with a low spread then gets a range that is too wide.
+ * - `load`: the residuals at the load give the width of the range there. The points of the law (`Law.points`) tell the
+ *   load of each residual.
+ */
+export type RunSpread = "all" | "load";
+
 /** These options set the level of the intervals of a query. The level is 0.95 when a query gives none. */
 export interface LevelOptions {
   readonly level?: number;
+}
+
+/** These options are the options of the value of a law at one load point. */
+export interface ValueOptions extends LevelOptions {
+  /**
+   * This spread is the spread of the range of one run. The default is `all`. A law with no points, or with more than one
+   * variable, cannot tell the residuals of a load. Its range then has the spread `all`, as `LawValue.spread` tells.
+   */
+  readonly spread?: RunSpread;
 }
 
 /**
@@ -22,7 +40,7 @@ export interface LevelOptions {
  *
  * The `interval` is the doubt of the law: the spread of its replicates at the point. It always
  * holds the value. The range `run` is where one measured run falls: the interval, made wider by
- * the residuals of the fit. The list `outside` names each variable whose value is outside its
+ * the residuals of the fit. The field `spread` tells which residuals give it. The list `outside` names each variable whose value is outside its
  * range. With a name in this list, the value is an extrapolation.
  */
 export interface LawValue {
@@ -31,6 +49,7 @@ export interface LawValue {
   readonly level: number;
   readonly interval: Range;
   readonly run: Range;
+  readonly spread: RunSpread;
   readonly outside: readonly string[];
 }
 
@@ -63,9 +82,91 @@ export const levelProblem = (law: Law, level: number, residuals: boolean): LawPr
   return undefined;
 };
 
-/** This function gives the range of one measured run: the interval of the law, made wider by the residuals. */
-export const runOf = (law: Law, interval: Range, level: number): Range => {
-  const band = rangeOf(law.fit.residuals, level);
+/**
+ * This share is the least mean square at one load, as a share of the mean square of all residuals. Some runs with equal
+ * values at one load then do not give a range of no width.
+ */
+const LEAST_SQUARE = 1e-4;
+
+/** The size of the residuals at each load of a law, and each residual in units of its size. */
+interface LoadSpread {
+  /** These loads go up. A law with a log variable gives the logarithm of each load. */
+  readonly loads: readonly number[];
+  readonly sizes: readonly number[];
+  readonly units: readonly number[];
+  readonly at: (load: number) => number;
+}
+
+/** This cache keeps the spread of each law, because a gate reads the same law at each load of each job. */
+const spreads = new WeakMap<Law, LoadSpread | null>();
+
+/** This function gives the spread of a law at each of its loads, or null for a law that cannot tell the residuals of a load. */
+const spreadOf = (law: Law): LoadSpread | null => {
+  const { residuals } = law.fit;
+  const [variable, second] = law.variables;
+  if (law.points === undefined || law.points.length !== residuals.length || variable === undefined || second !== undefined) return null;
+  const at = variable.scale === "log" ? Math.log : (load: number): number => load;
+  const squares = new Map<number, { count: number; sum: number }>();
+  const keys = law.points.map((point) => at(point.load[variable.id] ?? Number.NaN));
+  if (!keys.every(Number.isFinite)) return null;
+  let total = 0;
+  keys.forEach((key, index) => {
+    const square = (residuals[index] as number) ** 2;
+    const held = squares.get(key) ?? { count: 0, sum: 0 };
+    squares.set(key, { count: held.count + 1, sum: held.sum + square });
+    total += square;
+  });
+  // The size at a load is a mean of logarithms. Each residual of the load has the weight 1. All residuals together have the
+  // weight of one more residual. A mean of the squares takes a load with a low spread too far toward the loads with a high spread.
+  const sizeOf = (count: number, sum: number, all: number, of: number): number => {
+    const pooled = all / of;
+    if (!(pooled > 0)) return 0;
+    const own = count === 0 ? pooled : Math.max(sum / count, pooled * LEAST_SQUARE);
+    return Math.exp((count * Math.log(own) + Math.log(pooled)) / (2 * (count + 1)));
+  };
+  // Each residual is compared with the size of the other residuals, as a new run is compared with a size that it did not make.
+  const units = keys.map((key, index) => {
+    const value = residuals[index] as number;
+    const { count, sum } = squares.get(key) as { count: number; sum: number };
+    const size = sizeOf(count - 1, Math.max(0, sum - value ** 2), Math.max(0, total - value ** 2), Math.max(1, residuals.length - 1));
+    return size > 0 ? value / size : 0;
+  });
+  // One residual that is not zero has no size from the others, thus no spread at a load can hold it.
+  if (units.some((unit, index) => unit === 0 && residuals[index] !== 0)) return null;
+  const loads = [...squares.keys()].sort((a, b) => a - b);
+  const sizes = loads.map((key) => {
+    const { count, sum } = squares.get(key) as { count: number; sum: number };
+    return sizeOf(count, sum, total, residuals.length);
+  });
+  return { loads, sizes, units, at };
+};
+
+/** This function gives the size of the residuals at a load: a line between the two nearest loads, and the end size past the ends. */
+const sizeAt = ({ loads, sizes }: LoadSpread, load: number): number => {
+  const next = loads.findIndex((each) => each >= load);
+  if (next === -1) return sizes[sizes.length - 1] as number;
+  if (next === 0 || loads[next] === load) return sizes[next] as number;
+  const from = loads[next - 1] as number;
+  const share = (load - from) / ((loads[next] as number) - from);
+  return (sizes[next - 1] as number) * (1 - share) + (sizes[next] as number) * share;
+};
+
+/** This function gives the range of the residuals of a law at a load point, and the spread that it could use. */
+const bandOf = (law: Law, point: LoadPoint, level: number, spread: RunSpread): { readonly band: Range; readonly spread: RunSpread } => {
+  if (spread === "load") {
+    let own = spreads.get(law);
+    if (own === undefined) spreads.set(law, (own = spreadOf(law)));
+    if (own !== null) {
+      const units = rangeOf(own.units, level);
+      const size = sizeAt(own, own.at(point[(law.variables[0] as Law["variables"][number]).id] as number));
+      return { band: { low: units.low * size, high: units.high * size }, spread: "load" };
+    }
+  }
+  return { band: rangeOf(law.fit.residuals, level), spread: "all" };
+};
+
+/** This function gives the range of one measured run: the interval of the law, made wider by a band of residuals. */
+export const runOf = (law: Law, interval: Range, band: Range): Range => {
   if (law.fit.residual === "absolute") return { low: interval.low + band.low, high: interval.high + band.high };
   const corners = [interval.low, interval.high].flatMap((end) => [end * (1 + band.low), end * (1 + band.high)]);
   return { low: Math.min(...corners), high: Math.max(...corners) };
@@ -173,10 +274,12 @@ export const intervalOf = (value: number, spread: readonly number[], level: numb
  * The function evaluates the program with the constants, then with each replicate. The interval is
  * the share `level` of the values of the replicates, made wider to hold the value.
  *
+ * The option `spread` tells which residuals make the range `run` wider than the interval.
+ *
  * The function gives a problem for a point that the law cannot read. It also gives a problem for a
  * level that the law cannot show, and for a value that is not finite.
  */
-export const lawValue = (law: Law, point: LoadPoint, options: LevelOptions = {}): Result<LawValue, LawProblem> => {
+export const lawValue = (law: Law, point: LoadPoint, options: ValueOptions = {}): Result<LawValue, LawProblem> => {
   const level = options.level ?? DEFAULT_LEVEL;
   const noLevel = levelProblem(law, level, true);
   if (noLevel !== undefined) return err(noLevel);
@@ -184,7 +287,8 @@ export const lawValue = (law: Law, point: LoadPoint, options: LevelOptions = {})
   if (evaluated.tag === "err") return evaluated;
   const [value, ...spread] = evaluated.value.values;
   const interval = intervalOf(value, spread, level);
-  return ok({ value, unit: law.measure.unit, level, interval, run: runOf(law, interval, level), outside: evaluated.value.outside });
+  const { band, spread: used } = bandOf(law, point, level, options.spread ?? "all");
+  return ok({ value, unit: law.measure.unit, level, interval, run: runOf(law, interval, band), spread: used, outside: evaluated.value.outside });
 };
 
 /**

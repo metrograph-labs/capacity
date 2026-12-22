@@ -95,6 +95,7 @@ if (law.tag === "ok") {
 | `level` | The level of the two ranges. It is 0.95 when the query gives none. |
 | `interval` | The doubt of the law: the share `level` of the values of the replicates. It always holds the value. |
 | `run` | Where one measured run falls: the interval, made wider by the residuals. A gate compares a new run with this range. |
+| `spread` | The residuals that give `run`: `all` or `load`. |
 | `outside` | The variables whose value is outside its range. With a name in this list, the value is an extrapolation. |
 
 `lawValue` gives a problem, not a value, in three cases:
@@ -104,6 +105,21 @@ if (law.tag === "ok") {
 - The program has no finite value at the point.
 
 `constantIntervals(law)` gives each constant with the interval of its replicates.
+
+### The run range at one load
+
+The runs at one load can agree better than the runs at a different load. The default `run` uses the residuals of all loads together. It is then too wide at a load with a low spread, and too narrow at a load with a high spread. The option `spread: "load"` gives the width of each load.
+
+```ts
+const answer = lawValue(law, { rate: 3000 }, { spread: "load" });
+```
+
+- **The size.** The size at a load is the root of the mean square of its residuals. The mean square of all residuals counts as one more residual, in a mean of logarithms. Thus a few runs that agree by chance do not give a range of no width.
+- **The range.** Each residual is divided by the size that the other residuals give at its load. The quantiles of these values times the size at the point give the range.
+- **Between two loads.** The size is on a line between the sizes of the two nearest loads. A log variable uses the logarithm of the load.
+- **The points.** The points of the law file (`points`) tell the load of each residual. A law with no points, or with more than one variable, gives the range of all residuals. The field `spread` of the answer is then `all`.
+
+A study left out each job in turn, for the 48 law files with points. At the level 0.95, 0.077 of the runs were outside the range of all loads. With the range of one load, 0.066 of them were outside. The width of the range changes with the law. For `latency.p50.overhead`, the median width fell to 0.08 of the width of all loads. For half of the laws, it is 1.02 or more of that width: their runs have almost the same spread at each load.
 
 ## The knee of a law
 
@@ -434,7 +450,7 @@ const gate = lawGate([{ law, jobs: [{ job: "job 1", reads }, { job: "job 2", rea
 if (gate.outcome === "block") console.log(gate.reason);
 ```
 
-- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. A point outside the range of a variable gives no read.
+- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. The option `spread` selects the range of all loads or of one load. A point outside the range of a variable gives no read.
 - **A job.** A read of a job that agrees with its law falls on one side with a chance of `(1 - level) / 2` or less. The binomial test of the count of each side gives the p of the job.
 - **A side.** `partialConjunction` joins the p of the jobs for the claim "two jobs or more show this side" (`GATE_JOBS`). One job on an odd runner cannot block alone.
 - **The family.** `holm` corrects the tests of the two sides of each law at the level 0.01 (`GATE_ALPHA`). A rejected side is a block.
