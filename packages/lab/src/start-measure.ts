@@ -27,6 +27,8 @@ import { BYTES_1024, DURATION_MS, convertible, formatOnScale, isQuantity, quanti
 import { escapeMarkdown } from "@mark1russell7/text";
 import { cpuSetsOf } from "./cell.ts";
 import type { Host, Measures } from "./record.ts";
+import { LAG_LIMIT } from "./reads.ts";
+import type { LoadRead } from "./subject/drive.ts";
 import { lineReadings, type LineCollection } from "./subject/ready.ts";
 import {
   CHILD_MARGIN,
@@ -55,6 +57,7 @@ import {
   appRunOf,
   fillCommand,
   hostCommand,
+  httpLoadOf,
   levelsOf,
   loadOf,
   readTreeApp,
@@ -238,6 +241,8 @@ export interface StartReading {
    * A reading has no field `amounts` when the contract of the app names no line `amounts`.
    */
   readonly amounts?: Readonly<Record<string, Quantity>>;
+  /** These reads are the load of each class of HTTP in the watch, by the id of the class. A reading at a point with no load of HTTP has no field `load`. */
+  readonly load?: Readonly<Record<string, LoadRead>>;
 }
 
 /**
@@ -643,6 +648,26 @@ export const amountsOf = (fields: ChildFields): Readonly<Record<string, Quantity
   return Object.fromEntries(Object.entries(given).filter((entry): entry is [string, Quantity] => isQuantity(entry[1])));
 };
 
+/** These fields of a read of a load are counts. A read with no count in one of them is not a read. */
+const LOAD_COUNTS = ["planned", "unsent", "unanswered", "failed", "replyBytes"] as const;
+
+/**
+ * This function gives the reads of the load of HTTP of the fields of a child, by the id of the class. It gives undefined when
+ * the field `load` is not a record. A read with a count that is not a number is left out.
+ */
+export const loadReadsOf = (fields: ChildFields): Readonly<Record<string, LoadRead>> | undefined => {
+  const given = fields.extra?.["load"];
+  if (!isRecord(given)) return undefined;
+  return Object.fromEntries(
+    Object.entries(given).flatMap(([id, each]): [string, LoadRead][] => {
+      if (!isRecord(each) || LOAD_COUNTS.some((name) => numberIn(each, name) === null)) return [];
+      const count = (name: (typeof LOAD_COUNTS)[number]): number => numberIn(each, name) ?? 0;
+      const failure = typeof each["failure"] === "string" ? each["failure"] : null;
+      return [[id, { planned: count("planned"), unsent: count("unsent"), unanswered: count("unanswered"), failed: count("failed"), failure, lagMs: orNull(each, "lagMs"), p50Ms: orNull(each, "p50Ms"), p99Ms: orNull(each, "p99Ms"), replyBytes: count("replyBytes") }]];
+    }),
+  );
+};
+
 /** This function gives a number or null from a field of a record. A field with no number is null. */
 const orNull = (value: unknown, key: string): number | null => numberIn(value, key);
 
@@ -705,6 +730,9 @@ export const childLimitOf = (value: StartCase): Quantity => quantity(valueIn(val
  * services, on the CPUs that the child does not use. The fakes get the workload of the point of the child (`workloadOf`):
  * the rate of each class and the amounts of its requests. A point with no rate gives the fakes no load. The memory limit
  * of the sidecar is the field `fakes` of the case, or `FAKES_MEMORY`.
+ *
+ * A point can also give a class of HTTP a rate. Then the child has a sidecar too, also with no outside service. The driver
+ * of the sidecar sends the requests of the class to the app in the watch. The reading has the read of the driver.
  */
 export const measureStart = async (value: StartCase, options: StartMeasureOptions): Promise<StartMeasurement> => {
   const problems = startCaseProblems(value);
@@ -807,21 +835,24 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
   mkdirSync(join(options.work, "runs"), { recursive: true });
   for (const arm of value.arms) {
     const tree = appOf(arm.id);
-    const { file, options: flags } = appRunOf(tree, treeOf(arm.id));
+    const loads = new Map(value.points.map((point) => [point.id, httpLoadOf(tree.app, point)]));
+    const driven = value.points.map((point) => point.id).filter((id) => (loads.get(id) ?? []).length > 0);
+    const { file, options: flags } = appRunOf(tree, treeOf(arm.id), driven);
     writeFileSync(runOf(arm.id), `${JSON.stringify(file, null, 2)}\n`);
     appOptions.set(arm.id, flags);
-    if (tree.app.services.length === 0) continue;
+    if (tree.app.services.length === 0 && driven.length === 0) continue;
     mkdirSync(join(options.work, "fakes"), { recursive: true });
     const program = ["node", programOf(FAKES_PROGRAM)];
     for (const point of value.points) {
+      if (tree.app.services.length === 0 && !driven.includes(point.id)) continue;
       const fakes = join(options.work, "fakes", `${arm.id}.${point.id}.json`);
       const workload = join(options.work, "fakes", `${arm.id}.${point.id}.workload.json`);
       writeFileSync(workload, `${JSON.stringify(workloadOf(tree.app, point), null, 2)}\n`);
-      writeFileSync(fakes, `${JSON.stringify(appFakesOf(tree, treeOf(arm.id), workload), null, 2)}\n`);
+      writeFileSync(fakes, `${JSON.stringify(appFakesOf(tree, treeOf(arm.id), workload, loads.get(point.id)), null, 2)}\n`);
       sidecars.set(sidecarKey(runOf(arm.id), point.id), { argv: [...program, "host", "--file", fakes], memory: fakesMemory, cpuset: cpus.others, mounts: [options.work, REPO_ROOT], ready: [...program, "ready"] });
     }
   }
-  /** This function gives the start of the children of the arms. The child of an arm with services gets the sidecar of its fakes at its point. */
+  /** This function gives the start of the children of the arms. The child of an arm with services or with a load of HTTP gets the sidecar of its point. */
   const armsStart = (limited: boolean): StartChild => {
     const plain = containerOf(limited);
     const own = new Map([...sidecars].map(([key, sidecar]) => [key, containerOf(limited, [sidecar])]));
@@ -917,6 +948,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     const fields = each.fields ?? {};
     const metrics = metricsOf(fields);
     const amounts = amountsOf(fields);
+    const load = loadReadsOf(fields);
     return {
       arm: each.arm,
       point: each.case,
@@ -929,6 +961,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
       samples: samplesOf(fields),
       ...(metrics === undefined ? {} : { metrics }),
       ...(amounts === undefined ? {} : { amounts }),
+      ...(load === undefined ? {} : { load }),
     };
   });
   const ended = now();
@@ -1052,9 +1085,27 @@ export const observationReads = (record: StartRecord, reads: readonly StartWindo
 const NEEDED: readonly StartMeasure[] = ["ready", "readiness", "end", "peak", "rss", "heap", "live", "read", "faults", "heapPeak", "gc", "watchPeak", "watchRss", "watchHeapPeak", "limit", "watchCpu", "watchCores"];
 
 /**
+ * This function gives the problems of the load of HTTP of a reading. The driver sends each request of the schedule with a lag of
+ * `LAG_LIMIT` or less. The app answers each one with a status from 200 to 299. Else the reading does not have the load of
+ * its point, and a law cannot use it.
+ */
+const loadProblems = (reading: StartReading, path: string): readonly CheckProblem[] =>
+  Object.entries(reading.load ?? {}).flatMap(([id, load]): CheckProblem[] => {
+    const problems: CheckProblem[] = [];
+    const add = (code: CheckProblem["code"], message: string): number => problems.push({ code, path: `${path}, the class ${id}`, message });
+    if (load.planned === 0) add("run", "The watch is too short for one request at the rate of the point.");
+    if (load.unsent > 0) add("run", `The driver did not send ${load.unsent} of ${load.planned} requests.`);
+    if (load.unanswered > 0) add("run", `The app did not answer ${load.unanswered} of ${load.planned} requests.`);
+    if (load.failed > 0) add("run", `${load.failed} of ${load.planned} requests failed. The first failure is ${load.failure ?? "not known"}.`);
+    if (load.lagMs !== null && load.lagMs > LAG_LIMIT) add("limit", `The lag of the driver is ${load.lagMs} ms. Its limit is ${LAG_LIMIT} ms.`);
+    return problems;
+  });
+
+/**
  * This function examines a start record and gives each problem that it finds.
  *
  * - Each reading has each needed measure.
+ * - Each reading with a load of HTTP has the full load of its point: each request sent in time and answered with no failure.
  * - Each arm and the A/A pair have a child of each point in each round: a reading, a failure or a skip.
  * - Each observation of the target machine agrees with the reads of the children. A record with no read of an observation has a problem too.
  */
@@ -1064,6 +1115,7 @@ export const startRecordProblems = (record: StartRecord): readonly CheckProblem[
   for (const reading of record.readings) {
     const missing = NEEDED.filter((name) => reading.measures[name] === null);
     if (missing.length > 0) problems.push({ code: "read", path: `${id}: ${reading.arm} on ${reading.point}`, message: `The reading has no ${missing.join(", ")}.` });
+    problems.push(...loadProblems(reading, `${id}: ${reading.arm} on ${reading.point}, round ${reading.round}`));
   }
   const arms = [record.case.arms[0]?.id ?? "", ...record.pairs];
   const rounds = [...new Set(record.orders.map((order) => order.round))];
@@ -1164,6 +1216,12 @@ export const startSummaryOf = (record: StartRecord): string => {
   lines.push("");
   for (const each of record.readings.filter((reading) => reading.stalled)) {
     lines.push(`- **stalled** \`${each.arm}\` on \`${each.point}\`, round ${each.round}: a pass gave a wake time that is not after the pass. No pass followed in the watch.`);
+  }
+  for (const each of record.readings) {
+    for (const [name, load] of Object.entries(each.load ?? {})) {
+      const time = (ms: number | null): string => shown(ms === null ? null : quantity(ms, "ms"));
+      lines.push(`- **load** \`${each.arm}\` on \`${each.point}\`, round ${each.round}: ${load.planned} requests of \`${name}\`, the median latency ${time(load.p50Ms)}, the p99 ${time(load.p99Ms)}, the largest lag of the driver ${time(load.lagMs)}.`);
+    }
   }
   for (const failure of record.failures) lines.push(`- **${failure.kind}** \`${failure.case}\`, the arm \`${failure.arm}\`, round ${failure.round}: ${escapeMarkdown(failure.reason)}`);
   for (const skip of record.skipped) lines.push(`- **skip** \`${skip.case}\`, the arm \`${skip.arm}\`, round ${skip.round}: ${escapeMarkdown(skip.reason)}`);

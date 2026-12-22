@@ -73,6 +73,18 @@ describe("the gate of the laws of a plan", () => {
     expect(result.cpus).toEqual([EPYC, EPYC, EPYC]);
   });
 
+  it("reads a new version of the subject against a law of an older version", () => {
+    const old = lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1).map((job) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), files: "a".repeat(64) })) })), FLOORS, OPTIONS);
+    const laws = old.laws.map((each) => each.law);
+    expect(laws.map((law) => law.conditions["subject.files"])).toEqual(["a".repeat(64), "a".repeat(64)]);
+    const jobs = [51, 52, 53].map((job) => jobAt(job)).map((job) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), files: "b".repeat(64) })) }));
+    for (const each of [laws, LAWS]) {
+      const { gate } = planGate(planOf(), LAW_PLAN, jobs, each);
+      expect(gate.outcome).toBe("pass");
+      expect(gate.cases.map((value) => value.jobs.map((job) => job.reads))).toEqual([Array(3).fill(CASES.length), Array(3).fill(CASES.length)]);
+    }
+  });
+
   it("blocks a gate plan with an added cost, and the plan expects the block", () => {
     const result = planGate(planOf(true), LAW_PLAN, [51, 52, 53].map((job) => jobAt(job, { slower: 5 })), LAWS);
     expect(result.expected).toBe("block");

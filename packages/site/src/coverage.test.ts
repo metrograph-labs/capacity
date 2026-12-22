@@ -74,7 +74,7 @@ describe("the lists of the page and of the lab", () => {
 
   it("finds each item of the roadmap with its title in docs/ROADMAP.md", () => {
     const roadmap = readFileSync(new URL("../../../docs/ROADMAP.md", import.meta.url), "utf8");
-    for (const item of Object.values(ITEMS)) expect(roadmap).toContain(`| ${item.id} | ${item.title} |`);
+    for (const item of Object.values(ITEMS)) expect(roadmap).toContain(item.id === undefined ? ` | ${item.title} |` : `| ${item.id} | ${item.title} |`);
   });
 });
 
@@ -108,11 +108,27 @@ describe("the coverage of the law files of the repository", () => {
     expect(cellOf(matrices, "node", "rate", "memory").laws.map((each) => each.measure).sort()).toEqual(["memory", "memory.high"]);
   });
 
-  it("marks the network bytes of the plan rate as measured with no law, and garbage collection as not measured", () => {
+  it("marks the network bytes of the plan rate as measured, and garbage collection as not measured", () => {
     expect(cellOf(matrices, "node", "rate", "network").state).toBe("measured");
     expect(cellOf(matrices, "node", "rate", "network").plans.map((each) => each.id)).toContain("rate");
     expect(cellOf(matrices, "node", "rate", "gc").state).toBe("none");
-    expect(cellOf(matrices, "node", "body", "cpu").state).toBe("none");
+  });
+
+  it("marks the CPU and the network bytes of the request size as measured by the plans size-body and size-reply", () => {
+    for (const [row, plan] of [["body", "size-body"], ["reply", "size-reply"]] as const) {
+      for (const family of ["cpu", "network"]) {
+        const cell = cellOf(matrices, "node", row, family);
+        expect(cell.state, `${row} ${family}`).not.toBe("none");
+        expect(cell.plans.map((each) => each.id), `${row} ${family}`).toContain(plan);
+      }
+      expect(cellOf(matrices, "node", row, "gc").state, `${row} gc`).toBe("none");
+    }
+  });
+
+  it("marks the CPU time of the procedures host as measured, from the plan of its overhead", () => {
+    const cell = cellOf(matrices, "host", "rate", "cpu");
+    expect(cell.plans.map((each) => each.id)).toEqual(["overhead-host"]);
+    expect(["measured", "law"]).toContain(cell.state);
   });
 
   it("gives a family to each measure of a start record of the lab, from the families of the page", () => {
@@ -164,7 +180,7 @@ describe("the coverage query", () => {
   it("measures nothing for a plan with no variable, and adds the column start only for a subject with start plans", () => {
     const matrices = coverage(laws, [plans[1]!], "CPU A");
     expect(tally(goalCells(matrices)).measured).toBe(0);
-    expect(coverage(laws, plans, "CPU A").map((each) => each.families.length)).toEqual([6, 6, 7]);
+    expect(coverage(laws, plans, "CPU A").map((each) => each.families.length)).toEqual([6, 6, 6, 7]);
   });
 
   it("gives each CPU model one time, the model with the most laws first, and its short name", () => {
@@ -186,6 +202,7 @@ describe("the coverage query", () => {
     expect(nextItem(cellOf(matrices, "node", "age", "cpu")).id).toBe("CAP-24");
     expect(nextItem(cellOf(matrices, "runner", "rate", "cpu")).id).toBe("CAP-29");
     expect(nextItem(cellOf(matrices, "runner", "body", "lag")).id).toBe("CAP-68");
+    expect(nextItem(cellOf(matrices, "host", "rate", "cpu")).title).toBe("The overhead of the procedures host");
     expect(nextItem(cellOf(matrices, "alerts", "feeds", "start")).id).toBe("CAP-36");
   });
 });

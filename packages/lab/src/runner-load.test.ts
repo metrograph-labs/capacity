@@ -1,5 +1,17 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { coverageProblem, parseRuns, runKey, runnerLoad, runStays, runsOption } from "./runner-load.ts";
+import {
+  coverageProblem,
+  ONE_PULL_SINCE,
+  parseRuns,
+  REFRESH_DAYS,
+  refreshWindow,
+  runKey,
+  runnerLoad,
+  runStays,
+  runsOption,
+  withRunsOption,
+} from "./runner-load.ts";
 
 const T0 = Date.parse("2026-11-25T00:00:00Z");
 const at = (minutes: number): string => new Date(T0 + minutes * 60_000).toISOString();
@@ -97,5 +109,50 @@ describe("parseRuns", () => {
     expect(parseRuns(JSON.stringify({ total_count: 1, workflow_runs: [one] }, null, 2))).toEqual([one]);
     expect(parseRuns(`${JSON.stringify(one)}\n\n${JSON.stringify(one)}\n`)).toEqual([one, one]);
     expect(parseRuns("  ")).toEqual([]);
+  });
+});
+
+describe("refreshWindow", () => {
+  const DAY = 86_400_000;
+
+  it(`reads the ${String(REFRESH_DAYS)} days before the read`, () => {
+    const now = ONE_PULL_SINCE + 10 * DAY;
+    expect(refreshWindow(now)).toEqual({ from: now - REFRESH_DAYS * DAY, to: now });
+    expect(refreshWindow(ONE_PULL_SINCE + REFRESH_DAYS * DAY)).toEqual({ from: ONE_PULL_SINCE, to: ONE_PULL_SINCE + REFRESH_DAYS * DAY });
+  });
+
+  it("waits while the window starts before the current workflows", () => {
+    const window = refreshWindow(ONE_PULL_SINCE + 2.5 * DAY);
+    expect(window).toEqual({ problem: expect.stringContaining("cover 2.5 days of 7") });
+    expect("problem" in window && window.problem).toContain("waits until 2026-12-09T09:53:49.000Z");
+    expect(refreshWindow(ONE_PULL_SINCE - DAY)).toEqual({ problem: expect.stringContaining("cover 0.0 days") });
+  });
+});
+
+describe("withRunsOption", () => {
+  const manifest = { name: "root", conventions: { rules: { "runner-peak": { share: 36, burst: 9 }, other: { a: 1 } } } };
+
+  it("writes the sorted runs into the options of the rule and keeps each other field", () => {
+    expect(withRunsOption(manifest, ["pull-request.yml@pull=3", "lab.yml@other=2"])).toEqual({
+      name: "root",
+      conventions: { rules: { "runner-peak": { share: 36, burst: 9, runs: ["lab.yml@other=2", "pull-request.yml@pull=3"] }, other: { a: 1 } } },
+    });
+    expect(manifest.conventions.rules["runner-peak"]).toEqual({ share: 36, burst: 9 });
+  });
+
+  it("replaces the earlier runs", () => {
+    const earlier = withRunsOption(manifest, ["lab.yml@pull=9"]);
+    expect(withRunsOption(earlier, ["lab.yml@pull=4"])).toEqual(withRunsOption(manifest, ["lab.yml@pull=4"]));
+  });
+
+  it("throws for a file with no options of the rule", () => {
+    expect(() => withRunsOption({ name: "root" }, [])).toThrow("no options of the rule runner-peak");
+    expect(() => withRunsOption(null, [])).toThrow("no options of the rule runner-peak");
+  });
+
+  it("reads the root package.json of this repository", () => {
+    const root: unknown = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8"));
+    const next = withRunsOption(root, ["ci.yml@pull=1"]);
+    expect(next["conventions"]).toMatchObject({ rules: { "runner-peak": { share: 36, runs: ["ci.yml@pull=1"] } } });
   });
 });

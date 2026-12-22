@@ -81,7 +81,9 @@ A subject is a server that the lab measures under load. The bare subject `node-h
 5. Add a plan with the cases of the subject and a law set. Each measure of the law set needs a noise floor.
 6. Start the plan in CI, fit the laws, and put the files into a pull request.
 
-The records of the two subjects are in [The bare subject](../packages/lab/README.md#the-bare-subject) and [The service subject](../packages/lab/README.md#the-service-subject).
+A subject with calls that are not plain HTTP gives its own driver. The document service does this for WebSocket and MCP. Refer to [The subjects of the document service](../packages/lab/README.md#the-subjects-of-the-document-service).
+
+The records of the first two subjects are in [The bare subject](../packages/lab/README.md#the-bare-subject) and [The service subject](../packages/lab/README.md#the-service-subject).
 
 ## How to add an app
 
@@ -94,7 +96,7 @@ An app gives its own contract. The lab reads the contract from the tree of the a
 3. Give each class of request its rate range, its request variables and its entry.
 4. Give the commands `install`, `check` and `seed`, and the process `run` with its ready signal. A command is a program and its arguments, with no shell.
 5. Make the seed write the store of a point. Its last line is a JSON record with the field `amounts`.
-6. Give a fake for each outside service. The lab starts each fake in a sidecar, with the workload of the point.
+6. Give a fake for each outside service. The lab starts each fake in a sidecar, with the workload of the point. The lab sends the requests of each class of HTTP, thus the run needs the placeholder `{port}`.
 7. Give each live series in `metrics`. Then the live metrics of the app give its workload.
 8. Add a test that reads the contract with `readApp`. A contract with a problem fails the test.
 

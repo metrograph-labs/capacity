@@ -44,7 +44,7 @@ const changed = (record: CaseRecord, index: number, measures: Partial<RunRecord[
 const middle = (values: readonly number[]): number => [...values].sort((a, b) => a - b)[(values.length - 1) / 2]!;
 
 const LOW = rateRecord(0);
-const HIGH = rateRecord(24);
+const HIGH = rateRecord((RATE?.cases.length ?? 0) - 1);
 const FIRST = BASE.runs[0]!.index;
 
 describe("the check of the request rate", () => {

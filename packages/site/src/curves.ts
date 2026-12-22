@@ -19,6 +19,10 @@ export const significant = (value: number): string => {
   return size !== 0 && (size < 1e-3 || size >= 1e12) ? value.toExponential(2) : rounded.toString();
 };
 
+/** This function gives the word and the size of the step of a large number: 1 million, 1 billion, or 1 with no word. */
+export const countStep = (top: number): { readonly word: string; readonly factor: number } =>
+  Math.abs(top) >= 1e9 ? { word: "billion", factor: 1e9 } : Math.abs(top) >= 1e6 ? { word: "million", factor: 1e6 } : { word: "", factor: 1 };
+
 /**
  * This function gives the text of an amount in a unit of a law. A unit with a scale shows in the step of the scale that
  * fits the amount, for example "30 MiB". Another unit shows with 3 significant digits and the words of the unit.

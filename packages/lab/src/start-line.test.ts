@@ -6,6 +6,7 @@ import { quantity, type Quantity } from "@mark1russell7/quantity";
 import { describe, expect, it } from "vitest";
 import { EPYC, XEON, runOf, timedOf } from "./law-fixtures.ts";
 import { readPlans } from "./plan.ts";
+import { isScaleLine } from "./scale-line.ts";
 import {
   BRACKET_SUFFIX,
   bracketHoldOf,
@@ -226,7 +227,8 @@ describe("the bracket and line files of the package capacity", () => {
   });
 
   it("are the line of their spec, from the brackets and the limit set", () => {
-    for (const name of names.filter((each) => each.endsWith(LINE_SUFFIX))) {
+    // A scale line comes from the laws, and `scale-line.test.ts` holds it.
+    for (const name of names.filter((each) => each.endsWith(LINE_SUFFIX) && !isScaleLine(join(LIMITS_FOLDER, each)))) {
       const { read, expected } = expectedStartLine(join(LIMITS_FOLDER, name));
       expect(name, "The name of a line file is its id.").toBe(`${read.id}${LINE_SUFFIX}`);
       // A difference tells that a bracket or a limit changed after the line file. Write it again with `node src/start-line.main.ts line`.

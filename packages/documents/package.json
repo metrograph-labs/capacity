@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json.schemastore.org/package",
+  "name": "@capacity/documents",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The document service of the overhead of the procedures host: its store, a bare handler and the procedures over HTTP, WebSocket and MCP.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./bare": "./src/bare.ts",
+    "./driver": "./src/driver.ts",
+    "./host": "./src/host.ts",
+    "./store": "./src/store.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json"
+  },
+  "devDependencies": {
+    "@mark1russell7/cue": "^2.0.0",
+    "@types/node": "^26.6.5",
+    "@vitest/coverage-v8": "^5.0.3",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "@mark1russell7/optional": "^1.5.0",
+    "@mark1russell7/service": "^0.13.9",
+    "@procedures/client": "^0.71.5",
+    "@procedures/mcp-server": "^0.71.5",
+    "@procedures/peer": "^0.71.5",
+    "zod": "^4.0.0"
+  }
+}

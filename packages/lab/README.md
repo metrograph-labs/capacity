@@ -204,17 +204,17 @@ Each limit is the worst floor plus the spread of the floors, rounded outward. Th
 
 `LAG_LIMIT` is 19.4 ms. It comes from the worst lag of 27 jobs: the 22 runs of the plan `control` and the 5 runs of the plan `floor`. The worst lags are 0.626 to 10.004 ms.
 
-The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. CAP-27 gives a factor for each CPU model.
+The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. `cpuFactor` of `@mark1russell7/capacity` gives a factor for each CPU model from two laws.
 
 The plan runs each night, not on each pull request. Its time limit is 54 minutes, and the floor is a property of the runners, not of the code. A test examines the check with records, with no Docker.
 
 ### The request rate
 
-The plan `rate` sends the bare request to the bare subject at 25 rates, from 100 to 36000 requests each second. The subject has one core and 512 MiB. The points of the laws of the request rate come from its records (CAP-20). Its law set tells the laws of its records (refer to [The laws](#the-laws)). Its six law files are in `packages/capacity/laws` (CAP-17). The summary of the fit gives the interval of each constant, each value at the ends of a range and each knee (CAP-53).
+The plan `rate` sends the bare request to the bare subject at 29 rates, from 100 to 36000 requests each second. The subject has one core and 512 MiB. The points of the laws of the request rate come from its records (CAP-20). Its law set tells the laws of its records (refer to [The laws](#the-laws)). Its six law files are in `packages/capacity/laws` (CAP-17). The summary of the fit gives the interval of each constant, each value at the ends of a range and each knee (CAP-53).
 
 | Part | The value | Why |
 | --- | --- | --- |
-| The rates | 100, 300, 1000, 2000 and 3000, then 4000 to 14000 in steps of 1000, then 16000 to 24000 in steps of 2000, then 27000 to 36000 in steps of 3000 | The knee and the limit of one core are not known before the first runs. From 4000, each step is 25 % of its rate or less. |
+| The rates | 100, 200, 300, 400, 550, 750, 1000, 2000 and 3000, then 4000 to 14000 in steps of 1000, then 16000 to 24000 in steps of 2000, then 27000 to 36000 in steps of 3000 | The knee and the limit of one core are not known before the first runs. From 4000, each step is 25 % of its rate or less. The floor of the 90th percentile is near 734, thus the rates 550 and 750 are on each side of it. |
 | The connections | A pool of 64 | A real client has one request in flight on each connection. 64 connections are more than the requests in flight under the limit. Past the limit, the queue is in the driver, and the latency counts it. |
 | The arrivals | Poisson, with the seed `rate` | Random arrivals give the queue of a real load below the limit. Each case has the same seed, thus the cases differ only by their rate. |
 | The duration | 1 s | A case plans at most `MAX_ARRIVALS`. 4 runs of 1 s at 36000 requests each second are 144000 arrivals. Each case has the same duration, thus past the limit the queue of each case grows for the same time. |
@@ -243,6 +243,47 @@ The Lab run 44964347304 gives the use of the CPUs at each rate. Four of its five
 - **The core of the subject is the limit.** At 36000, CPU 0 is 0.78 busy in the window, thus approximately 0.97 busy in the 1.14 s of load. The subject has approximately 0.64 cores of it.
 - **The work outside the subject.** Approximately a third of CPU 0 is work outside the control group of the subject (`cpuset.busy` less `cores`). Its softirq is approximately 0.1 cores.
 - **The driver is not the limit.** Its CPUs are 2.37 busy of 3 at 36000. Its user time stays at approximately 1.6 cores from 20000 requests each second. Thus its CPU time for each request falls under load.
+
+### The request size
+
+The plans `size-body` and `size-reply` give the laws of the request size (CAP-21). Each plan moves one size at a light rate, and each other field of the request stays at 0.
+
+- `size-body` moves the body of the request. Its law set has the variable `body`.
+- `size-reply` moves the body of the reply. Its law set has the variable `reply`.
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The sizes | 16 B, 64 B, 256 B, 1 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB, 1 MiB and 4 MiB | The buffers of Node and of the socket are from 16 KiB to 64 KiB. Thus the sizes near them have small steps, and the knees are between two sizes. |
+| The rate | 100 requests each second | At 4 MiB, the subject moves 400 MB each second. The rate keeps the core of the subject below its limit. Thus the cost of a byte is not a cost of a queue. |
+| The connections, the arrivals and the runs | A pool of 64, Poisson arrivals, 3 runs after one warm-up run | These values are the values of the plan `rate`. Each plan has its own seed. |
+| The duration | 4 s | A run has 400 requests. Thus the median of a run is stable at a light rate. |
+
+The two law sets have these measures:
+
+| Measure | The law |
+| --- | --- |
+| `cpu.request` | The CPU time of one request over the size. Its knee is the first size where the CPU time is two times its floor. |
+| `memory.high` | The highest memory of the subject over the size. |
+| `network.rx.request` or `network.tx.request` | The bytes on the wire for one request over the size. The slope is the bytes on the wire for each byte of the body. |
+| `latency.p50` | The median latency over the size. Its knee is the first size where the latency is two times its floor. |
+
+- The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
+- The plans have no trigger: a person starts each one with 5 runs. The time limit of each job is 53 minutes.
+
+### The process age
+
+The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The age | The end of the middle counted run (`ageOf`): 10 s to 1200 s | A case has one process for all its runs, and the first run is the warm-up. Thus a case of one counted run of the time `T` has the age `2T`. |
+| The runs | 1, after one warm-up run | More runs of a case have more ages, and their median hides the drift. |
+| The measures | `memory`, `loop.lag.mean`, `cpu.request` and `latency.p50` | A largest value (`loop.lag.max`, `memory.high`) grows with the count of its samples, thus a long run raises it with no drift. |
+| The forms | `linear` and `drift` | Each one has a steady slope. `lawDrift` of `@mark1russell7/capacity` reads it. |
+
+- **The drift.** The summary of the laws gives a verdict for each law of the age. An interval of the slope that holds zero is no drift. A rise of the memory is a leak, with its rate in `B/s`.
+- **The conditions.** The duration changes between the cases. Thus it is not a condition of a law of the age.
+- The plan has no trigger: a person starts it. Its cases need approximately 105 minutes. The first runs must show that the lag of the driver stays under `RATE_LAG_LIMIT` in a run of 600 s.
 
 ### The overhead of the runner
 
@@ -285,7 +326,30 @@ The values of one job are not a law. The law set of the plan has the field `base
 - The summary tells for each overhead law, at the two ends of its range, if its interval shows an overhead, a saving or 0.
 - The gate of the laws reads each overhead law with the plans `gate-overhead` and `gate-overhead-cost`. Refer to "The gate of the laws".
 - A law needs 5 jobs on one CPU model. A runner gets a random CPU model. Thus the laws pool the jobs of more than one run of the plan.
-- The conditions of a law do not identify the files of the subjects (CAP-69). Pool only the runs of one commit of the subjects.
+- Each law has the digest of the files of the two sides as the conditions `subject.files` and `base.files`. A fit refuses the runs of two versions of a side. Refer to "The version of a subject".
+
+### The overhead of the procedures host
+
+The plan `overhead-host` measures the cost of a typed call. Each pair of the plan sends the same calls to four sides on one runner. The sides are the bare handler, and the procedures host over HTTP, WebSocket and MCP. Refer to [The subjects of the document service](#the-subjects-of-the-document-service).
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The pairs | 10 rates: 100, 200, 300, 400, 500, 600, 800, 1000, 1500 and 2000 calls each second | A law needs 40 points from 5 jobs. The run at 300 calls each second has 1200 calls, thus 12 calls above its 99th percentile. The 8 rates from 300 give the law of that percentile 40 points. |
+| The call | `doc.get` of a document with a body of 1 KiB | The host examines the input and the output of the call, and it writes the document as JSON. |
+| The order | The four cases of a pair are next to each other. The first side of a pair is the second side of the pair before it. | A drift of the runner in a job goes to each side in turn. |
+| The load | Poisson arrivals with the seed `rate`, a pool of 64 connections, 4 s, 3 runs after one warm-up run, one core and 512 MiB | It is the load of the plan `overhead`, with a longer run for the lower rates. |
+
+The check `overhead-host` (`hostOverheadCheck`) has the rules of the check `overhead`, with the four sides of `HOST_SIDES`. It gives these values:
+
+| Value | What it is |
+| --- | --- |
+| `<pair>/<side>.<measure>.overhead` | The value of the side less the value of the side `bare`, at the load of the pair. |
+| `<side>.<measure>.overhead` | The median of the overheads of the side over the pairs. |
+
+- The law set has the base `bare`. Thus each wire gets its own laws, for example `documents-mcp/overhead-host/<cpu>/cpu.request.overhead`.
+- The three host sides start the same program with the same faces. Thus the difference of two wires is the cost of the wire, and not of the code in memory.
+- The driver runs on Node, and its own work is in each latency. It is the same driver on the four sides. Read the difference of two sides, and not the latency of one side.
+- The plan has no trigger and no laws yet: a person starts it.
 
 ### The idle base
 
@@ -434,6 +498,18 @@ node src/runner-load.main.ts runs.jsonl --from 2026-11-25 --to 2026-12-02
 - **The coverage.** The command stops when the first run is more than one day after `--from`. Then a query lost its oldest days at the cap of 1000 runs.
 - **The output.** The last line is JSON: the values of the option `runs` of the rule `runner-peak` of `@mark1russell7/conventions`.
 
+#### The weekly refresh (CAP-129)
+
+```sh
+node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
+```
+
+- **The window.** The option `--refresh` reads the runs of the 7 days before the read (`REFRESH_DAYS`).
+- **The wait.** The runs before the merge of the one workflow of pull requests are of other workflows (`ONE_PULL_SINCE`, CAP-126). Thus the refresh writes no values until its 7 days start after that merge. That is the case from 9 December 2026.
+- **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
+- **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
+- **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+
 ### The folder of a run
 
 | File | What it is |
@@ -449,9 +525,36 @@ The manifest has the plan, the CI run and its `attempt`. It also has the machine
 - **A case that throws** stops the plan with no manifest. The files of the cases before it stay in the artifact.
 - **The command.** `node src/timed.main.ts plan --event <event>` gives the matrix as JSON, with no Docker. `node src/timed.main.ts measure --plan <id> --out <folder> --run <number>` measures a plan. Only CI starts `measure`. The run turns the order of the arms of a start case.
 
+### The connections, the requests in flight and the work that blocks the loop
+
+Four plans give the laws of duration and concurrency (CAP-22). Each plan moves one amount, and the other amounts stay at the values of the plan `rate`.
+
+| Plan | The variable | The values | The rate | The pool |
+| --- | --- | --- | --- | --- |
+| `connections` | `concurrency`, the size of the pool | 1 to 1024 connections, in steps of two times | 100 requests each second | The variable |
+| `inflight` | `wait`, the wait of a request with no CPU time | 1 ms to 1024 ms, in steps of two times | 100 requests each second | 256 |
+| `block-work` | `work`, the CPU time of a request on the main thread | 100 µs to 8000 µs | 100 requests each second | 64 |
+| `block-rate` | `rate` | 50 to 400 requests each second | The variable, with a CPU time of 2000 µs for each request | 64 |
+
+- **The open connections.** The harness opens each connection of the pool at the start, and the subject keeps each one. Thus the slope of `memory.high` over `concurrency` is the memory of one open connection.
+- **The requests in flight.** At the rate λ, a wait of w gives λ·w requests in flight (the law of Little). Thus the slope of `memory.high` over `wait`, divided by the rate, is the memory of one request in flight. At 1024 ms, approximately 102 requests are in flight. The pool of 256 keeps the client from a queue.
+- **The work that blocks the loop.** The work of a request blocks the event loop of the subject. Thus the requests wait in a queue for the loop, and the latency is a queue law. The form `queue` gives its capacity: the work or the rate where the latency has no limit.
+- **The load stays below the capacity.** At 8000 µs and 100 requests each second, the loop is busy 0.8 of the time. At 400 requests each second and 2000 µs, it is busy 0.8 of the time too. Past the capacity, the queue grows with no limit, and a run has no stable latency.
+- **The lag of the loop.** Each record also has the lag of the loop of the subject (`loop.lag.mean`, CAP-68). The law sets do not read it yet. The latency of the driver holds the wait in the queue.
+
+The law sets have these measures:
+
+| Plan | Measures |
+| --- | --- |
+| `connections` and `inflight` | `memory.high`, `cpu.request` and `latency.p50`, with the forms `constant`, `linear`, `power`, `logarithm` and `hinge` |
+| `block-work` and `block-rate` | `latency.p50` and `latency.p90` with the forms `constant`, `linear`, `power`, `hinge` and `queue`, and `cpu.request` |
+
+- The check `rate` judges the records, as for the plans of the request size.
+- The plans have no trigger: a person starts each one with 5 runs.
+
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plan `rate` has a law set.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work` and `block-rate` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {
@@ -464,11 +567,11 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 }
 ```
 
-- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. Each measure must have a noise floor (`FLOOR_MEASURES`).
+- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. The time of the runs gives the variable `age`. Each measure must have a noise floor (`FLOOR_MEASURES`).
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
-- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. A case with other facts gives a problem.
+- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
 - **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve.
@@ -508,6 +611,7 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 - **Why the floor, not the start.** At 100 requests each second, the median latency is 0.35 ms. From 1000 to 12000, it is approximately 0.13 ms. Thus the start value is not the floor.
 - **Why a floor for each replicate.** The knee of a replicate is after its own floor. With the floor of the constants as one amount, a replicate with a high start had its knee at 100, the start of the range. That is not a knee.
 - **The fall at a low rate.** The median goes from 0.354 ms at 100 to 0.140 ms at 2000. The 90th percentile goes from 0.511 ms to 0.231 ms. The tail count cuts no point of these laws, thus the fall is not an effect of the estimate. It is a cost of the subject at a low rate.
+- **The rates below 1000.** The laws of today rest on the rates 100 and 300 there. The plan also has 200, 400, 550 and 750. The next fit of the laws has these points.
 - **The cause of the fall.** The form `fall-power` gives the fall. The records do not tell its cause. Idle cores and cold caches are candidates.
 - **The 99th percentile does not fall.** It goes up from 1.11 ms at 100. The tail count cuts the rates 100 and 300, thus its law starts at 1000.
 - **Why the tail leaves first.** On the Intel Xeon 6975P-C, the 90th and the 99th percentiles are two times their floor between 3000 and 4000. The median is two times its floor near 16000. A delay that stops a share of the requests can cause this, for example a stop of the event loop. A quantile `p` leaves its floor when that share is more than `1 - p`. The records have no measure of garbage collection, thus this cause is not certain.
@@ -537,6 +641,8 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 
 - `node src/laws.main.ts fit --records <folder> --out <folder>` reads each manifest `timed.json` in the folder and in its subfolders.
 - It writes each law into `<out>/<id>.law.json`, then it reads the file again with `readLaw`.
+- Each law keeps its history: the constants of each run. The runs of the law file in the package capacity stay in the history. The option `--before` gives another folder of older law files.
+- `node src/laws.main.ts history --laws <folder>` adds the history to each law file that has the points of its fit and no history. It fits no new law.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
 - The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
@@ -550,6 +656,8 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The noise.** A job with a noise floor over its limit (`FLOOR_LIMITS`) gives no read of the laws of that measure.
 - **The laws.** A job reads each law of its CPU model. A job on a CPU model with no law gives no read. The laws of the plan `rate` are on the Intel Xeon 6975P-C only.
 - **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws.
+- **The run range.** The gate uses the width of the runs at the load of the read (`spread: "load"`). A law file with no `points` gives one width for all loads, until a new fit writes its points.
+- **The version of the subject.** The gate does not compare the digest of the files of a subject. It measures a new version of the subject against the law of an older version.
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 
@@ -601,6 +709,16 @@ A runner gets its CPU model at random, and a side of a law needs 2 jobs on the C
 | 13 | 0.009 |
 
 Thus a gate plan has 13 jobs. `planProblems` refuses a gate plan with fewer. A noise floor over its limit also gives no read of a job, and the target does not include it.
+
+### The early end of a gate plan
+
+The 13 jobs are for the worst case. With a share of 5/12, the first 5 jobs have 2 jobs on the CPU model with laws in more than half of the runs. Thus `measure --before <folder>` reads the records of the earlier jobs of the run first. When they are enough, the job measures nothing.
+
+- **Enough.** `gateEnoughOf` makes the gate of the finished jobs. They are enough when the gate has a case and each case can decide.
+- **The other CPU models.** A job on a CPU model with no law gives no read. The second look uses only its CPU model, for the share. Thus its records have no other use.
+- **The error level.** A case can decide by its count of jobs and reads. The side of a read has no effect on the stop, thus a false block has the same chance.
+- **The power.** Two jobs find a smaller part of the small changes than 5 jobs. `gatePowerProblems` makes sure that 2 jobs can reject a side of each law. At 9 laws, 3 points in each job are enough for 2 jobs and for 13.
+- **The jobs at the same time.** The workflow measures 3 jobs of a matrix at once. A job that started before the second record is there measures its plan, and the gate reads it.
 
 The job `gate` of the workflow `lab.yml` starts after the jobs of the plans. It downloads the artifacts `lab-gate-*`, then it starts the command:
 
@@ -677,7 +795,7 @@ The lab examines the contract of each tree before the seed, with `appCaseProblem
 
 - Each point names each store variable of the contract and each level variable of its seed, in the range of the contract.
 - A point can also name a load variable: the rate of a class, by the id of the class, or a request variable. Each amount is in the range of the contract.
-- A class with a rate above 0 comes from an outside service, and the point names each request variable of the class. The lab sends no request of HTTP yet (CAP-71).
+- For a class with a rate above 0, the point names each request variable of the class. A class of HTTP also needs a run with a port: the placeholder `{port}` or a ready signal `http`.
 - The Node of the target is in the range `engines.node` of the `package.json` of the tree.
 - The options of Node of the command `run` hold no placeholder. An option with a value has the form `--name=value`.
 - The command `run` does not set `NODE_OPTIONS`, because the process of the app has started when it sets the environment.
@@ -694,6 +812,30 @@ A contract can have outside services, for example a feed or a channel of message
 - The fakes get the workload of the point of the child (`workloadOf`). Each class with a rate above 0 at the point is a class of the workload, with the amounts of its requests.
 - A point with no rate gives the fakes no load. Thus a start case with no load variable measures the start of the app with no load.
 - Each pair of an arm and a point has its own sidecar. The record of the point has the load amounts in its sizes. Thus the rate of a class can be the variable of a start law.
+
+#### The requests of a class of HTTP
+
+A class of a contract can have the entry `http`: its requests come from a client of the app. The lab sends these requests at the rate of the point:
+
+- The driver runs in the sidecar of the child, on the CPUs that the child does not use. The child gets a sidecar also when the contract has no outside service.
+- The app gets the port `4099` in place of `{port}`. At a point with no load of HTTP, it gets a free port.
+- The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
+- The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
+- Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.
+- The header `x-capacity-class` names the class of the request.
+- After the watch, the driver waits 5 s at most for the last replies. This time is not in the measures of the watch.
+
+Each reading of the record has the field `load`: the read of the driver for each class. It has the counts, the median and the p99 of the latency, the bytes of the replies and the lag of the driver.
+
+A reading does not have the load of its point in these cases, and the record then has a problem. The laws do not use a job with a problem:
+
+- The driver did not send a request, or it sent one more than 19.4 ms after its time (`LAG_LIMIT`).
+- The app did not answer a request, or it answered with a status that is not 200 to 299.
+- The watch is too short for one request.
+
+A body has no format: it is the letter `x` again and again. An app that reads the body as JSON refuses it, thus such a class needs a path that accepts bytes.
+
+No plan drives a class of HTTP yet, because no app with a plan has one. The tests send real requests from the sidecar program to the app of the tests.
 
 #### The load ladder of events
 
@@ -851,6 +993,22 @@ The two Lab runs [45434176798](https://github.com/metrograph-labs/capacity/actio
 - Each ladder holds the other levels at the base point: 10 feeds or 10 persons, 10 incidents and 16 MiB of log.
 - The Laws run [45493330469](https://github.com/metrograph-labs/capacity/actions/runs/45493330469) adds the measures `watchHeapPeak` and `watchCores` over the same two runs (CAP-37). The compositions of alerts read them.
 - The CPU of the watch grows faster with the persons than with the feeds: 0.575 core at 3000 persons, and 0.198 core at 10000 feeds.
+
+##### The gate of the start laws
+
+The laws of the persons and the feeds come from one commit of alerts. The app changes each day, thus a law can go out of date. The gate of the start laws measures the same ladders at a new commit, for example the head of `main`. Then it compares each reading with its law (`startLawGateOf`).
+
+- **The jobs.** The gate reads the jobs of the plans `alerts-start-persons` and `alerts-start-feeds` with the arm `main` at the new commit. Give each plan 13 jobs. The laws belong to one CPU model, and approximately 5 of 12 runners have it.
+- **The conditions.** A job must have each condition of the law. Only the commit of the arm can differ. Another target, seeder or watch gives no read.
+- **A block.** Two jobs or more show the same side of a law, in the tests of `lawGate`. Above the law, the app has a new cost. Below the law, the app costs less. In the two cases, the law is out of date, and a new fit must replace it.
+- **No read.** A gate with fewer than two jobs on the CPU model of the laws does not pass. The summary tells each job that no law reads.
+- **The power.** On the readings of the laws, the gate passes the start of the laws. It blocks a start that costs 1.2 times or 0.8 times its laws. One slow job of 2 times the cost does not block.
+
+The workflow `start-law-gate.yml` measures and compares each week. The workflow file waits in `notes/start-law-gate.patch`. Until its apply, a person reads the records of a run that measured the plans at the commit:
+
+```sh
+node src/start-law-gate.main.ts --plan alerts-start-persons --plan alerts-start-feeds --runs runs --commit <app commit>
+```
 
 #### The start gate of alerts
 
@@ -1045,6 +1203,23 @@ A person starts a derivation by hand:
 gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f derive='[{"limits":"alerts-tail-gate.limits.json"}]'
 ```
 
+##### The pin of the app
+
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file waits in `notes/start-pin.patch`. Until its apply, a person starts the two commands at the end of this section.
+
+- **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
+- **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
+- **The move.** `pinMoveOf` writes the new commit into each call of the workflow and into each input `capacity`. Pins at two commits are a fault, because the code of the gate and its limits are one build.
+- **The pull request.** The app gets one pull request from the branch `capacity-pin`. A later change of the limits moves the same pull request. It merges when its checks pass.
+- **The token.** The pull request comes from the App that opens the pull requests of a derivation. The App needs the access to `contents`, `pull requests` and `workflows` in the repository of the app.
+
+A person can see the move on a copy of the app, with the limits files at the pin in the folder `earlier`:
+
+```sh
+node src/start-pin.main.ts commit <app>/.github/workflows/start-gate.yml
+node src/start-pin.main.ts move --app https://github.com/metrograph-labs/alerts.git --to <commit> --earlier earlier --limits ../capacity/limits <app>/.github/workflows/start-gate.yml
+```
+
 ##### The tail gate of alerts
 
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
@@ -1155,6 +1330,8 @@ The routes line of a copy of alerts gives the routes that its heap limit holds (
 - **The hold.** A point holds when no start failed and its worst heap peak is not above 0.8 of the limit. The headroom of 0.2 comes from `alerts-scale.limits.json`.
 - **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
 - **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
+- **The scale line.** `limits/alerts-scale.line.json` has no bracket. It names its instances, and `start-line.main.ts line` writes it from the laws (`scaleLineOf`). The README of the package `capacity` tells its fields.
+- **The scale policy.** `start-line.main.ts policy` writes `limits/alerts.scale.json` from the laws (`expectedScalePolicy`). Infrastructure code reads it.
 
 The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU models, and 20 starts at each point.
 
@@ -1316,6 +1493,32 @@ At each point, the ranges of the two cases overlap. At `cut-1030`, the ratio of 
 - The run [45507817272](https://github.com/metrograph-labs/capacity/actions/runs/45507817272) of `laws.yml` fits the two runs of the log again, with the measure `watchHeapPeak` (CAP-49). It is a logarithm: 188 MB at 16 MiB and 206 MB at the largest log.
 - The ladders move one level at a time. The laws of two levels together come with CAP-67.
 
+The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1 GB. The log of the home copy was 815.6 MB on 2026-12-02.
+
+- It has 9 rungs from 4 MiB to 1 GB, and 5 rungs are at 400 MB or more. Each rung has a first start and a second start.
+- Its laws, its target and its watch are those of `alerts-start-log`. Thus the two ladders compare at the rungs that they share.
+- The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
+- A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
+- After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
+
+The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
+
+- The target is the cloud machine: 1 GB of memory, a heap of 1536 MB, the mean byte rate of its disk and a cold cache.
+- The seed sets the bytes of the log, from 64 MiB to 1 GB. The run counts the events, and the laws read that count (`from` is `run`).
+- `ready` is the time of the fold, `peak` is its highest resident memory, and `heapPeak` is its highest used heap.
+- The logs from 512 MiB have their own case, because they need a time limit of 1500 s. The two cases give one law.
+- A start that passes its time limit gives no reading. The result of the fit tells it in `skipped`.
+- `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
+- The plan has no run yet, thus the catalog has no law from it.
+
+The plan `alerts-start-burst` gives the memory of a short burst of events. The highest minute of the live load had 34.7 events each second.
+
+- The steady load is 1 event each second. The class `burst` of the contract adds new events for 60 s, at a rate from 0 to 80 each second.
+- The burst starts 60 s after the start of the load, and the watch is 180 s. Thus the watch holds the burst and the time after it.
+- `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
+- `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
+- The plan has no run yet, thus the catalog has no law from it.
+
 A person starts a plan by hand, for example with 5 runs:
 
 ```sh
@@ -1342,6 +1545,22 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
+
+## The subjects of the document service
+
+The document service is in the package [`@capacity/documents`](../documents/README.md). It has three operations over a store in memory: put, get and list. Four subjects start it.
+
+| Subject | The program | One call |
+| --- | --- | --- |
+| `documents-bare` | `documents-bare.main.ts`: a handler on `node:http` | `POST /doc/get` |
+| `documents-http` | `documents-host.main.ts`: the procedures host | `POST /api/doc/get` |
+| `documents-websocket` | `documents-host.main.ts` | A `request` frame on an open WebSocket |
+| `documents-mcp` | `documents-host.main.ts` | A `tools/call` in an open session of MCP |
+
+- **The flags and the lines** are the flags and the lines of the bare subject. The time of `--cost` goes into each call of the store.
+- **The wire.** The field `wire` of the subject names the way of each call. The cell of such a case has the driver of the package as its client (`wireClient`), on the stock image of Node. The client `load` cannot open a session of MCP or a WebSocket.
+- **The request.** A request with `body` is a put, and a request with `reply` is a get of a document of that size. A request with the two, or with `alloc`, `work` or `wait`, is a problem of the case. The case needs a pool of connections.
+- **The package `ws`.** The procedures host loads `ws` by its name at its start. Thus `ws` is one of the packages of the host subjects.
 
 ## The request classes
 
@@ -1400,6 +1619,15 @@ The file `src/subject/perform.ts` does the work of a class, with no transport. E
 | `ready` | The text of the line that tells that the subject serves. |
 
 `subjectFiles(NODE_HTTP)` gives the path of each file in the container, and its content. The files go into the container before it starts, thus the image stays stock. The files import only Node and each other, and Node starts the TypeScript source with no build.
+
+### The version of a subject
+
+`subjectDigest(subject)` gives the version of a subject: a SHA-256 hash of its files, its image and its program. The files include the packages of the subject. Thus a change of the source, of a package or of Node gives a new digest. The digest does not read the names that pnpm and esbuild make (`digestFiles`). These names are the folder of a package in the store, and the hash of a chunk. Thus another package in the lockfile gives no new digest.
+
+- Each record of a case keeps the digest in the field `files`. Each law has it as the condition `subject.files`.
+- A fit refuses to pool the records of two versions. The problem names `subject.files`, or `base.files` for the base side of a pair.
+- An idle base from another job must have the version of its record.
+- A record of an older lab has no digest. Thus a fit also refuses to pool it with a new record. A law file of an older lab stays correct.
 
 ### The program
 

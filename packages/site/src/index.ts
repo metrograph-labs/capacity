@@ -1,9 +1,10 @@
 import { constantIntervals, type Law } from "@mark1russell7/capacity";
-import { byId, copyText, setupTheme } from "@mark1russell7/site-pages/chrome";
-import { curveChart, stackChart, stepChart, type StepChart } from "./chart.ts";
+import { byId, copyText, followHash, setupTheme } from "@mark1russell7/site-pages/chrome";
+import { curveChart, historyChart, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { coverage, cpuModels, cpuName, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
 import { COMPOSITIONS, LAWS, PLANS, loadLaw, loadLaws } from "./data.ts";
+import { historyOf } from "./history.ts";
 import {
   DEFAULT_SETTING,
   LIMIT_NAMES,
@@ -13,6 +14,7 @@ import {
   pointSentences,
   positionOf,
   scaleSubjects,
+  LEVEL_NAMES,
   sliderLoadOf,
   sliderOf,
   stepsOfSlider,
@@ -55,13 +57,13 @@ interface Selection {
   readonly family: string;
 }
 
-/** This function reads the selected cell from the hash of the address, for example `#node.rate.cpu`. */
+/** This function reads the selected cell from the text of the hash of the address, for example `node.rate.cpu`. */
 const selectionOf = (hash: string): Selection | undefined => {
-  const [subject, row, family, ...rest] = decodeURIComponent(hash.replace(/^#/, "")).split(".");
+  const [subject, row, family, ...rest] = hash.split(".");
   return subject && row && family && rest.length === 0 ? { subject, row, family } : undefined;
 };
 
-let selected = selectionOf(location.hash);
+let selected: Selection | undefined;
 
 /** This function shows the counts of the goal and the bar of each subject. */
 const showDone = (matrices: readonly SubjectMatrix[]): void => {
@@ -90,7 +92,23 @@ const showDone = (matrices: readonly SubjectMatrix[]): void => {
   );
 };
 
-/** This function shows the details of a law: its curve and knee, its form, the interval of each constant, its range and its runs. */
+/** This function gives the history of a law: one chart for the value of the law and one for each constant, over the runs. */
+const historyBox = (law: Law, title: string): HTMLElement => {
+  const box = make("div", "history-box");
+  box.append(make("h5", "", "The history of the law"));
+  const lines = historyOf(law);
+  if (typeof lines === "string") {
+    box.append(make("p", "quiet", lines));
+    return box;
+  }
+  box.append(make("p", "quiet", "Each dot is a fit of the form of the law to the points of one run. The band is the interval of the law. A vertical line marks a change of a condition, for example of Node. The axis does not start at 0."));
+  const charts = make("div", "history-charts");
+  charts.append(...lines.map((line) => historyChart(line, title)));
+  box.append(charts);
+  return box;
+};
+
+/** This function shows the details of a law: its curve and knee, its form and the interval of each constant. It also shows the runs and the history. */
 const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
   const box = make("div", "law-box");
   box.append(make("h4", "", entry.title));
@@ -128,7 +146,7 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
         runs.append(link);
       });
       runs.append(`. The noise floor of the measure is ${amountText(law.noise.floor, law.measure.unit)}: a smaller change is not a result.`);
-      box.append(runs);
+      box.append(runs, historyBox(law, entry.title));
     },
     (error: unknown) => {
       facts.textContent = `The law file did not load: ${String(error)}`;
@@ -155,7 +173,7 @@ const cellDetails = (matrix: SubjectMatrix, cell: Cell): HTMLElement => {
   }
   const next = nextItem(cell);
   const item = make("p", "next");
-  const link = make("a", "", `${next.id}: ${next.title}`);
+  const link = make("a", "", next.id === undefined ? next.title : `${next.id}: ${next.title}`);
   link.href = ROADMAP;
   item.append(cell.state === "law" ? "The item of this law: " : "The item that gives its law: ", link);
   box.append(item);
@@ -283,6 +301,9 @@ whenNear(stacks, () => {
 
 const scaleBox = byId<HTMLDivElement>("scale");
 const scaleSubject = byId<HTMLSelectElement>("scale-subject");
+// A subject with one load has no choice of the level, thus its box is hidden.
+const scaleLevel = byId<HTMLSelectElement>("scale-level");
+const scaleLevelBox = byId<HTMLLabelElement>("scale-level-box");
 const scaleRate = byId<HTMLInputElement>("scale-rate");
 const scaleRateText = byId<HTMLOutputElement>("scale-rate-text");
 const scaleEnds = [byId<HTMLSpanElement>("scale-low"), byId<HTMLSpanElement>("scale-high")] as const;
@@ -300,7 +321,7 @@ for (const key of ["cores", "memory", "headroom"] as const) {
   for (const value of SETTING_CHOICES[key]) SETTING_SELECTS[key].append(new Option(SETTING_TEXT[key](value), String(value), false, value === DEFAULT_SETTING[key]));
 }
 
-// The slider moves the load of the shown subject: requests each second for Node, events each second for alerts.
+// The slider moves the load of the shown subject: requests each second for Node, and the selected level for alerts.
 let sliderLoad: Load = RATE_LOAD;
 /** This function puts the slider at the start of a load. */
 const startSlider = (load: Load): void => {
@@ -378,7 +399,15 @@ const showPoint = (): void => {
   else result.classList.remove("past");
 };
 
-/** This function shows the slider of the selected subject and instance on a CPU model. It loads the law files of the subject. */
+/** This function puts some choices in a select. It keeps the selected value when the choices have it. If not, it selects `first`. */
+const showChoices = (control: HTMLSelectElement, ids: readonly string[], names: Readonly<Record<string, string>>, first: string): void => {
+  if (control.options.length === ids.length && [...control.options].every((option, index) => option.value === ids[index])) return;
+  const keep = control.value;
+  control.replaceChildren(...ids.map((id) => new Option(names[id] ?? id, id)));
+  control.value = ids.includes(keep) ? keep : first;
+};
+
+/** This function shows the slider of the selected subject, level and instance on a CPU model. It loads the law files of the subject. */
 const showScale = async (cpu: string): Promise<void> => {
   const subjects = scaleSubjects(COMPOSITIONS, LAWS, cpu);
   if (subjects.length === 0) {
@@ -387,14 +416,13 @@ const showScale = async (cpu: string): Promise<void> => {
     return;
   }
   const names = subjects.map((each) => each.subject);
-  if (scaleSubject.options.length !== names.length || [...scaleSubject.options].some((option, index) => option.value !== names[index])) {
-    const keep = scaleSubject.value;
-    scaleSubject.replaceChildren(...names.map((subject) => new Option(SUBJECT_NAMES[subject] ?? subject, subject)));
-    scaleSubject.value = names.includes(keep) ? keep : (names.find((each) => each === "node-http-service") ?? names[0]!);
-  }
+  showChoices(scaleSubject, names, SUBJECT_NAMES, names.find((each) => each === "node-http-service") ?? names[0]!);
   const subject = subjects.find((each) => each.subject === scaleSubject.value)!;
+  showChoices(scaleLevel, subject.levels, LEVEL_NAMES, subject.levels[0]!);
+  scaleLevelBox.hidden = subject.levels.length < 2;
+  const level = scaleLevel.value;
   const setting = settingOf();
-  const key = JSON.stringify([cpu, subject.subject, setting]);
+  const key = JSON.stringify([cpu, subject.subject, level, setting]);
   let entry = sliders.get(key);
   if (entry === undefined) {
     const laws = await loadLaws(subject.laws);
@@ -402,12 +430,12 @@ const showScale = async (cpu: string): Promise<void> => {
     // The page paints its old state before the search, thus the controls do not freeze with no sign.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const catalog = { laws, compositions: COMPOSITIONS };
-    const load = sliderLoadOf(subject.compositions, setting, catalog);
-    entry = { slider: sliderOf(subject.compositions, setting, catalog), load: typeof load === "string" ? undefined : load };
+    const load = sliderLoadOf(subject.compositions, setting, catalog, level);
+    entry = { slider: sliderOf(subject.compositions, setting, catalog, level), load: typeof load === "string" ? undefined : load };
     sliders.set(key, entry);
     scaleBox.removeAttribute("aria-busy");
   }
-  if (key !== JSON.stringify([select.value, scaleSubject.value, settingOf()])) return;
+  if (key !== JSON.stringify([select.value, scaleSubject.value, scaleLevel.value, settingOf()])) return;
   const { slider, load } = entry;
   if (load !== undefined && load.id !== sliderLoad.id) startSlider(load);
   if (typeof slider === "string") {
@@ -438,7 +466,7 @@ whenNear(scaleBox, () => {
   loadScale();
 });
 scaleRate.addEventListener("input", showPoint);
-for (const control of [scaleSubject, ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
+for (const control of [scaleSubject, scaleLevel, ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
 showPoint();
 
 /** This function shows the page for the selected CPU model. */
@@ -455,4 +483,9 @@ select.addEventListener("change", () => {
   render();
 });
 render();
-if (selected !== undefined) document.querySelector<HTMLElement>(".detail")?.scrollIntoView({ block: "center" });
+// A link to a cell in the open page changes only the hash, thus the page follows each change.
+followHash((hash) => {
+  selected = selectionOf(hash);
+  showMatrices(coverage(LAWS, PLANS, select.value));
+  if (selected !== undefined) document.querySelector<HTMLElement>(".detail")?.scrollIntoView({ block: "center" });
+});

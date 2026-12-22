@@ -39,6 +39,9 @@ const cornersOf = (variables: readonly Variable[]): readonly (readonly number[])
  * A law with points must have one point for each residual. Each point must be in the ranges of the
  * variables and name a run of the evidence.
  *
+ * A law with a history must have one entry for each run, in the order of the dates. An entry with the form of the law has
+ * the constants of the law.
+ *
  * The interval of each constant must have a width above 0. A constant with the same value in each
  * replicate is a bound of a search, not a measured value. For example, a shape at the edge of its
  * search in each fit of the bootstrap gives this.
@@ -183,15 +186,15 @@ export const checkLaw = (law: Law): readonly LawProblem[] => {
   const twoLosers = repeated(law.fit.losers.map((loser) => loser.form));
   if (twoLosers !== undefined) add("fit", "fit.losers", `Two losers have the form "${twoLosers}".`);
 
-  // The runs of the evidence and of the noise: each one names its address, its commit and its time.
+  // The runs of the evidence, of the noise and of the history: each one names its address, its commit and its time.
+  const checkRun = (code: "evidence" | "noise" | "history", at: string, run: Run): void => {
+    if (!run.url.startsWith("https://")) add(code, `${at}.url`, `The address "${run.url}" does not start with "https://".`);
+    if (!COMMIT.test(run.commit)) add(code, `${at}.commit`, `The commit "${run.commit}" is not 40 hexadecimal digits.`);
+    if (!isUtc(run.date)) add(code, `${at}.date`, `The date "${run.date}" is not a UTC time, for example "2026-11-18T14:00:00Z".`);
+  };
   const runs = (code: "evidence" | "noise", path: string, list: readonly Run[]): void => {
     if (list.length === 0) add(code, path, "The law names no run.");
-    list.forEach((run, index) => {
-      const at = `${path}[${index}]`;
-      if (!run.url.startsWith("https://")) add(code, `${at}.url`, `The address "${run.url}" does not start with "https://".`);
-      if (!COMMIT.test(run.commit)) add(code, `${at}.commit`, `The commit "${run.commit}" is not 40 hexadecimal digits.`);
-      if (!isUtc(run.date)) add(code, `${at}.date`, `The date "${run.date}" is not a UTC time, for example "2026-11-18T14:00:00Z".`);
-    });
+    list.forEach((run, index) => checkRun(code, `${path}[${index}]`, run));
   };
   // The evidence: the runs that measured the points.
   runs("evidence", "evidence.runs", law.evidence.runs);
@@ -218,6 +221,29 @@ export const checkLaw = (law: Law): readonly LawProblem[] => {
       if (!Number.isFinite(Date.parse(point.job))) add("point", `${path}.job`, `The job "${point.job}" is not a time.`);
     });
   }
+
+  // The history: the constants of each run, one entry for each run, in the order of the dates.
+  law.history?.forEach((entry, index) => {
+    const path = `history[${index}]`;
+    checkRun("history", `${path}.run`, entry.run);
+    slug(`${path}.form`, entry.form);
+    if (!Number.isInteger(entry.points) || entry.points < 1) add("history", `${path}.points`, `The count of points is ${entry.points}, not a whole number of 1 or more.`);
+    const ids = entry.constants.map((constant) => constant.id);
+    if (ids.length === 0) add("history", `${path}.constants`, "The entry has no constant.");
+    const twice = repeated(ids);
+    if (twice !== undefined) add("history", `${path}.constants`, `Two constants have the name "${twice}".`);
+    const wrong = entry.constants.find((constant) => !finite(constant.value));
+    if (wrong !== undefined) add("history", `${path}.constants`, `The constant "${wrong.id}" is not a finite number.`);
+    if (entry.form === law.form.id && ids.join() !== constants.join()) {
+      add("history", `${path}.constants`, `The entry has the form of the law and the constants ${ids.join(", ")}, not ${constants.join(", ")}.`);
+    }
+    const previous = law.history?.[index - 1];
+    if (previous !== undefined && Date.parse(previous.run.date) > Date.parse(entry.run.date)) {
+      add("history", path, "The run is older than the run before it. The entries are in the order of the dates.");
+    }
+  });
+  const twoEntries = repeated((law.history ?? []).map((entry) => entry.run.url));
+  if (twoEntries !== undefined) add("history", "history", `Two entries have the run "${twoEntries}".`);
 
   // The noise: the floor of the measure on one CPU model, and the runs that measured it.
   if (!finite(law.noise.floor) || law.noise.floor < 0) add("noise", "noise.floor", "The noise floor is not a finite number, 0 or more.");

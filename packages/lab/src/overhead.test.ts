@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { arrivalsOf, sideOf, type Case } from "./case.ts";
 import { verdictOf } from "./check.ts";
-import { OVERHEAD_MEASURES, OVERHEAD_SIDES, overheadCheck } from "./overhead.ts";
-import { planProblems, type Plan } from "./plan.ts";
+import { HOST_SIDES, OVERHEAD_MEASURES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck } from "./overhead.ts";
+import { MAX_JOB_MINUTES, planMinutes, planProblems, type Plan } from "./plan.ts";
 import { caseValue } from "./reads.ts";
 import { CPUSET_MEASURES, LOOP_MEASURES, type CaseRecord, type RunRecord } from "./record.ts";
 import { NODE_HTTP, NODE_HTTP_SERVICE } from "./subjects.ts";
@@ -69,6 +70,60 @@ describe("overheadCheck", () => {
     const paths = overheadCheck(records).problems.map((problem) => problem.path);
     expect(paths).toEqual(["overhead/500/bare", "overhead/1000/other", "overhead/100", "overhead/2000"]);
     expect(verdictOf("overhead", records).problems.length).toBe(4);
+  });
+});
+
+describe("hostOverheadCheck", () => {
+  /** This function gives the four records of a pair. Each side after the bare handler has one more `delta` of CPU time. */
+  const four = (name: string, delta: number): CaseRecord[] => Object.entries(HOST_SIDES).map(([side, subject], index) => caseOf(`${name}/${side}`, subject, index * delta));
+
+  it("gives the overhead of each wire over the bare handler, in each pair and as the median", () => {
+    const { values, problems } = hostOverheadCheck([...four("overhead-host/100", 0.5), ...four("overhead-host/200", 1), ...four("overhead-host/300", 2)]);
+    expect(problems).toEqual([]);
+    const http = values["overhead-host/200/http.cpu.request.overhead"] as number;
+    expect(http).toBeGreaterThan(0);
+    expect(values["overhead-host/200/mcp.cpu.request.overhead"]).toBeCloseTo(3 * http, 9);
+    expect([values["http.cpu.request.overhead"], values["bare.cpu.request.overhead"]]).toEqual([http, undefined]);
+    for (const side of ["http", "websocket", "mcp"]) for (const measure of OVERHEAD_MEASURES) expect(values[`${side}.${measure}.overhead`]).toBeTypeOf("number");
+    // the value of the case itself stays the value of the check rate
+    expect(values["overhead-host/200/http.cpu.request"]).toBeGreaterThan(http);
+  });
+
+  it("gives a problem for an absent side and for another load, and still reads the other sides", () => {
+    const [bare, http, websocket, mcp] = four("overhead-host/100", 1) as [CaseRecord, CaseRecord, CaseRecord, CaseRecord];
+    const absent = verdictOf("overhead-host", [bare, http, mcp]);
+    expect(absent.problems.map((each) => each.message)).toEqual(["The pair overhead-host/100 has no record of the case overhead-host/100/websocket."]);
+    expect(absent.values["mcp.cpu.request.overhead"]).toBeTypeOf("number");
+    const other: CaseRecord = { ...websocket, case: { ...websocket.case, arrivals: { arrivals: "poisson", seed: "other" } } };
+    const apart = hostOverheadCheck([bare, http, other, mcp]);
+    expect(apart.problems.map((each) => each.path)).toEqual(["overhead-host/100"]);
+    expect(apart.values["websocket.cpu.request.overhead"]).toBeUndefined();
+    expect(hostOverheadCheck([http, websocket, mcp]).problems.map((each) => each.path)).toEqual(["overhead-host/100"]);
+  });
+});
+
+describe("the plan overhead-host", () => {
+  const plan = JSON.parse(readFileSync(new URL("../plans/overhead-host.json", import.meta.url), "utf8")) as Plan;
+  const cases = plan.cases as readonly Case[];
+
+  it("sends one load to the four sides at each of 10 rates, and starts each side first in turn", () => {
+    expect(planProblems(plan)).toEqual([]);
+    expect([plan.check, plan.triggers]).toEqual(["overhead-host", []]);
+    const sides = Object.keys(HOST_SIDES);
+    expect(cases.map((each) => sideOf(each.id).side)).toEqual(Array.from({ length: 10 }, (_, pair) => sides.map((_side, index) => sides[(index + pair) % 4])).flat());
+    for (const each of cases) expect(each.subject).toBe(HOST_SIDES[sideOf(each.id).side as keyof typeof HOST_SIDES]);
+    const loads = new Map<string, Set<string>>();
+    for (const { id, title: _title, subject: _subject, ...load } of cases) {
+      const { pair } = sideOf(id);
+      loads.set(pair, (loads.get(pair) ?? new Set()).add(JSON.stringify(load)));
+    }
+    expect([...loads.values()].map((each) => each.size)).toEqual(Array.from({ length: 10 }, () => 1));
+    expect(planMinutes(plan)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+  });
+
+  it("gives the law of the 99th percentile 40 points or more from 5 jobs: 10 replies above it in a run at 8 rates", () => {
+    const counts = cases.filter((each) => each.id.endsWith("/mcp")).map((each) => arrivalsOf(each) / 100);
+    expect(counts.filter((count) => count >= 10).length * 5).toBeGreaterThanOrEqual(40);
   });
 });
 

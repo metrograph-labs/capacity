@@ -1,0 +1,720 @@
+{
+  "format": "capacity-plan/1",
+  "id": "alerts-start-burst",
+  "title": "The memory of alerts in a burst of new events of 60 s from its feeds, at 10 rungs of the rate of the burst",
+  "check": null,
+  "triggers": [],
+  "jobs": 5,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "alerts-start-burst/ladder",
+      "title": "Alerts at a steady rate of 1 event each second, with one burst of new events for 60 s. The watch after ready holds the burst and the time after it.",
+      "subject": "alerts-runtime",
+      "app": "https://github.com/metrograph-labs/alerts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "9435ef09168e0a919011754a878a7866d0add0fd"
+        }
+      ],
+      "seeder": "9435ef09168e0a919011754a878a7866d0add0fd",
+      "seed": "burst",
+      "rounds": 1,
+      "watch": {
+        "value": 180,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 556269568,
+          "unit": "B"
+        }
+      },
+      "fakes": {
+        "value": 1,
+        "unit": "GiB"
+      },
+      "limit": {
+        "value": 360,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 90,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "burst-0",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-5",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 5,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-10",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 10,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-15",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 15,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-20",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 20,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-28",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 28,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-35",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 35,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-45",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 45,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-60",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 60,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "burst-80",
+          "at": {
+            "log": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "event": {
+              "value": 1,
+              "unit": "{event}/s"
+            },
+            "update": {
+              "value": 0,
+              "unit": "{event}/s"
+            },
+            "burst": {
+              "value": 80,
+              "unit": "{event}/s"
+            },
+            "burstStart": {
+              "value": 60,
+              "unit": "s"
+            },
+            "burstTime": {
+              "value": 60,
+              "unit": "s"
+            },
+            "eventBytes": {
+              "value": 2000,
+              "unit": "B"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "burst",
+      "unit": "{event}/s",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "watchCores",
+        "law": "watch-cores",
+        "title": "The CPU cores of the process over the watch, with one burst of events",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch, with one burst of events",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchHeapPeak",
+        "law": "watch-heap-peak",
+        "title": "The highest used heap in the watch, with one burst of events",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      }
+    ]
+  }
+}

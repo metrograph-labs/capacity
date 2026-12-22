@@ -140,6 +140,24 @@ export interface LawIdle {
 }
 
 /**
+ * A run fit is the fit of the form of a law to the points of one run. The runs of a law give one line for each constant,
+ * thus a change of Node or of the runner is visible.
+ */
+export interface LawRunFit {
+  readonly run: Run;
+  /** This id is the form of the law at the time of the fit. A line of a constant compares the entries of one form. */
+  readonly form: string;
+  /** This number is the count of points of the run in the fit. */
+  readonly points: number;
+  readonly constants: readonly Constant[];
+  /**
+   * These conditions of the run have a different value in the law, for example the version of Node. A run with the
+   * conditions of the law has no such field.
+   */
+  readonly conditions?: Readonly<Record<string, ConditionValue>>;
+}
+
+/**
  * A law gives one measure of a subject as a function of its load variables. It holds for the
  * ranges of its variables and for its conditions.
  *
@@ -149,6 +167,9 @@ export interface LawIdle {
  *
  * The list `points` keeps each point that the fit used, in the order of `fit.residuals`. A law file from before the
  * points has no list.
+ *
+ * The list `history` keeps the constants of each run, in the order of the dates. It has the runs of the evidence and the
+ * runs of the older fits of the law.
  *
  * A law with the condition `idle` "net" keeps the idle base of its fit in `idle`. A law of gross values has no idle base.
  */
@@ -165,6 +186,7 @@ export interface Law {
   readonly replicates: readonly (readonly number[])[];
   readonly fit: Fit;
   readonly points?: readonly RunPoint[];
+  readonly history?: readonly LawRunFit[];
   readonly evidence: Evidence;
   readonly noise: Noise;
   readonly idle?: LawIdle;
@@ -190,6 +212,7 @@ export type ProblemCode =
   | "noise"
   | "idle"
   | "point"
+  | "history"
   | "level"
   | "knee";
 

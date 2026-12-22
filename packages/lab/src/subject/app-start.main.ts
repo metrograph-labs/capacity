@@ -8,7 +8,8 @@
 //
 // With --seeded, the program copies the store into a new folder, and the app opens the copy. With --home, the app opens
 // the folder in place: the lab copied the store before the child. The folder is the placeholder `{store}` of the run.
-// A run with the placeholder `{port}` gets a free port of the loopback. Each --ballast starts a process that holds BYTES
+// A run with the placeholder `{port}` gets a free port of the loopback. At a point with a load of HTTP, it gets the port of
+// the run file, because the driver in the sidecar sends its requests to that port. Each --ballast starts a process that holds BYTES
 // of resident memory, at the MOMENT `start` (before the import of the app) or `ready` (at the ready signal). With
 // --samples, a worker samples the reads, the major faults and the resident set of the process.
 //
@@ -18,7 +19,8 @@
 //
 // The app is ready at its ready signal. A signal `line` is a write of the text of the signal to stdout or to stderr. A
 // signal `http` is the first status 200 of the path, with a probe each 10 milliseconds. After the signal, the program
-// watches the memory for --watch milliseconds. Then it stops the ballasts and the samples, and it sends SIGTERM to its
+// watches the memory for --watch milliseconds. At a point with a load of HTTP, the program starts the load at the start of
+// the watch, and it waits for the read of the driver after the watch. Then it stops the ballasts and the samples, and it sends SIGTERM to its
 // own process: the listeners of the app close it. The close ends at the exit of the process.
 //
 // The last line of the program is one JSON line, as a child line of `@mark1russell7/rigor-bench/fresh`:
@@ -44,14 +46,17 @@
 //   times and `ms` from the start of the process. `readings` is each line `readings` of the run, with its readings and
 //   `ms`. `amounts` is the last line `amounts` of the run in the watch: each run variable of the contract, as an amount in
 //   its unit. The lines of the run in the contract name them. With no such line, each is null.
+// - `load` is the read of each class of HTTP by the driver (`LoadRead`), by the id of the class. It is null at a point with
+//   no load of HTTP.
 // - `ballasts` is each ballast, and `samples` is each sample of the worker, with `ms` from the start of the process.
 // - `open` names the resources at the line. `endMs` is the time from the start of the process to the line.
 //
-// An app that ends before the end of the watch, or whose import fails, ends the child with the exit code 1.
+// An app that ends before the end of the watch, or whose import fails, ends the child with the exit code 1. A driver with
+// no read also does this.
 
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { Session } from "node:inspector/promises";
-import { createServer } from "node:net";
+import { connect, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -87,7 +92,8 @@ const { values } = parseArgs({
     profile: { type: "string" },
   },
 });
-// The lab gives --case to each start program. The run of an app is the same at each point, thus the program does not read it.
+// The lab gives --case to each start program. The run of an app is the same at each point. The program reads the point only
+// for the load of HTTP and for the name of a profile.
 if (values.run === undefined || (values.seeded === undefined) === (values.home === undefined)) throw new RangeError("The program needs --run, and --seeded or --home.");
 const watchMs = Number(values.watch);
 if (!(Number.isFinite(watchMs) && watchMs > 0)) throw new RangeError("--watch is a time above 0.");
@@ -132,7 +138,8 @@ const freePort = (): Promise<number> =>
       server.close(() => (typeof address === "object" && address !== null ? resolve(address.port) : reject(new Error("The loopback gave no port."))));
     });
   });
-const port = run.slots.port === undefined ? undefined : String(await freePort());
+const load = run.load?.points.includes(values.case ?? "") === true ? run.load : undefined;
+const port = run.slots.port === undefined ? undefined : String(load?.port ?? (await freePort()));
 
 /** This function puts the folder of the store and the port into a text of the run, in place of the tokens of the lab. */
 const filled = (text: string): string => {
@@ -241,12 +248,33 @@ if (profiler !== undefined && values.profile !== undefined) {
 // The ballasts of the moment `ready` start at the ready signal. The watch does not wait for them.
 for (const flag of flags.filter((each) => each.at === "ready")) ballasts.push({ flag, ballast: startBallast(flag.bytes) });
 
+/** This function connects to the driver of the load of HTTP. The program ends with the code 1 when the driver does not answer. */
+const driverOf = (control: number): Promise<{ readonly socket: Socket; readonly answer: Promise<string> }> =>
+  new Promise((resolve) => {
+    const refuse = (error: Error): void => {
+      fail(`The driver of the load of HTTP gave no read: ${error.message}`);
+      process.exit(1);
+    };
+    const socket = connect(control, "127.0.0.1", () => {
+      const answer = new Promise<string>((done) => {
+        let text = "";
+        socket.setEncoding("utf8");
+        socket.on("data", (chunk: string) => (text += chunk));
+        socket.on("end", () => done(text));
+      });
+      resolve({ socket, answer });
+    });
+    socket.on("error", refuse);
+  });
+const driver = load === undefined ? undefined : await driverOf(load.control);
+
 // This span holds the full GC of the program at ready. It is not a block of the app, thus the program drops it.
 loop.span();
 const watch = watchMemory();
 const heapOfWatch = watchHeap();
 const cpuOfReady = process.cpuUsage();
 const watchStarted = performance.now();
+driver?.socket.write(`${watchMs}\n`);
 await sleep(watchMs);
 const cpuOfWatch = process.cpuUsage(cpuOfReady);
 const watchCpu = (cpuOfWatch.user + cpuOfWatch.system) / 1000;
@@ -258,6 +286,18 @@ const recorded = runLineFields(kinds, recorders.flatMap((each) => each.lines()),
 const watched = watch.peak();
 watch.stop();
 const watchedHeap = heapOfWatch.stop();
+
+// The driver answers after the last reply. The app is still open, thus it can give the replies of the end of the watch.
+let loadReads: unknown = null;
+if (driver !== undefined) {
+  const text = await driver.answer;
+  const answer = (text.trim() === "" ? { error: "The answer is empty." } : JSON.parse(text)) as { readonly load?: unknown; readonly error?: string };
+  if (answer.load === undefined) {
+    fail(`The driver of the load of HTTP gave no read: ${answer.error ?? text}`);
+    process.exit(1);
+  }
+  loadReads = answer.load;
+}
 
 // The ballasts and the samples stop before the close, because they keep the process alive.
 const held = [];
@@ -294,6 +334,7 @@ const line = {
   writes: recorded.writes,
   readings: recorded.readings,
   amounts: recorded.amounts,
+  load: loadReads,
 };
 
 /** This function writes the line of the child, and it removes the copy of --seeded. It does only synchronous work, for the event `exit`. */

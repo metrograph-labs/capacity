@@ -11,11 +11,12 @@ import {
   isQuantity,
   whyNotConvertible,
 } from "@mark1russell7/quantity";
-import { instancePointOf, loadPointOf, totalRate, type Load } from "./demand.ts";
+import { ref } from "@mark1russell7/vex";
+import { partPointOf, loadPointOf, totalRate, type Load } from "./demand.ts";
 import { DEFAULT_LEVEL, type Law, type Measure, type Problem, type ProblemCode } from "./law.ts";
 import { NAME, SLUG, finite, repeated } from "./names.ts";
 import { recordOf, valuesAt } from "./program.ts";
-import { edgePointOf, edgeValuesOf, heldValue, intervalOf, levelProblem, pointValuesOf, runOf, type LevelOptions, type LoadPoint, type Range } from "./value.ts";
+import { edgePointOf, edgeValuesOf, heldValue, intervalOf, levelProblem, pointValuesOf, rangeOf, runOf, type LevelOptions, type LoadPoint, type Range } from "./value.ts";
 import { demandProblems } from "./workload-check.ts";
 import { RATE, type Amounts, type Demand, type WorkloadClass, type WorkloadProblemCode } from "./workload.ts";
 
@@ -39,6 +40,11 @@ export type Over = "instance" | "each" | readonly string[];
  * amount of `base` for each variable that `base` names. Use it for a law of a ladder of one level.
  * That ladder holds the other levels at a base point. A demand with no amount for a variable of
  * `base` stays at the base point, thus the change is 0.
+ *
+ * A term with an `idle` gives an idle measure of its law, and not the value of the law. That measure is one amount of
+ * the idle base that the fit subtracted from each point, for example `cpu.rate`. It has the scope `instance`, because an
+ * instance has one idle base for all of its classes. It has no doubt of its own, thus its interval is its value.
+ * A layer over a different layer adds its own idle measure, and takes the idle measure of that layer off with the factor -1.
  */
 export interface LawTerm {
   readonly law: string;
@@ -46,6 +52,7 @@ export interface LawTerm {
   readonly load?: Load | undefined;
   readonly factor?: number | undefined;
   readonly base?: Amounts | undefined;
+  readonly idle?: string | undefined;
 }
 
 /**
@@ -111,13 +118,15 @@ interface PartBase {
 /**
  * A law part is the value of a law at the point of one class. When `class` is null, it is the
  * value at the point of the instance. A term with a base gives two parts. The first part is at the load point.
- * The second part is at the base point, with `base` true and the weight times -1.
+ * The second part is at the base point, with `base` true and the weight times -1. The part of a term with an idle
+ * measure names that measure in `idle`.
  */
 export interface LawPart extends PartBase {
   readonly kind: "law";
   readonly law: string;
   readonly class: string | null;
   readonly base: boolean;
+  readonly idle?: string;
   readonly outside: readonly string[];
 }
 
@@ -216,6 +225,11 @@ export const checkComposition = (composition: Composition): readonly Composition
     if (term.over === "instance" && term.load === "class") {
       add("term", `${path}.load`, "A term over the instance has no class. Its law reads the total rate.");
     }
+    if (term.idle !== undefined) {
+      if (term.idle.trim() === "") add("term", `${path}.idle`, "The term names no idle measure.");
+      if (term.over !== "instance") add("term", `${path}.over`, "An instance has one idle base. A term with an idle measure is over the instance.");
+      if (term.base !== undefined) add("term", `${path}.base`, "An idle measure reads no variable, thus it has no base.");
+    }
     if (term.base !== undefined) {
       const names = Object.keys(term.base);
       if (names.length === 0) add("term", `${path}.base`, "The base names no variable.");
@@ -288,6 +302,28 @@ const baseProblem = (law: Law, base: Amounts, path: string): CompositionProblem 
   return undefined;
 };
 
+/**
+ * This function gives the constant law of an idle measure of a law, or the problem that stops it. Each row of the
+ * replicates is the amount itself, and the residual is 0. Thus each query reads an idle measure as it reads a law.
+ */
+const idleLawOf = (law: Law, name: string, path: string): Result<Law, CompositionProblem> => {
+  const measures = law.idle?.measures;
+  const amount = measures !== undefined && Object.hasOwn(measures, name) ? measures[name] : undefined;
+  if (amount === undefined) {
+    const has = measures === undefined ? "It is a law of gross values, with no idle base" : `It has ${Object.keys(measures).join(", ")}`;
+    return err(problem("term", path, `The law "${law.id}" has no idle measure "${name}". ${has}.`));
+  }
+  return ok({
+    ...law,
+    measure: { id: law.measure.id, unit: amount.unit },
+    variables: [],
+    form: { id: "constant", program: ref("idle") },
+    constants: [{ id: "idle", value: amount.value }],
+    replicates: law.replicates.map(() => [amount.value]),
+    fit: { ...law.fit, residual: "absolute", residuals: law.fit.residuals.map(() => 0), losers: [] },
+  });
+};
+
 /** This function gives the amounts of a base that no list of amounts gives. The point holds them at the base. */
 const heldOf = (base: Amounts, lists: readonly Amounts[]): Amounts =>
   Object.fromEntries(Object.entries(base).filter(([name]) => !lists.some((amounts) => Object.hasOwn(amounts, name))));
@@ -341,6 +377,10 @@ export interface Prepared {
   /** This count is the count of replicates of the composition: the least count of the laws that it reads. */
   readonly rows: number;
   readonly level: number;
+  /** These laws are the constant laws of the terms with an idle measure. */
+  readonly idles: ReadonlyMap<LawTerm, Law>;
+  /** This cache keeps the weight of each law term, or its problem. The units of a term do not change between two demands. */
+  readonly weights: Map<LawTerm, Result<Weight, CompositionProblem>>;
 }
 
 /**
@@ -357,8 +397,10 @@ export const preparedOf = (composition: Composition, catalog: Catalog, level: nu
 
   // The walk finds each law that the composition reads, and each problem of a name or a cycle.
   const reads = new Map<string, Law>();
+  const idles = new Map<LawTerm, Law>();
   const walked = new Set<string>();
   const walk = (at: Composition, prefix: string, stack: readonly string[]): CompositionProblem | undefined => {
+    const adds = at.terms.some((term) => isLawTerm(term) && term.idle !== undefined);
     for (const [index, term] of at.terms.entries()) {
       const path = `${prefix}terms[${index}]`;
       if (isLawTerm(term)) {
@@ -366,6 +408,14 @@ export const preparedOf = (composition: Composition, catalog: Catalog, level: nu
         if (law === undefined) return problem("law", `${path}.law`, `The catalog has no law "${term.law}".`);
         const badBase = baseProblem(law, term.base ?? {}, `${path}.base`);
         if (badBase !== undefined) return badBase;
+        if (term.idle !== undefined) {
+          const idle = idleLawOf(law, term.idle, `${path}.idle`);
+          if (idle.tag === "err") return idle.error;
+          idles.set(term, idle.value);
+        } else if (law.idle !== undefined && term.base === undefined && !adds) {
+          // The sum of net values alone is too low by the idle base, and no other check finds that.
+          return problem("term", path, `The law "${law.id}" is net of its idle base, and no term adds an idle measure. The composition needs a term with one of ${Object.keys(law.idle.measures).join(", ")}.`);
+        }
         reads.set(law.id, law);
         continue;
       }
@@ -392,7 +442,7 @@ export const preparedOf = (composition: Composition, catalog: Catalog, level: nu
     if (noLevel !== undefined) return err(under(noLevel, `laws.${law.id}`));
   }
   const rows = Math.min(...[...reads.values()].map((law) => law.replicates.length));
-  return ok({ composition, reads, nested: nested.value, rows, level });
+  return ok({ composition, reads, nested: nested.value, rows, level, idles, weights: new Map() });
 };
 
 /** A leaf is the law of one part at its load point, times its weight. The path names the part in a problem. */
@@ -402,6 +452,7 @@ interface Leaf {
   readonly law: Law;
   readonly class: string | null;
   readonly base: boolean;
+  readonly idle?: string;
   readonly weight: number;
   readonly point: LoadPoint;
   readonly path: string;
@@ -448,16 +499,25 @@ const treeOf = (prepared: Prepared, demand: Demand, given: Amounts): Result<Tree
         continue;
       }
 
-      const law = prepared.reads.get(term.law) as Law;
-      const weight = weightOf(law.measure.unit, unit, factor, `${path}.law`);
+      const law = prepared.idles.get(term) ?? (prepared.reads.get(term.law) as Law);
+      let weight = prepared.weights.get(term);
+      if (weight === undefined) {
+        weight = weightOf(law.measure.unit, unit, factor, `${path}.${term.idle === undefined ? "law" : "idle"}`);
+        if (term.idle !== undefined && weight.tag === "ok" && weight.value.rate !== undefined) {
+          weight = err(problem("unit", `${path}.idle`, `The idle measure "${term.idle}" is in "${law.measure.unit}". An idle instance has no rate that gives "${unit}" from it.`));
+        }
+        prepared.weights.set(term, weight);
+      }
       if (weight.tag === "err") return weight;
       const targets: readonly (string | null)[] =
         term.over === "instance" ? [null] : term.over === "each" ? demand.classes.map((entry) => entry.id) : term.over;
       for (const id of targets) {
         const where = `${path}.${id ?? "instance"}`;
-        const request = id === null ? {} : (demand.classes.find((entry) => entry.id === id)?.request ?? {});
+        const entry = id === null ? null : demand.classes.find((each) => each.id === id);
+        const request = entry?.request ?? {};
         const state = term.base === undefined ? given : { ...heldOf(term.base, [request, demand.levels, given]), ...given };
-        const point = id === null ? instancePointOf(demand, law, state) : loadPointOf(demand, id, law, state, { load: term.load ?? "class" });
+        // A class that the demand does not have is a problem of loadPointOf.
+        const point = entry === undefined ? loadPointOf(demand, id as string, law, state) : partPointOf(demand, entry, law, state, term.load ?? "class");
         if (point.tag === "err") return err(under(point.error, where));
         let by = weight.value.by;
         const rateUnit = weight.value.rate;
@@ -466,7 +526,7 @@ const treeOf = (prepared: Prepared, demand: Demand, given: Amounts): Result<Tree
           if (rate.tag === "err") return rate;
           by *= rate.value;
         }
-        nodes.push({ kind: "law", term: index, law, class: id, base: false, weight: by, point: point.value, path: where });
+        nodes.push({ kind: "law", term: index, law, class: id, base: false, ...(term.idle === undefined ? {} : { idle: term.idle }), weight: by, point: point.value, path: where });
         if (term.base !== undefined) {
           nodes.push({ kind: "law", term: index, law, class: id, base: true, weight: -by, point: basePointOf(law, point.value, term.base), path: `${where}.base` });
         }
@@ -528,7 +588,7 @@ const sumOf = (tree: Tree, rows: number, level: number, sums: Map<Tree, Sum>): R
     const [estimate, ...all] = evaluated.value.values;
     const spread = all.slice(0, rows);
     const interval = intervalOf(estimate, spread, level);
-    const run = runOf(node.law, interval, level);
+    const run = runOf(node.law, interval, rangeOf(node.law.fit.residuals, level));
     const change = { low: run.low - interval.low, high: run.high - interval.high };
     const scaled = times(interval, by);
     const scaledChange = times(change, by);
@@ -539,6 +599,7 @@ const sumOf = (tree: Tree, rows: number, level: number, sums: Map<Tree, Sum>): R
         law: node.law.id,
         class: node.class,
         base: node.base,
+        ...(node.idle === undefined ? {} : { idle: node.idle }),
         weight: by,
         value: by * estimate,
         interval: scaled,

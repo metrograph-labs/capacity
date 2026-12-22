@@ -114,6 +114,43 @@ describe("the scale rule", () => {
   });
 });
 
+describe("the share where a limit binds", () => {
+  const sum = (limits: readonly { readonly binds: number }[]): number => limits.reduce((total, { binds }) => total + binds, 0);
+  const cpuOnly: ScaleModel = { ...MODEL, limits: LIMITS.slice(0, 1) };
+
+  it("is 1 for the only limit, also when one instance holds it in the replicates", () => {
+    // At 1990 requests each second, one instance has a use of 0.995. The replicates of the cost change it by 2 %, thus only some break.
+    const rule = must(scaleRule(cpuOnly, demandOf(1990, 100)));
+    expect(rule).toMatchObject({ count: { value: 1 }, binding: null });
+    expect(rule.limits.map(({ limit, binds }) => [limit, binds])).toEqual([["cpu", 1]]);
+  });
+
+  it("counts a replicate where one instance holds each limit for the limit with the largest use", () => {
+    // One instance uses 0.05 of the CPU limit, and (40 + 0.05 * 40 000) / 3276.8 = 0.62 of the memory limit.
+    const rule = must(scaleRule(MODEL, demandOf(100, 40_000)));
+    expect(rule).toMatchObject({ count: { value: 1 }, binding: null });
+    expect(Object.fromEntries(rule.limits.map(({ limit, binds }) => [limit, binds]))).toEqual({ cpu: 0, memory: 1 });
+  });
+
+  it("counts a replicate that no limit breaks at the end of the search of a reach", () => {
+    // With 4 as the end of the search, 4 times the demand uses 0.2 of the CPU limit and 0.26 of the memory limit.
+    const reach = must(countReach(MODEL, 1, demandOf(100, 4000), { most: 4 }));
+    expect(reach.factor.value).toBeNull();
+    expect(Object.fromEntries(reach.limits.map(({ limit, binds }) => [limit, binds]))).toEqual({ cpu: 0, memory: 1 });
+  });
+
+  it("adds to 1 over the limits at each demand", () => {
+    fc.assert(
+      fc.property(uniformDouble({ min: 1, max: 4000 }), uniformDouble({ min: 1, max: 80_000 }), (rate, connections) => {
+        const rule = must(scaleRule(MODEL, demandOf(rate, connections), { steps: 16, most: 8 }));
+        expect(sum(rule.limits)).toBeCloseTo(1, 12);
+        if (rule.next !== null) expect(sum(rule.next.limits)).toBeCloseTo(1, 12);
+      }),
+      { numRuns: 25 },
+    );
+  });
+});
+
 describe("the reach of a count", () => {
   it("gives the first factor of the demand where a limit breaks", () => {
     const reach = must(countReach(MODEL, 4, DEMAND));
@@ -191,15 +228,68 @@ describe("the scale ladder", () => {
     );
   }, 120_000);
 
+  describe("with a level or a class that does not divide", () => {
+    // Each instance keeps the whole level of 2000 connections, thus its memory grows with the load and not with the share.
+    const HELD = demandOf(9000, 2000);
+    const wholes: readonly (readonly string[])[] = [["connections"], ["read"], ["read", "connections"]];
+
+    it("agrees with the scale rule and the reach of a count at each factor of its range", () => {
+      for (const whole of wholes) {
+        const options = { steps: 32, most: 64, whole };
+        const held = must(scaleLadder(MODEL, HELD, RANGE, options));
+        fc.assert(
+          fc.property(uniformDouble({ min: 0.01, max: 100 }), fc.integer({ min: 1, max: 6 }), (factor, count) => {
+            const demand = must(scaleDemand(HELD, factor));
+            agree(must(held.ruleAt(factor)), must(scaleRule(MODEL, demand, options)), `rule of ${whole.join()}`);
+            agree(must(held.reachAt(count, factor)), must(countReach(MODEL, count, demand, options)), `reach of ${whole.join()}`);
+          }),
+          { numRuns: 6, seed: 12 },
+        );
+      }
+    }, 120_000);
+
+    it("gives no count at a load where the whole level alone breaks a limit", () => {
+      const small = demandOf(900, 2000);
+      const options = { steps: 32, most: 64, whole: ["connections"] };
+      const held = must(scaleLadder(MODEL, small, RANGE, options));
+      // The memory of one instance is 40 + 100 f, and the limit is 3276.8 MiB. Thus no count holds a factor above 32.4.
+      const edge = (4 * 1024 * 0.8 - 40) / 100;
+      expect(must(held.ruleAt(edge * 0.9)).count.value).not.toBeNull();
+      const past = must(held.ruleAt(edge * 1.1));
+      expect(past).toMatchObject({ count: { value: null }, binding: "memory" });
+      agree(past, must(scaleRule(MODEL, must(scaleDemand(small, edge * 1.1)), options)));
+      expect(held.limits[1]?.rows[0]).toBeCloseTo(edge, 6);
+    });
+
+    it("keeps the search of a count: a second reach does not read the laws again for its rows", () => {
+      let reads = 0;
+      const counted = { ...memory, get replicates() {
+        reads += 1;
+        return rowsOf([40, 0.05], ROWS, 7);
+      } };
+      const model: ScaleModel = { ...MODEL, catalog: { laws: [cost, counted] } };
+      const held = must(scaleLadder(model, HELD, RANGE, { steps: 32, most: 64, whole: ["connections"] }));
+      const readsOf = (run: () => unknown): number => {
+        const before = reads;
+        run();
+        return reads - before;
+      };
+      const start = readsOf(() => must(held.reachAt(3, 1)));
+      const next = readsOf(() => must(held.reachAt(3, 1.5)));
+      expect(start).toBeGreaterThan(100);
+      expect(next).toBeLessThan(start / 10);
+    });
+  });
+
   it("agrees with the scale rule past the largest count of the search", () => {
     const small = must(scaleLadder(MODEL, DEMAND, RANGE, { most: 4, steps: 32 }));
     agree(must(small.ruleAt(1)), must(scaleRule(MODEL, DEMAND, { most: 4, steps: 32 })), "rule");
     expect(must(small.ruleAt(1)).count.value).toBeNull();
   });
 
-  it("gives a problem for a whole level, a range that is not correct, a factor outside the range and a bad count", () => {
+  it("gives a problem for a whole level that the demand does not have, a range that is not correct, a factor outside the range and a bad count", () => {
     const codeOf = (result: Result<unknown, ScaleProblem>): string => (result.tag === "err" ? `${result.error.code} at ${result.error.path}` : "no problem");
-    expect(codeOf(scaleLadder(MODEL, DEMAND, RANGE, { whole: ["connections"] }))).toBe("variable at whole");
+    expect(codeOf(scaleLadder(MODEL, DEMAND, RANGE, { whole: ["heap"] }))).toBe("variable at whole");
     expect(codeOf(scaleLadder(MODEL, DEMAND, { low: 0, high: 1 }))).toBe("factor at range");
     expect(codeOf(scaleLadder(MODEL, DEMAND, { low: 2, high: 1 }))).toBe("factor at range");
     expect(codeOf(ladder.ruleAt(200))).toBe("factor at factor");

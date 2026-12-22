@@ -161,14 +161,14 @@ export const startConditionsOf = (record: StartRecord, arm: StartArm, start: Sta
 };
 
 /** A start law point is one reading of an arm, with the value of the variable and its job. */
-interface StartLawPoint {
+export interface StartLawPoint {
   readonly reading: StartReading;
   readonly x: number;
   readonly timed: Timed;
 }
 
 /** A start group holds the points of one arm and one kind of start on one CPU model, and the facts that they share. */
-interface StartGroup {
+export interface StartGroup {
   readonly arm: string;
   readonly start: StartKind;
   readonly facts: Facts;
@@ -177,7 +177,7 @@ interface StartGroup {
 }
 
 /** An A/A pair is the reading of the base and the reading of its A/A copy, on one point in one round of one job. */
-interface AaPair {
+export interface AaPair {
   readonly base: StartReading;
   readonly aa: StartReading;
   readonly timed: Timed;
@@ -187,7 +187,7 @@ interface AaPair {
  * The start groups of one CPU model hold the group of each arm and kind of start. They also hold the A/A pairs of
  * each kind of start, each failure and each problem of the records.
  */
-interface StartGroups {
+export interface StartGroups {
   readonly groups: readonly StartGroup[];
   readonly pairs: ReadonlyMap<StartKind, readonly AaPair[]>;
   readonly failures: readonly LawsProblem[];
@@ -195,7 +195,7 @@ interface StartGroups {
 }
 
 /** This function gives the value of a measure in a reading, in the unit of `START_MEASURES`, or null for a reading with no value. */
-const readingValue = (reading: StartReading, measure: StartMeasure): number | null => {
+export const readingValue = (reading: StartReading, measure: StartMeasure): number | null => {
   const amount = reading.measures[measure];
   return amount === null || amount === undefined ? null : valueIn(amount, START_MEASURES[measure]);
 };
@@ -219,7 +219,7 @@ const startNoiseOf = (measure: StartMeasure, cpu: string, pairs: readonly AaPair
 };
 
 /** This function gives the groups of the start records of one CPU model, by arm and kind of start, or the problems of the records. */
-const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readonly timed: Timed; readonly starts: readonly StartRecord[] }[]): StartGroups => {
+export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readonly timed: Timed; readonly starts: readonly StartRecord[] }[]): StartGroups => {
   const problems: LawsProblem[] = [];
   const failures: LawsProblem[] = [];
   const groups = new Map<string, StartGroup>();
