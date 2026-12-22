@@ -18,6 +18,8 @@
 #   step gate of the job changes gives that answer.
 # - A person starts plans by hand. For example, 5 runs of the plan control, each on its own runner, 3 at once:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
+#   The runs of a law need one CPU model, and a runner gets its CPU model at random. The input models makes a job on another
+#   CPU model measure nothing, thus a dispatch can start many jobs (the lab README, "The runs of a law").
 #
 # The job plan reads and examines each plan file. It gives the matrix: one job for each run of each plan, with the time
 # limit of the plan. With no runs, a plan has its count of jobs (the field jobs, 1 by default). Each job measures its
@@ -49,7 +51,7 @@ on:
         type: string
         default: ""
       runs:
-        description: The numbers of the runs, as a JSON list. Each run of each plan is a job on its own runner. Empty gives each plan its count of jobs.
+        description: The numbers of the runs, as a JSON list, or their count, for example 24. Each run of each plan is a job on its own runner. Empty gives each plan its count of jobs.
         type: string
         default: ""
       bench:
@@ -59,6 +61,14 @@ on:
         default: with
       base:
         description: The base commit of the bench. Empty gives origin/main.
+        type: string
+        default: ""
+      runner:
+        description: The label of the runner of the timed runs. Empty gives the runner of the laws. A cloud machine has its own label, and its runs cost money.
+        type: string
+        default: ""
+      models:
+        description: The CPU ids of the runners that measure, separated by commas, for example xeon-6975p-c. A job on another CPU model measures nothing. Empty measures on each CPU model.
         type: string
         default: ""
   schedule:
@@ -256,7 +266,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
     # the runner of the laws: the laws hold the CPU model of the runner, and Renovate does not change it (renovate.json)
-    runs-on: ubuntu-24.04
+    # a dispatch can name a cloud machine: the budget command of the lab gives its cost before a run (cloud.main.ts)
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     # the setup, the build of the image of the harness, and the longest window of each run of the plan (planMinutes)
     timeout-minutes: ${{ matrix.minutes }}
     steps:
@@ -296,7 +307,8 @@ jobs:
           RUN: ${{ matrix.run }}
           OUT: ${{ runner.temp }}/lab-records
           BEFORE: ${{ runner.temp }}/lab-before
-        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE"
+          MODELS: ${{ inputs.models }}
+        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE" --models "$MODELS"
       - name: The records of the run
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -5,6 +5,7 @@
  * ```text
  * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
  * node src/laws.main.ts history --laws <folder>
+ * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
  * ```
  *
  * - `fit` reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the
@@ -21,22 +22,26 @@
  * - The summary also has the CPU time of one round, one poll, one decision and one retry of the runner (`partCostsOf`).
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
+ * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
+ *   commands that start their Lab runs. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
  *   The defaults are the defaults of `fitLaw`.
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { withHistory, type Composition, type Law } from "@mark1russell7/capacity";
+import { readText, recordOf } from "@mark1russell7/optional/read";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { borderPathOf, borderSummaryOf, borderWeightsOf } from "./border.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
-import { lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
-import { readPlans } from "./plan.ts";
+import { LAW_CPU, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
+import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
+import { readPlans, type Plan } from "./plan.ts";
 import { startLawsOf } from "./start-laws.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
@@ -47,9 +52,13 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 /** This folder holds the law files of the package capacity. The history of a new law starts from its file in this folder. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
 
+/** This file has the version of the harness of the lab. */
+const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
+
 const USAGE =
   "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
-  "node src/laws.main.ts history --laws <folder>";
+  "node src/laws.main.ts history --laws <folder>\n" +
+  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
 
 /** This function writes a law into its file, then it reads the file again. */
 const writeLaw = (file: string, law: Law): void => {
@@ -74,6 +83,13 @@ const wholeOf = (name: string, text: string | undefined): number | undefined => 
   return value;
 };
 
+/** This function gives the plans of the folder, or it throws with each problem of a plan file. */
+const plansOf = (): readonly Plan[] => {
+  const { plans, problems } = readPlans(PLANS);
+  if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
+  return plans;
+};
+
 const fit = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
@@ -83,8 +99,7 @@ const fit = (args: readonly string[]): void => {
   if (folders === undefined || folders.length === 0 || out === undefined) throw new Error(`The command needs --records and --out.\n${USAGE}`);
   const runs = wholeOf("runs", values.runs);
   const seed = wholeOf("seed", values.seed);
-  const { plans, problems } = readPlans(PLANS);
-  if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
+  const plans = plansOf();
   const jobs = folders.flatMap((folder) => readJobs(folder));
   const idle = idleBasesOf(jobs);
   const options: LawsOptions = { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }), idle: idle.bases };
@@ -159,11 +174,22 @@ const history = (args: readonly string[]): void => {
   process.stdout.write(`${count} law files got their history.\n`);
 };
 
+const waiting = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS } } });
+  const known = Object.values(CPU_IDS).filter((id) => id !== null);
+  if (!known.includes(values.cpu)) throw new Error(`The CPU id ${values.cpu} is not one of ${known.join(", ")}.`);
+  const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
+  const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
+  if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
+  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness }), values.cpu));
+};
+
 const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "fit") return fit(rest);
   if (command === "history") return history(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit or history.\n${USAGE}`);
+  if (command === "waiting") return waiting(rest);
+  throw new Error(`The command "${command ?? ""}" is not fit, history or waiting.\n${USAGE}`);
 };
 
 try {

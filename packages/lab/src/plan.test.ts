@@ -19,9 +19,11 @@ import {
   MAX_JOBS,
   PLAN_FORMAT,
   SETUP_MINUTES,
+  LAW_PLAN_JOBS,
   gateJobsFor,
   gatePlanProblems,
   matrixOf,
+  runsOf,
   planMinutes,
   planProblems,
   planSwap,
@@ -499,6 +501,11 @@ describe("the count of jobs of a gate plan", () => {
     expect(miss(6, LAW_CPU_SHARE)).toBeCloseTo(0.208, 3);
   });
 
+  it("gives 24 jobs for the 5 jobs of a law: 5 jobs get them 1 time in 80", () => {
+    expect(LAW_PLAN_JOBS).toBe(24);
+    expect(LAW_CPU_SHARE ** 5).toBeCloseTo(1 / 80, 3);
+  });
+
   it("gives the least count: each count below it misses more often than the chance", () => {
     for (const share of [0.1, 0.25, 0.5, 0.8]) {
       for (const chance of [0.05, 0.01, 0.001]) {
@@ -595,6 +602,14 @@ describe("the matrix of the workflow", () => {
     const more: StartCase = { ...first, id: `${first.id}-more`, target: { ...first.target, swap: { value: 5, unit: "GiB" } } };
     expect(planSwap({ ...app, cases: [...app.cases, more] })).toBe(5 * 1024 ** 3);
     expect(planSwap(PLAN)).toBe(0);
+  });
+
+  it("reads the runs of a dispatch: a list, a count or no text", () => {
+    expect(runsOf("")).toBeUndefined();
+    expect(runsOf("[3,1]")).toEqual([3, 1]);
+    expect(runsOf("3")).toEqual([1, 2, 3]);
+    expect(matrixOf([PLAN], runsOf(String(LAW_PLAN_JOBS))).include).toHaveLength(24);
+    for (const text of ["0", "1.5", String(MAX_JOBS + 1), "x", "{}", '"2"']) expect(() => runsOf(text)).toThrow(/not a JSON list or a count/);
   });
 
   it("refuses runs that are not different whole numbers above 0, and a matrix that GitHub does not start", () => {

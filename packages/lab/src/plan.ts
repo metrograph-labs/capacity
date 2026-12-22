@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { GATE_JOBS, type Problem } from "@mark1russell7/capacity";
+import { DEFAULT_LEVEL, GATE_JOBS, leastGroups, type Problem } from "@mark1russell7/capacity";
 import { isRecord } from "@mark1russell7/optional/read";
 import { valueIn } from "@mark1russell7/quantity";
 import { binomialTest } from "@mark1russell7/rigor-statistics";
@@ -201,6 +201,12 @@ export const gateJobsFor = (share: number, miss: number = GATE_MISS, need: numbe
   throw new RangeError(`At the share ${share}, ${MAX_JOBS} jobs give ${need} jobs on the CPU model with laws less often than ${1 - miss}.`);
 };
 
+/**
+ * This count is the jobs of a dispatch that gives the laws of a plan. A law needs `leastGroups` jobs on one CPU model, and
+ * `gateJobsFor` gives the count for that need. It is 24. With only 5 jobs, a plan gets its 5 jobs on that CPU model 1 time in 80.
+ */
+export const LAW_PLAN_JOBS: number = gateJobsFor(LAW_CPU_SHARE, GATE_MISS, leastGroups(DEFAULT_LEVEL));
+
 /** This count is the least count of jobs of a gate plan: `gateJobsFor` of `LAW_CPU_SHARE`. It is 13. */
 export const GATE_PLAN_JOBS: number = gateJobsFor(LAW_CPU_SHARE);
 
@@ -378,6 +384,25 @@ export const withArmCommit = (plan: Plan, { arm, commit }: ArmCommit): Plan => {
   if (!plan.cases.some(has)) throw new RangeError(`The plan "${plan.id}" has no start case with the arm "${arm}".`);
   const cases = plan.cases.map((value) => (has(value) ? { ...value, arms: value.arms.map((each) => (each.id === arm ? { ...each, commit } : each)) } : value));
   return { ...plan, cases };
+};
+
+/**
+ * This function reads the runs of a dispatch from a text. A JSON list gives its numbers, and a count gives the runs from 1 to it.
+ * An empty text gives undefined, thus each plan has its own count of jobs. The function `matrixOf` examines the numbers.
+ *
+ * It throws a `RangeError` for a text of another shape, and for a count that is not a whole number from 1 to `MAX_JOBS`.
+ */
+export const runsOf = (text: string): readonly number[] | undefined => {
+  if (text.trim() === "") return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    value = undefined;
+  }
+  if (Array.isArray(value)) return value.map(Number);
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= MAX_JOBS) return Array.from({ length: value }, (_, index) => index + 1);
+  throw new RangeError(`The runs are not a JSON list or a count from 1 to ${MAX_JOBS}: ${text}`);
 };
 
 /**

@@ -273,7 +273,7 @@ The two law sets have these measures:
 | `latency.p50` | The median latency over the size. Its knee is the first size where the latency is two times its floor. |
 
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
-- The plans have no trigger: a person starts each one with 5 runs. The time limit of each job is 53 minutes.
+- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
 
 ### The heap and the garbage collector
 
@@ -290,7 +290,7 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
 - The steps of `gc-heap` become smaller near the limit, because the knee is there. The last rung is below the limit, thus the process does not stop.
 - The laws are `gc.share`, `gc.pause.max` and `latency.p90`. The knee of `gc.share` is the first load where the share is two times its floor.
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
-- The plans have no trigger. A person starts each one with 5 runs. Then the workflow `laws.yml` fits the laws.
+- The plans have no trigger. A person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
 
 ### The variables together
 
@@ -322,7 +322,7 @@ The files `*.composition.json` of the artifact go into `packages/capacity/compos
 
 The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
 
-Start the plans `base-rate`, `heap`, `alloc` and `together` with 5 runs each. The other ladders also need their laws on the same CPU model.
+Start the plans `base-rate`, `heap`, `alloc` and `together` with [24 runs on one CPU model](#the-runs-of-a-law) each. The other ladders also need their laws on the same CPU model.
 
 ### The parts of the runner
 
@@ -345,7 +345,7 @@ Six plans give the laws of the parts of the service runner (CAP-30). The subject
 
 The summary of the workflow `laws.yml` gives the CPU time of one round, one poll, one decision and one retry (`partCostsOf`). It divides the change of the law of `cpu.request` by the units that the ladder adds. A loop and a check have two ladders, thus their cost comes in two ways. When the two costs are different, the count or the period has a cost of its own.
 
-Start each plan with 5 runs. A person starts them, because the plans have no trigger.
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 #### The stability border
 
@@ -532,11 +532,27 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 
 A push to `main` starts no run: the next night measures each merge of the day in one run. A schedule or a pull request with the stamp of an earlier pass starts no plan ("The stamp of a pass").
 
-The input `runs` of a dispatch is a JSON list of numbers. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
+The input `runs` of a dispatch is a JSON list of numbers, or a count. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
 
 ```sh
 gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 ```
+
+### The runs of a law
+
+A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 5 of 12 jobs get the Intel Xeon 6975P-C, the model of the laws. Thus 24 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 5 jobs give them 1 time in 80.
+
+The input `models` of a dispatch names the CPU ids that measure (`CPU_IDS`). A job on another CPU model measures nothing. It ends after its setup and keeps its runner for some minutes only.
+
+This command compares the law files with the plans. It gives each plan with no law, each plan with laws of another harness, and the commands that start their runs. It starts no run.
+
+```sh
+node src/laws.main.ts waiting
+```
+
+- One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
+- The command names only plans with laws. The laws of the collector also need the plan `floor-gc`, and each other law needs the plan `floor`. The variables together need the plan `together`.
+- When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
 The workflow has three steps:
 
@@ -683,7 +699,7 @@ The law sets have these measures:
 | `block-work` and `block-rate` | `latency.p50` and `latency.p90` with the forms `constant`, `linear`, `power`, `hinge` and `queue`, and `cpu.request` |
 
 - The check `rate` judges the records, as for the plans of the request size.
-- The plans have no trigger: a person starts each one with 5 runs.
+- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law).
 
 ## The laws
 
@@ -895,7 +911,7 @@ node src/cloud.main.ts factors --laws ../capacity/laws --from "Intel(R) Xeon(R) 
 1. Write the prices of the machine types into a file of the format `capacity-prices/1`. The prices are input data, thus the repository does not hold them.
 2. Start `budget`. It counts the time limit of each job, thus the real cost of the jobs is lower. It fails when the total is above the cap.
 3. Register one runner for each machine type, with a label of its own. The machine needs 4 CPUs, Docker and privileged containers, as the CI runner.
-4. Start the plan `rate` and the plan `floor` with 5 jobs on each label. The input `runner` of `lab.yml` waits in `notes/lab-cloud-runner.patch`.
+4. Start the plan `rate` and the plan `floor` with 5 jobs on each label. The input `runner` of `lab.yml` gives the label. With no input, the runner is the runner of the laws.
 5. Fit the laws, then start `factors`. It compares each law with the law of the same plan on the CPU model `--from` (`cpuFactor`).
 
 - **The cost of the plans.** `rate` and `floor` with 5 jobs each need at most 11.3 hours on one machine type.
@@ -1754,7 +1770,7 @@ The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driv
 - The latency of a request on a new connection includes the connect and the handshake.
 - The driver on Node is not the client `load`. Compare the CPU time and the memory of the subject. Do not compare a latency with a latency of `load`.
 
-Start each plan with 5 runs. A person starts them, because the plans have no trigger.
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 ## The subjects of the document service
 
