@@ -1,0 +1,28 @@
+diff --git a/.github/workflows/lab.yml b/.github/workflows/lab.yml
+index 2a34a60..357d901 100644
+--- a/.github/workflows/lab.yml
++++ b/.github/workflows/lab.yml
+@@ -281,13 +281,22 @@ jobs:
+           free -b
+           swapon --show
+           docker info --format 'cgroup {{.CgroupVersion}}, memory limit {{.MemoryLimit}}, swap limit {{.SwapLimit}}'
++      # A job of a gate plan measures nothing when the earlier jobs of the run are enough for the gate (gate-enough.ts). The
++      # pattern can also give the jobs of a plan with a longer id: the command keeps only the jobs of its plan.
++      - name: The records of the earlier jobs of the gate plan
++        if: ${{ startsWith(matrix.plan, 'gate-') }}
++        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++        with:
++          pattern: lab-${{ matrix.plan }}-*
++          path: ${{ runner.temp }}/lab-before
+       # The image of the harness builds once, in the first case. A verdict with a problem fails the step.
+       - name: The timed run of the plan
+         env:
+           PLAN: ${{ matrix.plan }}
+           RUN: ${{ matrix.run }}
+           OUT: ${{ runner.temp }}/lab-records
+-        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN"
++          BEFORE: ${{ runner.temp }}/lab-before
++        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE"
+       - name: The records of the run
+         if: ${{ !cancelled() }}
+         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

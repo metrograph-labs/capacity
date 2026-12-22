@@ -498,6 +498,18 @@ node src/runner-load.main.ts runs.jsonl --from 2026-11-25 --to 2026-12-02
 - **The coverage.** The command stops when the first run is more than one day after `--from`. Then a query lost its oldest days at the cap of 1000 runs.
 - **The output.** The last line is JSON: the values of the option `runs` of the rule `runner-peak` of `@mark1russell7/conventions`.
 
+#### The weekly refresh (CAP-129)
+
+```sh
+node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
+```
+
+- **The window.** The option `--refresh` reads the runs of the 7 days before the read (`REFRESH_DAYS`).
+- **The wait.** The runs before the merge of the one workflow of pull requests are of other workflows (`ONE_PULL_SINCE`, CAP-126). Thus the refresh writes no values until its 7 days start after that merge. That is the case from 9 December 2026.
+- **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
+- **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
+- **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+
 ### The folder of a run
 
 | File | What it is |
@@ -992,7 +1004,7 @@ The laws of the persons and the feeds come from one commit of alerts. The app ch
 - **No read.** A gate with fewer than two jobs on the CPU model of the laws does not pass. The summary tells each job that no law reads.
 - **The power.** On the readings of the laws, the gate passes the start of the laws. It blocks a start that costs 1.2 times or 0.8 times its laws. One slow job of 2 times the cost does not block.
 
-The workflow `start-law-gate.yml` measures and compares each week. The workflow file comes in its own change. Until then, a person reads the records of a run that measured the plans at the commit:
+The workflow `start-law-gate.yml` measures and compares each week. The workflow file waits in `notes/start-law-gate.patch`. Until its apply, a person reads the records of a run that measured the plans at the commit:
 
 ```sh
 node src/start-law-gate.main.ts --plan alerts-start-persons --plan alerts-start-feeds --runs runs --commit <app commit>
@@ -1193,7 +1205,7 @@ gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f deriv
 
 ##### The pin of the app
 
-An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file comes in its own change. Until then, a person starts the two commands at the end of this section.
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file waits in `notes/start-pin.patch`. Until its apply, a person starts the two commands at the end of this section.
 
 - **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
 - **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
