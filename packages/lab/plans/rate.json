@@ -34,12 +34,72 @@
     },
     {
       "format": "capacity-case/1",
+      "id": "rate/200",
+      "title": "The bare request at 200 requests each second",
+      "subject": "node-http",
+      "instance": { "resources": { "cpu": { "value": 1, "unit": "{core}" }, "memory": { "value": 512, "unit": "MiB" } } },
+      "demand": {
+        "classes": [{ "id": "rate", "rate": { "value": 200, "unit": "{request}/s" }, "request": {} }],
+        "levels": {}
+      },
+      "duration": { "value": 1, "unit": "s" },
+      "arrivals": { "arrivals": "poisson", "seed": "rate" },
+      "connections": { "mode": "pool", "size": 64 },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
       "id": "rate/300",
       "title": "The bare request at 300 requests each second",
       "subject": "node-http",
       "instance": { "resources": { "cpu": { "value": 1, "unit": "{core}" }, "memory": { "value": 512, "unit": "MiB" } } },
       "demand": {
         "classes": [{ "id": "rate", "rate": { "value": 300, "unit": "{request}/s" }, "request": {} }],
+        "levels": {}
+      },
+      "duration": { "value": 1, "unit": "s" },
+      "arrivals": { "arrivals": "poisson", "seed": "rate" },
+      "connections": { "mode": "pool", "size": 64 },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "rate/400",
+      "title": "The bare request at 400 requests each second",
+      "subject": "node-http",
+      "instance": { "resources": { "cpu": { "value": 1, "unit": "{core}" }, "memory": { "value": 512, "unit": "MiB" } } },
+      "demand": {
+        "classes": [{ "id": "rate", "rate": { "value": 400, "unit": "{request}/s" }, "request": {} }],
+        "levels": {}
+      },
+      "duration": { "value": 1, "unit": "s" },
+      "arrivals": { "arrivals": "poisson", "seed": "rate" },
+      "connections": { "mode": "pool", "size": 64 },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "rate/550",
+      "title": "The bare request at 550 requests each second",
+      "subject": "node-http",
+      "instance": { "resources": { "cpu": { "value": 1, "unit": "{core}" }, "memory": { "value": 512, "unit": "MiB" } } },
+      "demand": {
+        "classes": [{ "id": "rate", "rate": { "value": 550, "unit": "{request}/s" }, "request": {} }],
+        "levels": {}
+      },
+      "duration": { "value": 1, "unit": "s" },
+      "arrivals": { "arrivals": "poisson", "seed": "rate" },
+      "connections": { "mode": "pool", "size": 64 },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "rate/750",
+      "title": "The bare request at 750 requests each second",
+      "subject": "node-http",
+      "instance": { "resources": { "cpu": { "value": 1, "unit": "{core}" }, "memory": { "value": 512, "unit": "MiB" } } },
+      "demand": {
+        "classes": [{ "id": "rate", "rate": { "value": 750, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
       "duration": { "value": 1, "unit": "s" },

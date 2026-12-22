@@ -100,7 +100,7 @@ interface LoadSpread {
 /** This cache keeps the spread of each law, because a gate reads the same law at each load of each job. */
 const spreads = new WeakMap<Law, LoadSpread | null>();
 
-/** This function gives the spread of a law at each of its loads, or null for a law that cannot tell the residuals of a load. */
+/** This function gives the spread of a law at each of its loads, or null when the law does not tell the load of each residual. */
 const spreadOf = (law: Law): LoadSpread | null => {
   const { residuals } = law.fit;
   const [variable, second] = law.variables;
@@ -117,7 +117,8 @@ const spreadOf = (law: Law): LoadSpread | null => {
     total += square;
   });
   // The size at a load is a mean of logarithms. Each residual of the load has the weight 1. All residuals together have the
-  // weight of one more residual. A mean of the squares takes a load with a low spread too far toward the loads with a high spread.
+  // weight of one more residual. A mean of the squares is not used: at a load with a low
+  // spread, it is too near the size of the loads with a high spread.
   const sizeOf = (count: number, sum: number, all: number, of: number): number => {
     const pooled = all / of;
     if (!(pooled > 0)) return 0;

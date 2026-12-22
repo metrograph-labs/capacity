@@ -150,11 +150,14 @@ describe("the plan files of the lab", () => {
     expect(rate?.triggers).toEqual([]);
     const cases = (rate?.cases ?? []) as readonly Case[];
     const rates = cases.map((each) => valueIn(each.demand.classes[0]!.rate, "{request}/s"));
-    expect(rates).toHaveLength(25);
+    expect(rates).toHaveLength(29);
     expect([rates[0], rates.at(-1)]).toEqual([100, 36_000]);
-    // the rates rise, and from 4000 each step is 25 % of its rate or less: points on each side of the knee
+    // the floor of the 90th percentile is near 734 requests each second: a rate on each side of it, not far from it
+    expect(rates.filter((value) => value > 500 && value < 1000)).toEqual([550, 750]);
+    // the rates rise, from 300 to 1000 in steps of a ratio of 1.4 or less, and from 4000 each step is 25 % of its rate or less
     rates.slice(1).forEach((value, index) => {
       expect(value).toBeGreaterThan(rates[index]!);
+      if (rates[index]! >= 300 && value <= 1000) expect(value / rates[index]!).toBeLessThanOrEqual(1.4);
       if (rates[index]! >= 4000) expect(value / rates[index]!).toBeLessThanOrEqual(1.25);
     });
     // each case is the first case at its own rate: one class of the bare request, on a pool of 64 connections
@@ -169,8 +172,8 @@ describe("the plan files of the lab", () => {
     // the case with the most arrivals: 4 runs of 36000 arrivals, with the warm-up run
     expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBe(144_000);
     expect(144_000).toBeLessThanOrEqual(MAX_ARRIVALS);
-    // 25 cases: each one 4 runs with the warm-up, each run in a window of 2 x 1 s and a drain of 30 s
-    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((25 * 4 * 32) / 60));
+    // 29 cases: each one 4 runs with the warm-up, each run in a window of 2 x 1 s and a drain of 30 s
+    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((29 * 4 * 32) / 60));
     expect(planMinutes(rate!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
   });
 
