@@ -1,0 +1,74 @@
+{
+  "format": "capacity-scale/1",
+  "id": "alerts",
+  "title": "The scale rule of alerts on the small cloud machine, from the mean load of a week to 8 events each second",
+  "instance": {
+    "id": "small-cloud-1gb",
+    "resources": {
+      "cpu": {
+        "value": 0.25,
+        "unit": "{core}"
+      },
+      "memory": {
+        "value": 676,
+        "unit": "MB"
+      },
+      "heap": {
+        "value": 556269568,
+        "unit": "B"
+      }
+    }
+  },
+  "count": {
+    "low": 1,
+    "high": 1
+  },
+  "steps": [],
+  "extrapolated": false,
+  "source": {
+    "limits": "alerts-scale",
+    "compositions": "alerts-runtime/xeon-6975p-c"
+  },
+  "loads": {
+    "low": {
+      "classes": [],
+      "levels": {
+        "event": {
+          "value": 0.62,
+          "unit": "{event}/s"
+        }
+      }
+    },
+    "high": {
+      "classes": [],
+      "levels": {
+        "event": {
+          "value": 8,
+          "unit": "{event}/s"
+        }
+      }
+    }
+  },
+  "given": {
+    "persons": {
+      "value": 2,
+      "unit": "{person}"
+    },
+    "feeds": {
+      "value": 74,
+      "unit": "{feed}"
+    },
+    "log": {
+      "value": 197156864,
+      "unit": "B"
+    },
+    "incidents": {
+      "value": 1000,
+      "unit": "{incident}"
+    }
+  },
+  "whole": [
+    "event"
+  ],
+  "least": 1
+}

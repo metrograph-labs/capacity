@@ -1041,6 +1041,62 @@ The search reads a grid along the share of one instance, `1 / n`, on a log scale
 
 Tests hold the scale rule and the reach against each other on generated demands: the count holds the load, and one instance less does not.
 
+### The scale rule for infrastructure code
+
+`scalePolicy(name, model, loads, options)` gives the scale rule as a record that infrastructure code reads. The `loads` are the lowest and the highest load of the whole service. The record is plain data, and its format is `capacity-scale/1`.
+
+| Field | What it is |
+| --- | --- |
+| `instance` | The size of one instance: the id of its instance file and its resources |
+| `count` | The lowest and the highest count of instances |
+| `steps` | Each metric that adds an instance: the measure of one instance, its threshold, and the threshold as a share of the ceiling |
+| `extrapolated` | True when a law reads a variable outside its range at one of the loads |
+| `source`, `loads`, `given`, `whole`, `least` | The inputs of the rule |
+
+- A count is the high end of the interval of `scaleRule` at its load. Thus it holds each limit in the doubt of the laws.
+- `options.least` is the smallest count that the owner accepts, for example 2 for two failure domains.
+- A threshold is the ceiling of a limit, less its headroom. Add an instance when the mean of the metric over the instances is above it.
+- A policy with one count has no step. A load that no count holds gives a problem, because the next step is a larger instance.
+- `readScalePolicy` reads a policy file, and `checkScalePolicy` gives each problem of a policy.
+
+OpenTofu reads a policy file with `jsondecode`:
+
+```hcl
+locals {
+  scale = jsondecode(file("web.scale.json"))
+}
+
+resource "kubernetes_horizontal_pod_autoscaler_v2" "web" {
+  metadata { name = "web" }
+  spec {
+    min_replicas = local.scale.count.low
+    max_replicas = local.scale.count.high
+    scale_target_ref {
+      api_version = "apps/v1"
+      kind        = "Deployment"
+      name        = "web"
+    }
+    dynamic "metric" {
+      for_each = local.scale.steps
+      content {
+        type = "Resource"
+        resource {
+          name = metric.value.metric
+          target {
+            type                = "Utilization"
+            average_utilization = floor(100 * metric.value.share)
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+The percentage of that autoscaler is a share of the request of the container. Thus set the request of the container to the resource of `instance`.
+
+The file `limits/alerts.scale.json` is the policy of alerts on the small cloud machine, for 0.62 to 8 events each second at 1000 open incidents. The copies of alerts are replicas, so the events are whole. The policy is 1 copy with no step. Past 8.1 events each second, the interval of the laws reaches the memory limit, and the next step is a larger instance. The command `start-line.main.ts policy` of the lab writes the file, and a test holds it equal to the laws.
+
 ### The scale rule of alerts
 
 The test `src/scale-files.test.ts` reads the laws, the compositions, the instance files and the limits of alerts (CAP-37). The query `countReach` gives the highest rate of events that one copy holds. The laws are of alerts `a1709b9`, after AL-172.

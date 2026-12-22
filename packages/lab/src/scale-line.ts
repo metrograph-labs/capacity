@@ -109,7 +109,7 @@ export const scaleLineOf = (spec: ScaleLineSpec, parts: ScaleLineParts): ScaleLi
   const { catalog } = parts;
   const set = parts.limits.find((each) => each.id === spec.limits);
   if (set === undefined) throw new Error(`The line "${spec.id}" names the limit set "${spec.limits}", and it is not there.`);
-  const compositions = (catalog.compositions ?? []).filter((each) => each.id.startsWith(`${spec.compositions}/`));
+  const compositions = compositionsOf(catalog, spec.compositions);
   const ends = spec.variables.map((variable) => endOf(variable, compositions, catalog));
   const points = spec.instances.map((id): ScaleLinePoint => {
     const instance = parts.instances.find((each) => each.id === id);
@@ -150,6 +150,25 @@ const readJson = (file: string): unknown => {
   return JSON.parse(readFileSync(file, "utf8"));
 };
 
+/**
+ * This function reads the parts of a scale query from the folder of the package `capacity`. The parts are the instance
+ * files, one limit set, each law and each composition. It throws an `Error` for a file that is not there or not correct.
+ */
+export const scalePartsOf = (root: string, instances: readonly string[], limits: string): ScaleLineParts => {
+  const set = readLimits(readJson(join(root, "limits", `${limits}.limits.json`)));
+  if (set.tag === "err") throw new Error(`The limit set "${limits}" is not correct: ${set.error[0]?.message ?? ""}`);
+  const types = instances.map((id) => {
+    const instance = readInstance(readJson(join(root, "instances", `${id}.instance.json`)));
+    if (instance.tag === "err") throw new Error(`The instance "${id}" is not correct: ${instance.error[0]?.message ?? ""}`);
+    return instance.value;
+  });
+  return { instances: types, limits: [set.value], catalog: { laws: readLaws(join(root, "laws")), compositions: readCompositions(join(root, "compositions")) } };
+};
+
+/** This function gives the compositions of a folder of the catalog, for example `alerts-runtime/xeon-6975p-c`. */
+export const compositionsOf = (catalog: Catalog, folder: string): readonly Composition[] =>
+  (catalog.compositions ?? []).filter((each) => each.id.startsWith(`${folder}/`));
+
 /** This function tells if a line file is a scale line. A scale line names its instances, and a start line names its brackets. */
 export const isScaleLine = (file: string): boolean => {
   const found = readJson(file);
@@ -166,15 +185,5 @@ export const isScaleLine = (file: string): boolean => {
 export const expectedScaleLine = (file: string): { readonly read: ScaleLine; readonly expected: ScaleLine } => {
   if (!isScaleLine(file)) throw new Error(`The file ${file} is not a scale line of the format "${START_LINE_FORMAT}".`);
   const read = readJson(file) as ScaleLine;
-  const limitsFolder = join(file, "..");
-  const root = join(limitsFolder, "..");
-  const limits = readLimits(readJson(join(limitsFolder, `${read.limits}.limits.json`)));
-  if (limits.tag === "err") throw new Error(`The limit set "${read.limits}" is not correct: ${limits.error[0]?.message ?? ""}`);
-  const instances = read.instances.map((id) => {
-    const instance = readInstance(readJson(join(root, "instances", `${id}.instance.json`)));
-    if (instance.tag === "err") throw new Error(`The instance "${id}" is not correct: ${instance.error[0]?.message ?? ""}`);
-    return instance.value;
-  });
-  const catalog = { laws: readLaws(join(root, "laws")), compositions: readCompositions(join(root, "compositions")) };
-  return { read, expected: scaleLineOf(scaleLineSpecOf(read), { instances, limits: [limits.value], catalog }) };
+  return { read, expected: scaleLineOf(scaleLineSpecOf(read), scalePartsOf(join(file, "..", ".."), read.instances, read.limits)) };
 };

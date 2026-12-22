@@ -4,6 +4,7 @@
  * ```text
  * node src/start-line.main.ts bracket --runs <folder> [--runs <folder>] --plan <id> --variable <id> --unit <unit> --measure <name> --out <file> [--case <id>]
  * node src/start-line.main.ts line <file> [<file>]
+ * node src/start-line.main.ts policy <file> [<file>]
  * ```
  *
  * - `bracket` reads the jobs of each folder `--runs` with `readJobs`, as `gh run download <run>` writes them. It writes the
@@ -11,6 +12,7 @@
  *   measure is a measure of a start record, for example `heapPeak`.
  * - `line` reads the spec of each line file, and it writes the file again with the line of its brackets (`expectedStartLine`).
  *   A scale line gets the line of its laws (`expectedScaleLine`).
+ * - `policy` reads the inputs of each scale policy file, and it writes the file again with the policy of the laws (`expectedScalePolicy`).
  * - A problem gives the exit code 1 and writes no file.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -20,6 +22,7 @@ import { parseArgs } from "node:util";
 import { errorMessage } from "@mark1russell7/text";
 import { readJobs } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
+import { expectedScalePolicy } from "./policy-file.ts";
 import { expectedScaleLine, isScaleLine } from "./scale-line.ts";
 import { START_MEASURES, type StartMeasure } from "./start-measure.ts";
 import { expectedStartLine, readStartBracket, startBracketOf } from "./start-line.ts";
@@ -30,6 +33,7 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 const USAGE = [
   "node src/start-line.main.ts bracket --runs <folder> [--runs <folder>] --plan <id> --variable <id> --unit <unit> --measure <name> --out <file> [--case <id>]",
   "node src/start-line.main.ts line <file> [<file>]",
+  "node src/start-line.main.ts policy <file> [<file>]",
 ].join("\n");
 
 const isMeasure = (name: string): name is StartMeasure => Object.hasOwn(START_MEASURES, name);
@@ -82,11 +86,22 @@ const line = (files: readonly string[]): void => {
   }
 };
 
+const policy = (files: readonly string[]): void => {
+  if (files.length === 0) throw new Error(`The command policy needs one file or more.\n${USAGE}`);
+  const policies = files.map((file) => ({ file, policy: expectedScalePolicy(file).expected }));
+  for (const { file, policy: value } of policies) {
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    const steps = value.steps.map((step) => `${step.metric} above ${step.threshold.value} ${step.threshold.unit}`).join(", ");
+    process.stdout.write(`${file}: ${value.count.low} to ${value.count.high} of ${value.instance.id}, steps: ${steps === "" ? "none" : steps}\n`);
+  }
+};
+
 const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "bracket") return bracket(rest);
   if (command === "line") return line(rest);
-  throw new Error(`The command "${command ?? ""}" is not bracket or line.\n${USAGE}`);
+  if (command === "policy") return policy(rest);
+  throw new Error(`The command "${command ?? ""}" is not bracket, line or policy.\n${USAGE}`);
 };
 
 try {

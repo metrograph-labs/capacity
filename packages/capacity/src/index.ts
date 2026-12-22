@@ -143,3 +143,5 @@ export type { LimitUse } from "./limit.ts";
 export { limitAmount, limitUse, limitUses } from "./limit.ts";
 export type { CountReach, LimitCount, LimitLadder, LimitReach, ScaleLadder, ScaleModel, ScaleOptions, ScaleProblem, ScaleProblemCode, ScaleRule } from "./scale.ts";
 export { SCALE_MOST, SCALE_STEPS, countReach, scaleLadder, scaleRule } from "./scale.ts";
+export type { ScaleLoads, ScalePolicy, ScalePolicyModel, ScalePolicyName, ScalePolicyOptions, ScalePolicyProblem, ScalePolicySource, ScaleStep } from "./scale-policy.ts";
+export { SCALE_POLICY_FORMAT, SCALE_POLICY_MOST, checkScalePolicy, scalePolicy } from "./scale-policy.ts";
