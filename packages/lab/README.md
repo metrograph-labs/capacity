@@ -1334,6 +1334,14 @@ The plan `alerts-fold` gives the time and the memory of a full fold as laws of t
 - `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
 - The plan has no run yet, thus the catalog has no law from it.
 
+The plan `alerts-start-burst` gives the memory of a short burst of events. The highest minute of the live load had 34.7 events each second.
+
+- The steady load is 1 event each second. The class `burst` of the contract adds new events for 60 s, at a rate from 0 to 80 each second.
+- The burst starts 60 s after the start of the load, and the watch is 180 s. Thus the watch holds the burst and the time after it.
+- `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
+- `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
+- The plan has no run yet, thus the catalog has no law from it.
+
 A person starts a plan by hand, for example with 5 runs:
 
 ```sh

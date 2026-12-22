@@ -181,6 +181,7 @@ describe("the plan files of the lab", () => {
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
       ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
       ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
+      ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
       ["alerts-start-bytes-peak", ["alerts-start/bytes-peak"], ["main"]],
     ] as const;
@@ -236,6 +237,26 @@ describe("the plan files of the lab", () => {
     const points = cases.flatMap((value) => value.points);
     for (const point of points) expect([point.after, point.at["tail"]?.value]).toEqual([undefined, 0]);
     expect(points.map((point) => valueIn(point.at["log"]!, "B"))).toEqual([...[64, 128, 256, 512, 768].map((size) => size * 1024 * 1024), 1_000_000_000]);
+  });
+
+  it("have a plan of a burst of events of alerts: the watch holds the whole burst, and the rungs go past the highest live minute", () => {
+    const plan = readPlans(PLANS).plans.find((each) => each.id === "alerts-start-burst");
+    const [ladder, ...more] = (plan?.cases ?? []).filter(isStartCase);
+    expect(more).toEqual([]);
+    const rates = ladder!.points.map((point) => point.at["burst"]!.value);
+    // The highest minute of the live copy had 34.7 events each second. A burst of 0 is the base of the ladder.
+    expect(rates[0]).toBe(0);
+    expect(rates.filter((rate) => rate > 34.7).length).toBeGreaterThanOrEqual(3);
+    expect(new Set(rates).size).toBe(rates.length);
+    for (const point of ladder!.points) {
+      const end = valueIn(point.at["burstStart"]!, "s") + valueIn(point.at["burstTime"]!, "s");
+      // The load starts before the app, and the watch starts at ready. Thus the watch ends at least 60 s after the burst.
+      expect(valueIn(point.at["burstTime"]!, "s")).toBe(60);
+      expect(valueIn(ladder!.watch, "s") - end).toBeGreaterThanOrEqual(60);
+      expect(point.at["event"]).toEqual({ value: 1, unit: "{event}/s" });
+    }
+    expect(plan?.startLaws?.variable.id).toBe("burst");
+    expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchCores", "watchPeak", "watchHeapPeak"]);
   });
 
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {

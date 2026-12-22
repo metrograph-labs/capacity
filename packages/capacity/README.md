@@ -1172,7 +1172,7 @@ At this setup, one copy on the small cloud machine holds these events each secon
 - **The open incidents.** These rows have 10 open incidents. The live copy has more than 800 (CAP-104). One copy with 74 feeds holds 9.4 [8.1, 11.3] events each second at 1000 incidents, the end of the incidents law. At 1537 incidents, it holds 7.4 [5.5, 9.4] events each second, an extrapolation.
 - **The mean fits.** At 1537 incidents, one copy holds approximately 7.4 events each second. The mean of 7 days is approximately 12 times less.
 - **The highest 5 minutes are near the limit.** 8.54 events each second is more than 7.4 and in the interval. The rule is high at the live incidents, thus the copy probably holds them. CAP-135 gives a value with no extrapolation.
-- **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
+- **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute. The plan `alerts-start-burst` of the lab measures it.
 - **The instance.** The small cloud machine of 1 GB holds the live load. The catalog has no smaller instance file. Other machine types need CAP-39.
 - **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. The plan `alerts-start-log-1gb` of the lab measures logs up to 1 GB.
 
@@ -1196,7 +1196,7 @@ The rule does not tell these parts yet:
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
 - The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
-- The memory of a short burst of events (CAP-128).
+- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
 
 ## The homes of the parts
 
