@@ -1,0 +1,446 @@
+{
+  "format": "capacity-plan/1",
+  "id": "alerts-fold",
+  "title": "The time and the memory of a full fold of alerts at each size of its log, with 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine",
+  "check": null,
+  "triggers": [],
+  "jobs": 5,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "alerts-fold/low",
+      "title": "A full fold of a log up to 256 MiB, from a start with no snapshot, a cold cache and the other processes of the cloud machine",
+      "subject": "alerts-runtime",
+      "app": "https://github.com/metrograph-labs/alerts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "9435ef09168e0a919011754a878a7866d0add0fd"
+        }
+      ],
+      "seeder": "9435ef09168e0a919011754a878a7866d0add0fd",
+      "seed": "fold",
+      "rounds": 1,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 1610612736,
+          "unit": "B"
+        },
+        "disk": {
+          "readBytes": {
+            "value": 5767168,
+            "unit": "B/s"
+          },
+          "readOps": {
+            "value": 1408,
+            "unit": "{read}/s"
+          },
+          "writeBytes": {
+            "value": 5767168,
+            "unit": "B/s"
+          },
+          "writeOps": {
+            "value": 1408,
+            "unit": "{write}/s"
+          },
+          "source": "The byte rate and the operations of the plan alerts-start-bytes-mean, from a study of the start on the cloud machine on 2026-11-21."
+        },
+        "cache": "cold",
+        "others": [
+          {
+            "bytes": {
+              "value": 337641472,
+              "unit": "B"
+            },
+            "at": "start",
+            "models": "The other processes of the cloud machine, from a study of the start on the cloud machine on 2026-11-21, with 23 samples of 5 s from /proc and /sys of the child: 964 MiB less the 621 MiB that were available and the 21 MiB of the start, at the age of 7 s."
+          }
+        ]
+      },
+      "limit": {
+        "value": 480,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 240,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "log-64",
+          "at": {
+            "log": {
+              "value": 67108864,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "log-128",
+          "at": {
+            "log": {
+              "value": 134217728,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "log-256",
+          "at": {
+            "log": {
+              "value": 268435456,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "format": "capacity-start/1",
+      "id": "alerts-fold/high",
+      "title": "A full fold of a log from 512 MiB to 1 GB, from a start with no snapshot, a cold cache and the other processes of the cloud machine",
+      "subject": "alerts-runtime",
+      "app": "https://github.com/metrograph-labs/alerts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "9435ef09168e0a919011754a878a7866d0add0fd"
+        }
+      ],
+      "seeder": "9435ef09168e0a919011754a878a7866d0add0fd",
+      "seed": "fold",
+      "rounds": 1,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 1610612736,
+          "unit": "B"
+        },
+        "disk": {
+          "readBytes": {
+            "value": 5767168,
+            "unit": "B/s"
+          },
+          "readOps": {
+            "value": 1408,
+            "unit": "{read}/s"
+          },
+          "writeBytes": {
+            "value": 5767168,
+            "unit": "B/s"
+          },
+          "writeOps": {
+            "value": 1408,
+            "unit": "{write}/s"
+          },
+          "source": "The byte rate and the operations of the plan alerts-start-bytes-mean, from a study of the start on the cloud machine on 2026-11-21."
+        },
+        "cache": "cold",
+        "others": [
+          {
+            "bytes": {
+              "value": 337641472,
+              "unit": "B"
+            },
+            "at": "start",
+            "models": "The other processes of the cloud machine, from a study of the start on the cloud machine on 2026-11-21, with 23 samples of 5 s from /proc and /sys of the child: 964 MiB less the 621 MiB that were available and the 21 MiB of the start, at the age of 7 s."
+          }
+        ]
+      },
+      "limit": {
+        "value": 1500,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 900,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "log-512",
+          "at": {
+            "log": {
+              "value": 536870912,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "log-768",
+          "at": {
+            "log": {
+              "value": 805306368,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        },
+        {
+          "id": "log-max",
+          "at": {
+            "log": {
+              "value": 1000000000,
+              "unit": "B"
+            },
+            "tail": {
+              "value": 0,
+              "unit": "{event}"
+            },
+            "feeds": {
+              "value": 10,
+              "unit": "{feed}"
+            },
+            "persons": {
+              "value": 10,
+              "unit": "{person}"
+            },
+            "incidents": {
+              "value": 10,
+              "unit": "{incident}"
+            },
+            "gdelt": {
+              "value": 0,
+              "unit": "{place}"
+            },
+            "score": {
+              "value": 0,
+              "unit": "{person}"
+            },
+            "chain": {
+              "value": 0,
+              "unit": "{stack}"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "events",
+      "unit": "{event}",
+      "scale": "log"
+    },
+    "from": "run",
+    "measures": [
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time of a full fold of the log, from the start of the process to the ready line",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge"
+        ]
+      },
+      {
+        "id": "peak",
+        "law": "peak",
+        "title": "The highest memory of the process from its start to ready, in a full fold of the log",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heapPeak",
+        "law": "heap-peak",
+        "title": "The highest used heap from the start of the process to ready, in a full fold of the log",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge"
+        ]
+      }
+    ]
+  }
+}

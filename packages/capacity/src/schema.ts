@@ -17,6 +17,7 @@ import {
 } from "./instance.ts";
 import { LAW_FORMAT, type Law, type LawProblem, type Problem } from "./law.ts";
 import { LAW_DOMAINS } from "./program.ts";
+import { SCALE_POLICY_FORMAT, checkScalePolicy, type ScalePolicy, type ScalePolicyProblem } from "./scale-policy.ts";
 import { checkWorkload } from "./workload-check.ts";
 import { WORKLOAD_FORMAT, type Workload, type WorkloadProblem } from "./workload.ts";
 
@@ -123,6 +124,7 @@ export const readComposition: (data: unknown) => Result<Composition, readonly Co
 
 const amountSchema = z.strictObject({ value: z.number(), unit: z.string() });
 const amountsSchema = z.record(z.string(), amountSchema);
+const classesSchema = z.array(z.strictObject({ id: z.string(), of: z.string().optional(), rate: amountSchema, request: amountsSchema }));
 
 /**
  * This schema accepts the shape of a workload file: each field with its type, and no other field.
@@ -132,7 +134,7 @@ export const workloadSchema: z.ZodType<Workload> = z.strictObject({
   format: z.literal(WORKLOAD_FORMAT),
   id: z.string(),
   title: z.string(),
-  classes: z.array(z.strictObject({ id: z.string(), of: z.string().optional(), rate: amountSchema, request: amountsSchema })),
+  classes: classesSchema,
   levels: amountsSchema,
   source: z.discriminatedUnion("kind", [
     z.strictObject({ kind: z.literal("plan"), note: z.string() }),
@@ -192,6 +194,33 @@ export const limitsSchema: z.ZodType<LimitSet> = z.strictObject({
  * data has the shape of one and `checkLimits` finds no problem. If not, it gives each problem.
  */
 export const readLimits: (data: unknown) => Result<LimitSet, readonly LimitProblem[]> = reader(limitsSchema, checkLimits);
+
+const demandSchema = z.strictObject({ classes: classesSchema, levels: amountsSchema });
+
+/**
+ * This schema accepts the shape of a scale policy file: each field with its type, and no other field.
+ * It does not examine what the fields mean. The function `checkScalePolicy` does that.
+ */
+export const scalePolicySchema: z.ZodType<ScalePolicy> = z.strictObject({
+  format: z.literal(SCALE_POLICY_FORMAT),
+  id: z.string(),
+  title: z.string(),
+  instance: z.strictObject({ id: z.string(), resources: amountsSchema }),
+  count: z.strictObject({ low: z.number(), high: z.number() }),
+  steps: z.array(z.strictObject({ limit: z.string(), metric: z.string(), threshold: amountSchema, share: z.number() })),
+  extrapolated: z.boolean(),
+  source: z.strictObject({ limits: z.string(), compositions: z.string() }),
+  loads: z.strictObject({ low: demandSchema, high: demandSchema }),
+  given: amountsSchema,
+  whole: z.array(z.string()),
+  least: z.number(),
+});
+
+/**
+ * This function reads a scale policy from the data of a policy file. It gives the policy when the
+ * data has the shape of one and `checkScalePolicy` finds no problem. If not, it gives each problem.
+ */
+export const readScalePolicy: (data: unknown) => Result<ScalePolicy, readonly (ScalePolicyProblem | Problem<"shape">)[]> = reader(scalePolicySchema, checkScalePolicy);
 
 const scaleSchema = z.enum(["linear", "log"]);
 const rangeFields = { unit: z.string(), min: z.number(), max: z.number(), scale: scaleSchema };

@@ -1,0 +1,98 @@
+{
+  "format": "capacity-line/1",
+  "id": "alerts-scale",
+  "title": "The scale line of alerts: the persons, the feeds and the open incidents that one copy holds on each instance, with no events",
+  "instances": [
+    "small-cloud-1gb",
+    "lab-target-1gb"
+  ],
+  "compositions": "alerts-runtime/xeon-6975p-c",
+  "limits": "alerts-scale",
+  "given": {
+    "event": {
+      "value": 0,
+      "unit": "{event}/s"
+    }
+  },
+  "variables": [
+    {
+      "id": "persons",
+      "unit": "{person}"
+    },
+    {
+      "id": "feeds",
+      "unit": "{feed}"
+    },
+    {
+      "id": "incidents",
+      "unit": "{incident}"
+    }
+  ],
+  "unit": "B",
+  "points": [
+    {
+      "instance": "small-cloud-1gb",
+      "cpu": 0.25,
+      "memory": 676000000,
+      "heap": 556269568,
+      "holds": {
+        "persons": {
+          "hold": 281,
+          "low": 281,
+          "estimate": 287,
+          "binding": "cpu",
+          "end": 3000,
+          "extrapolated": false
+        },
+        "feeds": {
+          "hold": 4415,
+          "low": 4415,
+          "estimate": 5667,
+          "binding": "memory",
+          "end": 10000,
+          "extrapolated": false
+        },
+        "incidents": {
+          "hold": 1000,
+          "low": 2476,
+          "estimate": 2605,
+          "binding": "cpu",
+          "end": 1000,
+          "extrapolated": true
+        }
+      }
+    },
+    {
+      "instance": "lab-target-1gb",
+      "cpu": 2,
+      "memory": 1011425280,
+      "heap": 556269568,
+      "holds": {
+        "persons": {
+          "hold": 2401,
+          "low": 2401,
+          "estimate": 2477,
+          "binding": "heap",
+          "end": 3000,
+          "extrapolated": false
+        },
+        "feeds": {
+          "hold": 10000,
+          "low": 12020,
+          "estimate": 12468,
+          "binding": "heap",
+          "end": 10000,
+          "extrapolated": true
+        },
+        "incidents": {
+          "hold": 1000,
+          "low": 6643,
+          "estimate": 15892,
+          "binding": "memory",
+          "end": 1000,
+          "extrapolated": true
+        }
+      }
+    }
+  ]
+}

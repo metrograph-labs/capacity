@@ -704,7 +704,7 @@ The lab examines the contract of each tree before the seed, with `appCaseProblem
 
 - Each point names each store variable of the contract and each level variable of its seed, in the range of the contract.
 - A point can also name a load variable: the rate of a class, by the id of the class, or a request variable. Each amount is in the range of the contract.
-- A class with a rate above 0 comes from an outside service, and the point names each request variable of the class. The lab sends no request of HTTP yet (CAP-71).
+- For a class with a rate above 0, the point names each request variable of the class. A class of HTTP also needs a run with a port: the placeholder `{port}` or a ready signal `http`.
 - The Node of the target is in the range `engines.node` of the `package.json` of the tree.
 - The options of Node of the command `run` hold no placeholder. An option with a value has the form `--name=value`.
 - The command `run` does not set `NODE_OPTIONS`, because the process of the app has started when it sets the environment.
@@ -721,6 +721,30 @@ A contract can have outside services, for example a feed or a channel of message
 - The fakes get the workload of the point of the child (`workloadOf`). Each class with a rate above 0 at the point is a class of the workload, with the amounts of its requests.
 - A point with no rate gives the fakes no load. Thus a start case with no load variable measures the start of the app with no load.
 - Each pair of an arm and a point has its own sidecar. The record of the point has the load amounts in its sizes. Thus the rate of a class can be the variable of a start law.
+
+#### The requests of a class of HTTP
+
+A class of a contract can have the entry `http`: its requests come from a client of the app. The lab sends these requests at the rate of the point:
+
+- The driver runs in the sidecar of the child, on the CPUs that the child does not use. The child gets a sidecar also when the contract has no outside service.
+- The app gets the port `4099` in place of `{port}`. At a point with no load of HTTP, it gets a free port.
+- The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
+- The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
+- Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.
+- The header `x-capacity-class` names the class of the request.
+- After the watch, the driver waits 5 s at most for the last replies. This time is not in the measures of the watch.
+
+Each reading of the record has the field `load`: the read of the driver for each class. It has the counts, the median and the p99 of the latency, the bytes of the replies and the lag of the driver.
+
+A reading does not have the load of its point in these cases, and the record then has a problem. The laws do not use a job with a problem:
+
+- The driver did not send a request, or it sent one more than 19.4 ms after its time (`LAG_LIMIT`).
+- The app did not answer a request, or it answered with a status that is not 200 to 299.
+- The watch is too short for one request.
+
+A body has no format: it is the letter `x` again and again. An app that reads the body as JSON refuses it, thus such a class needs a path that accepts bytes.
+
+No plan drives a class of HTTP yet, because no app with a plan has one. The tests send real requests from the sidecar program to the app of the tests.
 
 #### The load ladder of events
 
@@ -878,6 +902,22 @@ The two Lab runs [45434176798](https://github.com/metrograph-labs/capacity/actio
 - Each ladder holds the other levels at the base point: 10 feeds or 10 persons, 10 incidents and 16 MiB of log.
 - The Laws run [45493330469](https://github.com/metrograph-labs/capacity/actions/runs/45493330469) adds the measures `watchHeapPeak` and `watchCores` over the same two runs (CAP-37). The compositions of alerts read them.
 - The CPU of the watch grows faster with the persons than with the feeds: 0.575 core at 3000 persons, and 0.198 core at 10000 feeds.
+
+##### The gate of the start laws
+
+The laws of the persons and the feeds come from one commit of alerts. The app changes each day, thus a law can go out of date. The gate of the start laws measures the same ladders at a new commit, for example the head of `main`. Then it compares each reading with its law (`startLawGateOf`).
+
+- **The jobs.** The gate reads the jobs of the plans `alerts-start-persons` and `alerts-start-feeds` with the arm `main` at the new commit. Give each plan 13 jobs. The laws belong to one CPU model, and approximately 5 of 12 runners have it.
+- **The conditions.** A job must have each condition of the law. Only the commit of the arm can differ. Another target, seeder or watch gives no read.
+- **A block.** Two jobs or more show the same side of a law, in the tests of `lawGate`. Above the law, the app has a new cost. Below the law, the app costs less. In the two cases, the law is out of date, and a new fit must replace it.
+- **No read.** A gate with fewer than two jobs on the CPU model of the laws does not pass. The summary tells each job that no law reads.
+- **The power.** On the readings of the laws, the gate passes the start of the laws. It blocks a start that costs 1.2 times or 0.8 times its laws. One slow job of 2 times the cost does not block.
+
+The workflow `start-law-gate.yml` measures and compares each week. The workflow file comes in its own change. Until then, a person reads the records of a run that measured the plans at the commit:
+
+```sh
+node src/start-law-gate.main.ts --plan alerts-start-persons --plan alerts-start-feeds --runs runs --commit <app commit>
+```
 
 #### The start gate of alerts
 
@@ -1072,6 +1112,23 @@ A person starts a derivation by hand:
 gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f derive='[{"limits":"alerts-tail-gate.limits.json"}]'
 ```
 
+##### The pin of the app
+
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file comes in its own change. Until then, a person starts the two commands at the end of this section.
+
+- **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
+- **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
+- **The move.** `pinMoveOf` writes the new commit into each call of the workflow and into each input `capacity`. Pins at two commits are a fault, because the code of the gate and its limits are one build.
+- **The pull request.** The app gets one pull request from the branch `capacity-pin`. A later change of the limits moves the same pull request. It merges when its checks pass.
+- **The token.** The pull request comes from the App that opens the pull requests of a derivation. The App needs the access to `contents`, `pull requests` and `workflows` in the repository of the app.
+
+A person can see the move on a copy of the app, with the limits files at the pin in the folder `earlier`:
+
+```sh
+node src/start-pin.main.ts commit <app>/.github/workflows/start-gate.yml
+node src/start-pin.main.ts move --app https://github.com/metrograph-labs/alerts.git --to <commit> --earlier earlier --limits ../capacity/limits <app>/.github/workflows/start-gate.yml
+```
+
 ##### The tail gate of alerts
 
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
@@ -1182,6 +1239,8 @@ The routes line of a copy of alerts gives the routes that its heap limit holds (
 - **The hold.** A point holds when no start failed and its worst heap peak is not above 0.8 of the limit. The headroom of 0.2 comes from `alerts-scale.limits.json`.
 - **The line.** The hold of a bracket is the largest routes of a point that holds, below each point that did not hold. A failed start gives no routes. Thus a point with each input equal or larger is above it.
 - **The file.** `start-line.main.ts line` writes `limits/alerts-routes.line.json` from the brackets. A test fails when the file is not the line of its brackets.
+- **The scale line.** `limits/alerts-scale.line.json` has no bracket. It names its instances, and `start-line.main.ts line` writes it from the laws (`scaleLineOf`). The README of the package `capacity` tells its fields.
+- **The scale policy.** `start-line.main.ts policy` writes `limits/alerts.scale.json` from the laws (`expectedScalePolicy`). Infrastructure code reads it.
 
 The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU models, and 20 starts at each point.
 
@@ -1342,6 +1401,32 @@ At each point, the ranges of the two cases overlap. At `cut-1030`, the ratio of 
 - The rung of 10000 feeds sets the exponent of `feeds`. A fit without that rung does not predict the cliff: its held-out residuals are near 1.4.
 - The run [45507817272](https://github.com/metrograph-labs/capacity/actions/runs/45507817272) of `laws.yml` fits the two runs of the log again, with the measure `watchHeapPeak` (CAP-49). It is a logarithm: 188 MB at 16 MiB and 206 MB at the largest log.
 - The ladders move one level at a time. The laws of two levels together come with CAP-67.
+
+The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1 GB. The log of the home copy was 815.6 MB on 2026-12-02.
+
+- It has 9 rungs from 4 MiB to 1 GB, and 5 rungs are at 400 MB or more. Each rung has a first start and a second start.
+- Its laws, its target and its watch are those of `alerts-start-log`. Thus the two ladders compare at the rungs that they share.
+- The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
+- A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
+- After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
+
+The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
+
+- The target is the cloud machine: 1 GB of memory, a heap of 1536 MB, the mean byte rate of its disk and a cold cache.
+- The seed sets the bytes of the log, from 64 MiB to 1 GB. The run counts the events, and the laws read that count (`from` is `run`).
+- `ready` is the time of the fold, `peak` is its highest resident memory, and `heapPeak` is its highest used heap.
+- The logs from 512 MiB have their own case, because they need a time limit of 1500 s. The two cases give one law.
+- A start that passes its time limit gives no reading. The result of the fit tells it in `skipped`.
+- `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
+- The plan has no run yet, thus the catalog has no law from it.
+
+The plan `alerts-start-burst` gives the memory of a short burst of events. The highest minute of the live load had 34.7 events each second.
+
+- The steady load is 1 event each second. The class `burst` of the contract adds new events for 60 s, at a rate from 0 to 80 each second.
+- The burst starts 60 s after the start of the load, and the watch is 180 s. Thus the watch holds the burst and the time after it.
+- `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
+- `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
+- The plan has no run yet, thus the catalog has no law from it.
 
 A person starts a plan by hand, for example with 5 runs:
 

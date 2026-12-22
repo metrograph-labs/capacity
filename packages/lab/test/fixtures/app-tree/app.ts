@@ -2,7 +2,8 @@
  * This script is the app of the tests of the lab program `app-start`. It reads its store, and it is ready at a line or
  * at a path. The variable `FIXTURE_MODE` selects the end of the app:
  *
- * - `server`: the app serves the port, and it closes the server at `SIGTERM`.
+ * - `server`: the app serves the port, and it closes the server at `SIGTERM`. The path `/ready` gives the status 200. A
+ *   request `POST /items/<n>` gives the status 201 and `n` bytes, after the app read its body of 10 bytes. Each other request gives 404.
  * - `exit`: the app ends with the code 3 before the end of the watch.
  * - `fail`: the app fails at its import.
  * - `lines`: the app writes a line `fixture-write` before its ready line, and one more in two chunks after it. Then it
@@ -24,11 +25,20 @@ const mode = process.env["FIXTURE_MODE"] ?? "";
 if (mode === "fail") throw new Error("The fixture fails at its import.");
 if (mode === "server") {
   const server = createServer((request, response) => {
-    response.statusCode = request.url === "/ready" ? 200 : 404;
-    response.end();
+    let bytes = 0;
+    request.on("data", (chunk: Buffer) => (bytes += chunk.length));
+    request.on("end", () => {
+      const item = /^\/items\/(\d+)$/.exec(request.url ?? "");
+      const posted = item !== null && request.method === "POST" && bytes === 10;
+      response.statusCode = posted ? 201 : request.url === "/ready" ? 200 : 404;
+      response.end(posted ? "x".repeat(Number(item[1])) : undefined);
+    });
   });
   server.listen(Number(values.port), "127.0.0.1");
-  process.once("SIGTERM", () => server.close());
+  process.once("SIGTERM", () => {
+    server.close();
+    server.closeAllConnections();
+  });
 } else if (mode === "block") {
   /** This function keeps the event loop busy for a time in milliseconds, as a long synchronous task does. */
   const block = (ms: number): void => {

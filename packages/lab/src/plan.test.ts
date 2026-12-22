@@ -197,6 +197,9 @@ describe("the plan files of the lab", () => {
     // CAP-62 also moved the log ladder to the contract of alerts, in the plan alerts-start-log.
     const plans = [
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
+      ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
+      ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
+      ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
       ["alerts-start-bytes-peak", ["alerts-start/bytes-peak"], ["main"]],
     ] as const;
@@ -211,6 +214,67 @@ describe("the plan files of the lab", () => {
       expect(planMinutes(start!)).toBe(SETUP_MINUTES + Math.ceil(seconds / 60));
       expect(planMinutes(start!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
     }
+  });
+
+  it("have a log ladder of alerts up to 1 GB: the laws of the old ladder, the base of the compositions, and one build that accepts the log", () => {
+    const plans = readPlans(PLANS).plans;
+    const old = plans.find((each) => each.id === "alerts-start-log");
+    const plan = plans.find((each) => each.id === "alerts-start-log-1gb");
+    const [ladder] = (plan?.cases ?? []).filter(isStartCase);
+    const sizes = ladder!.points.filter((point) => point.after === undefined).map((point) => valueIn(point.at["log"]!, "B"));
+    // The live log was 815.6 MB on 2026-12-02. The old ladder ends at 400 MB, thus each law of the live log was an extrapolation.
+    expect(Math.max(...sizes)).toBe(1_000_000_000);
+    expect(sizes.filter((size) => size > 400_000_000).length).toBeGreaterThanOrEqual(4);
+    // The terms of the compositions have a base of 16 MiB, thus the new laws hold it too.
+    expect(sizes).toContain(16 * 1024 * 1024);
+    expect(plan?.startLaws).toEqual(old?.startLaws);
+    // The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are the same build.
+    expect(ladder!.arms.map((arm) => arm.commit)).toEqual([ladder!.seeder]);
+    // The other facts of the start are those of the old ladder, thus the two ladders compare.
+    const before = (old?.cases ?? []).filter(isStartCase)[0]!;
+    expect([ladder!.target, ladder!.watch, ladder!.probe]).toEqual([before.target, before.watch, before.probe]);
+  });
+
+  it("have a plan of the full fold of alerts: the events of the run, 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine", () => {
+    const plans = readPlans(PLANS).plans;
+    const plan = plans.find((each) => each.id === "alerts-fold");
+    const cases = (plan?.cases ?? []).filter(isStartCase);
+    const disk = (plans.find((each) => each.id === "alerts-start-bytes-mean")?.cases ?? []).filter(isStartCase)[0]!.target.disk!;
+    // The seed sets the bytes of the log, and the run counts its events. Thus the law is over the events, and no point sets them.
+    expect(plan?.startLaws?.from).toBe("run");
+    expect(plan?.startLaws?.variable).toEqual({ id: "events", unit: "{event}", scale: "log" });
+    expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["ready", "peak", "heapPeak"]);
+    // One law reads the two cases, thus their target, their arm and their watch are the same. Only the time limit differs.
+    const [low, high] = cases as [StartCase, StartCase];
+    expect([high.target, high.arms, high.watch, high.seeder]).toEqual([low.target, low.arms, low.watch, low.seeder]);
+    expect(valueIn(low.target.memory, "B")).toBe(1_011_425_280);
+    expect(valueIn(low.target.heapLimit!, "MiB")).toBe(1536);
+    expect(low.target.cache).toBe("cold");
+    expect([low.target.disk?.readBytes, low.target.disk?.writeBytes, low.target.disk?.readOps]).toEqual([disk.readBytes, disk.writeBytes, disk.readOps]);
+    // A start with no snapshot folds the whole log. A second start or a tail reads a snapshot, thus no point has one.
+    const points = cases.flatMap((value) => value.points);
+    for (const point of points) expect([point.after, point.at["tail"]?.value]).toEqual([undefined, 0]);
+    expect(points.map((point) => valueIn(point.at["log"]!, "B"))).toEqual([...[64, 128, 256, 512, 768].map((size) => size * 1024 * 1024), 1_000_000_000]);
+  });
+
+  it("have a plan of a burst of events of alerts: the watch holds the whole burst, and the rungs go past the highest live minute", () => {
+    const plan = readPlans(PLANS).plans.find((each) => each.id === "alerts-start-burst");
+    const [ladder, ...more] = (plan?.cases ?? []).filter(isStartCase);
+    expect(more).toEqual([]);
+    const rates = ladder!.points.map((point) => point.at["burst"]!.value);
+    // The highest minute of the live copy had 34.7 events each second. A burst of 0 is the base of the ladder.
+    expect(rates[0]).toBe(0);
+    expect(rates.filter((rate) => rate > 34.7).length).toBeGreaterThanOrEqual(3);
+    expect(new Set(rates).size).toBe(rates.length);
+    for (const point of ladder!.points) {
+      const end = valueIn(point.at["burstStart"]!, "s") + valueIn(point.at["burstTime"]!, "s");
+      // The load starts before the app, and the watch starts at ready. Thus the watch ends at least 60 s after the burst.
+      expect(valueIn(point.at["burstTime"]!, "s")).toBe(60);
+      expect(valueIn(ladder!.watch, "s") - end).toBeGreaterThanOrEqual(60);
+      expect(point.at["event"]).toEqual({ value: 1, unit: "{event}/s" });
+    }
+    expect(plan?.startLaws?.variable.id).toBe("burst");
+    expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchCores", "watchPeak", "watchHeapPeak"]);
   });
 
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {
