@@ -829,25 +829,25 @@ export declare const startOf: (form: CatalogForm, points: Points) => Result<Star
 export declare const withHistory: (law: Law, before?: Law) => Law;
 
 ### build/scale-policy.chunk.d.ts#APP_FILE
-declare const APP_FILE = "capacity-app.json";
+export declare const APP_FILE = "capacity-app.json";
 
 ### build/scale-policy.chunk.d.ts#APP_FORMAT
-declare const APP_FORMAT = "capacity-app/1";
+export declare const APP_FORMAT = "capacity-app/1";
 
 ### build/scale-policy.chunk.d.ts#APP_LINE_KINDS
-declare const APP_LINE_KINDS: readonly ["pass", "write", "readings", "amounts"];
+export declare const APP_LINE_KINDS: readonly ["pass", "write", "readings", "amounts"];
 
 ### build/scale-policy.chunk.d.ts#AmountCeiling
-interface AmountCeiling {
+export interface AmountCeiling {
   readonly kind: "amount";
   readonly amount: Quantity;
 }
 
 ### build/scale-policy.chunk.d.ts#Amounts
-type Amounts = Readonly<Record<string, Quantity>>;
+export type Amounts = Readonly<Record<string, Quantity>>;
 
 ### build/scale-policy.chunk.d.ts#AppClass
-interface AppClass {
+export interface AppClass {
   readonly id: string;
   readonly title: string;
   readonly rate: AppRange;
@@ -856,14 +856,14 @@ interface AppClass {
 }
 
 ### build/scale-policy.chunk.d.ts#AppCommand
-interface AppCommand {
+export interface AppCommand {
   readonly argv: readonly string[];
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
 }
 
 ### build/scale-policy.chunk.d.ts#AppContract
-interface AppContract {
+export interface AppContract {
   readonly format: typeof APP_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -876,31 +876,31 @@ interface AppContract {
 }
 
 ### build/scale-policy.chunk.d.ts#AppEntry
-type AppEntry = HttpEntry | ServiceEntry;
+export type AppEntry = HttpEntry | ServiceEntry;
 
 ### build/scale-policy.chunk.d.ts#AppLine
-interface AppLine {
+export interface AppLine {
   readonly kind: AppLineKind;
   readonly ev: string;
   readonly title: string;
 }
 
 ### build/scale-policy.chunk.d.ts#AppLineKind
-type AppLineKind = (typeof APP_LINE_KINDS)[number];
+export type AppLineKind = (typeof APP_LINE_KINDS)[number];
 
 ### build/scale-policy.chunk.d.ts#AppProblem
-type AppProblem = Problem<AppProblemCode>;
+export type AppProblem = Problem<AppProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#AppProblemCode
-type AppProblemCode = "shape" | "format" | "id" | "range" | "unit" | "variable" | "class" | "entry" | "command" | "placeholder" | "service" | "series" | "workload";
+export type AppProblemCode = "shape" | "format" | "id" | "range" | "unit" | "variable" | "class" | "entry" | "command" | "placeholder" | "service" | "series" | "workload";
 
 ### build/scale-policy.chunk.d.ts#AppProcess
-interface AppProcess extends AppCommand {
+export interface AppProcess extends AppCommand {
   readonly ready: AppReady;
 }
 
 ### build/scale-policy.chunk.d.ts#AppRange
-interface AppRange {
+export interface AppRange {
   readonly unit: string;
   readonly min: number;
   readonly max: number;
@@ -908,7 +908,7 @@ interface AppRange {
 }
 
 ### build/scale-policy.chunk.d.ts#AppReady
-type AppReady = {
+export type AppReady = {
   readonly kind: "line";
   readonly text: string;
 } | {
@@ -917,12 +917,12 @@ type AppReady = {
 };
 
 ### build/scale-policy.chunk.d.ts#AppRun
-interface AppRun extends AppProcess {
+export interface AppRun extends AppProcess {
   readonly lines?: readonly AppLine[] | undefined;
 }
 
 ### build/scale-policy.chunk.d.ts#AppSeries
-interface AppSeries {
+export interface AppSeries {
   readonly id: string;
   readonly kind: "counter" | "gauge";
   readonly unit: string;
@@ -930,14 +930,14 @@ interface AppSeries {
 }
 
 ### build/scale-policy.chunk.d.ts#AppService
-interface AppService {
+export interface AppService {
   readonly id: string;
   readonly title: string;
   readonly fake: AppProcess;
 }
 
 ### build/scale-policy.chunk.d.ts#AppStart
-interface AppStart {
+export interface AppStart {
   readonly install?: AppCommand | undefined;
   readonly check?: AppCommand | undefined;
   readonly seed?: AppCommand | undefined;
@@ -945,7 +945,7 @@ interface AppStart {
 }
 
 ### build/scale-policy.chunk.d.ts#AppVariable
-interface AppVariable extends AppRange {
+export interface AppVariable extends AppRange {
   readonly id: string;
   readonly title: string;
   readonly kind: VariableKind;
@@ -961,19 +961,19 @@ interface BodyContent {
 }
 
 ### build/scale-policy.chunk.d.ts#COMPOSITION_FORMAT
-declare const COMPOSITION_FORMAT = "capacity-composition/1";
+export declare const COMPOSITION_FORMAT = "capacity-composition/1";
 
 ### build/scale-policy.chunk.d.ts#Catalog
-interface Catalog {
+export interface Catalog {
   readonly laws: readonly Law[];
   readonly compositions?: readonly Composition[];
 }
 
 ### build/scale-policy.chunk.d.ts#Ceiling
-type Ceiling = AmountCeiling | ResourceCeiling;
+export type Ceiling = AmountCeiling | ResourceCeiling;
 
 ### build/scale-policy.chunk.d.ts#Composition
-interface Composition {
+export interface Composition {
   readonly format: typeof COMPOSITION_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -983,21 +983,21 @@ interface Composition {
 }
 
 ### build/scale-policy.chunk.d.ts#CompositionOptions
-interface CompositionOptions extends LevelOptions {
+export interface CompositionOptions extends LevelOptions {
   readonly given?: Amounts;
 }
 
 ### build/scale-policy.chunk.d.ts#CompositionProblem
-type CompositionProblem = Problem<CompositionProblemCode>;
+export type CompositionProblem = Problem<CompositionProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#CompositionProblemCode
-type CompositionProblemCode = ProblemCode | WorkloadProblemCode | "term" | "law" | "composition";
+export type CompositionProblemCode = ProblemCode | WorkloadProblemCode | "term" | "law" | "composition";
 
 ### build/scale-policy.chunk.d.ts#CompositionTerm
-type CompositionTerm = LawTerm | NestedTerm;
+export type CompositionTerm = LawTerm | NestedTerm;
 
 ### build/scale-policy.chunk.d.ts#CompositionValue
-interface CompositionValue {
+export interface CompositionValue {
   readonly value: number;
   readonly unit: string;
   readonly level: number;
@@ -1009,16 +1009,16 @@ interface CompositionValue {
 }
 
 ### build/scale-policy.chunk.d.ts#ConditionValue
-type ConditionValue = string | number | boolean | Quantity;
+export type ConditionValue = string | number | boolean | Quantity;
 
 ### build/scale-policy.chunk.d.ts#Constant
-interface Constant {
+export interface Constant {
   readonly id: string;
   readonly value: number;
 }
 
 ### build/scale-policy.chunk.d.ts#ConstantInterval
-interface ConstantInterval {
+export interface ConstantInterval {
   readonly id: string;
   readonly value: number;
   readonly level: number;
@@ -1026,7 +1026,7 @@ interface ConstantInterval {
 }
 
 ### build/scale-policy.chunk.d.ts#CountReach
-interface CountReach {
+export interface CountReach {
   readonly count: number;
   readonly level: number;
   readonly search: Range;
@@ -1037,28 +1037,28 @@ interface CountReach {
 }
 
 ### build/scale-policy.chunk.d.ts#Crossing
-interface Crossing {
+export interface Crossing {
   readonly value: number | null;
   readonly interval: OpenRange;
   readonly outside: boolean;
 }
 
 ### build/scale-policy.chunk.d.ts#DEFAULT_LEVEL
-declare const DEFAULT_LEVEL = .95;
+export declare const DEFAULT_LEVEL = .95;
 
 ### build/scale-policy.chunk.d.ts#Demand
-interface Demand {
+export interface Demand {
   readonly classes: readonly WorkloadClass[];
   readonly levels: Amounts;
 }
 
 ### build/scale-policy.chunk.d.ts#Evidence
-interface Evidence {
+export interface Evidence {
   readonly runs: readonly Run[];
 }
 
 ### build/scale-policy.chunk.d.ts#Fit
-interface Fit {
+export interface Fit {
   readonly method: string;
   readonly residual: ResidualKind;
   readonly residuals: readonly number[];
@@ -1066,25 +1066,25 @@ interface Fit {
 }
 
 ### build/scale-policy.chunk.d.ts#FitError
-interface FitError {
+export interface FitError {
   readonly mae: number;
   readonly rmse: number;
 }
 
 ### build/scale-policy.chunk.d.ts#Floor
-interface Floor {
+export interface Floor {
   readonly load: number;
   readonly value: number;
 }
 
 ### build/scale-policy.chunk.d.ts#Form
-interface Form {
+export interface Form {
   readonly id: string;
   readonly program: Expr;
 }
 
 ### build/scale-policy.chunk.d.ts#HttpEntry
-interface HttpEntry {
+export interface HttpEntry {
   readonly kind: "http";
   readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly path: string;
@@ -1093,31 +1093,31 @@ interface HttpEntry {
 }
 
 ### build/scale-policy.chunk.d.ts#INSTANCE_FORMAT
-declare const INSTANCE_FORMAT = "capacity-instance/1";
+export declare const INSTANCE_FORMAT = "capacity-instance/1";
 
 ### build/scale-policy.chunk.d.ts#Instance
-interface Instance {
+export interface Instance {
   readonly resources: Amounts;
 }
 
 ### build/scale-policy.chunk.d.ts#InstanceProblem
-type InstanceProblem = Problem<InstanceProblemCode>;
+export type InstanceProblem = Problem<InstanceProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#InstanceProblemCode
-type InstanceProblemCode = "shape" | "format" | "id" | "amount" | "unit" | "resource";
+export type InstanceProblemCode = "shape" | "format" | "id" | "amount" | "unit" | "resource";
 
 ### build/scale-policy.chunk.d.ts#InstanceType
-interface InstanceType extends Instance {
+export interface InstanceType extends Instance {
   readonly format: typeof INSTANCE_FORMAT;
   readonly id: string;
   readonly title: string;
 }
 
 ### build/scale-policy.chunk.d.ts#KNEE_STEPS
-declare const KNEE_STEPS = 64;
+export declare const KNEE_STEPS = 64;
 
 ### build/scale-policy.chunk.d.ts#Knee
-interface Knee {
+export interface Knee {
   readonly variable: string;
   readonly unit: string;
   readonly rule: KneeRule;
@@ -1131,7 +1131,7 @@ interface Knee {
 }
 
 ### build/scale-policy.chunk.d.ts#KneeOptions
-interface KneeOptions extends LevelOptions {
+export interface KneeOptions extends LevelOptions {
   readonly at?: LoadPoint;
   readonly from?: number;
   readonly to?: number;
@@ -1139,7 +1139,7 @@ interface KneeOptions extends LevelOptions {
 }
 
 ### build/scale-policy.chunk.d.ts#KneeRule
-type KneeRule = {
+export type KneeRule = {
   readonly kind: "rise";
   readonly share: number;
 } | {
@@ -1151,13 +1151,13 @@ type KneeRule = {
 };
 
 ### build/scale-policy.chunk.d.ts#LAW_FORMAT
-declare const LAW_FORMAT = "capacity-law/1";
+export declare const LAW_FORMAT = "capacity-law/1";
 
 ### build/scale-policy.chunk.d.ts#LIMITS_FORMAT
-declare const LIMITS_FORMAT = "capacity-limits/1";
+export declare const LIMITS_FORMAT = "capacity-limits/1";
 
 ### build/scale-policy.chunk.d.ts#Law
-interface Law {
+export interface Law {
   readonly format: typeof LAW_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -1177,7 +1177,7 @@ interface Law {
 }
 
 ### build/scale-policy.chunk.d.ts#LawIdle
-interface LawIdle {
+export interface LawIdle {
   readonly load: string;
   readonly cpu: string;
   readonly bases: number;
@@ -1186,7 +1186,7 @@ interface LawIdle {
 }
 
 ### build/scale-policy.chunk.d.ts#LawPart
-interface LawPart extends PartBase {
+export interface LawPart extends PartBase {
   readonly kind: "law";
   readonly law: string;
   readonly class: string | null;
@@ -1196,10 +1196,10 @@ interface LawPart extends PartBase {
 }
 
 ### build/scale-policy.chunk.d.ts#LawProblem
-type LawProblem = Problem<ProblemCode>;
+export type LawProblem = Problem<ProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#LawRunFit
-interface LawRunFit {
+export interface LawRunFit {
   readonly run: Run;
   readonly form: string;
   readonly points: number;
@@ -1208,7 +1208,7 @@ interface LawRunFit {
 }
 
 ### build/scale-policy.chunk.d.ts#LawTerm
-interface LawTerm {
+export interface LawTerm {
   readonly law: string;
   readonly over: Over;
   readonly load?: Load | undefined;
@@ -1218,7 +1218,7 @@ interface LawTerm {
 }
 
 ### build/scale-policy.chunk.d.ts#LawValue
-interface LawValue {
+export interface LawValue {
   readonly value: number;
   readonly unit: string;
   readonly level: number;
@@ -1229,12 +1229,12 @@ interface LawValue {
 }
 
 ### build/scale-policy.chunk.d.ts#LevelOptions
-interface LevelOptions {
+export interface LevelOptions {
   readonly level?: number;
 }
 
 ### build/scale-policy.chunk.d.ts#Limit
-interface Limit {
+export interface Limit {
   readonly id: string;
   readonly measure: string;
   readonly ceiling: Ceiling;
@@ -1242,7 +1242,7 @@ interface Limit {
 }
 
 ### build/scale-policy.chunk.d.ts#LimitCount
-interface LimitCount {
+export interface LimitCount {
   readonly limit: string;
   readonly measure: string;
   readonly count: OpenValue;
@@ -1252,7 +1252,7 @@ interface LimitCount {
 }
 
 ### build/scale-policy.chunk.d.ts#LimitLadder
-interface LimitLadder {
+export interface LimitLadder {
   readonly limit: string;
   readonly measure: string;
   readonly rows: readonly number[];
@@ -1260,13 +1260,13 @@ interface LimitLadder {
 }
 
 ### build/scale-policy.chunk.d.ts#LimitProblem
-type LimitProblem = Problem<LimitProblemCode>;
+export type LimitProblem = Problem<LimitProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#LimitProblemCode
-type LimitProblemCode = "shape" | "format" | "id" | "measure" | "amount" | "unit" | "resource" | "headroom";
+export type LimitProblemCode = "shape" | "format" | "id" | "measure" | "amount" | "unit" | "resource" | "headroom";
 
 ### build/scale-policy.chunk.d.ts#LimitReach
-interface LimitReach {
+export interface LimitReach {
   readonly limit: string;
   readonly measure: string;
   readonly factor: OpenValue;
@@ -1276,7 +1276,7 @@ interface LimitReach {
 }
 
 ### build/scale-policy.chunk.d.ts#LimitSet
-interface LimitSet {
+export interface LimitSet {
   readonly format: typeof LIMITS_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -1284,28 +1284,28 @@ interface LimitSet {
 }
 
 ### build/scale-policy.chunk.d.ts#Load
-type Load = "class" | "total";
+export type Load = "class" | "total";
 
 ### build/scale-policy.chunk.d.ts#LoadPoint
-type LoadPoint = Readonly<Record<string, number>>;
+export type LoadPoint = Readonly<Record<string, number>>;
 
 ### build/scale-policy.chunk.d.ts#Loser
-interface Loser {
+export interface Loser {
   readonly form: string;
   readonly error: FitError;
 }
 
 ### build/scale-policy.chunk.d.ts#MAX_VARIABLES
-declare const MAX_VARIABLES = 8;
+export declare const MAX_VARIABLES = 8;
 
 ### build/scale-policy.chunk.d.ts#Measure
-interface Measure {
+export interface Measure {
   readonly id: string;
   readonly unit: string;
 }
 
 ### build/scale-policy.chunk.d.ts#MetricsGap
-interface MetricsGap {
+export interface MetricsGap {
   readonly need: "rate" | "level" | "total";
   readonly class?: string | undefined;
   readonly variable?: string | undefined;
@@ -1313,7 +1313,7 @@ interface MetricsGap {
 }
 
 ### build/scale-policy.chunk.d.ts#MetricsSource
-interface MetricsSource {
+export interface MetricsSource {
   readonly kind: "metrics";
   readonly origin: string;
   readonly from: string;
@@ -1321,86 +1321,86 @@ interface MetricsSource {
 }
 
 ### build/scale-policy.chunk.d.ts#NO_DEMAND
-declare const NO_DEMAND: Demand;
+export declare const NO_DEMAND: Demand;
 
 ### build/scale-policy.chunk.d.ts#NestedPart
-interface NestedPart extends PartBase {
+export interface NestedPart extends PartBase {
   readonly kind: "composition";
   readonly composition: string;
   readonly parts: readonly PartValue[];
 }
 
 ### build/scale-policy.chunk.d.ts#NestedTerm
-interface NestedTerm {
+export interface NestedTerm {
   readonly composition: string;
   readonly factor?: number | undefined;
 }
 
 ### build/scale-policy.chunk.d.ts#Noise
-interface Noise {
+export interface Noise {
   readonly floor: number;
   readonly cpu: string;
   readonly runs: readonly Run[];
 }
 
 ### build/scale-policy.chunk.d.ts#OpenRange
-interface OpenRange {
+export interface OpenRange {
   readonly low: number | null;
   readonly high: number | null;
 }
 
 ### build/scale-policy.chunk.d.ts#OpenValue
-interface OpenValue {
+export interface OpenValue {
   readonly value: number | null;
   readonly interval: OpenRange;
 }
 
 ### build/scale-policy.chunk.d.ts#Over
-type Over = "instance" | "each" | readonly string[];
+export type Over = "instance" | "each" | readonly string[];
 
 ### build/scale-policy.chunk.d.ts#PartValue
-type PartValue = LawPart | NestedPart;
+export type PartValue = LawPart | NestedPart;
 
 ### build/scale-policy.chunk.d.ts#PlanSource
-interface PlanSource {
+export interface PlanSource {
   readonly kind: "plan";
   readonly note: string;
 }
 
 ### build/scale-policy.chunk.d.ts#PointLaw
-interface PointLaw extends Pick<Law, "id"> {
+export interface PointLaw extends Pick<Law, "id"> {
   readonly variables: readonly Pick<Variable, "id" | "unit">[];
 }
 
 ### build/scale-policy.chunk.d.ts#PointOptions
-interface PointOptions {
+export interface PointOptions {
   readonly load?: Load;
 }
 
 ### build/scale-policy.chunk.d.ts#Problem
-interface Problem<Code extends string> {
+export interface Problem<Code extends string> {
   readonly code: Code;
   readonly path: string;
   readonly message: string;
 }
 
 ### build/scale-policy.chunk.d.ts#ProblemCode
-type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "history" | "level" | "knee";
+export type ProblemCode = "shape" | "format" | "id" | "unit" | "range" | "condition" | "program" | "read" | "constant" | "replicates" | "flat" | "value" | "fit" | "evidence" | "noise" | "idle" | "point" | "history" | "level" | "knee";
 
 ### build/scale-policy.chunk.d.ts#RATE
-declare const RATE = "rate";
+export declare const RATE = "rate";
 
 ### build/scale-policy.chunk.d.ts#RESOURCE_UNITS
-declare const RESOURCE_UNITS: Readonly<Record<string, string>>;
+export declare const RESOURCE_UNITS: Readonly<Record<string, string>>;
 
 ### build/scale-policy.chunk.d.ts#Range
-interface Range {
+export interface Range {
   readonly low: number;
   readonly high: number;
 }
 
 ### build/scale-policy.chunk.d.ts#Reach
-interface Reach {
+export interface Reach {
   readonly variable: string;
   readonly unit: string;
   readonly amount: number;
@@ -1412,23 +1412,23 @@ interface Reach {
 }
 
 ### build/scale-policy.chunk.d.ts#ResidualKind
-type ResidualKind = "absolute" | "relative";
+export type ResidualKind = "absolute" | "relative";
 
 ### build/scale-policy.chunk.d.ts#ResourceCeiling
-interface ResourceCeiling {
+export interface ResourceCeiling {
   readonly kind: "resource";
   readonly resource: string;
 }
 
 ### build/scale-policy.chunk.d.ts#Run
-interface Run {
+export interface Run {
   readonly url: string;
   readonly commit: string;
   readonly date: string;
 }
 
 ### build/scale-policy.chunk.d.ts#RunPoint
-interface RunPoint {
+export interface RunPoint {
   readonly load: Readonly<Record<string, number>>;
   readonly value: number;
   readonly run: number;
@@ -1436,25 +1436,25 @@ interface RunPoint {
 }
 
 ### build/scale-policy.chunk.d.ts#RunSpread
-type RunSpread = "all" | "load";
+export type RunSpread = "all" | "load";
 
 ### build/scale-policy.chunk.d.ts#SCALE_MOST
-declare const SCALE_MOST: number;
+export declare const SCALE_MOST: number;
 
 ### build/scale-policy.chunk.d.ts#SCALE_POLICY_FORMAT
-declare const SCALE_POLICY_FORMAT = "capacity-scale/1";
+export declare const SCALE_POLICY_FORMAT = "capacity-scale/1";
 
 ### build/scale-policy.chunk.d.ts#SCALE_POLICY_MOST
-declare const SCALE_POLICY_MOST = 1024;
+export declare const SCALE_POLICY_MOST = 1024;
 
 ### build/scale-policy.chunk.d.ts#SCALE_STEPS
-declare const SCALE_STEPS: number;
+export declare const SCALE_STEPS: number;
 
 ### build/scale-policy.chunk.d.ts#Scale
-type Scale = "linear" | "log";
+export type Scale = "linear" | "log";
 
 ### build/scale-policy.chunk.d.ts#ScaleLadder
-interface ScaleLadder {
+export interface ScaleLadder {
   readonly level: number;
   readonly most: number;
   readonly range: Range;
@@ -1465,13 +1465,13 @@ interface ScaleLadder {
 }
 
 ### build/scale-policy.chunk.d.ts#ScaleLoads
-interface ScaleLoads {
+export interface ScaleLoads {
   readonly low: Demand;
   readonly high: Demand;
 }
 
 ### build/scale-policy.chunk.d.ts#ScaleModel
-interface ScaleModel {
+export interface ScaleModel {
   readonly instance: Instance;
   readonly limits: readonly Limit[];
   readonly compositions: readonly Composition[];
@@ -1479,7 +1479,7 @@ interface ScaleModel {
 }
 
 ### build/scale-policy.chunk.d.ts#ScaleOptions
-interface ScaleOptions extends LevelOptions {
+export interface ScaleOptions extends LevelOptions {
   readonly given?: Amounts;
   readonly whole?: readonly string[];
   readonly most?: number;
@@ -1487,7 +1487,7 @@ interface ScaleOptions extends LevelOptions {
 }
 
 ### build/scale-policy.chunk.d.ts#ScalePolicy
-interface ScalePolicy {
+export interface ScalePolicy {
   readonly format: typeof SCALE_POLICY_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -1509,39 +1509,39 @@ interface ScalePolicy {
 }
 
 ### build/scale-policy.chunk.d.ts#ScalePolicyModel
-interface ScalePolicyModel extends ScaleModel {
+export interface ScalePolicyModel extends ScaleModel {
   readonly instance: InstanceType;
 }
 
 ### build/scale-policy.chunk.d.ts#ScalePolicyName
-interface ScalePolicyName {
+export interface ScalePolicyName {
   readonly id: string;
   readonly title: string;
   readonly source: ScalePolicySource;
 }
 
 ### build/scale-policy.chunk.d.ts#ScalePolicyOptions
-interface ScalePolicyOptions extends ScaleOptions {
+export interface ScalePolicyOptions extends ScaleOptions {
   readonly least?: number;
 }
 
 ### build/scale-policy.chunk.d.ts#ScalePolicyProblem
-type ScalePolicyProblem = Problem<"format" | "id" | "instance" | "count" | "step" | "demand">;
+export type ScalePolicyProblem = Problem<"format" | "id" | "instance" | "count" | "step" | "demand">;
 
 ### build/scale-policy.chunk.d.ts#ScalePolicySource
-interface ScalePolicySource {
+export interface ScalePolicySource {
   readonly limits: string;
   readonly compositions: string;
 }
 
 ### build/scale-policy.chunk.d.ts#ScaleProblem
-type ScaleProblem = Problem<ScaleProblemCode>;
+export type ScaleProblem = Problem<ScaleProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#ScaleProblemCode
-type ScaleProblemCode = CompositionProblemCode | LimitProblemCode;
+export type ScaleProblemCode = CompositionProblemCode | LimitProblemCode;
 
 ### build/scale-policy.chunk.d.ts#ScaleRule
-interface ScaleRule {
+export interface ScaleRule {
   readonly level: number;
   readonly most: number;
   readonly count: OpenValue;
@@ -1552,7 +1552,7 @@ interface ScaleRule {
 }
 
 ### build/scale-policy.chunk.d.ts#ScaleStep
-interface ScaleStep {
+export interface ScaleStep {
   readonly limit: string;
   readonly metric: string;
   readonly threshold: Quantity;
@@ -1560,7 +1560,7 @@ interface ScaleStep {
 }
 
 ### build/scale-policy.chunk.d.ts#SeriesTarget
-type SeriesTarget = {
+export type SeriesTarget = {
   readonly rate: string;
 } | {
   readonly level: string;
@@ -1572,23 +1572,23 @@ type SeriesTarget = {
 };
 
 ### build/scale-policy.chunk.d.ts#ServiceEntry
-interface ServiceEntry {
+export interface ServiceEntry {
   readonly kind: "service";
   readonly service: string;
 }
 
 ### build/scale-policy.chunk.d.ts#ShareOptions
-interface ShareOptions {
+export interface ShareOptions {
   readonly whole?: readonly string[];
 }
 
 ### build/scale-policy.chunk.d.ts#ValueOptions
-interface ValueOptions extends LevelOptions {
+export interface ValueOptions extends LevelOptions {
   readonly spread?: RunSpread;
 }
 
 ### build/scale-policy.chunk.d.ts#Variable
-interface Variable {
+export interface Variable {
   readonly id: string;
   readonly unit: string;
   readonly min: number;
@@ -1597,13 +1597,13 @@ interface Variable {
 }
 
 ### build/scale-policy.chunk.d.ts#VariableKind
-type VariableKind = "request" | "level" | "store" | "run";
+export type VariableKind = "request" | "level" | "store" | "run";
 
 ### build/scale-policy.chunk.d.ts#WORKLOAD_FORMAT
-declare const WORKLOAD_FORMAT = "capacity-workload/1";
+export declare const WORKLOAD_FORMAT = "capacity-workload/1";
 
 ### build/scale-policy.chunk.d.ts#Workload
-interface Workload extends Demand {
+export interface Workload extends Demand {
   readonly format: typeof WORKLOAD_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -1611,7 +1611,7 @@ interface Workload extends Demand {
 }
 
 ### build/scale-policy.chunk.d.ts#WorkloadClass
-interface WorkloadClass {
+export interface WorkloadClass {
   readonly id: string;
   readonly of?: string | undefined;
   readonly rate: Quantity;
@@ -1619,79 +1619,79 @@ interface WorkloadClass {
 }
 
 ### build/scale-policy.chunk.d.ts#WorkloadProblem
-type WorkloadProblem = Problem<WorkloadProblemCode>;
+export type WorkloadProblem = Problem<WorkloadProblemCode>;
 
 ### build/scale-policy.chunk.d.ts#WorkloadProblemCode
-type WorkloadProblemCode = "shape" | "format" | "id" | "rate" | "amount" | "unit" | "class" | "source" | "factor" | "variable";
+export type WorkloadProblemCode = "shape" | "format" | "id" | "rate" | "amount" | "unit" | "class" | "source" | "factor" | "variable";
 
 ### build/scale-policy.chunk.d.ts#WorkloadSource
-type WorkloadSource = PlanSource | MetricsSource;
+export type WorkloadSource = PlanSource | MetricsSource;
 
 ### build/scale-policy.chunk.d.ts#bootstrapDraws
-declare const bootstrapDraws: (groups: number) => number;
+export declare const bootstrapDraws: (groups: number) => number;
 
 ### build/scale-policy.chunk.d.ts#checkComposition
-declare const checkComposition: (composition: Composition) => readonly CompositionProblem[];
+export declare const checkComposition: (composition: Composition) => readonly CompositionProblem[];
 
 ### build/scale-policy.chunk.d.ts#checkScalePolicy
-declare const checkScalePolicy: (policy: ScalePolicy) => readonly ScalePolicyProblem[];
+export declare const checkScalePolicy: (policy: ScalePolicy) => readonly ScalePolicyProblem[];
 
 ### build/scale-policy.chunk.d.ts#compositionValue
-declare const compositionValue: (composition: Composition, catalog: Catalog, demand: Demand, options?: CompositionOptions) => Result<CompositionValue, CompositionProblem>;
+export declare const compositionValue: (composition: Composition, catalog: Catalog, demand: Demand, options?: CompositionOptions) => Result<CompositionValue, CompositionProblem>;
 
 ### build/scale-policy.chunk.d.ts#constantIntervals
-declare const constantIntervals: (law: Law, options?: LevelOptions) => Result<readonly ConstantInterval[], LawProblem>;
+export declare const constantIntervals: (law: Law, options?: LevelOptions) => Result<readonly ConstantInterval[], LawProblem>;
 
 ### build/scale-policy.chunk.d.ts#countReach
-declare const countReach: (model: ScaleModel, count: number, demand: Demand, options?: ScaleOptions) => Result<CountReach, ScaleProblem>;
+export declare const countReach: (model: ScaleModel, count: number, demand: Demand, options?: ScaleOptions) => Result<CountReach, ScaleProblem>;
 
 ### build/scale-policy.chunk.d.ts#instancePointOf
-declare const instancePointOf: (demand: Demand, law: PointLaw, given?: Amounts) => Result<LoadPoint, WorkloadProblem>;
+export declare const instancePointOf: (demand: Demand, law: PointLaw, given?: Amounts) => Result<LoadPoint, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#isLawTerm
-declare const isLawTerm: (term: CompositionTerm) => term is LawTerm;
+export declare const isLawTerm: (term: CompositionTerm) => term is LawTerm;
 
 ### build/scale-policy.chunk.d.ts#kneeRuleProblem
-declare const kneeRuleProblem: (rule: unknown, path?: string) => LawProblem | undefined;
+export declare const kneeRuleProblem: (rule: unknown, path?: string) => LawProblem | undefined;
 
 ### build/scale-policy.chunk.d.ts#lawKnee
-declare const lawKnee: (law: Law, variable: string, rule: KneeRule, options?: KneeOptions) => Result<Knee, LawProblem>;
+export declare const lawKnee: (law: Law, variable: string, rule: KneeRule, options?: KneeOptions) => Result<Knee, LawProblem>;
 
 ### build/scale-policy.chunk.d.ts#lawReach
-declare const lawReach: (law: Law, variable: string, amount: Quantity, options?: KneeOptions) => Result<Reach, LawProblem>;
+export declare const lawReach: (law: Law, variable: string, amount: Quantity, options?: KneeOptions) => Result<Reach, LawProblem>;
 
 ### build/scale-policy.chunk.d.ts#lawValue
-declare const lawValue: (law: Law, point: LoadPoint, options?: ValueOptions) => Result<LawValue, LawProblem>;
+export declare const lawValue: (law: Law, point: LoadPoint, options?: ValueOptions) => Result<LawValue, LawProblem>;
 
 ### build/scale-policy.chunk.d.ts#leastCount
-declare const leastCount: (level: number) => number;
+export declare const leastCount: (level: number) => number;
 
 ### build/scale-policy.chunk.d.ts#leastGroups
-declare const leastGroups: (level: number) => number;
+export declare const leastGroups: (level: number) => number;
 
 ### build/scale-policy.chunk.d.ts#loadPointOf
-declare const loadPointOf: (demand: Demand, id: string, law: PointLaw, given?: Amounts, options?: PointOptions) => Result<LoadPoint, WorkloadProblem>;
+export declare const loadPointOf: (demand: Demand, id: string, law: PointLaw, given?: Amounts, options?: PointOptions) => Result<LoadPoint, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#mergeDemands
-declare const mergeDemands: (first: Demand, second: Demand) => Result<Demand, WorkloadProblem>;
+export declare const mergeDemands: (first: Demand, second: Demand) => Result<Demand, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#scaleDemand
-declare const scaleDemand: (demand: Demand, by: number) => Result<Demand, WorkloadProblem>;
+export declare const scaleDemand: (demand: Demand, by: number) => Result<Demand, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#scaleLadder
-declare const scaleLadder: (model: ScaleModel, demand: Demand, range: Range, options?: ScaleOptions) => Result<ScaleLadder, ScaleProblem>;
+export declare const scaleLadder: (model: ScaleModel, demand: Demand, range: Range, options?: ScaleOptions) => Result<ScaleLadder, ScaleProblem>;
 
 ### build/scale-policy.chunk.d.ts#scalePolicy
-declare const scalePolicy: (name: ScalePolicyName, model: ScalePolicyModel, loads: ScaleLoads, options?: ScalePolicyOptions) => Result<ScalePolicy, ScaleProblem>;
+export declare const scalePolicy: (name: ScalePolicyName, model: ScalePolicyModel, loads: ScaleLoads, options?: ScalePolicyOptions) => Result<ScalePolicy, ScaleProblem>;
 
 ### build/scale-policy.chunk.d.ts#scaleRule
-declare const scaleRule: (model: ScaleModel, demand: Demand, options?: ScaleOptions) => Result<ScaleRule, ScaleProblem>;
+export declare const scaleRule: (model: ScaleModel, demand: Demand, options?: ScaleOptions) => Result<ScaleRule, ScaleProblem>;
 
 ### build/scale-policy.chunk.d.ts#shareOf
-declare const shareOf: (demand: Demand, instances: number, options?: ShareOptions) => Result<Demand, WorkloadProblem>;
+export declare const shareOf: (demand: Demand, instances: number, options?: ShareOptions) => Result<Demand, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#totalRate
-declare const totalRate: (demand: Demand, unit: string) => Result<Quantity, WorkloadProblem>;
+export declare const totalRate: (demand: Demand, unit: string) => Result<Quantity, WorkloadProblem>;
 
 ### build/schema.d.ts#appSchema
 export declare const appSchema: z.ZodType<AppContract>;
