@@ -862,6 +862,25 @@ node src/gate.main.ts --records <folder> [--records <folder>] [--laws <folder>] 
 - The summary of the job has a row for each law, each job with no read and the first reads that the laws left out.
 - The exit code is 1 when a gate does not give the outcome that its plan expects. A gate with no job also gives 1.
 
+### The runs on cloud machines
+
+The laws hold for the CPU model of the CI runners. Runs on a cloud machine give the factor of its CPU model (CAP-39). These runs cost money, thus a person sets a monthly cap first.
+
+```sh
+node src/cloud.main.ts budget --prices prices.json --plans rate,floor --cap 10 --unit USD
+node src/cloud.main.ts factors --laws ../capacity/laws --from "Intel(R) Xeon(R) 6975P-C"
+```
+
+1. Write the prices of the machine types into a file of the format `capacity-prices/1`. The prices are input data, thus the repository does not hold them.
+2. Start `budget`. It counts the time limit of each job, thus the real cost of the jobs is lower. It fails when the total is above the cap.
+3. Register one runner for each machine type, with a label of its own. The machine needs 4 CPUs, Docker and privileged containers, as the CI runner.
+4. Start the plan `rate` and the plan `floor` with 5 jobs on each label. The input `runner` of `lab.yml` waits in `notes/lab-cloud-runner.patch`.
+5. Fit the laws, then start `factors`. It compares each law with the law of the same plan on the CPU model `--from` (`cpuFactor`).
+
+- **The cost of the plans.** `rate` and `floor` with 5 jobs each need at most 11.3 hours on one machine type.
+- **What the budget does not count.** The start of a machine is not in the time limit of a job. A provider can also bill a least time, a disk and the network.
+- **What the factor does.** `moveLaw` moves each other law to the machine type. Thus `instanceCosts` can compare the types in money.
+
 ## The start cases
 
 A start case measures the start of an application, not its load. It gives the time to ready and the memory of a start, at each size of the store, on a model of the target machine. A start case is a record with the format `capacity-start/1`, in a plan.

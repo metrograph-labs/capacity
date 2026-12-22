@@ -170,6 +170,17 @@ export {
 } from "./plan.ts";
 export { LAZY, planInputs, planRules, type PlanRule } from "./plan-inputs.ts";
 export {
+  CLOUD_JOBS,
+  cloudBudget,
+  cloudBudgetSummary,
+  machineFactorSummary,
+  machineFactors,
+  type CloudBudget,
+  type MachineBudget,
+  type MachineFactor,
+  type MachineFactors,
+} from "./cloud.ts";
+export {
   BORDER_FORMAT,
   BORDER_SUFFIX,
   borderOf,

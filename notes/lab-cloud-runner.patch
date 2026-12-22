@@ -1,0 +1,25 @@
+diff --git a/.github/workflows/lab.yml b/.github/workflows/lab.yml
+index 2a34a60..3e310bd 100644
+--- a/.github/workflows/lab.yml
++++ b/.github/workflows/lab.yml
+@@ -61,6 +61,10 @@ on:
+         description: The base commit of the bench. Empty gives origin/main.
+         type: string
+         default: ""
++      runner:
++        description: The label of the runner of the timed runs. Empty gives the runner of the laws. A cloud machine has its own label, and its runs cost money.
++        type: string
++        default: ""
+   schedule:
+     # each night at 06:37 UTC: the rule runner-budget gives the minute of this repository and file
+     - cron: "37 6 * * *"
+@@ -256,7 +260,8 @@ jobs:
+       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
+     # the runner of the laws: the laws hold the CPU model of the runner, and Renovate does not change it (renovate.json)
+-    runs-on: ubuntu-24.04
++    # a dispatch can name a cloud machine: the budget command of the lab gives its cost before a run (cloud.main.ts)
++    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
+     # the setup, the build of the image of the harness, and the longest window of each run of the plan (planMinutes)
+     timeout-minutes: ${{ matrix.minutes }}
+     steps:
