@@ -10,7 +10,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isRecord } from "@mark1russell7/optional/read";
+import { isRecord, recordOf } from "@mark1russell7/optional/read";
 import { buildSync } from "esbuild";
 import { SUBJECTS } from "./case.ts";
 import { FLOOR_PLAN, type Plan } from "./plan.ts";
@@ -142,21 +142,19 @@ export interface PullPlan {
 /** This plan starts each gate. The command gives it after an error. */
 export const everyGate = (reason: string): PullPlan => ({ lab: "gates", rigs: true, reasons: { lab: reason, rigs: reason } });
 
-const recordOf = (text: string | undefined): Readonly<Record<string, unknown>> => {
+/** This function gives the fields of a manifest. A manifest that is not there has none. */
+const manifestOf = (text: string | undefined): Readonly<Record<string, unknown>> => {
   const value: unknown = JSON.parse(text ?? "null");
   return isRecord(value) ? value : {};
 };
 
 /** This function tells if a manifest changes a field that gives the file of an import. */
 const givesOtherFiles = (before: string | undefined, after: string | undefined): boolean =>
-  ["name", "type", "main", "exports", "imports"].some((field) => JSON.stringify(recordOf(before)[field]) !== JSON.stringify(recordOf(after)[field]));
+  ["name", "type", "main", "exports", "imports"].some((field) => JSON.stringify(manifestOf(before)[field]) !== JSON.stringify(manifestOf(after)[field]));
 
 /** This function gives the dependencies of a manifest whose range changed. */
 function movedRanges(before: string | undefined, after: string | undefined): ReadonlySet<string> {
-  const ranges = (text: string | undefined): Readonly<Record<string, unknown>> => {
-    const found = recordOf(text)["dependencies"];
-    return isRecord(found) ? found : {};
-  };
+  const ranges = (text: string | undefined): Readonly<Record<string, unknown>> => recordOf(manifestOf(text), "dependencies") ?? {};
   const [old, now] = [ranges(before), ranges(after)];
   return new Set([...Object.keys(old), ...Object.keys(now)].filter((name) => old[name] !== now[name]));
 }
