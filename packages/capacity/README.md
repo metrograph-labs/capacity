@@ -95,6 +95,7 @@ if (law.tag === "ok") {
 | `level` | The level of the two ranges. It is 0.95 when the query gives none. |
 | `interval` | The doubt of the law: the share `level` of the values of the replicates. It always holds the value. |
 | `run` | Where one measured run falls: the interval, made wider by the residuals. A gate compares a new run with this range. |
+| `spread` | The residuals that give `run`: `all` or `load`. |
 | `outside` | The variables whose value is outside its range. With a name in this list, the value is an extrapolation. |
 
 `lawValue` gives a problem, not a value, in three cases:
@@ -104,6 +105,58 @@ if (law.tag === "ok") {
 - The program has no finite value at the point.
 
 `constantIntervals(law)` gives each constant with the interval of its replicates.
+
+### The run range at one load
+
+The runs at one load can agree better than the runs at a different load. The default `run` uses the residuals of all loads together. It is then too wide at a load with a low spread, and too narrow at a load with a high spread. The option `spread: "load"` gives the width of each load.
+
+```ts
+const answer = lawValue(law, { rate: 3000 }, { spread: "load" });
+```
+
+- **The size.** The size at a load is the root of the mean square of its residuals. The mean square of all residuals counts as one more residual, in a mean of logarithms. Thus a few runs that agree by chance do not give a range of no width.
+- **The range.** Each residual is divided by the size that the other residuals give at its load. The quantiles of these values times the size at the point give the range.
+- **Between two loads.** The size is on a line between the sizes of the two nearest loads. A log variable uses the logarithm of the load.
+- **The points.** The points of the law file (`points`) tell the load of each residual. A law with no points, or with more than one variable, gives the range of all residuals. The field `spread` of the answer is then `all`.
+
+A study left out each job in turn, for the 48 law files with points. At the level 0.95, 0.077 of the runs were outside the range of all loads. With the range of one load, 0.066 of them were outside. The width of the range changes with the law. For `latency.p50.overhead`, the median width fell to 0.08 of the width of all loads. For half of the laws, it is 1.02 or more of that width: their runs have almost the same spread at each load.
+
+## The drift of a law
+
+A drift is the steady change of a measure for each unit of its variable. For the memory of a process over its age, a drift above zero is a leak.
+
+```ts
+import { lawDrift } from "@mark1russell7/capacity";
+
+const drift = lawDrift(law);
+// drift.value: { variable: "age", verdict: "rise", rate: 500, interval: { low: 405, high: 595 }, unit: "B/s", level: 0.95 }
+```
+
+| Verdict | The interval of the slope |
+| --- | --- |
+| `none` | It holds zero. The runs show no drift. |
+| `rise` | It is above zero. The field `rate` tells how fast. |
+| `fall` | It is below zero. |
+
+The law has one variable and the form `linear` or `drift`. The form `drift` has a warm-up that settles, and the rate leaves the warm-up out. Each other form gives a problem.
+
+## A law on a different machine
+
+The cost of a request depends on the CPU model of the machine. `cpuFactor` compares two laws of one measure, each on its CPU model. `moveLaw` moves a law with that factor.
+
+```ts
+import { cpuFactor, moveLaw } from "@mark1russell7/capacity";
+
+const factor = cpuFactor(lawOnEpyc, lawOnXeon);
+// factor.value: { from: "AMD EPYC 7763", to: "Intel(R) Xeon(R) …", factor: 1.6, interval: { low: 1.57, high: 1.63 }, shape: { low: 0.98, high: 1.03 }, … }
+const moved = moveLaw(otherLawOnEpyc, factor.value, "node-http/reply/xeon-8370c/latency");
+```
+
+- **The factor.** It is the geometric mean of the ratio of the two laws, at 9 loads of the range that they share. Each pair of replicates gives one factor, and they give the interval.
+- **The shape.** The ratio at a load, divided by the factor, is in this range. A range far from 1 tells that one factor does not move the law well.
+- **Only the CPU model can differ.** A different version of Node or a different limit gives a problem, because the factor holds that difference too.
+- **The moved law.** The factor is a constant of the law, with its replicates. Thus the interval of a value holds the uncertainty of the law and of the factor.
+- **No run measured a moved law.** Its condition `cpu.measured` tells the CPU model of its runs. A law net of an idle base does not move.
 
 ## The knee of a law
 
@@ -434,7 +487,7 @@ const gate = lawGate([{ law, jobs: [{ job: "job 1", reads }, { job: "job 2", rea
 if (gate.outcome === "block") console.log(gate.reason);
 ```
 
-- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. A point outside the range of a variable gives no read.
+- **A read.** A measured value at a load point falls `within`, `high` or `low` against the range `run` of `lawValue`. The option `spread` selects the range of all loads or of one load. A point outside the range of a variable gives no read.
 - **A job.** A read of a job that agrees with its law falls on one side with a chance of `(1 - level) / 2` or less. The binomial test of the count of each side gives the p of the job.
 - **A side.** `partialConjunction` joins the p of the jobs for the claim "two jobs or more show this side" (`GATE_JOBS`). One job on an odd runner cannot block alone.
 - **The family.** `holm` corrects the tests of the two sides of each law at the level 0.01 (`GATE_ALPHA`). A rejected side is a block.

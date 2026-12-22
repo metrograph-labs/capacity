@@ -10,11 +10,11 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
+import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, ageOf, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, NET_PLAN, PAGE_CACHE, idleBaseAt } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt } from "./law-fixtures.ts";
 import type { LawJob, Timed } from "./manifest.ts";
 
 describe("the laws of a plan", () => {
@@ -283,6 +283,46 @@ describe("the laws of a plan", () => {
     const tails = lawsSummaryOf("rate", lawsOf({ id: "rate", laws: TAIL }, tailJobs(), FLOORS, OPTIONS));
     expect(tails).toContain("The points that a law leaves out, because a run has fewer arrivals than the field `tail` of the measure needs:");
     expect(tails).toContain(escapeMarkdown("rate/100 (101 arrivals, 1000 needed) of "));
+  });
+});
+
+const AGE = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "age")!;
+
+/** This function gives five jobs of the plan age. The memory of the subject rises by `leak` bytes in each second of its age. */
+const ageJobs = (leak: number): readonly LawJob[] =>
+  Array.from({ length: 5 }, (_, k) => ({
+    timed: timedOf("age", runOf(1), EPYC, `2026-11-20T06:0${k}:00Z`),
+    records: (AGE.cases as readonly Case[]).map((value, index): CaseRecord => {
+      const record = recordFor(value, index, k + 1, EPYC);
+      const add = (leak * ageOf(value)) / 1000;
+      return { ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, memory: { value: run.measures.memory!.value + add, unit: "B" } } })) };
+    }),
+  }));
+
+describe("the laws of the process age", () => {
+  const plan = { id: "age", laws: { ...AGE.laws!, measures: AGE.laws!.measures.filter((each) => each.id === "memory").map((each) => ({ ...each, forms: ["linear"] })) } };
+
+  it("read the age at the end of the middle counted run, after the warm-up run", () => {
+    const duration = { value: 60, unit: "s" };
+    expect([1, 3, 5].map((runs) => ageOf({ duration, runs }))).toEqual([120_000, 180_000, 240_000]);
+  });
+
+  it("give one law over the cases of different durations, with the age as its variable and no condition of the duration", () => {
+    const { laws, problems } = lawsOf(plan, ageJobs(2000), FLOORS, OPTIONS);
+    expect(problems).toEqual([]);
+    expect(laws.map(({ law }) => law.id)).toEqual(["node-http/age/epyc-7763/memory"]);
+    const { law } = laws[0]!;
+    expect(law.variables).toEqual([{ id: AGE_VARIABLE, unit: "s", min: 10, max: 1200, scale: "linear" }]);
+    expect(law.conditions).not.toHaveProperty("duration");
+    expect(law.conditions["rate"]).toEqual({ value: 100, unit: "{request}/s" });
+  });
+
+  it("give a leak with its rate in the summary, and no drift for a memory that stays", () => {
+    const leak = lawsSummaryOf("age", lawsOf(plan, ageJobs(2000), FLOORS, OPTIONS));
+    expect(leak).toContain("| Law of the age | Drift | Rate |");
+    expect(leak).toMatch(/memory \| rise \| (19|20)\d\d/);
+    expect(lawsSummaryOf("age", lawsOf(plan, ageJobs(0), FLOORS, OPTIONS))).toMatch(/memory \| none \| /);
+    expect(lawsSummaryOf("rate", lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1), FLOORS, OPTIONS))).not.toContain("Law of the age");
   });
 });
 

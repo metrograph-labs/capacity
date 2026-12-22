@@ -204,17 +204,17 @@ Each limit is the worst floor plus the spread of the floors, rounded outward. Th
 
 `LAG_LIMIT` is 19.4 ms. It comes from the worst lag of 27 jobs: the 22 runs of the plan `control` and the 5 runs of the plan `floor`. The worst lags are 0.626 to 10.004 ms.
 
-The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. CAP-27 gives a factor for each CPU model.
+The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. `cpuFactor` of `@mark1russell7/capacity` gives a factor for each CPU model from two laws.
 
 The plan runs each night, not on each pull request. Its time limit is 54 minutes, and the floor is a property of the runners, not of the code. A test examines the check with records, with no Docker.
 
 ### The request rate
 
-The plan `rate` sends the bare request to the bare subject at 25 rates, from 100 to 36000 requests each second. The subject has one core and 512 MiB. The points of the laws of the request rate come from its records (CAP-20). Its law set tells the laws of its records (refer to [The laws](#the-laws)). Its six law files are in `packages/capacity/laws` (CAP-17). The summary of the fit gives the interval of each constant, each value at the ends of a range and each knee (CAP-53).
+The plan `rate` sends the bare request to the bare subject at 29 rates, from 100 to 36000 requests each second. The subject has one core and 512 MiB. The points of the laws of the request rate come from its records (CAP-20). Its law set tells the laws of its records (refer to [The laws](#the-laws)). Its six law files are in `packages/capacity/laws` (CAP-17). The summary of the fit gives the interval of each constant, each value at the ends of a range and each knee (CAP-53).
 
 | Part | The value | Why |
 | --- | --- | --- |
-| The rates | 100, 300, 1000, 2000 and 3000, then 4000 to 14000 in steps of 1000, then 16000 to 24000 in steps of 2000, then 27000 to 36000 in steps of 3000 | The knee and the limit of one core are not known before the first runs. From 4000, each step is 25 % of its rate or less. |
+| The rates | 100, 200, 300, 400, 550, 750, 1000, 2000 and 3000, then 4000 to 14000 in steps of 1000, then 16000 to 24000 in steps of 2000, then 27000 to 36000 in steps of 3000 | The knee and the limit of one core are not known before the first runs. From 4000, each step is 25 % of its rate or less. The floor of the 90th percentile is near 734, thus the rates 550 and 750 are on each side of it. |
 | The connections | A pool of 64 | A real client has one request in flight on each connection. 64 connections are more than the requests in flight under the limit. Past the limit, the queue is in the driver, and the latency counts it. |
 | The arrivals | Poisson, with the seed `rate` | Random arrivals give the queue of a real load below the limit. Each case has the same seed, thus the cases differ only by their rate. |
 | The duration | 1 s | A case plans at most `MAX_ARRIVALS`. 4 runs of 1 s at 36000 requests each second are 144000 arrivals. Each case has the same duration, thus past the limit the queue of each case grows for the same time. |
@@ -243,6 +243,21 @@ The Lab run 44964347304 gives the use of the CPUs at each rate. Four of its five
 - **The core of the subject is the limit.** At 36000, CPU 0 is 0.78 busy in the window, thus approximately 0.97 busy in the 1.14 s of load. The subject has approximately 0.64 cores of it.
 - **The work outside the subject.** Approximately a third of CPU 0 is work outside the control group of the subject (`cpuset.busy` less `cores`). Its softirq is approximately 0.1 cores.
 - **The driver is not the limit.** Its CPUs are 2.37 busy of 3 at 36000. Its user time stays at approximately 1.6 cores from 20000 requests each second. Thus its CPU time for each request falls under load.
+
+### The process age
+
+The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
+
+| Part | The value | Why |
+| --- | --- | --- |
+| The age | The end of the middle counted run (`ageOf`): 10 s to 1200 s | A case has one process for all its runs, and the first run is the warm-up. Thus a case of one counted run of the time `T` has the age `2T`. |
+| The runs | 1, after one warm-up run | More runs of a case have more ages, and their median hides the drift. |
+| The measures | `memory`, `loop.lag.mean`, `cpu.request` and `latency.p50` | A largest value (`loop.lag.max`, `memory.high`) grows with the count of its samples, thus a long run raises it with no drift. |
+| The forms | `linear` and `drift` | Each one has a steady slope. `lawDrift` of `@mark1russell7/capacity` reads it. |
+
+- **The drift.** The summary of the laws gives a verdict for each law of the age. An interval of the slope that holds zero is no drift. A rise of the memory is a leak, with its rate in `B/s`.
+- **The conditions.** The duration changes between the cases. Thus it is not a condition of a law of the age.
+- The plan has no trigger: a person starts it. Its cases need approximately 105 minutes. The first runs must show that the lag of the driver stays under `RATE_LAG_LIMIT` in a run of 600 s.
 
 ### The overhead of the runner
 
@@ -464,7 +479,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 }
 ```
 
-- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. Each measure must have a noise floor (`FLOOR_MEASURES`).
+- **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. The time of the runs gives the variable `age`. Each measure must have a noise floor (`FLOOR_MEASURES`).
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
@@ -508,6 +523,7 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 - **Why the floor, not the start.** At 100 requests each second, the median latency is 0.35 ms. From 1000 to 12000, it is approximately 0.13 ms. Thus the start value is not the floor.
 - **Why a floor for each replicate.** The knee of a replicate is after its own floor. With the floor of the constants as one amount, a replicate with a high start had its knee at 100, the start of the range. That is not a knee.
 - **The fall at a low rate.** The median goes from 0.354 ms at 100 to 0.140 ms at 2000. The 90th percentile goes from 0.511 ms to 0.231 ms. The tail count cuts no point of these laws, thus the fall is not an effect of the estimate. It is a cost of the subject at a low rate.
+- **The rates below 1000.** The laws of today rest on the rates 100 and 300 there. The plan also has 200, 400, 550 and 750. The next fit of the laws has these points.
 - **The cause of the fall.** The form `fall-power` gives the fall. The records do not tell its cause. Idle cores and cold caches are candidates.
 - **The 99th percentile does not fall.** It goes up from 1.11 ms at 100. The tail count cuts the rates 100 and 300, thus its law starts at 1000.
 - **Why the tail leaves first.** On the Intel Xeon 6975P-C, the 90th and the 99th percentiles are two times their floor between 3000 and 4000. The median is two times its floor near 16000. A delay that stops a share of the requests can cause this, for example a stop of the event loop. A quantile `p` leaves its floor when that share is more than `1 - p`. The records have no measure of garbage collection, thus this cause is not certain.
@@ -550,6 +566,7 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The noise.** A job with a noise floor over its limit (`FLOOR_LIMITS`) gives no read of the laws of that measure.
 - **The laws.** A job reads each law of its CPU model. A job on a CPU model with no law gives no read. The laws of the plan `rate` are on the Intel Xeon 6975P-C only.
 - **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws.
+- **The run range.** The gate uses the width of the runs at the load of the read (`spread: "load"`). A law file with no `points` gives one width for all loads, until a new fit writes its points.
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 
@@ -601,6 +618,16 @@ A runner gets its CPU model at random, and a side of a law needs 2 jobs on the C
 | 13 | 0.009 |
 
 Thus a gate plan has 13 jobs. `planProblems` refuses a gate plan with fewer. A noise floor over its limit also gives no read of a job, and the target does not include it.
+
+### The early end of a gate plan
+
+The 13 jobs are for the worst case. With a share of 5/12, the first 5 jobs have 2 jobs on the CPU model with laws in more than half of the runs. Thus `measure --before <folder>` reads the records of the earlier jobs of the run first. When they are enough, the job measures nothing.
+
+- **Enough.** `gateEnoughOf` makes the gate of the finished jobs. They are enough when the gate has a case and each case can decide.
+- **The other CPU models.** A job on a CPU model with no law gives no read. The second look uses only its CPU model, for the share. Thus its records have no other use.
+- **The error level.** A case can decide by its count of jobs and reads. The side of a read has no effect on the stop, thus a false block has the same chance.
+- **The power.** Two jobs find a smaller part of the small changes than 5 jobs. `gatePowerProblems` makes sure that 2 jobs can reject a side of each law. At 9 laws, 3 points in each job are enough for 2 jobs and for 13.
+- **The jobs at the same time.** The workflow measures 3 jobs of a matrix at once. A job that started before the second record is there measures its plan, and the gate reads it.
 
 The job `gate` of the workflow `lab.yml` starts after the jobs of the plans. It downloads the artifacts `lab-gate-*`, then it starts the command:
 

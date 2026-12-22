@@ -4,7 +4,7 @@
  * requests with their rates. The package examines a law and a workload, and it gives the value of
  * a law at a load point, with an interval. The catalog of forms gives the math of a law as data,
  * with its slope and the start values of its fit. The knee of a law is the first load where its
- * cost starts to grow fast. Its edge is the first load with no value. The gate of some laws tells if new
+ * cost starts to grow fast. Its edge is the first load with no value. The drift of a law is its steady slope, with its interval. The gate of some laws tells if new
  * measured values stay in the run ranges of their laws.
  *
  * The contract of an app gives its load variables, its classes of requests, its start with fakes of its
@@ -56,8 +56,12 @@ export {
 } from "./forms.ts";
 export type { FormRank, LawFit, LawFitOptions } from "./fit.ts";
 export { fitLaw } from "./fit.ts";
-export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range } from "./value.ts";
+export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range, RunSpread, ValueOptions } from "./value.ts";
 export { constantIntervals, lawValue } from "./value.ts";
+export type { DriftVerdict, LawDrift } from "./drift.ts";
+export { lawDrift } from "./drift.ts";
+export type { CpuFactor } from "./factor.ts";
+export { MEASURED_CPU, cpuFactor, moveLaw } from "./factor.ts";
 export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue, Reach } from "./knee.ts";
 export { KNEE_STEPS, kneeRuleProblem, lawKnee, lawReach } from "./knee.ts";
 export type { GateCase, GateJob, GateRead, JobCount, LawGate, LawGateCase, LawGateOptions, LawRead, NoReadJob, ReadSide, SideTest } from "./gate.ts";

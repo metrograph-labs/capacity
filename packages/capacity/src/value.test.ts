@@ -1,9 +1,10 @@
 import { quantile } from "@mark1russell7/rigor-statistics";
 import { app, lit, ref } from "@mark1russell7/vex";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Law } from "./law.ts";
-import { fallingLaw, hinge, hingeOf, sampleLaw } from "./sample.fixture.ts";
-import { constantIntervals, edgeValuesOf, lawValue, type LawValue } from "./value.ts";
+import { fallingLaw, hinge, hingeOf, sampleLaw, wave } from "./sample.fixture.ts";
+import { constantIntervals, edgeValuesOf, lawValue, type LawValue, type Range } from "./value.ts";
 
 const valueOf = (law: Law, rate: number, level?: number): LawValue => {
   const result = lawValue(law, { rate }, level === undefined ? {} : { level });
@@ -132,6 +133,90 @@ describe("lawValue", () => {
     };
     expect(lawValue(pole, { rate: 1000 })).toMatchObject({ tag: "ok" });
     expect(lawValue(pole, { rate: 50 })).toMatchObject({ tag: "err", error: { code: "value", path: "form.program" } });
+  });
+});
+
+/**
+ * This law is the sample law with `jobs` residuals at each rate: a wave times the size of the rate. The replicates are the
+ * estimate, thus the run range has the residuals only.
+ */
+const spreadLaw = (sizes: Readonly<Record<number, number>>, jobs = 20): Law => {
+  const law = sampleLaw();
+  const rows = Object.entries(sizes).flatMap(([rate, size], column) =>
+    Array.from({ length: jobs }, (_, job) => ({ rate: Number(rate), residual: size * wave(job, column + 1), job })),
+  );
+  return {
+    ...law,
+    replicates: law.replicates.map(() => law.constants.map((constant) => constant.value)),
+    fit: { ...law.fit, residuals: rows.map((row) => row.residual) },
+    points: rows.map((row) => ({ load: { rate: row.rate }, value: 1, run: 0, job: `2026-11-18T14:${String(row.job).padStart(2, "0")}:00.000Z` })),
+  };
+};
+
+describe("the run range at one load", () => {
+  const at = (law: Law, rate: number, spread: "all" | "load"): LawValue => {
+    const result = lawValue(law, { rate }, { spread });
+    if (result.tag === "err") throw new Error(result.error.message);
+    return result.value;
+  };
+  const width = ({ low, high }: Range): number => high - low;
+  /** This function gives the width of the run range as a share of the value. */
+  const share = (answer: LawValue): number => width(answer.run) / answer.value;
+
+  it("is narrow at a load with a low spread, and wide at a load with a high spread", () => {
+    const law = spreadLaw({ 100: 0.02, 1000: 0.02, 4000: 0.3 });
+    expect(share(at(law, 1000, "load"))).toBeLessThan(0.5 * share(at(law, 1000, "all")));
+    expect(share(at(law, 4000, "load"))).toBeGreaterThan(share(at(law, 4000, "all")));
+    expect(at(law, 1000, "load").spread).toBe("load");
+  });
+
+  it("holds the share of the level at each load, where the range of all loads misses the runs of the wide load", () => {
+    const law = spreadLaw({ 100: 0.02, 1000: 0.02, 2000: 0.02, 4000: 0.3 }, 60);
+    const outside = (rate: number, spread: "all" | "load"): number => {
+      const { value, run } = at(law, rate, spread);
+      const own = law.fit.residuals.filter((_, index) => law.points?.[index]?.load["rate"] === rate);
+      return own.filter((residual) => value * (1 + residual) < run.low || value * (1 + residual) > run.high).length / own.length;
+    };
+    expect(outside(4000, "all")).toBeGreaterThan(0.15);
+    for (const rate of [100, 1000, 2000, 4000]) expect(outside(rate, "load")).toBeLessThanOrEqual(0.1);
+  });
+
+  it("goes from the size of one load to the size of the next load on the scale of the variable", () => {
+    const law = spreadLaw({ 100: 0.02, 1000: 0.02, 4000: 0.3 });
+    const middle = share(at(law, 2000, "load"));
+    expect(middle).toBeCloseTo((share(at(law, 1000, "load")) + share(at(law, 4000, "load"))) / 2, 10);
+    // Past the last load, the size of the last load holds.
+    expect(share(at(law, 9000, "load"))).toBeCloseTo(share(at(law, 4000, "load")), 10);
+  });
+
+  it("uses the residuals of all loads for a law with no points, with two variables or with one residual that is not zero", () => {
+    const { points: _, ...bare } = spreadLaw({ 100: 0.02, 4000: 0.3 }, 40);
+    expect(at(bare, 1000, "load")).toEqual(at(bare, 1000, "all"));
+    expect(at(bare, 1000, "load").spread).toBe("all");
+    const law = spreadLaw({ 100: 0.02, 4000: 0.3 }, 40);
+    const two: Law = { ...law, variables: [...law.variables, { id: "size", unit: "B", min: 1, max: 9, scale: "linear" }] };
+    expect(lawValue(two, { rate: 1000, size: 1 }, { spread: "load" })).toMatchObject({ tag: "ok", value: { spread: "all" } });
+    const one: Law = { ...law, fit: { ...law.fit, residuals: law.fit.residuals.map((_value, index) => (index === 3 ? 0.1 : 0)) } };
+    expect(at(one, 1000, "load").spread).toBe("all");
+  });
+
+  it("has the size of the residuals as its scale, and does not change with the order of the points (property test)", () => {
+    const law = spreadLaw({ 100: 0.02, 1000: 0.05, 4000: 0.3 });
+    const base = at(law, 1500, "load");
+    const order = law.fit.residuals.map((_, index) => index);
+    fc.assert(
+      fc.property(fc.shuffledSubarray(order, { minLength: order.length }), fc.double({ min: 0.1, max: 3, noNaN: true }), (rows, factor) => {
+        const other: Law = {
+          ...law,
+          fit: { ...law.fit, residuals: rows.map((row) => factor * (law.fit.residuals[row] as number)) },
+          points: rows.map((row) => (law.points as NonNullable<Law["points"]>)[row] as NonNullable<Law["points"]>[number]),
+        };
+        const answer = at(other, 1500, "load");
+        expect(answer.run.high - answer.value).toBeCloseTo(factor * (base.run.high - base.value), 10);
+        expect(answer.run.low - answer.value).toBeCloseTo(factor * (base.run.low - base.value), 10);
+      }),
+      { seed: 61, numRuns: 50 },
+    );
   });
 });
 

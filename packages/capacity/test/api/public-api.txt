@@ -43,9 +43,11 @@ type ConditionValue: build/instance.chunk.d.ts#ConditionValue
 type Constant: build/instance.chunk.d.ts#Constant
 type ConstantInterval: build/instance.chunk.d.ts#ConstantInterval
 type CountReach: build/index.d.ts#CountReach
+type CpuFactor: build/index.d.ts#CpuFactor
 type Crossing: build/index.d.ts#Crossing
 DEFAULT_LEVEL: build/instance.chunk.d.ts#DEFAULT_LEVEL
 type Demand: build/instance.chunk.d.ts#Demand
+type DriftVerdict: build/index.d.ts#DriftVerdict
 type Evidence: build/instance.chunk.d.ts#Evidence
 FORMS: build/index.d.ts#FORMS
 FORM_VARIABLE: build/index.d.ts#FORM_VARIABLE
@@ -77,6 +79,7 @@ type KneeRule: build/index.d.ts#KneeRule
 LAW_FORMAT: build/instance.chunk.d.ts#LAW_FORMAT
 LIMITS_FORMAT: build/instance.chunk.d.ts#LIMITS_FORMAT
 type Law: build/instance.chunk.d.ts#Law
+type LawDrift: build/index.d.ts#LawDrift
 type LawFit: build/index.d.ts#LawFit
 type LawFitOptions: build/index.d.ts#LawFitOptions
 type LawGate: build/index.d.ts#LawGate
@@ -102,6 +105,7 @@ type LoadPoint: build/instance.chunk.d.ts#LoadPoint
 type Loser: build/instance.chunk.d.ts#Loser
 MAX_MORE_JOBS: build/index.d.ts#MAX_MORE_JOBS
 MAX_VARIABLES: build/instance.chunk.d.ts#MAX_VARIABLES
+MEASURED_CPU: build/index.d.ts#MEASURED_CPU
 type Measure: build/instance.chunk.d.ts#Measure
 type MetricsGap: build/instance.chunk.d.ts#MetricsGap
 type MetricsSource: build/instance.chunk.d.ts#MetricsSource
@@ -133,6 +137,7 @@ type ResidualKind: build/instance.chunk.d.ts#ResidualKind
 type ResourceCeiling: build/instance.chunk.d.ts#ResourceCeiling
 type Run: build/instance.chunk.d.ts#Run
 type RunPoint: build/instance.chunk.d.ts#RunPoint
+type RunSpread: build/instance.chunk.d.ts#RunSpread
 SCALE_MOST: build/index.d.ts#SCALE_MOST
 SCALE_STEPS: build/index.d.ts#SCALE_STEPS
 SLUG: build/index.d.ts#SLUG
@@ -152,6 +157,7 @@ type SideTest: build/index.d.ts#SideTest
 type Start: build/index.d.ts#Start
 type Stay: build/index.d.ts#Stay
 type Term: build/index.d.ts#Term
+type ValueOptions: build/instance.chunk.d.ts#ValueOptions
 type Variable: build/instance.chunk.d.ts#Variable
 type VariableKind: build/instance.chunk.d.ts#VariableKind
 WORKLOAD_FORMAT: build/instance.chunk.d.ts#WORKLOAD_FORMAT
@@ -176,6 +182,7 @@ constantIdsOf: build/index.d.ts#constantIdsOf
 constantIntervals: build/instance.chunk.d.ts#constantIntervals
 countReach: build/index.d.ts#countReach
 counterIncrease: build/index.d.ts#counterIncrease
+cpuFactor: build/index.d.ts#cpuFactor
 demandProblems: build/index.d.ts#demandProblems
 fillPlaceholders: build/index.d.ts#fillPlaceholders
 fitLaw: build/index.d.ts#fitLaw
@@ -191,6 +198,7 @@ instanceProblems: build/index.d.ts#instanceProblems
 isHttps: build/index.d.ts#isHttps
 isLawTerm: build/instance.chunk.d.ts#isLawTerm
 kneeRuleProblem: build/index.d.ts#kneeRuleProblem
+lawDrift: build/index.d.ts#lawDrift
 lawGate: build/index.d.ts#lawGate
 lawKnee: build/index.d.ts#lawKnee
 lawReach: build/index.d.ts#lawReach
@@ -205,6 +213,7 @@ limitUses: build/index.d.ts#limitUses
 loadPointOf: build/instance.chunk.d.ts#loadPointOf
 mergeDemands: build/instance.chunk.d.ts#mergeDemands
 metricsGaps: build/index.d.ts#metricsGaps
+moveLaw: build/index.d.ts#moveLaw
 observationOf: build/index.d.ts#observationOf
 observedWorkload: build/index.d.ts#observedWorkload
 placeholdersOf: build/index.d.ts#placeholdersOf
@@ -282,12 +291,26 @@ interface CountReach {
   readonly limits: readonly LimitReach[];
 }
 
+### build/index.d.ts#CpuFactor
+interface CpuFactor {
+  readonly from: string;
+  readonly to: string;
+  readonly factor: number;
+  readonly interval: Range;
+  readonly level: number;
+  readonly replicates: readonly number[];
+  readonly shape: Range;
+}
+
 ### build/index.d.ts#Crossing
 interface Crossing {
   readonly value: number | null;
   readonly interval: OpenRange;
   readonly outside: boolean;
 }
+
+### build/index.d.ts#DriftVerdict
+type DriftVerdict = "none" | "rise" | "fall";
 
 ### build/index.d.ts#FORMS
 export declare const FORMS: readonly CatalogForm[];
@@ -410,6 +433,16 @@ type KneeRule = {
   readonly share: number;
 };
 
+### build/index.d.ts#LawDrift
+interface LawDrift {
+  readonly variable: string;
+  readonly verdict: DriftVerdict;
+  readonly rate: number;
+  readonly interval: Range;
+  readonly unit: string;
+  readonly level: number;
+}
+
 ### build/index.d.ts#LawFit
 interface LawFit extends Pick<Law, "form" | "constants" | "replicates" | "fit"> {
   readonly ranks: readonly FormRank[];
@@ -448,7 +481,7 @@ interface LawGateCase extends GateCaseOutcome {
 }
 
 ### build/index.d.ts#LawGateOptions
-interface LawGateOptions extends LevelOptions {
+interface LawGateOptions extends ValueOptions {
   readonly alpha?: number;
   readonly jobs?: number;
   readonly family?: number;
@@ -502,6 +535,9 @@ interface LimitUse {
 
 ### build/index.d.ts#MAX_MORE_JOBS
 export declare const MAX_MORE_JOBS = 16;
+
+### build/index.d.ts#MEASURED_CPU
+export declare const MEASURED_CPU = "cpu.measured";
 
 ### build/index.d.ts#MetricsWindow
 interface MetricsWindow {
@@ -702,6 +738,9 @@ export declare const countReach: (model: ScaleModel, count: number, demand: Dema
 ### build/index.d.ts#counterIncrease
 export declare const counterIncrease: (values: readonly number[]) => number;
 
+### build/index.d.ts#cpuFactor
+export declare const cpuFactor: (from: Law, to: Law, options?: LevelOptions) => Result<CpuFactor, LawProblem>;
+
 ### build/index.d.ts#demandProblems
 export declare const demandProblems: (demand: Demand) => readonly WorkloadProblem[];
 
@@ -741,6 +780,9 @@ export declare const isHttps: (text: string) => boolean;
 ### build/index.d.ts#kneeRuleProblem
 export declare const kneeRuleProblem: (rule: unknown, path?: string) => LawProblem | undefined;
 
+### build/index.d.ts#lawDrift
+export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawDrift, LawProblem>;
+
 ### build/index.d.ts#lawGate
 export declare const lawGate: (cases: readonly GateCase[], options?: LawGateOptions) => LawGate;
 
@@ -751,7 +793,7 @@ export declare const lawKnee: (law: Law, variable: string, rule: KneeRule, optio
 export declare const lawReach: (law: Law, variable: string, amount: Quantity, options?: KneeOptions) => Result<Reach, LawProblem>;
 
 ### build/index.d.ts#lawRead
-export declare const lawRead: (law: Law, point: LoadPoint, value: number, options?: LevelOptions) => Result<LawRead, LawProblem>;
+export declare const lawRead: (law: Law, point: LoadPoint, value: number, options?: ValueOptions) => Result<LawRead, LawProblem>;
 
 ### build/index.d.ts#limitAmount
 export declare const limitAmount: (limit: Limit, instance: Instance) => Result<Quantity, LimitProblem>;
@@ -767,6 +809,9 @@ export declare const limitUses: (limits: readonly Limit[], instance: Instance, v
 
 ### build/index.d.ts#metricsGaps
 export declare const metricsGaps: (app: AppContract) => readonly MetricsGap[];
+
+### build/index.d.ts#moveLaw
+export declare const moveLaw: (law: Law, factor: CpuFactor, id: string) => Result<Law, LawProblem>;
 
 ### build/index.d.ts#observationOf
 export declare const observationOf: (app: AppContract, window: MetricsWindow, readings: readonly SeriesReading[]) => Result<Observation, readonly AppProblem[]>;
@@ -1111,6 +1156,7 @@ interface LawValue {
   readonly level: number;
   readonly interval: Range;
   readonly run: Range;
+  readonly spread: RunSpread;
   readonly outside: readonly string[];
 }
 
@@ -1269,6 +1315,9 @@ interface RunPoint {
   readonly job: string;
 }
 
+### build/instance.chunk.d.ts#RunSpread
+type RunSpread = "all" | "load";
+
 ### build/instance.chunk.d.ts#Scale
 type Scale = "linear" | "log";
 
@@ -1293,6 +1342,11 @@ interface ServiceEntry {
 ### build/instance.chunk.d.ts#ShareOptions
 interface ShareOptions {
   readonly whole?: readonly string[];
+}
+
+### build/instance.chunk.d.ts#ValueOptions
+interface ValueOptions extends LevelOptions {
+  readonly spread?: RunSpread;
 }
 
 ### build/instance.chunk.d.ts#Variable
@@ -1354,7 +1408,7 @@ declare const instancePointOf: (demand: Demand, law: PointLaw, given?: Amounts) 
 declare const isLawTerm: (term: CompositionTerm) => term is LawTerm;
 
 ### build/instance.chunk.d.ts#lawValue
-declare const lawValue: (law: Law, point: LoadPoint, options?: LevelOptions) => Result<LawValue, LawProblem>;
+declare const lawValue: (law: Law, point: LoadPoint, options?: ValueOptions) => Result<LawValue, LawProblem>;
 
 ### build/instance.chunk.d.ts#leastCount
 declare const leastCount: (level: number) => number;

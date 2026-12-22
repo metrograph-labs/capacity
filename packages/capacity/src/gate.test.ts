@@ -47,6 +47,24 @@ describe("lawRead", () => {
     expect(read.tag === "ok" && value.tag === "ok" && read.value.run).toEqual(value.tag === "ok" ? value.value.run : undefined);
   });
 
+  it("uses the residuals at the load of the read with the spread `load`, also through lawGate", () => {
+    // The runs at 200 agree within 1%, and the runs at 3000 within 30%.
+    const sample = sampleLaw();
+    const law: Law = {
+      ...sample,
+      points: (sample.points ?? Array.from({ length: 60 }, () => ({ load: {}, value: 1, run: 0, job: "2026-11-18T14:00:00.000Z" }))).map((point, index) => ({ ...point, load: { rate: index % 2 === 0 ? 200 : 3000 } })),
+      fit: { ...sample.fit, residuals: sample.fit.residuals.map((residual, index) => residual * (index % 2 === 0 ? 0.2 : 6)) },
+    };
+    const value = valueAt(law, 200) * 1.18;
+    const all = lawRead(law, { rate: 200 }, value);
+    const load = lawRead(law, { rate: 200 }, value, { spread: "load" });
+    expect(all.tag === "ok" && all.value.side).toBe("within");
+    expect(load.tag === "ok" && load.value.side).toBe("high");
+    const slower: GateCase = { law, jobs: [1, 2, 3].map((job) => ({ job: `job ${job}`, reads: Array.from({ length: 4 }, () => ({ point: { rate: 200 }, value })) })) };
+    expect(lawGate([slower]).outcome).toBe("pass");
+    expect(lawGate([slower], { spread: "load" }).outcome).toBe("block");
+  });
+
   it("gives a problem for a point outside the range of the law, and for a value that is not finite", () => {
     const law = sampleLaw();
     const outside = lawRead(law, { rate: 5000 }, 0.2);
