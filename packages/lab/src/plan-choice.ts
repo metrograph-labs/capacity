@@ -1,6 +1,6 @@
 /**
  * The choice of the plans of a pull request. The action `select` of the template reads the job rules of the plans (`planRules`)
- * and writes the record `selection/1`: for each job, if the change can change its result. This file reads that record.
+ * and writes the record `selection/1`. The record tells for each job if the change can reach it. This file reads that record.
  *
  * A plan stops only when the record tells that the change does not reach it. A record that this file cannot read, a record with
  * no read, and a plan with no choice each keep the plan. The runs of `main` do not use the record: each night measures each plan.
@@ -19,7 +19,7 @@ export interface PlanChoice {
   readonly note: string;
 }
 
-/** This function gives the choice of each job of a record by its workflow and its name, or the cause that the record gives no choice. */
+/** This function gives the choice of each job of a record by its workflow and its name. For a record with no choice, it gives the cause. */
 const readChoices = (text: string): ReadonlyMap<string, boolean> | string => {
   let record: unknown;
   try {

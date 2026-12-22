@@ -340,7 +340,7 @@ export const selectPlans = (plans: readonly Plan[], selection: Selection): reado
   return chosen;
 };
 
-/** This function gives the name of a plan in the job rules of the repository: the workflow of the plans, and a job for each plan. */
+/** This function gives the name of a plan in the job rules of the repository. The name is the workflow of the plans and one job. */
 export const planJob = (plan: Pick<Plan, "id">): { readonly workflow: "lab.yml"; readonly job: string } => ({ workflow: "lab.yml", job: `lab/${plan.id}` });
 
 /** An entry of the matrix of the workflow is one run of one plan. It has the time limit of its job and the swap of its runner. */

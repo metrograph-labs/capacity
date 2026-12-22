@@ -659,7 +659,8 @@ The first refresh read the 252 runs of 15 to 22 December 2026. The rule then cou
 
 - **The cause.** The rule adds up each measured class `other`: `lab.yml`, `start-limits.yml`, `pages.yml` and `security.yml` give 8 jobs. Without the measured runs, the rule counts only the largest class.
 - **The true peak.** In the same 7 days, these four classes held at most 6 jobs at one time. The sum of 8 is thus a bound that the records did not reach.
-- **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient.
+- **The parts of 40.** The one pull workflow gives 14 jobs, and the classes `push` with `queue.yml@pull` give 11. The measured classes `other` give 8. A dispatch of `release.yml` gives 7, because the shared CI in it has 7 jobs.
+- **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
 ### The folder of a run
 

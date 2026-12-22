@@ -13,15 +13,15 @@ const [FIRST, ...OTHERS] = PULL as readonly [Plan, ...Plan[]];
 const idsOf = (each: readonly Plan[]): readonly string[] => each.map(({ id }) => id);
 
 /** This function gives the text of a record that tells for each plan if it runs. */
-const recordOf = (runs: (plan: Plan) => boolean, more: readonly unknown[] = []): string => JSON.stringify({ format: SELECTION_FORMAT, jobs: [...more, ...PULL.map((plan) => ({ ...planJob(plan), run: runs(plan), because: { kind: "none" }, packages: [] }))] });
+const selectionText = (runs: (plan: Plan) => boolean, more: readonly unknown[] = []): string => JSON.stringify({ format: SELECTION_FORMAT, jobs: [...more, ...PULL.map((plan) => ({ ...planJob(plan), run: runs(plan), because: { kind: "none" }, packages: [] }))] });
 
 describe("the choice of the plans", () => {
   it("leaves out only a plan that the change does not reach, and names it", () => {
-    const { plans: kept, note } = choosePlans(PULL, recordOf((plan) => plan !== FIRST));
+    const { plans: kept, note } = choosePlans(PULL, selectionText((plan) => plan !== FIRST));
     expect(idsOf(kept)).toEqual(idsOf(OTHERS));
     expect(note).toBe(`The change does not reach these plans, thus they do not start: ${FIRST.id}.`);
-    expect(choosePlans(PULL, recordOf(() => false)).plans).toEqual([]);
-    expect(choosePlans(PULL, recordOf(() => true))).toEqual({ plans: PULL, note: "Each plan starts: the change can reach each one." });
+    expect(choosePlans(PULL, selectionText(() => false)).plans).toEqual([]);
+    expect(choosePlans(PULL, selectionText(() => true))).toEqual({ plans: PULL, note: "Each plan starts: the change can reach each one." });
   });
 
   it("keeps a plan with no choice, with a choice of another workflow and with a choice that is not true or false", () => {
@@ -60,15 +60,15 @@ describe("the option --selection of the command", () => {
   };
 
   it("starts the chosen plans of a pull request, and the matrix can be empty", () => {
-    const { out, log } = start("plan", "pull_request", recordOf((plan) => plan === FIRST));
+    const { out, log } = start("plan", "pull_request", selectionText((plan) => plan === FIRST));
     expect(new Set((out as ReturnType<typeof matrixOf>).include.map((entry) => entry.plan))).toEqual(new Set([FIRST.id]));
     expect(log).toContain("The change does not reach these plans");
-    expect(start("plan", "pull_request", recordOf(() => false)).out).toEqual([]);
-    expect(start("gates", "pull_request", recordOf(() => false)).out).toEqual([]);
+    expect(start("plan", "pull_request", selectionText(() => false)).out).toEqual([]);
+    expect(start("gates", "pull_request", selectionText(() => false)).out).toEqual([]);
   }, 60_000);
 
   it("does not read the record for the schedule, thus each night measures each plan", () => {
-    const { out, log } = start("plan", "schedule", recordOf(() => false));
+    const { out, log } = start("plan", "schedule", selectionText(() => false));
     expect(new Set((out as ReturnType<typeof matrixOf>).include.map((entry) => entry.plan))).toEqual(new Set(idsOf(selectPlans(plans, { event: "schedule", ids: [] }))));
     expect(log).not.toContain("does not reach");
   }, 60_000);

@@ -16,8 +16,8 @@
  * - `--gates false` leaves the gate plans out of a selection by the event. The workflow gives it for a pull request that
  *   changes no file of the gate. The default is true.
  * - `--selection` gives the record of the selector of precise CI. A pull request then starts only the plans that its change can
- *   reach (`choosePlansFrom`). With no such plan, `plan` writes `[]`. The cause goes to the standard error. Another event does not
- *   read the record. An empty text is no option.
+ *   reach (`choosePlansFrom`). With no such plan, `plan` writes `[]`. The cause goes to the standard error. Only a pull request
+ *   reads the record. An empty text is no option.
  * - `measure` measures each case of one plan (`timePlan`) in the run `--run` of the matrix. The default
  *   run is 1. It writes the records, the raw results and the manifest into the folder. It writes a
  *   summary into `GITHUB_STEP_SUMMARY`, with a table for each start record. A verdict with a problem
