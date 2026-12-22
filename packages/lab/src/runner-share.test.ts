@@ -22,7 +22,7 @@ const lab = workflows.find((workflow) => workflow.file === "lab.yml");
 describe("the share of the runners", () => {
   it("one Lab run holds at most 3 runners at one time on each event", () => {
     // A burst of 1 gives the peak of one run: the antichain with the largest weight of the graph of the needs.
-    // pull-request.yml calls lab.yml on each pull request, so lab.yml has no class pull of its own.
+    // pull-request.yml calls lab.yml on a pull request, so lab.yml has no class pull of its own.
     const [peak] = workflowPeaks(lab === undefined ? [] : [lab], { burst: 1, called: calledJobs(TEMPLATE_CALLED) });
     const classes = Object.entries(peak?.classes ?? {});
     expect(classes.map(([kind]) => kind).sort()).toEqual(["other"]);

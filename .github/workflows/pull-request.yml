@@ -3,12 +3,17 @@
 # run that waits. Thus this file is the only workflow with the event pull_request: the job give-way lets one run past at
 # a time, and the jobs after it call the gates.
 #
-#   give-way  Waits while an earlier run of this file is open, for at most 15 minutes. A waiting run holds one runner.
+#   give-way  Computes the gates that the change needs, then waits while an earlier run of this file is open, for at most
+#             15 minutes. A waiting run holds one runner.
 #   ci        ci.yml: the shared CI of the template, then the site check. release.yml also calls ci.yml.
 #   security  security.yml: dependency review, osv-scanner and CodeQL, in one job.
-#   lab       lab.yml: the plans of the laws, their gates and the bench.
-#   rigs      rigs.yml: the check of the rig records.
-#   ci-ok     The one check of the ruleset of main. It passes only when each job before it passed.
+#   lab       lab.yml: the plans of the laws, their gates and the bench. It starts only when the change reaches them.
+#   rigs      rigs.yml: the check of the rig records. It starts only when the records change.
+#   ci-ok     The one check of the ruleset of main. It passes only when each job that the change needs passed.
+#
+# A draft starts one job: the job checks of ci. It has no wait, because it holds one runner, as a run that waits does. The
+# type ready_for_review starts the other jobs, and so does each push to a ready pull request. A draft has no check with the
+# name CI OK, thus no draft run lets a merge past.
 #
 # The job ci starts after give-way, and the other gates start after ci. Thus one run holds at most the 7 jobs of ci at
 # one time. With 8 runs that wait, the class pull holds at most 15 runners. A new gate goes in needs of ci-ok, so the
@@ -17,6 +22,7 @@ name: Pull request
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions: {}
 
@@ -28,17 +34,33 @@ concurrency:
 jobs:
   give-way:
     name: Give way
+    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    # The wait stops at 15 minutes, and the setup takes about one minute.
+    # The wait stops at 15 minutes, and the setup and the plan take about one minute.
     timeout-minutes: 20
     permissions:
+      contents: read
       actions: read
+    outputs:
+      lab: ${{ steps.plan.outputs.lab }}
+      rigs: ${{ steps.plan.outputs.rigs }}
     steps:
-      # The action needs Node.js 22.18 or later.
+      # The merge commit and its first parent: the plan reads the change between them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      # The action give-way needs Node.js 22.18 or later.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
-          package-manager-cache: false
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      # An error of the plan starts each gate.
+      - id: plan
+        name: The gates that the change needs
+        run: node packages/lab/src/pull-plan.main.ts HEAD^1
       # One slot: the run waits while one earlier run of this file is open. The run with the lowest id goes first, so
       # the wait ends. At 15 minutes the run goes on, and a notice names the runs that it counted.
       - name: Give way to the earlier runs of pull requests
@@ -52,13 +74,18 @@ jobs:
   ci:
     name: CI
     needs: give-way
+    # A draft skips give-way. A give-way that failed starts nothing.
+    if: ${{ !cancelled() && (github.event.pull_request.draft || needs.give-way.result == 'success') }}
     uses: ./.github/workflows/ci.yml
+    with:
+      draft: ${{ github.event.pull_request.draft }}
     permissions:
       contents: read
 
   security:
     name: Security
     needs: ci
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/security.yml
     permissions:
       contents: read
@@ -67,8 +94,11 @@ jobs:
 
   lab:
     name: Lab
-    needs: ci
+    needs: [give-way, ci]
+    if: ${{ !github.event.pull_request.draft && needs.give-way.outputs.lab != 'none' }}
     uses: ./.github/workflows/lab.yml
+    with:
+      start: ${{ needs.give-way.outputs.lab }}
     permissions:
       contents: read
       pull-requests: read
@@ -76,17 +106,20 @@ jobs:
 
   rigs:
     name: Rigs
-    needs: ci
+    needs: [give-way, ci]
+    if: ${{ !github.event.pull_request.draft && needs.give-way.outputs.rigs != 'false' }}
     uses: ./.github/workflows/rigs.yml
     permissions:
       contents: read
       pull-requests: read
 
   # The one check of the ruleset of main, next to the strict status checks. Each job of needs must pass. A job that
-  # GitHub skipped fails the check, so a failed give-way or ci does not pass as a skip.
+  # GitHub skipped fails the check, so a failed give-way or ci does not pass as a skip. Only the plan of give-way lets
+  # the jobs lab and rigs skip. GitHub counts a skipped job as a pass of the check with its name. It does not compute the
+  # name of a skipped job, thus a draft has no check CI OK, and the ruleset waits for the run of the ready pull request.
   ci-ok:
-    name: CI OK
-    if: ${{ !cancelled() }}
+    name: ${{ github.event.pull_request.draft && 'The gates wait for ready' || 'CI OK' }}
+    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     needs: [give-way, ci, security, lab, rigs]
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -97,12 +130,18 @@ jobs:
         shell: bash
         env:
           NEEDS: ${{ toJSON(needs) }}
+          LAB: ${{ needs.give-way.outputs.lab }}
+          RIGS: ${{ needs.give-way.outputs.rigs }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key) \(.value.result)"' > results
           cat results
           if [ ! -s results ]; then echo "::error::no job in needs"; exit 1; fi
           bad=0
           while read -r job result; do
-            if [ "$result" != success ]; then echo "::error::$job: $result"; bad=1; fi
+            case "$job $result $LAB $RIGS" in
+              *" success "*) ;;
+              "lab skipped none "*|"rigs skipped "*" false") ;;
+              *) echo "::error::$job: $result"; bad=1 ;;
+            esac
           done < results
           exit $bad
