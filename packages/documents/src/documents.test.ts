@@ -125,7 +125,8 @@ describe("the bare handler", () => {
     const headers = { authorization: `Bearer ${TOKEN}` };
     const statusOf = async (path: string, init: RequestInit): Promise<number> => (await fetch(`${at}${path}`, { method: "POST", ...init })).status;
     expect(await statusOf("/doc/get", { body: '{"id":"a"}' })).toBe(401);
-    expect(await statusOf("/doc/drop", { headers, body: "{}" })).toBe(404);
+    for (const path of ["/doc/drop", "/constructor", "/__proto__", "/doc/get/"]) expect(await statusOf(path, { headers, body: "{}" })).toBe(404);
+    expect(await statusOf("/doc/get", { method: "GET", headers })).toBe(404);
     expect(await statusOf("/doc/get", { headers, body: "{" })).toBe(400);
     const reply = await fetch(`${at}/doc/get`, { method: "POST", headers, body: '{"id":"absent"}' });
     expect(await reply.json()).toEqual({ doc: null });

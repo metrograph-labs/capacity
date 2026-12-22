@@ -11,14 +11,18 @@ type Handler = (store: DocumentStore, input: Readonly<Record<string, unknown>>) 
 
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 256;
 
-const HANDLERS: Readonly<Record<string, Handler>> = {
-  "/doc/put": (store, { id, body }) => (isId(id) ? store.put(TENANT, id, body) : undefined),
-  "/doc/get": (store, { id }) => (isId(id) ? store.get(TENANT, id).then((doc) => ({ doc: doc ?? null })) : undefined),
-  "/doc/list": (store, { after, limit }) =>
-    (after === null || isId(after)) && typeof limit === "number" && Number.isInteger(limit) && limit >= 1 && limit <= MAX_PAGE
-      ? store.list(TENANT, { after: after ?? undefined, limit }).then((docs) => ({ docs }))
-      : undefined,
-};
+/** The operations by their path. A `Map` has no key of a prototype, thus the path of a request finds only these three. */
+const HANDLERS: ReadonlyMap<string, Handler> = new Map<string, Handler>([
+  ["/doc/put", (store, { id, body }) => (isId(id) ? store.put(TENANT, id, body) : undefined)],
+  ["/doc/get", (store, { id }) => (isId(id) ? store.get(TENANT, id).then((doc) => ({ doc: doc ?? null })) : undefined)],
+  [
+    "/doc/list",
+    (store, { after, limit }) =>
+      (after === null || isId(after)) && typeof limit === "number" && Number.isInteger(limit) && limit >= 1 && limit <= MAX_PAGE
+        ? store.list(TENANT, { after: after ?? undefined, limit }).then((docs) => ({ docs }))
+        : undefined,
+  ],
+]);
 
 const send = (response: ServerResponse, status: number, value: unknown): void => {
   const text = Buffer.from(JSON.stringify(value));
@@ -49,8 +53,8 @@ export const bareDocuments = (store: DocumentStore): Server =>
     request.on("data", (chunk: Buffer) => chunks.push(chunk));
     request.on("end", () => {
       if (request.headers.authorization !== `Bearer ${TOKEN}`) return send(response, 401, { error: "The request has no correct token." });
-      const handler = Object.hasOwn(HANDLERS, request.url ?? "") ? HANDLERS[request.url ?? ""] : undefined;
-      if (handler === undefined || request.method !== "POST") return send(response, 404, { error: "The path is not an operation." });
+      const handler = HANDLERS.get(request.url ?? "");
+      if (typeof handler !== "function" || request.method !== "POST") return send(response, 404, { error: "The path is not an operation." });
       const input = inputOf(Buffer.concat(chunks).toString("utf8"));
       const output = input === undefined ? undefined : handler(store, input);
       if (output === undefined) return send(response, 400, { error: "The input is not correct." });
