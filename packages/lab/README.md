@@ -1004,7 +1004,7 @@ The laws of the persons and the feeds come from one commit of alerts. The app ch
 - **No read.** A gate with fewer than two jobs on the CPU model of the laws does not pass. The summary tells each job that no law reads.
 - **The power.** On the readings of the laws, the gate passes the start of the laws. It blocks a start that costs 1.2 times or 0.8 times its laws. One slow job of 2 times the cost does not block.
 
-The workflow `start-law-gate.yml` measures and compares each week. The workflow file waits in `notes/start-law-gate.patch`. Until its apply, a person reads the records of a run that measured the plans at the commit:
+The workflow `start-law-gate.yml` measures and compares each week. A person can also read the records of a run that measured the plans at one commit:
 
 ```sh
 node src/start-law-gate.main.ts --plan alerts-start-persons --plan alerts-start-feeds --runs runs --commit <app commit>
