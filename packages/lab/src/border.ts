@@ -1,0 +1,205 @@
+import { lawValue, retryFactor, type Law, type Range, type Run } from "@mark1russell7/capacity";
+import { escapeMarkdown } from "@mark1russell7/text";
+import type { LawsProblem } from "./laws.ts";
+import { PART_LADDERS, partCostsOf, type PartCost, type PartId } from "./parts.ts";
+
+/** This text is the format of a border file. */
+export const BORDER_FORMAT = "capacity-border/1";
+
+/** This text is the end of the name of a border file. */
+export const BORDER_SUFFIX = ".border.json";
+
+/** This ladder gives the CPU time of a request with no part: its law at its first rung, less the units of that rung. */
+const REQUEST_PLAN = "parts-decisions";
+
+/** This number converts core-milliseconds to core-microseconds. */
+const MICRO = 1000;
+
+/** This number is the microseconds of one second. */
+const SECOND = 1_000_000;
+
+/** A weight is a measured CPU time in core-microseconds, with its interval and the laws that gave it. */
+export interface Weight {
+  readonly value: number;
+  readonly interval: Range;
+  readonly laws: readonly string[];
+}
+
+/**
+ * The measured weights of the stability border of the service runner on one CPU model, as data. A system is stable if and only if
+ * `L < C / (wL · wC)` (Huang and others, OSDI 2022). `borderOf` gives the terms from these weights and from the parts of a service.
+ */
+export interface BorderWeights {
+  readonly format: typeof BORDER_FORMAT;
+  readonly subject: string;
+  readonly cpu: string;
+  readonly unit: "{core}·us";
+  /** This weight is the CPU time of one request with no part. It holds the idle work of the runner at the rate of the ladders. */
+  readonly request: Weight;
+  /** These weights are the CPU time of one round, one poll, one decision and one retry. */
+  readonly parts: Readonly<Record<PartId, Weight>>;
+  /** These runs gave the laws. */
+  readonly runs: readonly Run[];
+}
+
+/** The weights of each CPU model, with each problem. A CPU model with no law of a part is in `missing`, because its runs are not done. */
+export interface BorderResult {
+  readonly weights: readonly BorderWeights[];
+  readonly missing: readonly { readonly cpu: string; readonly parts: readonly PartId[] }[];
+  readonly problems: readonly LawsProblem[];
+}
+
+const PARTS: readonly PartId[] = ["loop", "check", "decision", "retry"];
+
+/**
+ * This function gives the weight of a part from the costs of its ladders. The value is the cost of the first ladder. The interval holds the
+ * interval of each ladder, thus two ladders that do not agree give a wide interval.
+ */
+const weightOf = (costs: readonly PartCost[]): Weight | undefined => {
+  const [first] = costs;
+  if (first === undefined) return undefined;
+  return {
+    value: first.cost,
+    interval: { low: Math.min(...costs.map((each) => each.interval.low)), high: Math.max(...costs.map((each) => each.interval.high)) },
+    laws: costs.map((each) => each.law),
+  };
+};
+
+/**
+ * This function gives the weights of the stability border for each CPU model that has a law of each part of the runner.
+ * It reads the costs of `partCostsOf`, in the order of the ladders.
+ */
+export const borderWeightsOf = (laws: readonly Law[]): BorderResult => {
+  const { costs, problems: found } = partCostsOf(laws);
+  const problems = [...found];
+  const weights: BorderWeights[] = [];
+  const missing: { cpu: string; parts: readonly PartId[] }[] = [];
+  const order = (each: PartCost): number => PART_LADDERS.findIndex((ladder) => ladder.plan === each.plan);
+  for (const cpu of [...new Set(costs.map((each) => each.cpu))].sort()) {
+    const own = costs.filter((each) => each.cpu === cpu).sort((a, b) => order(a) - order(b));
+    const parts = Object.fromEntries(PARTS.map((part) => [part, weightOf(own.filter((each) => each.part === part))])) as Record<PartId, Weight | undefined>;
+    const absent = PARTS.filter((part) => parts[part] === undefined);
+    const law = laws.find((each) => each.id === own.find((cost) => cost.plan === REQUEST_PLAN)?.law);
+    const decision = parts.decision;
+    if (absent.length > 0 || law === undefined || decision === undefined) {
+      missing.push({ cpu, parts: absent });
+      continue;
+    }
+    const [variable] = law.variables;
+    const first = variable?.min ?? 0;
+    const value = lawValue(law, { [variable?.id ?? ""]: first });
+    if (value.tag === "err") {
+      problems.push({ code: "law", path: law.id, message: value.error.message });
+      continue;
+    }
+    const request: Weight = {
+      value: value.value.value * MICRO - first * decision.value,
+      interval: { low: value.value.interval.low * MICRO - first * decision.interval.high, high: value.value.interval.high * MICRO - first * decision.interval.low },
+      laws: [law.id],
+    };
+    const used = new Set([law.id, ...own.map((each) => each.law)]);
+    const runs = laws.filter((each) => used.has(each.id)).flatMap((each) => each.evidence.runs);
+    weights.push({
+      format: BORDER_FORMAT,
+      subject: law.subject,
+      cpu,
+      unit: "{core}·us",
+      request,
+      parts: parts as Record<PartId, Weight>,
+      runs: [...new Map(runs.map((run) => [run.url, run])).values()],
+    });
+  }
+  return { weights, missing, problems };
+};
+
+/** This function gives the path of the border file in the folder of the laws: `<subject>/border/<cpu>.border.json`. The CPU model is a slug, as in the id of a law. */
+export const borderPathOf = ({ subject, request }: BorderWeights): string => `${subject}/border/${request.laws[0]?.split("/")[2] ?? "cpu"}${BORDER_SUFFIX}`;
+
+/** The parts of a service and the retries of its clients. Each count is 0 with no value. */
+export interface ServiceParts {
+  /** These counts are the loops and the checks of the service. Each one operates one time in each `period`, in ms. */
+  readonly loops?: number;
+  readonly checks?: number;
+  readonly period?: number;
+  /** These counts are the decisions of a limiter and the retries to other services, for each request. */
+  readonly decisions?: number;
+  readonly retries?: number;
+  /** These numbers are the chance that a request to the service fails, and the most tries of its clients. They multiply the load (`retryFactor`). */
+  readonly failure?: number;
+  readonly tries?: number;
+  /** This number is the CPU of the instance, in cores. The default is 1. */
+  readonly cores?: number;
+}
+
+/** A term is a value with the interval of the weights. */
+export interface Term {
+  readonly value: number;
+  readonly interval: Range;
+}
+
+/** The terms of the stability border: the capacity and the border in requests each second, and the two weights. */
+export interface Border {
+  /** This term is the capacity of the instance for requests with no part. */
+  readonly capacity: Term;
+  /** This term is the work that one arrival adds, as a factor of the work of a request with no part. */
+  readonly wL: Term;
+  /** This term is the loss of capacity to the loops and the checks, as a factor. It is `Infinity` when they use the whole instance. */
+  readonly wC: Term;
+  /** This term is `C / (wL · wC)`. The service is stable below it. */
+  readonly border: Term;
+}
+
+/**
+ * This function gives the terms of the stability border of a service from the measured weights.
+ *
+ * - `C` is the CPU of the instance, divided by the CPU time of one request.
+ * - `wL` is the CPU time of a request with its decisions and its retries, divided by the CPU time of one request. The retries of the
+ *   clients multiply it.
+ * - `wC` is the CPU of the instance, divided by the CPU that the loops and the checks leave.
+ *
+ * Each end of the interval of a term uses the ends of the weights that move it the most. Thus the interval is wide on purpose.
+ * The function throws a `RangeError` for a count below 0, and for loops or checks with no period above 0.
+ */
+export const borderOf = (weights: BorderWeights, service: ServiceParts = {}): Border => {
+  const { loops = 0, checks = 0, period = 0, decisions = 0, retries = 0, failure = 0, tries = 1, cores = 1 } = service;
+  for (const [name, value] of Object.entries({ loops, checks, period, decisions, retries })) {
+    if (!(value >= 0 && Number.isFinite(value))) throw new RangeError(`The value of ${name} is ${value}. It is a finite number of 0 or more.`);
+  }
+  if (!(cores > 0 && Number.isFinite(cores))) throw new RangeError(`The value of cores is ${cores}. It is a finite number above 0.`);
+  if (loops + checks > 0 && period === 0) throw new RangeError("The service has loops or checks, and no period above 0.");
+  const factor = retryFactor(failure, tries);
+  const { request, parts } = weights;
+  const turns = period === 0 ? 0 : MICRO / period;
+  // the CPU time of the parts that one request adds, and the cores that the loops and the checks use, at one read of the weights
+  const at = (read: (weight: Weight) => number): { readonly added: number; readonly used: number } => ({
+    added: decisions * read(parts.decision) + retries * read(parts.retry),
+    used: ((loops * read(parts.loop) + checks * read(parts.check)) * turns) / SECOND,
+  });
+  const [mid, low, high] = [at((each) => each.value), at((each) => each.interval.low), at((each) => each.interval.high)];
+  const capacityAt = (cost: number): number => (cores * SECOND) / cost;
+  const wLAt = (added: number, cost: number): number => factor * (1 + added / cost);
+  const wCAt = (used: number): number => (used < cores ? cores / (cores - used) : Number.POSITIVE_INFINITY);
+  const borderAt = ({ added, used }: { readonly added: number; readonly used: number }, cost: number): number => (Math.max(0, cores - used) * SECOND) / (factor * (cost + added));
+  return {
+    capacity: { value: capacityAt(request.value), interval: { low: capacityAt(request.interval.high), high: capacityAt(request.interval.low) } },
+    wL: { value: wLAt(mid.added, request.value), interval: { low: wLAt(low.added, request.interval.high), high: wLAt(high.added, request.interval.low) } },
+    wC: { value: wCAt(mid.used), interval: { low: wCAt(low.used), high: wCAt(high.used) } },
+    border: { value: borderAt(mid, request.value), interval: { low: borderAt(high, request.interval.high), high: borderAt(low, request.interval.low) } },
+  };
+};
+
+/** This function gives the summary of the weights as Markdown: one row for each weight, and each CPU model that needs more laws. */
+export const borderSummaryOf = ({ weights, missing, problems }: BorderResult): string => {
+  const text = ({ value, interval }: Term, unit: string): string => `${value.toPrecision(3)} ${unit} (${interval.low.toPrecision(3)} to ${interval.high.toPrecision(3)})`;
+  const lines = ["### The weights of the stability border", ""];
+  if (weights.length > 0) {
+    lines.push("| CPU | Request | Loop round | Check poll | Decision | Retry |", "| --- | --- | --- | --- | --- | --- |");
+    for (const { cpu, unit, request, parts } of weights) {
+      lines.push(`| ${[cpu, ...[request, ...PARTS.map((part) => parts[part])].map((each) => text(each, unit))].map((cell) => escapeMarkdown(cell)).join(" | ")} |`);
+    }
+    lines.push("");
+  }
+  for (const { cpu, parts } of missing) lines.push(`- ${escapeMarkdown(cpu)} has no weights. The laws of these parts are missing: ${parts.join(", ")}.`);
+  for (const each of problems) lines.push(`- ${escapeMarkdown(`${each.path}: ${each.message}`)}`);
+  return `${lines.join("\n").trimEnd()}\n`;
+};

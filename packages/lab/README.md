@@ -346,6 +346,22 @@ The summary of the workflow `laws.yml` gives the CPU time of one round, one poll
 
 Start each plan with 5 runs. A person starts them, because the plans have no trigger.
 
+#### The stability border
+
+A service is stable if its load is below `C / (wL · wC)`. The theorem comes from [Metastable Failures in the Wild](https://www.usenix.org/conference/osdi22/presentation/huang-lexiang). The laws of the parts give the numbers (CAP-31).
+
+| Term | What it is | The weights that give it |
+| --- | --- | --- |
+| `C` | The requests each second that the CPU can serve with no part | The CPU time of one request |
+| `wL` | The work that one arrival adds, as a factor | The CPU time of one decision and of one retry, and `retryFactor` |
+| `wC` | The loss of capacity, as a factor | The CPU time of one loop round and of one check poll |
+
+- `borderWeightsOf` gives the weights of each CPU model as data, each with its interval and its laws. The format is `capacity-border/1`.
+- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts.
+- `borderOf` gives the four terms for a service: its loops, checks, decisions, retries and CPU.
+- A loop and a check have two ladders. Their interval holds the two costs, thus it is wide when the costs do not agree.
+- The CPU time of a request comes from `parts-decisions`, less its decisions. It holds the idle work of the runner at 100 requests each second.
+
 ### The process age
 
 The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
@@ -1690,7 +1706,7 @@ The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driv
 | `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
 | `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
 | `fresh-rate` | 100 to 4000 requests each second to `node-http` | A new TCP connection for each request |
-| `tls-fresh-rate` | 20 to 400 requests each second to `node-tls` | A new connection and a full handshake for each request |
+| `tls-fresh-rate` | 20 to 320 requests each second to `node-tls` | A new connection and a full handshake for each request |
 
 - The plans `rate`, `size-body` and `size-reply` give the same laws of the bare subject. The change between two laws is the cost of the protocol.
 - One driver process makes each rate, and it uses one core. Its ladder thus ends before the limit of the subject. These plans give no knee of the subject.

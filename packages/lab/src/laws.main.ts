@@ -19,6 +19,7 @@
  * - The jobs of the plan `together` give a check of the composed laws (`togetherOf`). The check reads the laws of `--before` and the
  *   new laws. It writes the composition of each measure into `<out>/<id>.composition.json`, and the law of a pair of variables where the check finds one.
  * - The summary also has the CPU time of one round, one poll, one decision and one retry of the runner (`partCostsOf`).
+ * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
@@ -31,6 +32,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { withHistory, type Composition, type Law } from "@mark1russell7/capacity";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
+import { borderPathOf, borderSummaryOf, borderWeightsOf } from "./border.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
 import { lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
@@ -109,6 +111,16 @@ const fit = (args: readonly string[]): void => {
   const parts = partCostsOf(fresh);
   if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
   failed ||= parts.problems.length > 0;
+  if (parts.costs.length > 0) {
+    const border = borderWeightsOf(fresh);
+    for (const weights of border.weights) {
+      const file = join(out, borderPathOf(weights));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, `${JSON.stringify(weights, null, 2)}\n`);
+    }
+    failed ||= border.problems.length > 0;
+    summaries.push(borderSummaryOf(border));
+  }
   const held = jobs.filter((job) => job.timed.plan === TOGETHER_PLAN);
   if (held.length > 0) {
     const laws = new Map([...(existsSync(values.before) ? readLaws(values.before) : []), ...fresh].map((law) => [law.id, law]));

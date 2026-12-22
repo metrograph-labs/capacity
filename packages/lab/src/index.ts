@@ -169,6 +169,20 @@ export {
   type Selection,
 } from "./plan.ts";
 export { LAZY, planInputs, planRules, type PlanRule } from "./plan-inputs.ts";
+export {
+  BORDER_FORMAT,
+  BORDER_SUFFIX,
+  borderOf,
+  borderPathOf,
+  borderSummaryOf,
+  borderWeightsOf,
+  type Border,
+  type BorderResult,
+  type BorderWeights,
+  type ServiceParts,
+  type Term,
+  type Weight,
+} from "./border.ts";
 export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
 export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
