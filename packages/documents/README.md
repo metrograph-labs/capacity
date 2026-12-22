@@ -13,6 +13,7 @@ The package is private: it is a tool of this repository. It is a small copy of t
 | `@capacity/documents/bare` | `bareDocuments`: the bare handler, with `POST /doc/<operation>`. |
 | `@capacity/documents/host` | `documentHost`: the procedures `doc.put`, `doc.get` and `doc.list` on `@procedures/peer`, as a service of `@mark1russell7/service`. |
 | `@capacity/documents/driver` | `main` and `drive`: the driver of the lab for the four wires. |
+| `@capacity/documents/open-loop` | `openLoop` and `runDriver`: the open loop of each driver on Node, for calls of any type. The driver of the protocols of the lab also uses it. |
 
 ## The wires
 

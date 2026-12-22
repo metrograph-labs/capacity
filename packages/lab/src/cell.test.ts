@@ -158,6 +158,23 @@ describe("the cell of a case", () => {
     expect([...driverProgram().matchAll(/ from "([^"]+)"/g)].every((match) => match[1]?.startsWith("node:"))).toBe(true);
   });
 
+  it("gives a protocol subject the driver of the protocols, and the path of each class", () => {
+    const call: Case = {
+      ...CASE,
+      subject: "node-tls",
+      connections: { mode: "fresh" },
+      demand: { classes: [{ id: "rate", rate: { value: 200, unit: "{request}/s" }, request: { reply: { value: 1024, unit: "B" } } }], levels: {} },
+    };
+    const cell = cellOf(call, { cpus: 4 });
+    expect(cell.client).toEqual({ image: NODE_IMAGE, command: ["node", "--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "tls"] });
+    expect(cell.probe.streams?.map((stream) => [stream.requests, stream.connections])).toEqual([[["/?reply=1024"], { mode: "fresh" }]]);
+    expect(environmentProblems(cell)).toEqual([]);
+    expect(Buffer.byteLength(driverProgram("protocols"))).toBeLessThan(64 * 1024);
+    expect([...driverProgram("protocols").matchAll(/ from "([^"]+)"/g)].every((match) => match[1]?.startsWith("node:"))).toBe(true);
+    const pipeline = { ...call, connections: { mode: "pipeline" } } as const;
+    expect(() => cellOf(pipeline, { cpus: 4 })).toThrow(/needs a pool of connections or fresh connections/);
+  });
+
   it("gives the quota of a part of a core, on one CPU", () => {
     const half = cellOf({ ...CASE, instance: { resources: { cpu: { value: 0.5, unit: "{core}" }, memory: MEMORY } } }, { cpus: 2 });
     expect(half.target.limits).toEqual({ cpus: 0.5, cpuset: "0", memory: MEMORY });

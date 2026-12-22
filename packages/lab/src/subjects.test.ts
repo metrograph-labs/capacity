@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { callOf } from "@capacity/documents";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -94,7 +94,9 @@ describe("NODE_HTTP", () => {
     expect(gc).toEqual(["gc.ts", "node-http-gc.main.ts"]);
     const parts = NODE_HTTP_PARTS.files.filter((name) => !NODE_HTTP_SERVICE.files.includes(name));
     expect(parts).toEqual(["node-http-parts.main.ts", "parts.ts"]);
-    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    const protocols = [...new Set([NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name));
+    expect([...protocols].sort()).toEqual(["certificate.ts", "node-http2.main.ts", "node-http2.ts", "node-tls.main.ts", "node-tls.ts", "node-websocket.main.ts", "node-websocket.ts", "protocol.ts"]);
+    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...protocols, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });
@@ -293,7 +295,10 @@ describe("the subjects of the document service", () => {
     expect([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => subject.wire)).toEqual(["bare", "http", "websocket", "mcp"]);
   });
 
-  it.each([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP])(
+});
+
+describe("each subject with a driver on Node", () => {
+  it.each([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET])(
     "$name starts from its files, answers each call of the driver as its container starts it, and stops at a signal",
     async (subject) => {
       const { child, next, loop, ended } = start(["--port", "0", "--ballast", "1048576", "--keep-alive-timeout", "0", "--cost", "20"], subject);
@@ -304,10 +309,10 @@ describe("the subjects of the document service", () => {
       folders.push(folder);
       const plan = join(folder, "load.json");
       const times = Array.from({ length: 50 }, (_, index) => index * 4);
-      const requests = [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call));
+      const requests = subject.protocol === undefined ? [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call)) : ["/?reply=1024", "/?body=512"];
       writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams: [{ key: "rate", schedule: { times }, requests, connections: { mode: "pool", size: 8 } }] }));
-      const args = ["--wire", String(subject.wire), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
-      const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
+      const args = ["--wire", String(subject.wire ?? subject.protocol), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
+      const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(subject.protocol === undefined ? "documents" : "protocols"), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
       children.push(driver);
       const code = new Promise((resolve) => driver.once("exit", resolve));
       const seen: Line[] = [];

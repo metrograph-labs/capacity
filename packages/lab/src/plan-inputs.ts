@@ -6,6 +6,7 @@ import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
 import { FLOOR_PLAN, type Plan } from "./plan.ts";
 import { isStartCase } from "./start.ts";
 import { SUBJECTS } from "./case.ts";
+import { DRIVERS } from "./subjects.ts";
 
 /** This folder is the root of the repository. */
 const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
@@ -81,7 +82,8 @@ const manifestsOf = (modules: readonly string[]): readonly string[] =>
  *
  * - **The program:** each module that the measure command loads, and the package files of their packages. A module behind a
  *   lazy import (`LAZY`) is an input only of a plan that loads it. An unknown lazy import throws, because no rule covers it.
- * - **The subjects:** the files of the subject of each case of load, and the modules of the packages that they import.
+ * - **The subjects:** the files of the subject of each case of load, and the modules of the packages that they import. The
+ *   driver of a wire or of a protocol is also an input.
  * - **A start case:** the program of the child, the program of the fakes and the program of the swap. The tree of the app is not an input, because the
  *   plan pins its commit.
  * - **The data:** the plan file. A gate plan also reads the plan of its laws, the plan of the noise floor and the law files.
@@ -101,7 +103,8 @@ export const planInputs = (plan: Plan, lazy: Readonly<Record<string, "start">> =
     entries.add(`./subject/${subject.program}`);
     for (const name of subject.files) files.add(`packages/lab/src/subject/${name}`);
     for (const each of subject.packages ?? []) entries.add(each);
-    if (subject.wire !== undefined) entries.add("@capacity/documents/driver");
+    if (subject.wire !== undefined) entries.add(DRIVERS.documents);
+    if (subject.protocol !== undefined) entries.add(DRIVERS.protocols);
   }
   if (plan.gate !== undefined) for (const path of [`packages/lab/plans/${plan.gate.laws}.json`, `packages/lab/plans/${FLOOR_PLAN}.json`, "packages/capacity/laws/**"]) files.add(path);
   const loaded = [...entries].map(loadedBy);

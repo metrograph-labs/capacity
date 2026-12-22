@@ -19,7 +19,7 @@ export const GC_SUBJECT = "node-http-gc";
 
 /** These subjects are the layers of the goal, in the order of the page. Each subject id of the lab is in one of them. */
 export const SUBJECTS: readonly Subject[] = [
-  { id: "node", title: "Bare Node", note: "A Node HTTP server with no framework.", ids: ["node-http", GC_SUBJECT] },
+  { id: "node", title: "Bare Node", note: "A Node server with no framework, on HTTP/1.1, TLS, HTTP/2 and WebSocket.", ids: ["node-http", GC_SUBJECT, "node-tls", "node-http2", "node-websocket"] },
   { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service", "node-http-parts"] },
   {
     id: "host",

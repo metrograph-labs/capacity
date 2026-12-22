@@ -12,10 +12,14 @@ export {
   DOCUMENTS_HTTP,
   DOCUMENTS_MCP,
   DOCUMENTS_WEBSOCKET,
+  DRIVERS,
   NODE_HTTP,
+  NODE_HTTP2,
   NODE_HTTP_GC,
   NODE_HTTP_PARTS,
   NODE_HTTP_SERVICE,
+  NODE_TLS,
+  NODE_WEBSOCKET,
   SUBJECT_FOLDER,
   driverProgram,
   packageFiles,
@@ -69,6 +73,7 @@ export {
   type CellOptions,
   type CpuSets,
 } from "./cell.ts";
+export { PROTOCOLS, type Protocol } from "./protocol-links.ts";
 export {
   CPUSET_MEASURES,
   LOAD_MEASURES,

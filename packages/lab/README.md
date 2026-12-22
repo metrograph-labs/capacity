@@ -1670,6 +1670,36 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
 
+## The protocols
+
+Three subjects do the work of the bare subject on a different protocol (CAP-28). They take the same request classes, the same flags and the same lines.
+
+| Subject | The server | The difference from the bare subject |
+| --- | --- | --- |
+| `node-tls` | `node:https` | HTTP/1.1 on TLS. The handler is the handler of the bare subject. |
+| `node-http2` | `node:http2` | HTTP/2 with no TLS. Each request is one stream of a session. |
+| `node-websocket` | The package `ws` | One binary frame for each request, and one for its reply. |
+
+The certificate of `node-tls` is new at each start (`subject/certificate.ts`). Thus the repository holds no key. The driver does not check the certificate.
+
+The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driver `protocol-driver.ts` sends the requests of the three subjects. It uses the open loop of the driver of the document service, and it writes the lines of `load`.
+
+| Plans | The variable | The connections |
+| --- | --- | --- |
+| `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 8000 requests each second | A pool of 64 |
+| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
+| `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
+| `fresh-rate` | 100 to 4000 requests each second to `node-http` | A new TCP connection for each request |
+| `tls-fresh-rate` | 20 to 400 requests each second to `node-tls` | A new connection and a full handshake for each request |
+
+- The plans `rate`, `size-body` and `size-reply` give the same laws of the bare subject. The change between two laws is the cost of the protocol.
+- One driver process makes each rate, and it uses one core. Its ladder thus ends before the limit of the subject. These plans give no knee of the subject.
+- A closed connection keeps a local port of the driver for one minute. Thus a case of fresh connections opens fewer connections than the driver has ports.
+- The latency of a request on a new connection includes the connect and the handshake.
+- The driver on Node is not the client `load`. Compare the CPU time and the memory of the subject. Do not compare a latency with a latency of `load`.
+
+Start each plan with 5 runs. A person starts them, because the plans have no trigger.
+
 ## The subjects of the document service
 
 The document service is in the package [`@capacity/documents`](../documents/README.md). It has three operations over a store in memory: put, get and list. Four subjects start it.
