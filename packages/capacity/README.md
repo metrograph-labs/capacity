@@ -1311,6 +1311,22 @@ The live setup of the rule had 10 open incidents, the base of the incidents law.
 - **The rule is high at the live incidents.** At each hour, the rule at the live incidents is 38 MB to 66 MB above the median of the hour. The rule gives the highest memory of a start and its watch, and the series has no value of the first 10 minutes of a child.
 - **The end of the law.** The incidents law ends at 1000 incidents. Thus the rule at more incidents is an extrapolation. CAP-135 measures the incidents up to 3000.
 
+##### The memory of the fold goes away (CAP-110)
+
+After a change of the snapshot key, alerts folds the full log. At the live log, a start with that fold holds 42 MB more than a start from the snapshot. The series tells if this memory stays.
+
+| The hour after the start | A child with a new key | A child that starts from the snapshot |
+| --- | --- | --- |
+| 0 | 389 MB | 353 MB to 364 MB |
+| 1 | 363 MB | 353 MB to 364 MB |
+| 2 | 358 MB | 353 MB to 364 MB |
+| 3 | 355 MB | 353 MB to 364 MB |
+
+- **The answer.** The memory of the fold goes away in approximately 1 to 2 hours. The two children had different builds of alerts, thus this is one comparison and not a law.
+- **The rule agrees with it.** The rule without the memory of the fold gives 362 MB at 879 live incidents and 398 MB at 1537. The medians of the series are 363 MB and 395 MB. The test `src/scale-files.test.ts` holds the two values.
+- **No second start is necessary.** The deploy command of alerts folds the log in its own process while the runtime is stopped. Then the runtime starts from the new snapshot.
+- **The rule keeps the first start.** A start can fold the full log in its own process in some cases: a broken snapshot, or a new source. The rule gives the highest memory, thus it keeps the term `first`.
+
 #### The scale line
 
 The file `limits/alerts-scale.line.json` gives these reaches as data. Its format is `capacity-line/1`. An app reads the file in its configuration check, and it fits no law. Each point is one instance file, with its CPU, its memory ceiling and its heap limit. For each variable, the point has one hold with 0 events:
