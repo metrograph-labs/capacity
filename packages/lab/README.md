@@ -876,6 +876,22 @@ The two Lab runs [45434176798](https://github.com/metrograph-labs/capacity/actio
 - The Laws run [45493330469](https://github.com/metrograph-labs/capacity/actions/runs/45493330469) adds the measures `watchHeapPeak` and `watchCores` over the same two runs (CAP-37). The compositions of alerts read them.
 - The CPU of the watch grows faster with the persons than with the feeds: 0.575 core at 3000 persons, and 0.198 core at 10000 feeds.
 
+##### The gate of the start laws
+
+The laws of the persons and the feeds come from one commit of alerts. The app changes each day, thus a law can go out of date. The gate of the start laws measures the same ladders at a new commit, for example the head of `main`. Then it compares each reading with its law (`startLawGateOf`).
+
+- **The jobs.** The gate reads the jobs of the plans `alerts-start-persons` and `alerts-start-feeds` with the arm `main` at the new commit. Give each plan 13 jobs. The laws belong to one CPU model, and approximately 5 of 12 runners have it.
+- **The conditions.** A job must have each condition of the law. Only the commit of the arm can differ. Another target, seeder or watch gives no read.
+- **A block.** Two jobs or more show the same side of a law, in the tests of `lawGate`. Above the law, the app has a new cost. Below the law, the app costs less. In the two cases, the law is out of date, and a new fit must replace it.
+- **No read.** A gate with fewer than two jobs on the CPU model of the laws does not pass. The summary tells each job that no law reads.
+- **The power.** On the readings of the laws, the gate passes the start of the laws. It blocks a start that costs 1.2 times or 0.8 times its laws. One slow job of 2 times the cost does not block.
+
+The workflow `start-law-gate.yml` measures and compares each week. The workflow file comes in its own change. Until then, a person reads the records of a run that measured the plans at the commit:
+
+```sh
+node src/start-law-gate.main.ts --plan alerts-start-persons --plan alerts-start-feeds --runs runs --commit <app commit>
+```
+
 #### The start gate of alerts
 
 The plan `alerts-start-gate` gives the limits of the start of alerts (CAP-49). The CI gate of alerts reads the limits file.
