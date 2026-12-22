@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, packageFiles, subjectFiles, type LabSubject } from "./subjects.ts";
+import { NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -205,4 +205,26 @@ describe("NODE_HTTP_SERVICE", () => {
     expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
     expect(await ended).toBe(0);
   }, 60_000);
+});
+
+describe("the digest of a subject", () => {
+  it("is a SHA-256 hash that is the same for the same files, and different for each subject", () => {
+    const digest = subjectDigest(NODE_HTTP);
+    expect(digest).toMatch(/^[0-9a-f]{64}$/);
+    expect(subjectDigest({ ...NODE_HTTP })).toBe(digest);
+    expect(subjectDigest(NODE_HTTP_SERVICE)).not.toBe(digest);
+  });
+
+  it("changes with a file, a package, the image and the program", () => {
+    const fewer = { ...NODE_HTTP, files: NODE_HTTP.files.filter((name) => name !== "loop.ts") };
+    const more = { ...NODE_HTTP, packages: [...(NODE_HTTP.packages ?? []), "@mark1russell7/service"] };
+    const image = { ...NODE_HTTP, image: NODE_HTTP.image.replace("24.", "25.") };
+    const program = { ...NODE_HTTP, program: "node-http.ts" };
+    expect(new Set([NODE_HTTP, fewer, more, image, program].map(subjectDigest)).size).toBe(5);
+  });
+
+  it("has no path of this computer in its files, thus two computers give one digest", () => {
+    const root = fileURLToPath(new URL("../../../", import.meta.url));
+    for (const subject of [NODE_HTTP, NODE_HTTP_SERVICE]) for (const content of Object.values(subjectFiles(subject))) expect(content).not.toContain(root);
+  });
 });

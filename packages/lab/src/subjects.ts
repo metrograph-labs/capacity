@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { buildSync } from "esbuild";
 
 /** This folder is where the files of a subject are in its container. */
@@ -123,3 +124,19 @@ export const subjectFiles = (subject: LabSubject): Readonly<Record<string, strin
   ),
   ...(subject.packages === undefined ? {} : packageFiles(subject.packages)),
 });
+
+const digests = new Map<string, string>();
+
+/**
+ * This function gives the digest of the version of a subject: a SHA-256 hash in hex. The hash covers the path and the
+ * content of each file (`subjectFiles`), the image and the program. Thus a change of the source, of a package or of Node
+ * gives a new digest. The function calculates the digest of one subject one time.
+ */
+export const subjectDigest = (subject: LabSubject): string => {
+  const key = canonicalHash(subject);
+  const known = digests.get(key);
+  if (known !== undefined) return known;
+  const digest = canonicalHash({ image: subject.image, program: subject.program, files: subjectFiles(subject) });
+  digests.set(key, digest);
+  return digest;
+};

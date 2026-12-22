@@ -10,7 +10,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
+import { CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
@@ -96,6 +96,32 @@ describe("the laws of a plan", () => {
       harness: BASE.machine.harness,
       keepalive: true,
     });
+  });
+
+  it("gives the digest of the files of the subject as a condition, and no condition for a record with no digest", () => {
+    const set: LawSet = SET;
+    expect(conditionsOf({ ...recordOf(0, 1, EPYC), files: "a".repeat(64) }, set)["subject.files"]).toBe("a".repeat(64));
+    expect(conditionsOf(recordOf(0, 1, EPYC), set)).not.toHaveProperty(["subject.files"]);
+    expect(loadConditionsOf({ ...recordOf(0, 1, EPYC), files: "a".repeat(64) }, set)).not.toHaveProperty(["subject.files"]);
+    const given = lawSetProblems({ ...SET, conditions: { "subject.files": "a", "base.files": "b" } }, CASES);
+    expect(given.map((each) => each.path)).toEqual(["laws.conditions.subject.files", "laws.conditions.base.files"]);
+  });
+
+  it("refuses to pool the runs of two versions of a subject, and names the files", () => {
+    const versionOf = (jobs: readonly LawJob[], files: string): readonly LawJob[] => jobs.map((job) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), files })) }));
+    const old = jobsOf(runOf(1), EPYC, 1, 3);
+    const later = jobsOf(runOf(2), EPYC, 4, 3);
+    const same = lawsOf(FAST_PLAN, versionOf([...old, ...later], "a".repeat(64)), FLOORS, OPTIONS);
+    expect(same.problems).toEqual([]);
+    expect(same.laws.map(({ law }) => law.conditions["subject.files"])).toEqual(["a".repeat(64), "a".repeat(64)]);
+    expect(same.laws.flatMap(({ law }) => checkLaw(law))).toEqual([]);
+    // a second version, and a record of an older lab with no digest
+    for (const other of [versionOf(later, "b".repeat(64)), later]) {
+      const { laws, problems } = lawsOf(FAST_PLAN, [...versionOf(old, "a".repeat(64)), ...other], FLOORS, OPTIONS);
+      expect(laws).toEqual([]);
+      expect(problems).toHaveLength(3 * CASES.length);
+      expect(problems.every((each) => each.code === "case" && each.message.endsWith("in subject.files."))).toBe(true);
+    }
   });
 
   it("skips a job of another plan, with no CI run, with a problem in its verdict or with no record", () => {
@@ -475,6 +501,19 @@ describe("the laws of an overhead", () => {
     expect(summary).toContain("| Overhead law | Base | At the start | At the end |");
     expect(summary).toContain(row(`node-http-service/overhead/${MODEL}/cpu.request.overhead`, "node-http", "an overhead", "an overhead"));
     expect(summary).toContain(row(`node-http-service/overhead/${MODEL}/memory.high.overhead`, "node-http", "0 is in the interval", "0 is in the interval"));
+  });
+
+  it("keeps the digest of the files of each side, and refuses two versions of the base side", () => {
+    const versionOf = (bare: (job: number) => string): readonly LawJob[] =>
+      overheadJobsOf(EPYC).map((job, index) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), files: record.case.id.endsWith("/bare") ? bare(index) : "s".repeat(64) })) }));
+    const { laws, problems } = lawsOf(PLAN_OVERHEAD, versionOf(() => "b".repeat(64)), FLOORS, OPTIONS);
+    expect(problems).toEqual([]);
+    expect(laws).toHaveLength(3);
+    for (const { law } of laws) expect(law.conditions).toMatchObject({ base: "node-http", "base.files": "b".repeat(64), "subject.files": "s".repeat(64) });
+    const mixed = lawsOf(PLAN_OVERHEAD, versionOf((job) => (job === 4 ? "c" : "b").repeat(64)), FLOORS, OPTIONS);
+    expect(mixed.laws).toEqual([]);
+    expect(mixed.problems.length).toBeGreaterThan(0);
+    expect(mixed.problems.every((each) => each.message.endsWith("in base.files."))).toBe(true);
   });
 
   it("gives a problem for a side with no base record in its job, and for the two sides of a pair with different loads", () => {

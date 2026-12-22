@@ -7,10 +7,10 @@ import type { JobIdleBase } from "./idle.ts";
 import {
   CPU_IDS,
   OVERHEAD_SUFFIX,
-  conditionsOf,
   differences,
   lawDifferences,
   lawPointOf,
+  loadConditionsOf,
   pointLawOf,
   tailNeed,
   type CutPoint,
@@ -117,7 +117,7 @@ const overheadPointOf = (set: LawSet, law: Law, rules: LawMeasure, record: CaseR
   const base = records.find((each) => isBaseSide(set, each) && sideOf(each.case.id).pair === pair);
   if (base === undefined) return `${record.case.id}: the job has no record of its base side "${pair}/${String(set.base)}".`;
   if (base.case.subject !== law.conditions["base"]) return `${base.case.id}: the base side has the subject ${base.case.subject}. The law is an overhead over ${String(law.conditions["base"])}.`;
-  const changed = differences({ subject: "", conditions: conditionsOf(base, set) }, { subject: "", conditions: conditionsOf(record, set) });
+  const changed = differences({ subject: "", conditions: loadConditionsOf(base, set) }, { subject: "", conditions: loadConditionsOf(record, set) });
   if (changed.length > 0) return `${base.case.id}: the base side differs from the case ${record.case.id} in ${changed.join(", ")}.`;
   const side = lawPointOf(set, rules, record, job, bases, law);
   if (!("x" in side)) return missText(side, rules);

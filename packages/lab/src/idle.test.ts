@@ -263,6 +263,12 @@ describe("the idle base of a point", () => {
 
   it("gives no base for another CPU model, another subject or another load", () => {
     expect(idleBaseFor([baseOf("a", "Another CPU", 1)], POOLED, "e")).toBeUndefined();
+    // three versions of the subject: a record with the digest "new" takes only the base of its version
+    const versions = [baseOf("a", CPU, 1), { ...baseOf("b", CPU, 2), files: "old" }, { ...baseOf("c", CPU, 4), files: "new" }];
+    expect(idleBaseFor(versions, { ...POOLED, files: "new" }, "e")).toMatchObject({ rule: "cpu", count: 1, base: { measures: versions[2]!.measures } });
+    expect(idleBaseFor(versions, POOLED, "e")).toMatchObject({ rule: "cpu", count: 1, base: { measures: versions[0]!.measures } });
+    expect(idleBaseFor(versions, { ...POOLED, files: "other" }, "e")).toBeUndefined();
+    expect((idleBaseOf({ ...idleOf(BARE!), files: "new" }) as IdleBase).files).toBe("new");
     expect(idleBaseFor([baseOf("a", CPU, 1, SERVICE!)], POOLED, "a")).toBeUndefined();
     expect(idleBaseFor([{ ...baseOf("a", CPU, 1), load: loadOf({ ...BARE!, connections: { mode: "pool", size: 8 } }) }], POOLED, "a")).toBeUndefined();
     expect(idleBaseFor([], POOLED, "a")).toBeUndefined();

@@ -285,7 +285,7 @@ The values of one job are not a law. The law set of the plan has the field `base
 - The summary tells for each overhead law, at the two ends of its range, if its interval shows an overhead, a saving or 0.
 - The gate of the laws reads each overhead law with the plans `gate-overhead` and `gate-overhead-cost`. Refer to "The gate of the laws".
 - A law needs 5 jobs on one CPU model. A runner gets a random CPU model. Thus the laws pool the jobs of more than one run of the plan.
-- The conditions of a law do not identify the files of the subjects (CAP-69). Pool only the runs of one commit of the subjects.
+- Each law has the digest of the files of the two sides as the conditions `subject.files` and `base.files`. A fit refuses the runs of two versions of a side. Refer to "The version of a subject".
 
 ### The idle base
 
@@ -468,7 +468,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
-- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. A case with other facts gives a problem.
+- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
 - **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve.
@@ -550,6 +550,7 @@ A gate plan measures the subject again at some points of the laws of another pla
 - **The noise.** A job with a noise floor over its limit (`FLOOR_LIMITS`) gives no read of the laws of that measure.
 - **The laws.** A job reads each law of its CPU model. A job on a CPU model with no law gives no read. The laws of the plan `rate` are on the Intel Xeon 6975P-C only.
 - **The harness.** Each law has the version of `@mark1russell7/harness` as a condition. A record of a different version gives no read. Thus a new version of the harness needs new laws.
+- **The version of the subject.** The gate does not compare the digest of the files of a subject. It measures a new version of the subject against the law of an older version.
 - **The outcome.** `lawGate` of `@mark1russell7/capacity` counts the reads above and below the run range in each job. A side needs 2 jobs or more, and Holm corrects the family. A gate with too few reads gives "no read". No read is not a pass.
 - **The proof.** A case can add a CPU time to each request (`cost`, in us). A plan with a cost expects a block (`expectedOf`). Each other gate plan expects a pass.
 
@@ -1400,6 +1401,15 @@ The file `src/subject/perform.ts` does the work of a class, with no transport. E
 | `ready` | The text of the line that tells that the subject serves. |
 
 `subjectFiles(NODE_HTTP)` gives the path of each file in the container, and its content. The files go into the container before it starts, thus the image stays stock. The files import only Node and each other, and Node starts the TypeScript source with no build.
+
+### The version of a subject
+
+`subjectDigest(subject)` gives the version of a subject: a SHA-256 hash of its files, its image and its program. The files include the packages of the subject. Thus a change of the source, of a package or of Node gives a new digest.
+
+- Each record of a case keeps the digest in the field `files`. Each law has it as the condition `subject.files`.
+- A fit refuses to pool the records of two versions. The problem names `subject.files`, or `base.files` for the base side of a pair.
+- An idle base from another job must have the version of its record.
+- A record of an older lab has no digest. Thus a fit also refuses to pool it with a new record. A law file of an older lab stays correct.
 
 ### The program
 
