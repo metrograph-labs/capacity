@@ -11,7 +11,7 @@ import {
   isQuantity,
   whyNotConvertible,
 } from "@mark1russell7/quantity";
-import { instancePointOf, loadPointOf, totalRate, type Load } from "./demand.ts";
+import { partPointOf, loadPointOf, totalRate, type Load } from "./demand.ts";
 import { DEFAULT_LEVEL, type Law, type Measure, type Problem, type ProblemCode } from "./law.ts";
 import { NAME, SLUG, finite, repeated } from "./names.ts";
 import { recordOf, valuesAt } from "./program.ts";
@@ -341,6 +341,8 @@ export interface Prepared {
   /** This count is the count of replicates of the composition: the least count of the laws that it reads. */
   readonly rows: number;
   readonly level: number;
+  /** This cache keeps the weight of each law term, or its problem. The units of a term do not change between two demands. */
+  readonly weights: Map<LawTerm, Result<Weight, CompositionProblem>>;
 }
 
 /**
@@ -392,7 +394,7 @@ export const preparedOf = (composition: Composition, catalog: Catalog, level: nu
     if (noLevel !== undefined) return err(under(noLevel, `laws.${law.id}`));
   }
   const rows = Math.min(...[...reads.values()].map((law) => law.replicates.length));
-  return ok({ composition, reads, nested: nested.value, rows, level });
+  return ok({ composition, reads, nested: nested.value, rows, level, weights: new Map() });
 };
 
 /** A leaf is the law of one part at its load point, times its weight. The path names the part in a problem. */
@@ -449,15 +451,21 @@ const treeOf = (prepared: Prepared, demand: Demand, given: Amounts): Result<Tree
       }
 
       const law = prepared.reads.get(term.law) as Law;
-      const weight = weightOf(law.measure.unit, unit, factor, `${path}.law`);
+      let weight = prepared.weights.get(term);
+      if (weight === undefined) {
+        weight = weightOf(law.measure.unit, unit, factor, `${path}.law`);
+        prepared.weights.set(term, weight);
+      }
       if (weight.tag === "err") return weight;
       const targets: readonly (string | null)[] =
         term.over === "instance" ? [null] : term.over === "each" ? demand.classes.map((entry) => entry.id) : term.over;
       for (const id of targets) {
         const where = `${path}.${id ?? "instance"}`;
-        const request = id === null ? {} : (demand.classes.find((entry) => entry.id === id)?.request ?? {});
+        const entry = id === null ? null : demand.classes.find((each) => each.id === id);
+        const request = entry?.request ?? {};
         const state = term.base === undefined ? given : { ...heldOf(term.base, [request, demand.levels, given]), ...given };
-        const point = id === null ? instancePointOf(demand, law, state) : loadPointOf(demand, id, law, state, { load: term.load ?? "class" });
+        // A class that the demand does not have is a problem of loadPointOf.
+        const point = entry === undefined ? loadPointOf(demand, id as string, law, state) : partPointOf(demand, entry, law, state, term.load ?? "class");
         if (point.tag === "err") return err(under(point.error, where));
         let by = weight.value.by;
         const rateUnit = weight.value.rate;

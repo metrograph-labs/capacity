@@ -14,7 +14,7 @@ import {
 } from "./composition.ts";
 import { portionOf, wholeProblem } from "./demand.ts";
 import type { Instance, Limit, LimitProblemCode } from "./instance.ts";
-import { MAX_STEPS, amountTest, openValueOf, rowOf, searchGrid, type Curve, type OpenValue } from "./knee.ts";
+import { MAX_STEPS, amountRowOf, openValueOf, searchGrid, type Curve, type OpenValue } from "./knee.ts";
 import { DEFAULT_LEVEL, type Problem } from "./law.ts";
 import { limitAmount } from "./limit.ts";
 import { repeated } from "./names.ts";
@@ -287,25 +287,19 @@ const breaksOf = (setup: Setup, grid: readonly number[], demandAt: DemandAt): Re
       const first = flatPartsOf(each.prepared, demand, setup.given);
       if (first.tag === "err") return err(inComposition(first.error, each.at));
     }
-    // The loads of the grid repeat in each row. Thus the parts of a load are kept for the next row.
-    const known = new Map<number, readonly FlatPart[] | undefined>();
-    const cached = (load: number): readonly FlatPart[] | undefined => {
-      if (!known.has(load)) known.set(load, partsAt(setup, each, demandAt, load));
-      return known.get(load);
-    };
     // Each row reads each load of the grid. Thus the values of all the rows at a load of the grid come from one call.
-    // The loads of a bisection differ for each row, so they give the value of one row.
+    // The loads between two loads of the grid differ for each row, so they give the value of one row.
     const onGrid = new Set(grid);
     const gridRows = new Map<number, readonly (number | undefined)[] | undefined>();
     const valueAt = (load: number, row: number): number | undefined => {
       if (onGrid.has(load)) {
         if (!gridRows.has(load)) {
-          const parts = cached(load);
+          const parts = partsAt(setup, each, demandAt, load);
           gridRows.set(load, parts === undefined ? undefined : rowValuesOf(parts, 0, setup.rows));
         }
         return gridRows.get(load)?.[row];
       }
-      const parts = cached(load);
+      const parts = partsAt(setup, each, demandAt, load);
       return parts === undefined ? undefined : rowValueOf(parts, row);
     };
     const rows: number[] = [];
@@ -316,9 +310,9 @@ const breaksOf = (setup: Setup, grid: readonly number[], demandAt: DemandAt): Re
           const value = valueAt(load, row);
           return value === undefined ? undefined : each.per * value;
         });
-      const result = rowOf(curve, `${each.path}.rows[${row}]`, amountTest(1), grid, 0, "composition");
+      const result = amountRowOf(curve, `${each.path}.rows[${row}]`, 1, grid, "composition");
       if (result.tag === "err") return result;
-      const crossing = result.value.crossing ?? Infinity;
+      const { crossing } = result.value;
       if (row === 0) edge = result.value.edge <= crossing && Number.isFinite(result.value.edge);
       rows.push(Math.min(crossing, result.value.edge));
     }
