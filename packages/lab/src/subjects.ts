@@ -33,6 +33,11 @@ export interface LabSubject {
    * package then sends the calls. With no value, the requests are the requests of `subject/class.ts`, from the client `load`.
    */
   readonly wire?: Wire;
+  /**
+   * These names are the levels of a demand that the program takes as flags, for example `loops` as `--loops`. Each subject
+   * takes the level `heap`, thus the list does not name it. With no value, the subject takes no other level.
+   */
+  readonly levels?: readonly string[];
 }
 
 /**
@@ -77,6 +82,19 @@ export const NODE_HTTP_SERVICE: LabSubject = {
   program: "node-http-service.main.ts",
   ready: '"ev":"listening"',
   packages: ["@mark1russell7/lag/node", "@mark1russell7/service", "@mark1russell7/service/http"],
+};
+
+/**
+ * This subject is the service subject with added parts of the runner (`subject/parts.ts`): loops, checks, the decisions of a
+ * limiter and retries. A case gives the count of each part as a level. The files of the service subject stay the same.
+ */
+export const NODE_HTTP_PARTS: LabSubject = {
+  ...NODE_HTTP_SERVICE,
+  name: "node-http-parts",
+  files: ["class.ts", "lines.ts", "loop.ts", "node-http-parts.main.ts", "node-http-service.ts", "parts.ts", "perform.ts"],
+  program: "node-http-parts.main.ts",
+  packages: [...(NODE_HTTP_SERVICE.packages ?? []), "@mark1russell7/service/clock", "@mark1russell7/service/limiter", "@mark1russell7/service/loop"],
+  levels: ["loops", "checks", "period", "decisions", "retries"],
 };
 
 const DOCUMENT_FILES: readonly string[] = ["class.ts", "documents.ts", "lines.ts", "loop.ts", "perform.ts"];

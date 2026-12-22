@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { callOf } from "@capacity/documents";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -92,7 +92,9 @@ describe("NODE_HTTP", () => {
     expect([...new Set([DOCUMENTS_BARE, DOCUMENTS_HTTP].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name)).sort()).toEqual(documents);
     const gc = NODE_HTTP_GC.files.filter((name) => !NODE_HTTP.files.includes(name));
     expect(gc).toEqual(["gc.ts", "node-http-gc.main.ts"]);
-    expect([...NODE_HTTP.files, ...gc, ...service, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    const parts = NODE_HTTP_PARTS.files.filter((name) => !NODE_HTTP_SERVICE.files.includes(name));
+    expect(parts).toEqual(["node-http-parts.main.ts", "parts.ts"]);
+    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });
@@ -185,6 +187,38 @@ describe("NODE_HTTP_GC", () => {
     while (last.ev === "gc") last = await next();
     expect(last).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
     expect(await ended).toBe(0);
+  });
+});
+
+describe("NODE_HTTP_PARTS", () => {
+  it("adds the parts of the runner to the service subject, and it tells the work of the parts at its end", async () => {
+    const service = subjectFiles(NODE_HTTP_SERVICE);
+    const files = subjectFiles(NODE_HTTP_PARTS);
+    for (const name of NODE_HTTP_PARTS.files.filter((each) => NODE_HTTP_SERVICE.files.includes(each))) expect(files[`${SUBJECT_FOLDER}/${name}`]).toBe(service[`${SUBJECT_FOLDER}/${name}`]);
+
+    const { child, next, ended } = start(["--port", "0", "--loops", "3", "--checks", "2", "--period", "20", "--decisions", "5", "--retries", "2"], NODE_HTTP_PARTS);
+    const listening = await next();
+    expect(listening).toMatchObject({ ev: "listening", state: "running", parts: { loops: 3, checks: 2, period: 20, decisions: 5, retries: 2 } });
+    for (let sent = 0; sent < 4; sent += 1) expect((await fetch(`http://127.0.0.1:${String(listening["port"])}/?reply=3`)).status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (process.platform === "win32") {
+      child.kill();
+      await ended;
+      return;
+    }
+    child.kill("SIGTERM");
+    const parts = await next();
+    expect(parts).toMatchObject({ ev: "parts", decisions: 20, refused: 0, retries: 8 });
+    expect(Number(parts["rounds"])).toBeGreaterThan(3);
+    expect(Number(parts["checks"])).toBeGreaterThan(2);
+    expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+    expect(await ended).toBe(0);
+  });
+
+  it("stops with a line for loops with no period", async () => {
+    const { next, ended } = start(["--port", "0", "--loops", "3"], NODE_HTTP_PARTS);
+    expect(await next()).toMatchObject({ ev: "fail", why: expect.stringContaining("--period") });
+    expect(await ended).toBe(1);
   });
 });
 

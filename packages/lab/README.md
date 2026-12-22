@@ -323,6 +323,29 @@ The plan `block-work` has no law of `memory.high`, thus the composition of the m
 
 Start the plans `base-rate`, `heap`, `alloc` and `together` with 5 runs each. The other ladders also need their laws on the same CPU model.
 
+### The parts of the runner
+
+Six plans give the laws of the parts of the service runner (CAP-30). The subject `node-http-parts` is the service subject with added parts. A part does no work of its own, thus its cost is the cost of the runner.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `parts-loops` | `loops` | 10 to 700 loops | A period of 100 ms |
+| `parts-loops-period` | `period` | 20 ms to 1 s | 100 loops |
+| `parts-checks` | `checks` | 10 to 700 checks | A period of 100 ms |
+| `parts-checks-period` | `period` | 20 ms to 1 s | 100 checks |
+| `parts-decisions` | `decisions`, for each request | 1 to 1000 decisions of a token bucket | No loop and no check |
+| `parts-retries` | `retries`, for each request | 1 to 10 retries, each 1 ms after its try | No loop and no check |
+
+- The rate is 100 requests each second on one core. The laws are `cpu.request`, `loop.busy`, `memory.high` and `latency.p50`.
+- A case gives each part as a level of its demand. A different subject refuses these levels.
+- At its stop, the subject writes the line `parts` with the count of rounds, polls, decisions and retries. The line shows that each part did its work.
+- The retries operate beside the reply, thus they do not delay it. Their cost is the CPU time of the client that retries.
+- The load that the retries add to the server is a different cost. `retryFactor` of `@mark1russell7/capacity` gives its factor.
+
+The summary of the workflow `laws.yml` gives the CPU time of one round, one poll, one decision and one retry (`partCostsOf`). It divides the change of the law of `cpu.request` by the units that the ladder adds. A loop and a check have two ladders, thus their cost comes in two ways. When the two costs are different, the count or the period has a cost of its own.
+
+Start each plan with 5 runs. A person starts them, because the plans have no trigger.
+
 ### The process age
 
 The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
@@ -622,7 +645,7 @@ The law sets have these measures:
 
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The six plans `parts-*` also have one. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {

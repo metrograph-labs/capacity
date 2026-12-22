@@ -1,0 +1,557 @@
+{
+  "format": "capacity-plan/1",
+  "id": "parts-decisions",
+  "title": "The laws of a part of the runner: 1 to 1000 decisions of a limiter for each request, at 100 requests each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "parts-decisions",
+    "variable": {
+      "id": "decisions",
+      "unit": "{decision}/{request}",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of the subject for each request, with the work of the parts",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "loop.busy",
+        "title": "The busy share of the event loop",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/1",
+      "title": "The service subject with 1 decision of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 1,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/25",
+      "title": "The service subject with 25 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 25,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/50",
+      "title": "The service subject with 50 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 50,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/100",
+      "title": "The service subject with 100 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 100,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/200",
+      "title": "The service subject with 200 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 200,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/300",
+      "title": "The service subject with 300 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 300,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/400",
+      "title": "The service subject with 400 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 400,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/600",
+      "title": "The service subject with 600 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 600,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/800",
+      "title": "The service subject with 800 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 800,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-decisions/1000",
+      "title": "The service subject with 1000 decisions of a limiter for each request",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-decisions",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "decisions": {
+            "value": 1000,
+            "unit": "{decision}/{request}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-decisions"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

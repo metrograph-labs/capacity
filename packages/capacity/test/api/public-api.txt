@@ -83,6 +83,7 @@ type KneeRule: build/scale-policy.chunk.d.ts#KneeRule
 LAW_FORMAT: build/scale-policy.chunk.d.ts#LAW_FORMAT
 LIMITS_FORMAT: build/scale-policy.chunk.d.ts#LIMITS_FORMAT
 type Law: build/scale-policy.chunk.d.ts#Law
+type LawChange: build/index.d.ts#LawChange
 type LawDrift: build/index.d.ts#LawDrift
 type LawFit: build/index.d.ts#LawFit
 type LawFitOptions: build/index.d.ts#LawFitOptions
@@ -231,6 +232,7 @@ isHttps: build/index.d.ts#isHttps
 isLawTerm: build/scale-policy.chunk.d.ts#isLawTerm
 kneeRuleProblem: build/scale-policy.chunk.d.ts#kneeRuleProblem
 ladderComposition: build/index.d.ts#ladderComposition
+lawChange: build/index.d.ts#lawChange
 lawDrift: build/index.d.ts#lawDrift
 lawGate: build/index.d.ts#lawGate
 lawHistory: build/index.d.ts#lawHistory
@@ -258,6 +260,7 @@ placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
 ratesAsLevels: build/index.d.ts#ratesAsLevels
 requestPath: build/index.d.ts#requestPath
+retryFactor: build/index.d.ts#retryFactor
 runFits: build/index.d.ts#runFits
 scaleDemand: build/scale-policy.chunk.d.ts#scaleDemand
 scaleLadder: build/scale-policy.chunk.d.ts#scaleLadder
@@ -450,6 +453,14 @@ interface JobCount {
   readonly pHigh: number;
   readonly pLow: number;
   readonly unread: readonly string[];
+}
+
+### build/index.d.ts#LawChange
+interface LawChange {
+  readonly change: number;
+  readonly interval: Range;
+  readonly unit: string;
+  readonly level: number;
 }
 
 ### build/index.d.ts#LawDrift
@@ -811,6 +822,9 @@ export declare const ladderComposition: (name: Pick<Composition, "id" | "title" 
   readonly base: Amounts;
 }[]) => Composition;
 
+### build/index.d.ts#lawChange
+export declare const lawChange: (law: Law, from: LoadPoint, to: LoadPoint, options?: LevelOptions) => Result<LawChange, LawProblem>;
+
 ### build/index.d.ts#lawDrift
 export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawDrift, LawProblem>;
 
@@ -870,6 +884,9 @@ export declare const ratesAsLevels: (demand: Demand) => Demand;
 
 ### build/index.d.ts#requestPath
 export declare const requestPath: (entry: HttpEntry, values: Readonly<Record<string, number>>) => string | undefined;
+
+### build/index.d.ts#retryFactor
+export declare const retryFactor: (failure: number, tries: number) => number;
 
 ### build/index.d.ts#runFits
 export declare const runFits: (law: Law) => readonly LawRunFit[];

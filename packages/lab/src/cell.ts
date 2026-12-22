@@ -58,10 +58,12 @@ export const subjectOf = (value: Case): LabSubject => {
 /**
  * This function gives the command of the subject of a case. The subject keeps each connection
  * (`--keep-alive-timeout 0`), and the level `heap` of the demand is its ballast. A case with a cost (`caseCost`) gives the flag `--cost`.
+ * Each level that the subject names (`LabSubject.levels`) gives a flag with the name of the level.
  */
 export const commandOf = (value: Case): readonly string[] => {
   const heap = caseLevel(value, "heap");
   const cost = caseCost(value);
+  const levels = (subjectOf(value).levels ?? []).filter((name) => caseLevel(value, name) > 0);
   return [
     "node",
     `${SUBJECT_FOLDER}/${subjectOf(value).program}`,
@@ -71,6 +73,7 @@ export const commandOf = (value: Case): readonly string[] => {
     "0",
     ...(heap > 0 ? ["--ballast", String(heap)] : []),
     ...(cost > 0 ? ["--cost", String(cost)] : []),
+    ...levels.flatMap((name) => [`--${name}`, String(caseLevel(value, name))]),
   ];
 };
 

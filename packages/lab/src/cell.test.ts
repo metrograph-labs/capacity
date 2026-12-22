@@ -52,6 +52,11 @@ describe("the parts of a cell", () => {
     expect(commandOf({ ...plain, cost: { value: 0, unit: "us" } })).toEqual(commandOf(plain));
   });
 
+  it("gives a flag for each part of the runner above 0, for the subject that takes the parts", () => {
+    const levels = { period: { value: 0.1, unit: "s" }, loops: { value: 20, unit: "{loop}" }, checks: { value: 0, unit: "{check}" }, retries: { value: 2, unit: "{retry}/{request}" } };
+    expect(commandOf({ ...CASE, subject: "node-http-parts", demand: { ...CASE.demand, levels } }).slice(6)).toEqual(["--loops", "20", "--period", "100", "--retries", "2"]);
+  });
+
   it("gives each stream its own Poisson seed, and keeps uniform arrivals", () => {
     expect(streamArrivals({ arrivals: "poisson", seed: "case" }, "work")).toEqual({ arrivals: "poisson", seed: "case/work" });
     expect(streamArrivals({ arrivals: "poisson", seed: 7 }, "work")).toEqual({ arrivals: "poisson", seed: "7/work" });

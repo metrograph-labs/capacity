@@ -18,6 +18,7 @@
  *   the default is the folder of the laws of `@mark1russell7/capacity`. A run of an older file stays in the history.
  * - The jobs of the plan `together` give a check of the composed laws (`togetherOf`). The check reads the laws of `--before` and the
  *   new laws. It writes the composition of each measure into `<out>/<id>.composition.json`, and the law of a pair of variables where the check finds one.
+ * - The summary also has the CPU time of one round, one poll, one decision and one retry of the runner (`partCostsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
@@ -35,6 +36,7 @@ import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile
 import { lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import { startLawsOf } from "./start-laws.ts";
+import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
 
 /** This folder holds the plan files of the lab. */
@@ -104,6 +106,9 @@ const fit = (args: readonly string[]): void => {
     failed ||= result.problems.length > 0;
     summaries.push(lawsSummaryOf(plan.id, result));
   }
+  const parts = partCostsOf(fresh);
+  if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
+  failed ||= parts.problems.length > 0;
   const held = jobs.filter((job) => job.timed.plan === TOGETHER_PLAN);
   if (held.length > 0) {
     const laws = new Map([...(existsSync(values.before) ? readLaws(values.before) : []), ...fresh].map((law) => [law.id, law]));

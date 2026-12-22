@@ -875,6 +875,22 @@ The sum has the laws of a linear map, and property tests hold each of them:
 - A nested composition gives the value of its terms in line, times its factor.
 - A composition of constant costs scales with the demand, and the sum of two demands gives the sum of the values.
 
+### The factor of retries
+
+A client that tries again multiplies the load of a service. `retryFactor(failure, tries)` gives the factor: the mean count of tries for each request, `(1 − f^n) / (1 − f)`. The factor is `n` when each try fails.
+
+```ts
+import { retryFactor, scaleDemand } from "@mark1russell7/capacity";
+
+retryFactor(0.1, 3); // 1.11
+const more = scaleDemand(demand, retryFactor(0.1, 3)); // the demand of the service with the retries
+```
+
+- The factors of layers multiply. Three layers with 3 tries send 27 requests when each try fails.
+- The function takes each failure as independent. In an overload, more load makes more failures. Thus the factor is the least load of an overload.
+
+`lawChange(law, from, to)` gives the change of a law between two load points, with its interval. Each replicate gives the two values. Thus a doubt that they share goes out. The lab divides the change by a count to get the cost of one check or of one retry.
+
 ### The variables together
 
 A ladder moves one load variable, and a composition of ladders adds the changes. These functions tell if that sum is correct when all the variables move together:

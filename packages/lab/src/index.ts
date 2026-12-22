@@ -14,6 +14,7 @@ export {
   DOCUMENTS_WEBSOCKET,
   NODE_HTTP,
   NODE_HTTP_GC,
+  NODE_HTTP_PARTS,
   NODE_HTTP_SERVICE,
   SUBJECT_FOLDER,
   driverProgram,
@@ -162,6 +163,7 @@ export {
   type PlanTrigger,
   type Selection,
 } from "./plan.ts";
+export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
 export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
 export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";

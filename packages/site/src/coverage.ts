@@ -20,7 +20,7 @@ export const GC_SUBJECT = "node-http-gc";
 /** These subjects are the layers of the goal, in the order of the page. Each subject id of the lab is in one of them. */
 export const SUBJECTS: readonly Subject[] = [
   { id: "node", title: "Bare Node", note: "A Node HTTP server with no framework.", ids: ["node-http", GC_SUBJECT] },
-  { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service"] },
+  { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service", "node-http-parts"] },
   {
     id: "host",
     title: "The procedures host",
@@ -48,6 +48,15 @@ export const VARIABLES: readonly Row[] = [
   { id: "heap", title: "The live heap that the subject holds" },
   { id: "age", title: "The duration of each run" },
 ];
+
+/** These titles are the titles of the levels of the runner: the parts that a plan of the lab adds. They are not variables of the goal. */
+export const PART_TITLES: Readonly<Record<string, string>> = {
+  loops: "The count of loops of the process",
+  checks: "The count of checks of the service",
+  period: "The period of each loop and each check",
+  decisions: "The decisions of a limiter for each request",
+  retries: "The retries for each request",
+};
 
 /** A family is one column of the matrix: the measures of one resource. */
 export interface Family {
@@ -256,7 +265,7 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
     const measuring = plans.filter((plan) => plan.variable !== undefined && plan.subjects.some((id) => subject.ids.includes(id)));
     const own = [...new Set([...mine.flatMap((law) => law.variables), ...measuring.map((plan) => plan.variable!)])]
       .filter((id) => !VARIABLES.some((each) => each.id === id))
-      .map((id) => ({ id, title: `The ${id} of the app` }));
+      .map((id) => ({ id, title: PART_TITLES[id] ?? `The ${id} of the app` }));
     const hasStart = measuring.some((plan) => familiesOf(plan).has(START.id)) || mine.some((law) => familyOf(law.measure, start) === START.id);
     const families = hasStart ? [...FAMILIES, START] : FAMILIES;
     const rows = [...VARIABLES, ...own];

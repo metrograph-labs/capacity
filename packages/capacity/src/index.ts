@@ -62,6 +62,9 @@ export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range, RunSpr
 export { constantIntervals, lawValue } from "./value.ts";
 export type { DriftVerdict, LawDrift } from "./drift.ts";
 export { lawDrift } from "./drift.ts";
+export type { LawChange } from "./change.ts";
+export { lawChange } from "./change.ts";
+export { retryFactor } from "./retry.ts";
 export type { CpuFactor } from "./factor.ts";
 export { MEASURED_CPU, cpuFactor, moveLaw } from "./factor.ts";
 export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue, Reach } from "./knee.ts";
