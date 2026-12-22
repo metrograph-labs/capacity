@@ -1,0 +1,755 @@
+{
+  "format": "capacity-plan/1",
+  "id": "base-rate",
+  "title": "The laws of the rate at the base point of the ladders: 100 to 400 requests each second, with each other load variable at its base",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "rate",
+    "variable": {
+      "id": "rate",
+      "unit": "{request}/s",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of one request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/100",
+      "title": "The request at the base point of the ladders, at 100 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/125",
+      "title": "The request at the base point of the ladders, at 125 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 125,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/150",
+      "title": "The request at the base point of the ladders, at 150 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 150,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/175",
+      "title": "The request at the base point of the ladders, at 175 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 175,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/200",
+      "title": "The request at the base point of the ladders, at 200 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/235",
+      "title": "The request at the base point of the ladders, at 235 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 235,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/270",
+      "title": "The request at the base point of the ladders, at 270 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 270,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/300",
+      "title": "The request at the base point of the ladders, at 300 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/350",
+      "title": "The request at the base point of the ladders, at 350 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 350,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base-rate/400",
+      "title": "The request at the base point of the ladders, at 400 requests each second",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 16,
+                "unit": "B"
+              },
+              "reply": {
+                "value": 16,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1024,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "base-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

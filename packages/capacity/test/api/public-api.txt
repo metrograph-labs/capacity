@@ -63,6 +63,9 @@ type GateCase: build/index.d.ts#GateCase
 type GateJob: build/index.d.ts#GateJob
 type GateRead: build/index.d.ts#GateRead
 type Grid: build/index.d.ts#Grid
+type HeldOutCheck: build/index.d.ts#HeldOutCheck
+type HeldOutPoint: build/index.d.ts#HeldOutPoint
+type HeldOutRead: build/index.d.ts#HeldOutRead
 type HttpEntry: build/scale-policy.chunk.d.ts#HttpEntry
 INSTANCE_FORMAT: build/scale-policy.chunk.d.ts#INSTANCE_FORMAT
 IN_SERVICE_LAST: build/index.d.ts#IN_SERVICE_LAST
@@ -131,6 +134,9 @@ type ObservedClass: build/index.d.ts#ObservedClass
 type OpenRange: build/scale-policy.chunk.d.ts#OpenRange
 type OpenValue: build/scale-policy.chunk.d.ts#OpenValue
 type Over: build/scale-policy.chunk.d.ts#Over
+type PairFit: build/index.d.ts#PairFit
+type PairOptions: build/index.d.ts#PairOptions
+type PairRank: build/index.d.ts#PairRank
 type PartValue: build/scale-policy.chunk.d.ts#PartValue
 type PlanSource: build/scale-policy.chunk.d.ts#PlanSource
 type PointLaw: build/scale-policy.chunk.d.ts#PointLaw
@@ -141,6 +147,7 @@ type ProblemCode: build/scale-policy.chunk.d.ts#ProblemCode
 RATE: build/scale-policy.chunk.d.ts#RATE
 RESOURCE_UNITS: build/scale-policy.chunk.d.ts#RESOURCE_UNITS
 type Range: build/scale-policy.chunk.d.ts#Range
+type RankingOptions: build/index.d.ts#RankingOptions
 type Reach: build/scale-policy.chunk.d.ts#Reach
 type ReadSide: build/index.d.ts#ReadSide
 type ResidualKind: build/scale-policy.chunk.d.ts#ResidualKind
@@ -177,9 +184,12 @@ type SideTest: build/index.d.ts#SideTest
 type Start: build/index.d.ts#Start
 type Stay: build/index.d.ts#Stay
 type Term: build/index.d.ts#Term
+type TogetherProblem: build/index.d.ts#TogetherProblem
 type ValueOptions: build/scale-policy.chunk.d.ts#ValueOptions
 type Variable: build/scale-policy.chunk.d.ts#Variable
 type VariableKind: build/scale-policy.chunk.d.ts#VariableKind
+type VariableRank: build/index.d.ts#VariableRank
+type VariableRanking: build/index.d.ts#VariableRanking
 WORKLOAD_FORMAT: build/scale-policy.chunk.d.ts#WORKLOAD_FORMAT
 type Workload: build/scale-policy.chunk.d.ts#Workload
 type WorkloadClass: build/scale-policy.chunk.d.ts#WorkloadClass
@@ -212,6 +222,7 @@ formSlopes: build/index.d.ts#formSlopes
 formValues: build/index.d.ts#formValues
 gateReadsFor: build/index.d.ts#gateReadsFor
 gridOf: build/index.d.ts#gridOf
+heldOutCheck: build/index.d.ts#heldOutCheck
 inService: build/index.d.ts#inService
 inServiceExpected: build/index.d.ts#inServiceExpected
 instancePointOf: build/scale-policy.chunk.d.ts#instancePointOf
@@ -219,6 +230,7 @@ instanceProblems: build/index.d.ts#instanceProblems
 isHttps: build/index.d.ts#isHttps
 isLawTerm: build/scale-policy.chunk.d.ts#isLawTerm
 kneeRuleProblem: build/scale-policy.chunk.d.ts#kneeRuleProblem
+ladderComposition: build/index.d.ts#ladderComposition
 lawDrift: build/index.d.ts#lawDrift
 lawGate: build/index.d.ts#lawGate
 lawHistory: build/index.d.ts#lawHistory
@@ -241,6 +253,7 @@ metricsGaps: build/index.d.ts#metricsGaps
 moveLaw: build/index.d.ts#moveLaw
 observationOf: build/index.d.ts#observationOf
 observedWorkload: build/index.d.ts#observedWorkload
+pairLaw: build/index.d.ts#pairLaw
 placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
 ratesAsLevels: build/index.d.ts#ratesAsLevels
@@ -255,6 +268,7 @@ shareOf: build/scale-policy.chunk.d.ts#shareOf
 slopeOf: build/index.d.ts#slopeOf
 startOf: build/index.d.ts#startOf
 totalRate: build/scale-policy.chunk.d.ts#totalRate
+variableRanking: build/index.d.ts#variableRanking
 withHistory: build/index.d.ts#withHistory
 
 ## ./schema (build/schema.d.ts): names
@@ -379,6 +393,36 @@ type Grid = {
   readonly factors: readonly number[];
   readonly power: number;
 };
+
+### build/index.d.ts#HeldOutCheck
+interface HeldOutCheck {
+  readonly level: number;
+  readonly reads: readonly HeldOutRead[];
+  readonly error: FitError;
+  readonly inside: number;
+  readonly p: number;
+  readonly holds: boolean;
+}
+
+### build/index.d.ts#HeldOutPoint
+interface HeldOutPoint {
+  readonly id: string;
+  readonly job: string;
+  readonly demand: Demand;
+  readonly value: number;
+}
+
+### build/index.d.ts#HeldOutRead
+interface HeldOutRead {
+  readonly id: string;
+  readonly demand: Demand;
+  readonly jobs: number;
+  readonly measured: number;
+  readonly predicted: number;
+  readonly run: Range;
+  readonly inside: boolean;
+  readonly extrapolated: boolean;
+}
 
 ### build/index.d.ts#IN_SERVICE_LAST
 export declare const IN_SERVICE_LAST = 30;
@@ -584,10 +628,39 @@ interface ObservedClass {
   readonly request: Amounts;
 }
 
+### build/index.d.ts#PairFit
+interface PairFit {
+  readonly before: FitError;
+  readonly ranks: readonly PairRank[];
+  readonly law?: Pick<Law, "variables" | "form" | "constants" | "replicates" | "fit">;
+}
+
+### build/index.d.ts#PairOptions
+interface PairOptions {
+  readonly class: string;
+  readonly variables: readonly Variable[];
+  readonly base: LoadPoint;
+  readonly level?: number;
+  readonly runs?: number;
+  readonly seed?: number;
+}
+
+### build/index.d.ts#PairRank
+interface PairRank {
+  readonly pair: readonly [string, string];
+  readonly error: FitError;
+  readonly p: number;
+}
+
 ### build/index.d.ts#Points
 interface Points {
   readonly x: readonly number[];
   readonly y: readonly number[];
+}
+
+### build/index.d.ts#RankingOptions
+interface RankingOptions extends Pick<PairOptions, "class" | "variables" | "seed"> {
+  readonly rows?: number;
 }
 
 ### build/index.d.ts#ReadSide
@@ -636,6 +709,22 @@ interface Term {
   readonly constant: string;
   readonly basis: Expr;
   readonly slope: Expr;
+}
+
+### build/index.d.ts#TogetherProblem
+type TogetherProblem = CompositionProblem | Problem<"point" | "fit">;
+
+### build/index.d.ts#VariableRank
+interface VariableRank {
+  readonly id: string;
+  readonly alone: number;
+  readonly total: number;
+}
+
+### build/index.d.ts#VariableRanking
+interface VariableRanking {
+  readonly ranks: readonly VariableRank[];
+  readonly skill: number | null;
 }
 
 ### build/index.d.ts#WorkloadName
@@ -701,6 +790,9 @@ export declare const gateReadsFor: (jobs: number, laws: number, options?: LawGat
 ### build/index.d.ts#gridOf
 export declare const gridOf: (grid: Grid, xs: readonly number[]) => readonly number[];
 
+### build/index.d.ts#heldOutCheck
+export declare const heldOutCheck: (composition: Composition, catalog: Catalog, points: readonly HeldOutPoint[], options?: CompositionOptions) => Result<HeldOutCheck, TogetherProblem>;
+
 ### build/index.d.ts#inService
 export declare function inService(stays: readonly Stay[], options?: InServiceOptions): InService[];
 
@@ -712,6 +804,12 @@ export declare const instanceProblems: (instance: Instance) => readonly Instance
 
 ### build/index.d.ts#isHttps
 export declare const isHttps: (text: string) => boolean;
+
+### build/index.d.ts#ladderComposition
+export declare const ladderComposition: (name: Pick<Composition, "id" | "title" | "subject" | "measure">, first: string, others: readonly {
+  readonly law: string;
+  readonly base: Amounts;
+}[]) => Composition;
 
 ### build/index.d.ts#lawDrift
 export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawDrift, LawProblem>;
@@ -758,6 +856,9 @@ export declare const observationOf: (app: AppContract, window: MetricsWindow, re
 ### build/index.d.ts#observedWorkload
 export declare const observedWorkload: (observation: Observation, name: WorkloadName) => Result<Workload, readonly WorkloadProblem[]>;
 
+### build/index.d.ts#pairLaw
+export declare const pairLaw: (check: HeldOutCheck, points: readonly HeldOutPoint[], options: PairOptions) => Result<PairFit, TogetherProblem>;
+
 ### build/index.d.ts#placeholdersOf
 export declare const placeholdersOf: (text: string) => readonly string[];
 
@@ -781,6 +882,9 @@ export declare const slopeOf: (form: CatalogForm, binding: Binding) => Expr;
 
 ### build/index.d.ts#startOf
 export declare const startOf: (form: CatalogForm, points: Points) => Result<Start, string>;
+
+### build/index.d.ts#variableRanking
+export declare const variableRanking: (points: readonly HeldOutPoint[], options: RankingOptions) => Result<VariableRanking, TogetherProblem>;
 
 ### build/index.d.ts#withHistory
 export declare const withHistory: (law: Law, before?: Law) => Law;

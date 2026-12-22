@@ -128,6 +128,19 @@ export type {
   PartValue,
 } from "./composition.ts";
 export { COMPOSITION_FORMAT, checkComposition, compositionValue, isLawTerm } from "./composition.ts";
+export type {
+  HeldOutCheck,
+  HeldOutPoint,
+  HeldOutRead,
+  PairFit,
+  PairOptions,
+  PairRank,
+  RankingOptions,
+  TogetherProblem,
+  VariableRank,
+  VariableRanking,
+} from "./together.ts";
+export { heldOutCheck, ladderComposition, pairLaw, variableRanking } from "./together.ts";
 export type { Observation, ObservedClass, WorkloadName } from "./observe.ts";
 export { observedWorkload } from "./observe.ts";
 export type {

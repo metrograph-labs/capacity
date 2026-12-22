@@ -875,6 +875,17 @@ The sum has the laws of a linear map, and property tests hold each of them:
 - A nested composition gives the value of its terms in line, times its factor.
 - A composition of constant costs scales with the demand, and the sum of two demands gives the sum of the values.
 
+### The variables together
+
+A ladder moves one load variable, and a composition of ladders adds the changes. These functions tell if that sum is correct when all the variables move together:
+
+- `ladderComposition(name, first, others)` gives the composition: the first law, and the change of each other law from its base.
+- `heldOutCheck(composition, catalog, points)` compares the composition with points that no law used. Each demand gives one read: the median of its jobs against the range of one more measured value. The check has the count of the reads inside, the p of the count (a binomial test) and the flag `holds`.
+- `pairLaw(check, points, options)` tries each pair of variables with the term `scale · (a − a0) · (b − b0)`. It ranks the pairs by their held-out error. The p of each pair has the Holm correction. When the best pair helps, it gives the variables, the form, the constant and the replicates of a law.
+- `variableRanking(points, options)` gives the share of the variance of each variable, alone and with its products (the Sobol indices).
+
+The term of a pair is 0 where one of the two variables is at its base. Thus it changes no ladder.
+
 ### The check of a composition
 
 `checkComposition(composition)` gives each problem of a composition, with a code and the path of the field. `readComposition(data)` examines the shape of the data first.

@@ -162,6 +162,7 @@ export {
   type PlanTrigger,
   type Selection,
 } from "./plan.ts";
+export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
 export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";
 export { MANIFEST, TIMED_FORMAT, type LawJob, type Timed, type TimedFiles } from "./manifest.ts";

@@ -291,6 +291,38 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
 - The plans have no trigger. A person starts each one with 5 runs. Then the workflow `laws.yml` fits the laws.
 
+### The variables together
+
+The plan `together` moves 8 load variables at the same time (CAP-25). Each ladder moves one variable, and its laws know no other variable. The points of the plan `together` are held out: no law uses them. They tell if the sum of the ladders is correct.
+
+- The cases come from `designCases` with the constants of `src/together.ts`: 40 points of a Latin hypercube, with a seed. A test compares the plan file with the design.
+- The range of each variable is in the range of its ladder. No case needs more than 0.65 cores for its work, thus the queue of a run is stable.
+- The composition starts with the law of the plan `base-rate`. This plan moves the rate from 100 to 400 requests each second, with each other variable at its base.
+- Each other ladder adds the change of its law from its base:
+
+| Variable | Ladder | Base | Range of the plan `together` |
+| --- | --- | --- | --- |
+| `body` | `size-body` | 16 B | 16 B to 256 KiB |
+| `alloc` | `alloc` | 1 KiB | 1 KiB to 1 MiB |
+| `work` | `block-work` | 100 us | 100 us to 1.5 ms |
+| `wait` | `inflight` | 1 ms | 1 ms to 250 ms |
+| `reply` | `size-reply` | 16 B | 16 B to 256 KiB |
+| `concurrency` | `connections` | 64 connections | 128 to 1024 connections |
+| `heap` | `heap` | 8 MiB | 8 MiB to 128 MiB |
+
+The workflow `laws.yml` does the check when its runs have jobs of the plan `together` (`togetherOf`). It gives a result for `cpu.request`, `memory.high` and `latency.p50` on each CPU model:
+
+1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law is a problem that names the law.
+2. `heldOutCheck` counts the demands with a measured value in the range of one more run. The composition holds when the count is not too small.
+3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
+4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
+
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+
+The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
+
+Start the plans `base-rate`, `heap`, `alloc` and `together` with 5 runs each. The other ladders also need their laws on the same CPU model.
+
 ### The process age
 
 The plan `age` sends one load, 100 requests each second, for longer and longer runs: 5 s to 600 s. Its laws have the variable `age`.
@@ -590,7 +622,7 @@ The law sets have these measures:
 
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap` and `gc-alloc` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {
