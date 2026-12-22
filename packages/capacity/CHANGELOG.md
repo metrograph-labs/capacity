@@ -1,5 +1,11 @@
 # @mark1russell7/capacity
 
+## 0.2.11
+
+### Patch Changes
+
+- baf93ee: The package comes from a build with newer versions of the build tools. Its API does not change.
+
 ## 0.2.10
 
 ### Patch Changes
