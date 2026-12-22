@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { callOf } from "@capacity/documents";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -90,7 +90,9 @@ describe("NODE_HTTP", () => {
     expect(service).toEqual(["node-http-service.main.ts", "node-http-service.ts"]);
     const documents = ["documents-bare.main.ts", "documents-host.main.ts", "documents.ts"];
     expect([...new Set([DOCUMENTS_BARE, DOCUMENTS_HTTP].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name)).sort()).toEqual(documents);
-    expect([...NODE_HTTP.files, ...service, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    const gc = NODE_HTTP_GC.files.filter((name) => !NODE_HTTP.files.includes(name));
+    expect(gc).toEqual(["gc.ts", "node-http-gc.main.ts"]);
+    expect([...NODE_HTTP.files, ...gc, ...service, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });
@@ -147,6 +149,42 @@ describe("NODE_HTTP", () => {
     expect(line).toMatchObject({ ev: "fail" });
     expect(String(line["why"])).toContain("--port");
     expect(await ended).toBe(1);
+  });
+});
+
+describe("NODE_HTTP_GC", () => {
+  it("adds only the watch of the collector to the bare subject, and it writes the pauses of the garbage of its requests", async () => {
+    // the files of the bare subject stay the same: its version and its laws do not change
+    const bare = subjectFiles(NODE_HTTP);
+    const files = subjectFiles(NODE_HTTP_GC);
+    for (const [path, content] of Object.entries(bare)) expect(files[path]).toBe(content);
+    expect(subjectDigest(NODE_HTTP_GC)).not.toBe(subjectDigest(NODE_HTTP));
+
+    const { child, next, loop, ended } = start(["--port", "0"], NODE_HTTP_GC);
+    let listening = await next();
+    while (listening.ev === "gc") listening = await next();
+    expect(listening.ev).toBe("listening");
+    expectLoop(await loop());
+    // 16 requests of 16 MiB: more garbage than the young generation holds
+    for (let sent = 0; sent < 16; sent += 1) expect((await fetch(`http://127.0.0.1:${String(listening["port"])}/?alloc=16777216`)).status).toBe(200);
+    let pauses = 0;
+    while (pauses === 0) {
+      const line = await next();
+      expect(line).toMatchObject({ ev: "gc" });
+      expect(line["ms"]).toBeGreaterThan(0);
+      expect(Number(line["total"])).toBeGreaterThanOrEqual(Number(line["max"]));
+      pauses += Number(line["count"]);
+    }
+    if (process.platform === "win32") {
+      child.kill();
+      await ended;
+      return;
+    }
+    child.kill("SIGTERM");
+    let last = await next();
+    while (last.ev === "gc") last = await next();
+    expect(last).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+    expect(await ended).toBe(0);
   });
 });
 

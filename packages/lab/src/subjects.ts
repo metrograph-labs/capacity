@@ -55,6 +55,17 @@ export const NODE_HTTP: LabSubject = {
 };
 
 /**
+ * This subject is the bare subject with the watch of its garbage collector (`subject/gc.ts`). Its server and its work are the
+ * files of the bare subject. The watch raises the CPU time of a request, thus the other laws come from the bare subject.
+ */
+export const NODE_HTTP_GC: LabSubject = {
+  ...NODE_HTTP,
+  name: "node-http-gc",
+  files: [...NODE_HTTP.files, "gc.ts", "node-http-gc.main.ts"],
+  program: "node-http-gc.main.ts",
+};
+
+/**
  * This subject is the service subject of layer 2: the work of the bare subject through the service runner of
  * `@mark1russell7/service`. It has the flags and the lines of the bare subject. Thus a case can name either subject.
  * Its files start from TypeScript, as the files of the bare subject and of an app do. Its package is JavaScript in `node_modules`.

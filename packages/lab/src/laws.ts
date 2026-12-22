@@ -35,18 +35,18 @@ import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { connectionsOf, isIdleCase, sideOf, type Case } from "./case.ts";
-import { FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
+import { FLOOR_CHECKS, LAW_MEASURES, type FloorMeasure } from "./floor.ts";
 import { LOAD_UNITS } from "./grid.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
 import { caseValue, runValues } from "./reads.ts";
-import { CPUSET_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
+import { CPUSET_MEASURES, GC_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
 import { isStartCase, type StartCase } from "./start.ts";
 import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
 /**
  * A law measure is one measure of the records that gets a law. The measure must have a noise floor
- * (`FLOOR_MEASURES`), because each law keeps the noise of its measure.
+ * (`LAW_MEASURES`), because each law keeps the noise of its measure.
  */
 export interface LawMeasure {
   readonly id: FloorMeasure;
@@ -165,7 +165,7 @@ export type LawSetProblem = Problem<"laws">;
  * The unit of each measure of a law. The type needs a unit for each floor measure. Thus a new measure with no unit does not
  * compile. Before CAP-68 the table had no `LOOP_MEASURES`, and each law of the event loop got an empty unit.
  */
-const UNITS: Readonly<Record<FloorMeasure, string>> = { ...RUN_MEASURES, ...LOAD_MEASURES, ...CPUSET_MEASURES, ...LOOP_MEASURES };
+const UNITS: Readonly<Record<FloorMeasure, string>> = { ...RUN_MEASURES, ...LOAD_MEASURES, ...CPUSET_MEASURES, ...LOOP_MEASURES, ...GC_MEASURES };
 
 const RESIDUALS: readonly ResidualKind[] = ["absolute", "relative"];
 const SCALES: readonly Scale[] = ["linear", "log"];
@@ -285,7 +285,7 @@ const measureProblems = (value: unknown, path: string, seen: Set<string>): reado
   const add = (at: string, message: string): void => void problems.push({ code: "laws", path: `${path}${at}`, message });
   if (!isRecord(value)) return [{ code: "laws", path, message: "The measure is not a record." }];
   const { id, served, tail, known } = value;
-  if (typeof id !== "string" || !(FLOOR_MEASURES as readonly string[]).includes(id)) add(".id", `The measure is not one of ${FLOOR_MEASURES.join(", ")}. A law needs the noise floor of its measure.`);
+  if (typeof id !== "string" || !(LAW_MEASURES as readonly string[]).includes(id)) add(".id", `The measure is not one of ${LAW_MEASURES.join(", ")}. A law needs the noise floor of its measure.`);
   else if (seen.has(id)) add(".id", `The measure "${id}" is in the set two times.`);
   else seen.add(id);
   problems.push(...fitFieldProblems(value, path));
@@ -567,11 +567,11 @@ interface FloorJob {
   readonly values: Readonly<Record<string, number>>;
 }
 
-/** This function gives the jobs of the check `floor` with no problem. Each other floor job goes into `skipped`. */
+/** This function gives the jobs of the checks of the noise floor (`FLOOR_CHECKS`) with no problem. Each other floor job goes into `skipped`. */
 const floorJobs = (floors: readonly Timed[], skipped: LawsProblem[]): readonly FloorJob[] => {
   const jobs: FloorJob[] = [];
   for (const timed of floors) {
-    if (timed.verdict.check !== "floor") continue;
+    if (timed.verdict.check === null || !FLOOR_CHECKS.includes(timed.verdict.check)) continue;
     const why =
       timed.run === null
         ? "The floor job has no CI run."

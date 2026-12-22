@@ -13,6 +13,7 @@ export {
   DOCUMENTS_MCP,
   DOCUMENTS_WEBSOCKET,
   NODE_HTTP,
+  NODE_HTTP_GC,
   NODE_HTTP_SERVICE,
   SUBJECT_FOLDER,
   driverProgram,
@@ -70,11 +71,13 @@ export {
 export {
   CPUSET_MEASURES,
   LOAD_MEASURES,
+  GC_MEASURES,
   LOOP_MEASURES,
   RECORD_FORMAT,
   RUN_MEASURES,
   cpusetMeasures,
   loadMeasures,
+  gcMeasures,
   loopMeasures,
   recordOf,
   runMeasures,
@@ -83,6 +86,7 @@ export {
   type CpusetMeasure,
   type Host,
   type LoadMeasure,
+  type GcMeasure,
   type LoopMeasure,
   type Machine,
   type Measures,
@@ -93,7 +97,7 @@ export { measureCase, type MeasureOptions, type Measurement } from "./measure.ts
 export { START_MEASURES, type StartMeasure } from "./start-measure.ts";
 export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
-export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, floorCheck, floorPair, type FloorMeasure, type FloorPair } from "./floor.ts";
+export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, GC_FLOOR_MEASURES, LAW_MEASURES, floorCheck, floorLimit, floorPair, gcFloorCheck, type FloorMeasure, type FloorPair, type PlainMeasure } from "./floor.ts";
 export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } from "./rate.ts";
 export { HOST_SIDES, OVERHEAD_MEASURES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck, type OverheadMeasure } from "./overhead.ts";
 export {

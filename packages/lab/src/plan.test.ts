@@ -6,7 +6,7 @@ import { GATE_JOBS } from "@mark1russell7/capacity";
 import { valueIn } from "@mark1russell7/quantity";
 import { binomialTest } from "@mark1russell7/rigor-statistics";
 import { afterEach, describe, expect, it } from "vitest";
-import { CASE_FORMAT, MAX_ARRIVALS, arrivalsOf, isIdleCase, type Case } from "./case.ts";
+import { CASE_FORMAT, MAX_ARRIVALS, arrivalsOf, caseLevel, isIdleCase, requestClassOf, type Case } from "./case.ts";
 import { windowOf } from "./cell.ts";
 import { CONTROL_CASES } from "./control.ts";
 import { FLOOR_IDS, FLOOR_PAIRS, floorPair } from "./floor.ts";
@@ -84,6 +84,33 @@ describe("the plan files of the lab", () => {
     for (const each of floor?.cases ?? []) expect({ ...each, id: base?.id, title: base?.title }).toEqual(base);
     // 10 cases: each one 4 runs with the warm-up, each run in a window of 2 x 10 s and a drain of 30 s
     expect(planMinutes(floor!)).toBe(SETUP_MINUTES + Math.ceil((10 * 4 * 50) / 60));
+  });
+
+  it("have the two plans of the laws of the garbage collector and their noise floor, by hand only", () => {
+    const { plans } = readPlans(PLANS);
+    const [heap, alloc, floor] = ["gc-heap", "gc-alloc", "floor-gc"].map((id) => plans.find((each) => each.id === id)!);
+    for (const each of [heap!, alloc!, floor!]) {
+      expect(each.triggers).toEqual([]);
+      expect(planProblems(each)).toEqual([]);
+      expect((each.cases as readonly Case[]).every((value) => value.subject === "node-http-gc")).toBe(true);
+    }
+    // each plan moves one variable, and 5 jobs give the 40 points of a law
+    const amounts = (plan: Plan, id: string): readonly number[] => (plan.cases as readonly Case[]).map((value) => (id === "heap" ? caseLevel(value, "heap") : requestClassOf(value.demand.classes[0]!.request).alloc));
+    for (const [plan, moved, held] of [[heap!, "heap", "alloc"], [alloc!, "alloc", "heap"]] as const) {
+      expect(plan.laws?.variable.id).toBe(moved);
+      expect(plan.laws?.measures.map((each) => each.id)).toEqual(["gc.share", "gc.pause.max", "latency.p90"]);
+      const values = amounts(plan, moved);
+      expect(values).toEqual([...new Set(values)].sort((a, b) => a - b));
+      expect(5 * values.length).toBeGreaterThanOrEqual(40);
+      expect(new Set(amounts(plan, held)).size).toBe(1);
+    }
+    // the noise floor is at a load of the two plans: a live heap of 64 MiB, and 1 MiB for each request
+    const loads = (plan: Plan): readonly string[] => (plan.cases as readonly Case[]).map((value) => `${caseLevel(value, "heap")} ${requestClassOf(value.demand.classes[0]!.request).alloc}`);
+    expect(floor!.check).toBe("floor-gc");
+    expect(floor!.cases.map((each) => each.id)).toEqual(Array.from({ length: FLOOR_PAIRS }, (_, index) => floorPair(index + 1, "floor-gc")).flatMap((pair) => [pair.a, pair.b]));
+    expect(new Set(loads(floor!)).size).toBe(1);
+    expect(loads(heap!)).toContain(loads(floor!)[0]);
+    expect(loads(alloc!)).toContain(loads(floor!)[0]);
   });
 
   it("have the two gate plans of the laws of the request rate, in 13 jobs: the first also on a pull request, the second adds a cost and must block", () => {

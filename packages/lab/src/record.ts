@@ -111,6 +111,19 @@ export const LOOP_MEASURES = {
   "loop.busy": "%",
 } as const;
 
+/**
+ * These measures are the pauses of the garbage collector of the subject in one run, with the unit of each. They come from the
+ * lines `gc` of the subject `node-http-gc` (`subject/gc.ts`). Each other subject writes no such line, thus its measures are null.
+ *
+ * - `gc.share` is the time of the pauses over the time of the spans.
+ * - `gc.pause.max` is the longest pause. A run with no pause gives 0 for the two measures.
+ * - Only the spans inside the window of `elapsed` count, as for the loop measures.
+ */
+export const GC_MEASURES = {
+  "gc.share": "%",
+  "gc.pause.max": "ms",
+} as const;
+
 /** A run measure is the name of a measure of the container. */
 export type RunMeasure = keyof typeof RUN_MEASURES;
 
@@ -119,6 +132,9 @@ export type LoadMeasure = keyof typeof LOAD_MEASURES;
 
 /** A loop measure is the name of a measure of the event loop of the subject. */
 export type LoopMeasure = keyof typeof LOOP_MEASURES;
+
+/** A GC measure is the name of a measure of the garbage collector of the subject. */
+export type GcMeasure = keyof typeof GC_MEASURES;
 
 /** A quantile measure is the name of a quantile measure of the driver. */
 export type QuantileMeasure = "latency.p50" | "latency.p90" | "latency.p99";
@@ -135,6 +151,9 @@ export const QUANTILE_MEASURES: Readonly<Record<QuantileMeasure, number>> = {
 
 /** A cpuset measure is the name of a measure of the CPUs of a CPU set. */
 export type CpusetMeasure = keyof typeof CPUSET_MEASURES;
+
+/** A record measure is the name of a measure that each run record has. */
+export type RecordMeasure = RunMeasure | LoadMeasure | CpusetMeasure | LoopMeasure | GcMeasure;
 
 /** These measures are the values of a set of measures. A measure that the run did not read is `null`, not 0. */
 export type Measures<Name extends string> = Readonly<Record<Name, Quantity | null>>;
@@ -162,12 +181,13 @@ export interface Host {
 
 /**
  * The record of one run: the measures of the container, of the driver and of the CPUs of the CPU sets. It also has the
- * measures of the event loop of the subject. A record of an older lab has no cpuset measures and no loop measures.
+ * measures of the event loop and of the garbage collector of the subject. A record of an older lab has no cpuset measures, no
+ * loop measures and no GC measures.
  */
 export interface RunRecord {
   readonly environment: number;
   readonly index: number;
-  readonly measures: Measures<RunMeasure | LoadMeasure | CpusetMeasure | LoopMeasure>;
+  readonly measures: Measures<RecordMeasure>;
   /** These measures are the measures of the driver for each class, by the id of the class. */
   readonly classes: Readonly<Record<string, Measures<LoadMeasure>>>;
   /** These names are the counters that went back between the two readings. Their measures are null. */
@@ -309,11 +329,9 @@ const loopLineOf = (line: Readonly<Record<string, unknown>>): LoopLine | undefin
  */
 export const loopMeasures = (lines: Run["server"], readings: RunResources | undefined): Measures<LoopMeasure> => {
   if (lines === undefined || readings === undefined) return none(LOOP_MEASURES);
-  const from = readings.start.t1;
-  const to = readings.end.t0;
   const spans = lines.flatMap((line) => {
     const span = loopLineOf(line);
-    return span !== undefined && span.t - span.ms * 1e6 >= from && span.t <= to ? [span] : [];
+    return span !== undefined && inWindow(span.t, span.ms, readings) ? [span] : [];
   });
   let samples = 0;
   let lagSum = 0;
@@ -339,9 +357,30 @@ export const loopMeasures = (lines: Run["server"], readings: RunResources | unde
   };
 };
 
+/** This function tells if a span of `ms` ms that ends at `t` is between the first reading and the last reading of a run. */
+const inWindow = (t: number, ms: number, readings: RunResources): boolean => t - ms * 1e6 >= readings.start.t1 && t <= readings.end.t0;
+
+/**
+ * This function gives the GC measures of one run from the lines `gc` of its subject (`Run.server`) and the readings of its
+ * container. The window of the spans is the window of `loopMeasures`. A run with no span in the window gives null for each measure.
+ */
+export const gcMeasures = (lines: Run["server"], readings: RunResources | undefined): Measures<GcMeasure> => {
+  if (lines === undefined || readings === undefined) return none(GC_MEASURES);
+  let time = 0;
+  let paused = 0;
+  let most = 0;
+  for (const { ev, t, ms, total, max } of lines) {
+    if (ev !== "gc" || !isNumber(t) || !isNumber(ms) || !isNumber(total) || !isNumber(max) || !inWindow(t, ms, readings)) continue;
+    time += ms;
+    paused += total;
+    most = Math.max(most, max);
+  }
+  return time > 0 ? { "gc.share": quantity((100 * paused) / time, "%"), "gc.pause.max": quantity(most, "ms") } : none(GC_MEASURES);
+};
+
 /**
  * This function gives the record of one run. It has the load of each stream from its lines and the readings of the container.
- * It also has the event loop of the subject from the lines of the subject.
+ * It also has the event loop and the garbage collector of the subject from the lines of the subject.
  */
 export const runRecordOf = (run: Run): RunRecord => {
   const loads = run.streams === undefined ? null : streamsLoadOf(run.events, run.streams);
@@ -351,7 +390,7 @@ export const runRecordOf = (run: Run): RunRecord => {
   return {
     environment: run.environment,
     index: run.index,
-    measures: { ...runMeasures(run.resources, change, answered), ...pool, ...cpusetMeasures(run.resources?.cpus), ...loopMeasures(run.server, run.resources) },
+    measures: { ...runMeasures(run.resources, change, answered), ...pool, ...cpusetMeasures(run.resources?.cpus), ...loopMeasures(run.server, run.resources), ...gcMeasures(run.server, run.resources) },
     classes: Object.fromEntries(Object.entries(loads?.streams ?? {}).map(([key, load]) => [key, loadMeasures(load)])),
     resets: change?.resets ?? [],
     missing: run.missing ?? null,

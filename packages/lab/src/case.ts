@@ -4,14 +4,14 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, kindOf, valueIn, type Quantity } from "@mark1russell7/quantity";
 import type { ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { FIELDS, LIMITS, UNITS, type Field, type RequestClass } from "./subject/class.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_SERVICE, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_SERVICE, type LabSubject } from "./subjects.ts";
 
 /** This text is the format of a case file. */
 export const CASE_FORMAT = "capacity-case/1";
 
 /** These subjects are the subjects that a case can name, by their names. */
 export const SUBJECTS: Readonly<Record<string, LabSubject>> = Object.fromEntries(
-  [NODE_HTTP, NODE_HTTP_SERVICE, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
+  [NODE_HTTP, NODE_HTTP_GC, NODE_HTTP_SERVICE, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
 );
 
 /**

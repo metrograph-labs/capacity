@@ -120,6 +120,8 @@ Each run record has the measures of the container and the measures of the driver
 | `others.cpuset.busy` and the same parts | `{core}` | The use of the CPUs of the driver and of the reader. |
 | `loop.lag.mean`, `loop.lag.max` | `ms` | The mean and the largest lag of the event loop of the subject. |
 | `loop.busy` | `%` | The busy part of the time of the event loop of the subject. |
+| `gc.share` | `%` | The part of the time of the subject in the pauses of its garbage collector. |
+| `gc.pause.max` | `ms` | The longest pause of the garbage collector of the subject. |
 
 The measures of the driver are also in `classes`, for each class of the demand.
 
@@ -131,6 +133,7 @@ The measures of the driver are also in `classes`, for each class of the demand.
   - The lag of a sample is its delay less the 10 ms step of the timer of the watch. A delay below the step gives a lag of 0.
   - `loop.lag.mean` adds the mean of each span times its count. Thus the mean of a run has no error.
   - Only the spans in the window of `elapsed` count. A record of a lab before CAP-68 has no loop measures.
+- **The collector measures** come from the lines `gc` of the subject, in the window of `elapsed`. Only the subject `node-http-gc` writes them. A run of each other subject has `null`, because the watch has its own cost (refer to "The subject with a watch of the collector").
 - **The lag of the driver** has no limit in the record. The checks `control` and `floor` give a limit at their light load: `LAG_LIMIT`. The check `rate` gives its own limit: `RATE_LAG_LIMIT`.
 
 ## The plans
@@ -206,6 +209,8 @@ Each limit is the worst floor plus the spread of the floors, rounded outward. Th
 
 The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. `cpuFactor` of `@mark1russell7/capacity` gives a factor for each CPU model from two laws.
 
+The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live heap of 64 MiB and 1 MiB of allocation for each request. Its check gives the noise floor of `gc.share` and of `gc.pause.max`. The two floors have no limit at this time, because a limit comes from the first 5 runs. A person starts this plan.
+
 The plan runs each night, not on each pull request. Its time limit is 54 minutes, and the floor is a property of the runners, not of the code. A test examines the check with records, with no Docker.
 
 ### The request rate
@@ -269,6 +274,22 @@ The two law sets have these measures:
 
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
 - The plans have no trigger: a person starts each one with 5 runs. The time limit of each job is 53 minutes.
+
+### The heap and the garbage collector
+
+The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-23). Each plan moves one part of the work of the collector, and the other part stays.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `gc-heap` | `heap`, the live heap | 8, 64, 112, 144, 176, 192, 208, 216, 224 and 232 MiB | Each request allocates 1 MiB. |
+| `gc-alloc` | `alloc`, the allocation of a request | 128 KiB to 16 MiB, in 10 rungs | The live heap is 64 MiB. |
+
+- The rate is 100 requests each second. Thus an allocation of 1 MiB for each request is 100 MiB each second. The allocation rate is the rate times the variable `alloc`.
+- The container has 512 MiB. V8 takes its heap limit from the memory of the container. The limit of this container is approximately 256 MiB, by a calculation from one run at 1 GiB. The first Lab run examines that value.
+- The steps of `gc-heap` become smaller near the limit, because the knee is there. The last rung is below the limit, thus the process does not stop.
+- The laws are `gc.share`, `gc.pause.max` and `latency.p90`. The knee of `gc.share` is the first load where the share is two times its floor.
+- The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
+- The plans have no trigger. A person starts each one with 5 runs. Then the workflow `laws.yml` fits the laws.
 
 ### The process age
 
@@ -569,7 +590,7 @@ The law sets have these measures:
 
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work` and `block-rate` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap` and `gc-alloc` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {
@@ -1683,6 +1704,14 @@ The program writes JSON lines on its standard output. Each line has `ev` and `t`
 ### What the subject does not have
 
 The subject has no instrument. The CPU time, the memory and the network bytes of a run come from the container (CAP-11). The event-loop lag and the readings of the heap come later from their homes, as a preload of Node (CAP-12 and CAP-13). Thus each subject of each layer has the same instruments, and the subject stays bare.
+
+## The subject with a watch of the collector
+
+The subject `node-http-gc` (`NODE_HTTP_GC`) is the bare subject with a watch of its garbage collector. The program `node-http-gc.main.ts` starts the watch and then the bare program. Thus the two subjects do the same work.
+
+- The watch writes one line `gc` each 100 ms: the length of the span, the count of the pauses, their time and the longest one.
+- The watch uses the `gc` entries of `PerformanceObserver`. The reads of an earlier watch raised the CPU time of a request (CAP-140). Thus the watch is a subject of its own, and the laws of the CPU time come from the bare subject.
+- The digest of the bare subject does not change. Thus the new runs of the bare subject pool with the old runs.
 
 ## The service subject
 

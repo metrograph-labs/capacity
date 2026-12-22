@@ -1,0 +1,539 @@
+{
+  "format": "capacity-plan/1",
+  "id": "floor-gc",
+  "title": "The noise floor of the measures of the garbage collector: 5 A/A pairs of two equal cases",
+  "check": "floor-gc",
+  "triggers": [],
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/a1",
+      "title": "The A/A pair 1, case a: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/b1",
+      "title": "The A/A pair 1, case b: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/a2",
+      "title": "The A/A pair 2, case a: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/b2",
+      "title": "The A/A pair 2, case b: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/a3",
+      "title": "The A/A pair 3, case a: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/b3",
+      "title": "The A/A pair 3, case b: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/a4",
+      "title": "The A/A pair 4, case a: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/b4",
+      "title": "The A/A pair 4, case b: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/a5",
+      "title": "The A/A pair 5, case a: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "floor-gc/b5",
+      "title": "The A/A pair 5, case b: 100 MiB allocated each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "uniform"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}
