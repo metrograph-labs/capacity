@@ -82,10 +82,10 @@ describe("NODE_HTTP", () => {
     const programs = readdirSync(folder).filter((name) => name.endsWith(".ts") && !name.endsWith(".test.ts"));
     // The folder holds two subjects and the programs of the app cases. The service subject has its program and its
     // server, and the files of the bare subject that it uses. The app cases have the start program, the program of
-    // the sidecar of the fakes, and their ready checks.
+    // the sidecar of the fakes with the driver of the HTTP classes, and their ready checks.
     const service = NODE_HTTP_SERVICE.files.filter((name) => !NODE_HTTP.files.includes(name));
     expect(service).toEqual(["node-http-service.main.ts", "node-http-service.ts"]);
-    expect([...NODE_HTTP.files, ...service, APP_START_PROGRAM, FAKES_PROGRAM, "ready.ts"].sort()).toEqual(programs.sort());
+    expect([...NODE_HTTP.files, ...service, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });

@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { COMMAND_TIME } from "./start-fixtures.ts";
 import { changedLimits, pinMoveOf, pinMoveSummaryOf, pinnedCommitOf, pinsOf, type LimitsTexts, type PinFile } from "./start-pin.ts";
 
 const COMMAND = fileURLToPath(new URL("./start-pin.main.ts", import.meta.url));
@@ -120,7 +121,7 @@ describe("the command of the pins", () => {
   const run = (args: readonly string[], folder: string) =>
     spawnSync(process.execPath, [COMMAND, ...args], { encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: join(folder, "output"), GITHUB_STEP_SUMMARY: join(folder, "page.md") } });
 
-  it("writes the commit of the pins, moves them after a derivation, and tells the files in the output of the step", () => {
+  it("writes the commit of the pins, moves them after a derivation, and tells the files in the output of the step", { timeout: COMMAND_TIME }, () => {
     const { folder, path, args } = setup((text) => text.replace(/"commit": "[0-9a-f]{40}"/, `"commit": "${"d".repeat(40)}"`));
     expect(execFileSync(process.execPath, [COMMAND, "commit", path], { encoding: "utf8" })).toBe(`${OLD}\n`);
     const { status, stderr } = run(args, folder);
@@ -130,7 +131,7 @@ describe("the command of the pins", () => {
     expect(readFileSync(join(folder, "body.md"), "utf8")).toBe(readFileSync(join(folder, "page.md"), "utf8"));
   });
 
-  it("writes no workflow when the limits are the same, and gives the exit code 1 for a problem", () => {
+  it("writes no workflow when the limits are the same, and gives the exit code 1 for a problem", { timeout: COMMAND_TIME }, () => {
     const { folder, path, args } = setup((text) => text);
     expect(run(args, folder).status).toBe(0);
     expect(readFileSync(path, "utf8")).toBe(workflow());
