@@ -1324,6 +1324,16 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
 
+The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
+
+- The target is the cloud machine: 1 GB of memory, a heap of 1536 MB, the mean byte rate of its disk and a cold cache.
+- The seed sets the bytes of the log, from 64 MiB to 1 GB. The run counts the events, and the laws read that count (`from` is `run`).
+- `ready` is the time of the fold, `peak` is its highest resident memory, and `heapPeak` is its highest used heap.
+- The logs from 512 MiB have their own case, because they need a time limit of 1500 s. The two cases give one law.
+- A start that passes its time limit gives no reading. The result of the fit tells it in `skipped`.
+- `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
+- The plan has no run yet, thus the catalog has no law from it.
+
 A person starts a plan by hand, for example with 5 runs:
 
 ```sh

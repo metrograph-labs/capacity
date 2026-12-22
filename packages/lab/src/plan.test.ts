@@ -180,6 +180,7 @@ describe("the plan files of the lab", () => {
     const plans = [
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
       ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
+      ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
       ["alerts-start-bytes-peak", ["alerts-start/bytes-peak"], ["main"]],
     ] as const;
@@ -213,6 +214,28 @@ describe("the plan files of the lab", () => {
     // The other facts of the start are those of the old ladder, thus the two ladders compare.
     const before = (old?.cases ?? []).filter(isStartCase)[0]!;
     expect([ladder!.target, ladder!.watch, ladder!.probe]).toEqual([before.target, before.watch, before.probe]);
+  });
+
+  it("have a plan of the full fold of alerts: the events of the run, 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine", () => {
+    const plans = readPlans(PLANS).plans;
+    const plan = plans.find((each) => each.id === "alerts-fold");
+    const cases = (plan?.cases ?? []).filter(isStartCase);
+    const disk = (plans.find((each) => each.id === "alerts-start-bytes-mean")?.cases ?? []).filter(isStartCase)[0]!.target.disk!;
+    // The seed sets the bytes of the log, and the run counts its events. Thus the law is over the events, and no point sets them.
+    expect(plan?.startLaws?.from).toBe("run");
+    expect(plan?.startLaws?.variable).toEqual({ id: "events", unit: "{event}", scale: "log" });
+    expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["ready", "peak", "heapPeak"]);
+    // One law reads the two cases, thus their target, their arm and their watch are the same. Only the time limit differs.
+    const [low, high] = cases as [StartCase, StartCase];
+    expect([high.target, high.arms, high.watch, high.seeder]).toEqual([low.target, low.arms, low.watch, low.seeder]);
+    expect(valueIn(low.target.memory, "B")).toBe(1_011_425_280);
+    expect(valueIn(low.target.heapLimit!, "MiB")).toBe(1536);
+    expect(low.target.cache).toBe("cold");
+    expect([low.target.disk?.readBytes, low.target.disk?.writeBytes, low.target.disk?.readOps]).toEqual([disk.readBytes, disk.writeBytes, disk.readOps]);
+    // A start with no snapshot folds the whole log. A second start or a tail reads a snapshot, thus no point has one.
+    const points = cases.flatMap((value) => value.points);
+    for (const point of points) expect([point.after, point.at["tail"]?.value]).toEqual([undefined, 0]);
+    expect(points.map((point) => valueIn(point.at["log"]!, "B"))).toEqual([...[64, 128, 256, 512, 768].map((size) => size * 1024 * 1024), 1_000_000_000]);
   });
 
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {
