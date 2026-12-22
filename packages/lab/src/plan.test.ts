@@ -179,6 +179,7 @@ describe("the plan files of the lab", () => {
     // CAP-62 also moved the log ladder to the contract of alerts, in the plan alerts-start-log.
     const plans = [
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
+      ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
       ["alerts-start-bytes-peak", ["alerts-start/bytes-peak"], ["main"]],
     ] as const;
@@ -193,6 +194,25 @@ describe("the plan files of the lab", () => {
       expect(planMinutes(start!)).toBe(SETUP_MINUTES + Math.ceil(seconds / 60));
       expect(planMinutes(start!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
     }
+  });
+
+  it("have a log ladder of alerts up to 1 GB: the laws of the old ladder, the base of the compositions, and one build that accepts the log", () => {
+    const plans = readPlans(PLANS).plans;
+    const old = plans.find((each) => each.id === "alerts-start-log");
+    const plan = plans.find((each) => each.id === "alerts-start-log-1gb");
+    const [ladder] = (plan?.cases ?? []).filter(isStartCase);
+    const sizes = ladder!.points.filter((point) => point.after === undefined).map((point) => valueIn(point.at["log"]!, "B"));
+    // The live log was 815.6 MB on 2026-12-02. The old ladder ends at 400 MB, thus each law of the live log was an extrapolation.
+    expect(Math.max(...sizes)).toBe(1_000_000_000);
+    expect(sizes.filter((size) => size > 400_000_000).length).toBeGreaterThanOrEqual(4);
+    // The terms of the compositions have a base of 16 MiB, thus the new laws hold it too.
+    expect(sizes).toContain(16 * 1024 * 1024);
+    expect(plan?.startLaws).toEqual(old?.startLaws);
+    // The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are the same build.
+    expect(ladder!.arms.map((arm) => arm.commit)).toEqual([ladder!.seeder]);
+    // The other facts of the start are those of the old ladder, thus the two ladders compare.
+    const before = (old?.cases ?? []).filter(isStartCase)[0]!;
+    expect([ladder!.target, ladder!.watch, ladder!.probe]).toEqual([before.target, before.watch, before.probe]);
   });
 
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {

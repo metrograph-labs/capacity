@@ -1174,7 +1174,7 @@ At this setup, one copy on the small cloud machine holds these events each secon
 - **The highest 5 minutes are near the limit.** 8.54 events each second is more than 7.4 and in the interval. The rule is high at the live incidents, thus the copy probably holds them. CAP-135 gives a value with no extrapolation.
 - **The highest minute is not in the laws.** 34.7 events each second is more than 7.4. The laws measure a steady rate during the watch of a start. Thus they do not tell the memory of a burst of one minute (CAP-128).
 - **The instance.** The small cloud machine of 1 GB holds the live load. The catalog has no smaller instance file. Other machine types need CAP-39.
-- **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. CAP-127 measures logs up to 1 GB with the seed store of alerts.
+- **The log grows.** The log grows by approximately 50 MB each day. The memory grows as the logarithm of the log, but the log laws end at 382 MiB. The plan `alerts-start-log-1gb` of the lab measures logs up to 1 GB.
 
 #### The start of the new config
 
@@ -1195,7 +1195,7 @@ The rule does not tell these parts yet:
 
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
-- The logs past 382 MiB (CAP-127).
+- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
 - The memory of a short burst of events (CAP-128).
 
 ## The homes of the parts

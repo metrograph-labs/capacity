@@ -1316,6 +1316,14 @@ At each point, the ranges of the two cases overlap. At `cut-1030`, the ratio of 
 - The run [45507817272](https://github.com/metrograph-labs/capacity/actions/runs/45507817272) of `laws.yml` fits the two runs of the log again, with the measure `watchHeapPeak` (CAP-49). It is a logarithm: 188 MB at 16 MiB and 206 MB at the largest log.
 - The ladders move one level at a time. The laws of two levels together come with CAP-67.
 
+The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1 GB. The log of the home copy was 815.6 MB on 2026-12-02.
+
+- It has 9 rungs from 4 MiB to 1 GB, and 5 rungs are at 400 MB or more. Each rung has a first start and a second start.
+- Its laws, its target and its watch are those of `alerts-start-log`. Thus the two ladders compare at the rungs that they share.
+- The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
+- A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
+- After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
+
 A person starts a plan by hand, for example with 5 runs:
 
 ```sh
