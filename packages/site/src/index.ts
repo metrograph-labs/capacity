@@ -1,5 +1,5 @@
 import { constantIntervals, type Law } from "@mark1russell7/capacity";
-import { byId, copyText, setupTheme } from "@mark1russell7/site-pages/chrome";
+import { byId, copyText, followHash, setupTheme } from "@mark1russell7/site-pages/chrome";
 import { curveChart, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { coverage, cpuModels, cpuName, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
@@ -55,13 +55,13 @@ interface Selection {
   readonly family: string;
 }
 
-/** This function reads the selected cell from the hash of the address, for example `#node.rate.cpu`. */
+/** This function reads the selected cell from the text of the hash of the address, for example `node.rate.cpu`. */
 const selectionOf = (hash: string): Selection | undefined => {
-  const [subject, row, family, ...rest] = decodeURIComponent(hash.replace(/^#/, "")).split(".");
+  const [subject, row, family, ...rest] = hash.split(".");
   return subject && row && family && rest.length === 0 ? { subject, row, family } : undefined;
 };
 
-let selected = selectionOf(location.hash);
+let selected: Selection | undefined;
 
 /** This function shows the counts of the goal and the bar of each subject. */
 const showDone = (matrices: readonly SubjectMatrix[]): void => {
@@ -455,4 +455,9 @@ select.addEventListener("change", () => {
   render();
 });
 render();
-if (selected !== undefined) document.querySelector<HTMLElement>(".detail")?.scrollIntoView({ block: "center" });
+// A link to a cell in the open page changes only the hash, thus the page follows each change.
+followHash((hash) => {
+  selected = selectionOf(hash);
+  showMatrices(coverage(LAWS, PLANS, select.value));
+  if (selected !== undefined) document.querySelector<HTMLElement>(".detail")?.scrollIntoView({ block: "center" });
+});

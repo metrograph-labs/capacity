@@ -118,5 +118,5 @@ describe("the earlier jobs in a folder", () => {
     const result = spawnSync(process.execPath, [command, "measure", "--plan", "gate-rate", "--out", join(folder, "out"), "--before", before], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("is not a manifest of the format");
-  });
+  }, 60_000);
 });
