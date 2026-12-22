@@ -331,7 +331,8 @@ const lawPlaceOf = (law: Law): { readonly plan: string; readonly cpu: string } =
 
 /**
  * This function gives the problems of the power of a gate plan. For each law of its plan of the laws, on each CPU model, each
- * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of jobs is the count of jobs of the plan.
+ * job must read the law at `gateReadsFor` points or more (`lawPointsOf`). The count of points must be enough
+ * for the jobs of the plan and for 2 jobs (`GATE_JOBS`). When 2 jobs are enough, the others measure nothing (`gateEnoughOf`).
  * The count of laws is the count of laws of the plan of the laws on that CPU model. A job with fewer points cannot reject a
  * side of the law, thus the gate of the law gives no read, also with more jobs.
  *
@@ -347,7 +348,7 @@ export const gatePowerProblems = (plan: Plan, plans: readonly Plan[], laws: read
   const problems: PlanProblem[] = [];
   for (const cpu of [...new Set(own.map((law) => lawPlaceOf(law).cpu))].sort()) {
     const group = own.filter((law) => lawPlaceOf(law).cpu === cpu);
-    const need = gateReadsFor(jobs, group.length);
+    const need = Math.max(gateReadsFor(jobs, group.length), gateReadsFor(GATE_JOBS, group.length));
     for (const law of group) {
       const { read, cut } = lawPointsOf(set, law, cases);
       if (read.length >= need) continue;

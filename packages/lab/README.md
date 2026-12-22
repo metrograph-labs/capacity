@@ -604,6 +604,16 @@ A runner gets its CPU model at random, and a side of a law needs 2 jobs on the C
 
 Thus a gate plan has 13 jobs. `planProblems` refuses a gate plan with fewer. A noise floor over its limit also gives no read of a job, and the target does not include it.
 
+### The early end of a gate plan
+
+The 13 jobs are for the worst case. With a share of 5/12, the first 5 jobs have 2 jobs on the CPU model with laws in more than half of the runs. Thus `measure --before <folder>` reads the records of the earlier jobs of the run first. When they are enough, the job measures nothing.
+
+- **Enough.** `gateEnoughOf` makes the gate of the finished jobs. They are enough when the gate has a case and each case can decide.
+- **The other CPU models.** A job on a CPU model with no law gives no read. The second look uses only its CPU model, for the share. Thus its records have no other use.
+- **The error level.** A case can decide by its count of jobs and reads. The side of a read has no effect on the stop, thus a false block has the same chance.
+- **The power.** Two jobs find a smaller part of the small changes than 5 jobs. `gatePowerProblems` makes sure that 2 jobs can reject a side of each law. At 9 laws, 3 points in each job are enough for 2 jobs and for 13.
+- **The jobs at the same time.** The workflow measures 3 jobs of a matrix at once. A job that started before the second record is there measures its plan, and the gate reads it.
+
 The job `gate` of the workflow `lab.yml` starts after the jobs of the plans. It downloads the artifacts `lab-gate-*`, then it starts the command:
 
 ```sh

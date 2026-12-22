@@ -100,7 +100,7 @@ interface LoadSpread {
 /** This cache keeps the spread of each law, because a gate reads the same law at each load of each job. */
 const spreads = new WeakMap<Law, LoadSpread | null>();
 
-/** This function gives the spread of a law at each of its loads, or null when the law does not tell the load of each residual. */
+/** This function gives the spread of a law at each load, or null when the law does not tell the load of each residual. */
 const spreadOf = (law: Law): LoadSpread | null => {
   const { residuals } = law.fit;
   const [variable, second] = law.variables;
