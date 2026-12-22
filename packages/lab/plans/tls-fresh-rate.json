@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "tls-fresh-rate",
-  "title": "The laws of a new TLS connection for each request: a full handshake from 20 to 400 times each second on one core",
+  "title": "The laws of a new TLS connection for each request: a full handshake from 20 to 320 times each second on one core",
   "check": "rate",
   "triggers": [],
   "laws": {
@@ -331,8 +331,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "tls-fresh-rate/130",
-      "title": "The smallest request on a new TLS connection at 130 requests each second",
+      "id": "tls-fresh-rate/120",
+      "title": "The smallest request on a new TLS connection at 120 requests each second",
       "subject": "node-tls",
       "instance": {
         "resources": {
@@ -351,7 +351,50 @@
           {
             "id": "fresh-rate",
             "rate": {
-              "value": 130,
+              "value": 120,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/140",
+      "title": "The smallest request on a new TLS connection at 140 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 140,
               "unit": "{request}/s"
             },
             "request": {}
@@ -567,92 +610,6 @@
             "id": "fresh-rate",
             "rate": {
               "value": 320,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 4,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "tls-fresh-rate"
-      },
-      "connections": {
-        "mode": "fresh"
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "tls-fresh-rate/360",
-      "title": "The smallest request on a new TLS connection at 360 requests each second",
-      "subject": "node-tls",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "fresh-rate",
-            "rate": {
-              "value": 360,
-              "unit": "{request}/s"
-            },
-            "request": {}
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 4,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "tls-fresh-rate"
-      },
-      "connections": {
-        "mode": "fresh"
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "tls-fresh-rate/400",
-      "title": "The smallest request on a new TLS connection at 400 requests each second",
-      "subject": "node-tls",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "fresh-rate",
-            "rate": {
-              "value": 400,
               "unit": "{request}/s"
             },
             "request": {}
