@@ -44,7 +44,7 @@ export const RATE_UNIT = "{request}/s";
 /**
  * This function gives the ids of the laws that a composition reads, in its terms and in its nested compositions, each
  * one time. With `load`, it gives only the laws that move with the load. A term with a base reads its own level, and
- * its change is 0 at the base point. Thus `load` leaves out each term with a base.
+ * its change is 0 at the base point. A term with an idle measure is a constant. Thus `load` leaves out these terms.
  */
 export const lawIdsOf = (composition: Composition, compositions: readonly Composition[], which: "all" | "load" = "all"): readonly string[] => {
   const ids = new Set<string>();
@@ -54,7 +54,7 @@ export const lawIdsOf = (composition: Composition, compositions: readonly Compos
     seen.add(each.id);
     for (const term of each.terms) {
       if ("law" in term) {
-        if (which === "all" || term.base === undefined) ids.add(term.law);
+        if (which === "all" || (term.base === undefined && term.idle === undefined)) ids.add(term.law);
       }
       else {
         const nested = compositions.find((other) => other.id === term.composition);

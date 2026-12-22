@@ -753,6 +753,23 @@ A ladder measures one level and holds the other levels at a base point. A law of
 - A demand and a state with no amount of a variable of `base` stay at the base point. Then the change is exactly 0.
 - The model of a sum of changes says that the levels add. The test of that model is CAP-67, the levels of alerts together.
 
+### A term with an idle measure adds the idle base
+
+A law with the condition `idle` "net" gives the value less the idle base of its process. A sum of net values alone is too low by that base. A term with an `idle` adds one idle measure of the law:
+
+```json
+[
+  { "law": "bare/cost", "over": "each" },
+  { "law": "bare/cost", "over": "instance", "idle": "cpu.rate" }
+]
+```
+
+- The name is a measure of the field `idle` of the law, for example `cpu.rate` or `memory.own.high`.
+- The term has the scope `instance`. Each instance has one idle base for all of its classes, thus the scale rule counts it in each instance.
+- The part names its measure in `idle`. The amount has no doubt of its own, thus its interval is its value.
+- A layer over a different layer has its own idle base. It adds its own idle measure, and it adds the idle measure of the lower layer with the `factor` -1.
+- A composition with a net law and no idle measure is a problem with the code `term`. A term with a `base` needs none, because the idle base cancels in its change.
+
 ### The units tell the weight of a part
 
 The weight of a part is the number that multiplies the value of its law. The quotient of the unit of the composition and the unit of the law decides it.
