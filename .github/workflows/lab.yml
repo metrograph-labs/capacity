@@ -4,7 +4,8 @@
 #
 # - Each night, the schedule starts each plan with the trigger "schedule" on main. A push to main starts no run: the night
 #   measures each merge of the day in one run, and a red run on main tells the owner.
-# - A pull request that changes the lab, the model or the laws starts each plan with the trigger "pull_request". A change
+# - A pull request that changes the lab, the model or the laws starts the plans with the trigger "pull_request" that its
+#   change can reach (the steps of the job plan, the lab README, "The inputs of a plan"). A change
 #   of only Markdown or tests of the lab or the model starts no plan. A change of only the lockfile or of this file starts
 #   the smoke run: one job of the plan control, with no bench and no gate. A template sync changes the pins of this file
 #   each day, and a renovate pull request changes the lockfile. The smoke run finds a break of the runner, the image or
@@ -185,9 +186,11 @@ jobs:
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
+      # the selector reads the change of a pull request: the merge commit and its first parent
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       # The pnpm version comes from "packageManager" in package.json
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -209,8 +212,26 @@ jobs:
           earlier: true
           wait-minutes: "60"
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      # The plans that the change of a pull request can reach (the lab README, "The inputs of a plan"). The command writes the
+      # job rule of each plan, and the action select writes the choice of each one. A step that fails, a record with no read
+      # and a plan with no choice start the plan. A schedule and a dispatch do not read a record.
+      - id: parents
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - name: The job rules of the plans
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        run: node packages/lab/src/plan-inputs.main.ts > "$RUNNER_TEMP/lab-jobs.json"
+      - id: selection
+        if: ${{ github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: mark1russell7/template/.github/actions/select@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        with:
+          base-sha: ${{ steps.parents.outputs.base }}
+          jobs-file: ${{ runner.temp }}/lab-jobs.json
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
-      # A pull request always gets the plans and the bench. A dispatch with bench "only" gets no plan.
+      # A pull request gets the plans that its change can reach, and always the bench. A dispatch with bench "only" gets no plan.
       # A pull request that changes no file of the gate gets no gate plan (GATES is false).
       # The smoke run (SMOKE is true) gets one job of the plan control, with no gate plan and no bench.
       - id: plan
@@ -221,6 +242,7 @@ jobs:
           RUNS: ${{ inputs.runs }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
+          SELECTION: ${{ steps.selection.outputs.file }}
           SMOKE: ${{ needs.changes.outputs.match != 'true' && needs.changes.outputs.smoke == 'true' }}
         run: |
           if [ "$SMOKE" = "true" ]; then
@@ -235,16 +257,16 @@ jobs:
             matrix='[]'
             gates='[]'
           else
-            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES")
-            gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES")
+            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --selection "$SELECTION")
+            gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES" --selection "$SELECTION")
           fi
           if [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" != "none" ]; }; then
             bench=$(node packages/lab/src/bench-scale.main.ts cases)
           else
             bench='[]'
           fi
-          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || [ "$bench" = "[]" ]; }; then
-            echo "::error::A pull request needs each plan and the bench. The plan of the run is empty."
+          if [ "$EVENT" = "pull_request" ] && [ "$bench" = "[]" ]; then
+            echo "::error::A pull request needs the bench. The bench of the run is empty."
             exit 1
           fi
           echo "$matrix"
@@ -593,8 +615,8 @@ jobs:
           needs: ${{ toJSON(needs) }}
           gate: speed
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a dispatch with no bench and the smoke run. A pull request with no plan or no bench fails
-          # the job plan, other than the smoke run. The jobs lab-again and gate-final start only for a gate with no read.
+          # bench skips a schedule, a dispatch with no bench and the smoke run. A pull request with no bench fails the job plan,
+          # other than the smoke run. The job lab also skips a pull request whose change reaches no plan. The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.

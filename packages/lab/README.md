@@ -591,7 +591,9 @@ node packages/lab/src/plan-inputs.main.ts --plans rate    # one plan
 - **The code of a start.** Only a plan with a start case loads `start-measure.ts`, with a lazy import. Thus a change of the code of a start starts no plan of load. The list `LAZY` names each lazy import, and a lazy import that is not in the list is an error.
 - **The data.** The rule has the plan file. A gate plan also has the plan of its laws, the plan `floor` and the law files.
 - **The check.** A test starts the program and makes the cells of a plan in a child process. A hook records each file that the child loads or reads. A file that the rule does not cover fails the test.
-- **What does not use the rules yet.** `lab.yml` starts its plans from the paths of the job `changes`. The action `select` of the template has no input for the job rules of a repository. Until it has one, the rules start no smaller run.
+- **The choice.** In a pull request, the job `plan` of `lab.yml` writes the rules and gives them to the action `select` of the template. The action writes the choice of each plan. `timed.main.ts plan --selection <file>` then leaves out each plan that the change does not reach (`choosePlans`).
+- **The safe side.** A rule that fails, a record with no read and a plan with no choice start the plan. A change of the lockfile or of a workflow starts each plan. The schedule and a dispatch do not read the choice, thus each night measures each plan on `main`.
+- **What waits.** The pinned version of the action has no input `jobs-file` and gives no choice for a plan. Thus each plan starts. The choice is active from the first pin of the template with [the pull request of that input](https://github.com/mark1russell7/template/pull/840).
 
 | A pull request that changes only | The plans of the trigger `pull_request` that it can change |
 | --- | --- |

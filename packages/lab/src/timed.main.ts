@@ -3,8 +3,8 @@
  * it needs Docker and a quiet machine.
  *
  * ```text
- * node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--arm <arm>=<commit>]...
- * node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false]
+ * node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]...
+ * node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false] [--selection <file>]
  * node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>]
  * ```
  *
@@ -15,6 +15,9 @@
  *   only for a list that is not empty.
  * - `--gates false` leaves the gate plans out of a selection by the event. The workflow gives it for a pull request that
  *   changes no file of the gate. The default is true.
+ * - `--selection` gives the record of the selector of precise CI. A pull request then starts only the plans that its change can
+ *   reach (`choosePlansFrom`). With no such plan, `plan` writes `[]`. The cause goes to the standard error. Another event does not
+ *   read the record. An empty text is no option.
  * - `measure` measures each case of one plan (`timePlan`) in the run `--run` of the matrix. The default
  *   run is 1. It writes the records, the raw results and the manifest into the folder. It writes a
  *   summary into `GITHUB_STEP_SUMMARY`, with a table for each start record. A verdict with a problem
@@ -39,6 +42,7 @@ import { benchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { errorMessage } from "@mark1russell7/text";
 import { enoughBefore } from "./gate-enough.ts";
 import { CPU_IDS } from "./laws.ts";
+import { choosePlansFrom } from "./plan-choice.ts";
 import { armCommitOf, matrixOf, readPlans, runsOf, selectPlans, withArmCommit, type Plan } from "./plan.ts";
 import type { StartRecord } from "./start-measure.ts";
 import { START_RECORD_FORMAT } from "./start-record.ts";
@@ -50,8 +54,8 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 /** This folder holds the law files of the package capacity. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
 
-const USAGE = `node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--arm <arm>=<commit>]...
-node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false]
+const USAGE = `node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]...
+node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false] [--selection <file>]
 node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>]`;
 
 /** This function gives the plan with the commit of each option `--arm`, or the plan itself with no option. */
@@ -78,17 +82,29 @@ ${USAGE}`);
   return text === "true";
 };
 
-const plan = (args: readonly string[]): void => {
-  const { values } = parseArgs({ args: [...args], options: { event: { type: "string" }, plans: { type: "string", default: "" }, runs: { type: "string", default: "" }, gates: { type: "string", default: "true" }, arm: { type: "string", multiple: true } } });
+/** The options that `plan` and `gates` share: they choose the plans of a run. */
+const CHOICE = { event: { type: "string" }, plans: { type: "string", default: "" }, gates: { type: "string", default: "true" }, selection: { type: "string", default: "" } } as const;
+
+/** This function gives the plans of a run from the shared options. Only a pull request reads the record of the selector. */
+const chosenPlans = (values: { readonly event?: string | undefined; readonly plans: string; readonly gates: string; readonly selection: string }): readonly Plan[] => {
   if (values.event === undefined) throw new Error(`The command needs --event.\n${USAGE}`);
-  const chosen = selectPlans(plans(), { event: values.event, ids: idsOf(values.plans), gates: gatesOf(values.gates) }).map((each) => armed(each, values.arm));
-  process.stdout.write(`${JSON.stringify(matrixOf(chosen, runsOf(values.runs)))}\n`);
+  const chosen = selectPlans(plans(), { event: values.event, ids: idsOf(values.plans), gates: gatesOf(values.gates) });
+  if (values.event !== "pull_request" || values.selection === "") return chosen;
+  const choice = choosePlansFrom(chosen, values.selection);
+  process.stderr.write(`${choice.note}\n`);
+  return choice.plans;
+};
+
+const plan = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { ...CHOICE, runs: { type: "string", default: "" }, arm: { type: "string", multiple: true } } });
+  const chosen = chosenPlans(values).map((each) => armed(each, values.arm));
+  // the workflow starts no job for the text [], and a matrix with an empty list `include` is an error of GitHub
+  process.stdout.write(`${JSON.stringify(chosen.length === 0 ? [] : matrixOf(chosen, runsOf(values.runs)))}\n`);
 };
 
 const gates = (args: readonly string[]): void => {
-  const { values } = parseArgs({ args: [...args], options: { event: { type: "string" }, plans: { type: "string", default: "" }, gates: { type: "string", default: "true" } } });
-  if (values.event === undefined) throw new Error(`The command needs --event.\n${USAGE}`);
-  const chosen = selectPlans(plans(), { event: values.event, ids: idsOf(values.plans), gates: gatesOf(values.gates) });
+  const { values } = parseArgs({ args: [...args], options: CHOICE });
+  const chosen = chosenPlans(values);
   process.stdout.write(`${JSON.stringify(chosen.filter((each) => each.gate !== undefined).map((each) => each.id))}\n`);
 };
 

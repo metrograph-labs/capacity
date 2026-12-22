@@ -37,9 +37,10 @@ describe("the share of the runners", () => {
     expect(pull[0]?.classes.pull?.peak).toBeLessThanOrEqual(PULL_PEAK);
   });
 
-  it("each bench job of a pull request takes its base from the shared action merge-parents", () => {
+  it("each bench job and the choice of the plans take the base of a pull request from the shared action merge-parents", () => {
     const text = readFileSync(new URL("lab.yml", folder), "utf8");
-    expect(text.match(/uses: mark1russell7\/template\/\.github\/actions\/merge-parents@/g)).toHaveLength(2);
+    expect(text.match(/uses: mark1russell7\/template\/\.github\/actions\/merge-parents@/g)).toHaveLength(3);
+    expect(text).toContain("base-sha: ${{ steps.parents.outputs.base }}");
     expect(text.match(/BASE: \$\{\{ steps\.parents\.outputs\.base \|\| inputs\.base/g)).toHaveLength(2);
     expect(text).not.toContain("HEAD^1");
   });

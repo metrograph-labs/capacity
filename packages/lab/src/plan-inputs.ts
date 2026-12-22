@@ -3,7 +3,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync, type Metafile } from "esbuild";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { FLOOR_PLAN, type Plan } from "./plan.ts";
+import { FLOOR_PLAN, planJob, type Plan } from "./plan.ts";
 import { isStartCase } from "./start.ts";
 import { SUBJECTS } from "./case.ts";
 import { DRIVERS } from "./subjects.ts";
@@ -116,4 +116,4 @@ export const planInputs = (plan: Plan, lazy: Readonly<Record<string, "start">> =
 
 /** This function gives the job rule of each plan, in the order of the plans. */
 export const planRules = (plans: readonly Plan[]): readonly PlanRule[] =>
-  plans.map((plan) => ({ workflow: "lab.yml", job: `lab/${plan.id}`, packages: "none", paths: planInputs(plan) }));
+  plans.map((plan) => ({ ...planJob(plan), packages: "none", paths: planInputs(plan) }));
