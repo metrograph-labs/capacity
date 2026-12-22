@@ -193,7 +193,7 @@ describe("the record of one run", () => {
 
   it("gives the share of time in garbage collection and the longest pause from the lines `gc` inside the window of the readings", () => {
     // a span of 100 ms that ends at the time `end` (ms after the start of the schedule), on the clock of the readings
-    const span = (end: number, total: number, max: number): ProbeEvent => ({ ev: "gc", t: at(end), ms: 100, count: 1, total, max });
+    const span = (end: number, total: number, max: number): ProbeEvent => ({ ev: "gc", t: at(end), ms: 100, count: 1, total, max, limit: 281_018_368 });
     const server: readonly ProbeEvent[] = [
       // before the first reading (4.001 s) and after the last reading (7 s): they do not count
       span(-1_000, 100, 100),
@@ -205,12 +205,14 @@ describe("the record of one run", () => {
       { ev: "loop", t: at(150), ms: 100, resolution: 10, count: 1, mean: 11, max: 50, active: 1, idle: 1 },
       { ev: "gc", t: at(400), ms: 100 },
     ];
-    expect(gcMeasures(server, run(0).resources)).toEqual({ "gc.share": { value: 5, unit: "%" }, "gc.pause.max": { value: 9, unit: "ms" } });
+    expect(gcMeasures(server, run(0).resources)).toEqual({ "gc.share": { value: 5, unit: "%" }, "gc.pause.max": { value: 9, unit: "ms" }, "gc.heap.limit": { value: 281_018_368, unit: "B" } });
     expect(runRecordOf(run(0, { server })).measures["gc.share"]).toEqual({ value: 5, unit: "%" });
     // a subject with the watch and no pause has the share 0
-    expect(gcMeasures([span(100, 0, 0)], run(0).resources)).toEqual({ "gc.share": { value: 0, unit: "%" }, "gc.pause.max": { value: 0, unit: "ms" } });
+    expect(gcMeasures([span(100, 0, 0)], run(0).resources)).toEqual({ "gc.share": { value: 0, unit: "%" }, "gc.pause.max": { value: 0, unit: "ms" }, "gc.heap.limit": { value: 281_018_368, unit: "B" } });
+    // a line of a subject before the limit has the pauses and no limit
+    expect(gcMeasures([{ ev: "gc", t: at(100), ms: 100, count: 1, total: 1, max: 1 }], run(0).resources)).toMatchObject({ "gc.share": { value: 1 }, "gc.heap.limit": null });
     // a subject with no watch, and a run with no readings, have no read
-    const none = { "gc.share": null, "gc.pause.max": null };
+    const none = { "gc.share": null, "gc.pause.max": null, "gc.heap.limit": null };
     expect(gcMeasures([{ ev: "listening", t: at(0) }], run(0).resources)).toEqual(none);
     expect(gcMeasures(undefined, run(0).resources)).toEqual(none);
     expect(gcMeasures(server, undefined)).toEqual(none);

@@ -3,12 +3,14 @@
 //
 // - `ms` is the length of the span. The line `t` is the end of the span.
 // - `count` is the pauses of the span, `total` is their time in ms, and `max` is the longest one in ms.
+// - `limit` is the heap limit of V8 in bytes. V8 takes it from the memory of the container at the start of the process.
 // - Node gives a pause after it ends. Thus the pause counts in the span of its report, not in the span of its start.
 //
 // The observer of the pauses raises the CPU time of a request (CAP-140). Thus only the subject `node-http-gc` has this
 // watch, and the laws of the CPU time come from the subject with no watch.
 
 import { performance, PerformanceObserver } from "node:perf_hooks";
+import { getHeapStatistics } from "node:v8";
 import type { GcPause, GcPauses } from "@mark1russell7/lag/node";
 import { emit } from "./lines.ts";
 
@@ -55,10 +57,11 @@ export const observeGc = (): GcPauses => {
  */
 export const watchGc = (periodMs: number = GC_PERIOD_MS, source: () => GcPauses = observeGc): (() => void) => {
   const pauses = source();
+  const limit = getHeapStatistics().heap_size_limit;
   let from = performance.now();
   const timer = setInterval(() => {
     const to = performance.now();
-    emit("gc", { ms: to - from, ...gcSpanOf(pauses.take()) });
+    emit("gc", { ms: to - from, ...gcSpanOf(pauses.take()), limit });
     from = to;
   }, periodMs);
   timer.unref();

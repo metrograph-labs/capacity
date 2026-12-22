@@ -1,5 +1,6 @@
 import { mean, median, noiseFloor } from "@mark1russell7/rigor-statistics";
 import { caseValue, countProblems, lagProblems, measured, worstLag } from "./reads.ts";
+import { heapLimitOf } from "./heap-limit.ts";
 import type { CaseRecord, GcMeasure } from "./record.ts";
 import type { Check, CheckProblem } from "./verdict.ts";
 
@@ -133,7 +134,7 @@ const pairFloors = (records: readonly CaseRecord[], plan: string, measures: read
   }
   if (problems.length > 0) return { values: {}, problems };
   const cases = pairs.flatMap(({ a, b }) => [a, b]);
-  problems.push(...cases.flatMap((record) => [...countProblems(record), ...lagProblems(record)]));
+  problems.push(...cases.flatMap((record) => [...countProblems(record), ...lagProblems(record), ...heapLimitOf(record).problems]));
   const values: Record<string, number> = {};
   for (const name of measures) {
     const differences: number[] = [];
@@ -182,6 +183,7 @@ export const floorCheck: Check = (records) => pairFloors(records, "floor", FLOOR
 /**
  * This check is the check of the noise floor of the GC measures. The plan `floor-gc` has `FLOOR_PAIRS` A/A pairs of the subject
  * `node-http-gc`. Their live heap and their allocation are in the middle of the plans `gc-heap` and `gc-alloc`. The check has the
- * rules and the values of `floorCheck` for the measures of `GC_FLOOR_MEASURES`. A record with no read of the collector is a problem.
+ * rules and the values of `floorCheck` for the measures of `GC_FLOOR_MEASURES`. A record with no read of the collector is a problem,
+ * and a heap limit of V8 that `heapLimitOf` refuses is a problem.
  */
 export const gcFloorCheck: Check = (records) => pairFloors(records, "floor-gc", GC_FLOOR_MEASURES);

@@ -117,11 +117,13 @@ export const LOOP_MEASURES = {
  *
  * - `gc.share` is the time of the pauses over the time of the spans.
  * - `gc.pause.max` is the longest pause. A run with no pause gives 0 for the two measures.
+ * - `gc.heap.limit` is the heap limit of V8 that the lines give. Lines of an older subject have no limit, thus it is null.
  * - Only the spans inside the window of `elapsed` count, as for the loop measures.
  */
 export const GC_MEASURES = {
   "gc.share": "%",
   "gc.pause.max": "ms",
+  "gc.heap.limit": "B",
 } as const;
 
 /** A run measure is the name of a measure of the container. */
@@ -369,13 +371,15 @@ export const gcMeasures = (lines: Run["server"], readings: RunResources | undefi
   let time = 0;
   let paused = 0;
   let most = 0;
-  for (const { ev, t, ms, total, max } of lines) {
+  let heapLimit: number | null = null;
+  for (const { ev, t, ms, total, max, limit } of lines) {
     if (ev !== "gc" || !isNumber(t) || !isNumber(ms) || !isNumber(total) || !isNumber(max) || !inWindow(t, ms, readings)) continue;
     time += ms;
     paused += total;
     most = Math.max(most, max);
+    if (isNumber(limit)) heapLimit = limit;
   }
-  return time > 0 ? { "gc.share": quantity((100 * paused) / time, "%"), "gc.pause.max": quantity(most, "ms") } : none(GC_MEASURES);
+  return time > 0 ? { "gc.share": quantity((100 * paused) / time, "%"), "gc.pause.max": quantity(most, "ms"), "gc.heap.limit": heapLimit === null ? null : quantity(heapLimit, "B") } : none(GC_MEASURES);
 };
 
 /**

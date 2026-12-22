@@ -285,7 +285,8 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
 | `gc-alloc` | `alloc`, the allocation of a request | 128 KiB to 16 MiB, in 10 rungs | The live heap is 64 MiB. |
 
 - The rate is 100 requests each second. Thus an allocation of 1 MiB for each request is 100 MiB each second. The allocation rate is the rate times the variable `alloc`.
-- The container has 512 MiB. V8 takes its heap limit from the memory of the container. The limit of this container is approximately 256 MiB, by a calculation from one run at 1 GiB. The first Lab run examines that value.
+- The container has 512 MiB. V8 takes its heap limit from the memory of the container: half of the memory for the old space, and the young space. By that rule, the limit of this container is approximately 270 MiB.
+- Each run gives the limit as the measure `gc.heap.limit`. `heapLimitOf` examines it in the checks of the three GC plans. The limit must be 0.5 to 0.6 of the memory of the container, and the live heap of the case must be below it.
 - The steps of `gc-heap` become smaller near the limit, because the knee is there. The last rung is below the limit, thus the process does not stop.
 - The laws are `gc.share`, `gc.pause.max` and `latency.p90`. The knee of `gc.share` is the first load where the share is two times its floor.
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
@@ -1874,7 +1875,7 @@ The subject has no instrument. The CPU time, the memory and the network bytes of
 
 The subject `node-http-gc` (`NODE_HTTP_GC`) is the bare subject with a watch of its garbage collector. The program `node-http-gc.main.ts` starts the watch and then the bare program. Thus the two subjects do the same work.
 
-- The watch writes one line `gc` each 100 ms: the length of the span, the count of the pauses, their time and the longest one.
+- The watch writes one line `gc` each 100 ms: the length of the span, the count of the pauses, their time and the longest one. The line also gives the heap limit of V8.
 - The watch uses the `gc` entries of `PerformanceObserver`. The reads of an earlier watch raised the CPU time of a request (CAP-140). Thus the watch is a subject of its own, and the laws of the CPU time come from the bare subject.
 - The digest of the bare subject does not change. Thus the new runs of the bare subject pool with the old runs.
 

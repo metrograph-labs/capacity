@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getHeapStatistics } from "node:v8";
 import { gcSpanOf, observeGc, watchGc } from "./gc.ts";
 import { allocate } from "./perform.ts";
 
@@ -49,6 +50,9 @@ describe("the watch of the garbage collector", () => {
     expect(stopped).toHaveBeenCalledOnce();
     expect(lines[0]).toMatchObject({ ev: "gc", count: 2, total: 8, max: 5 });
     expect(lines[1]).toMatchObject({ ev: "gc", count: 0, total: 0, max: 0 });
-    for (const line of lines) expect(line["ms"]).toBeGreaterThan(0);
+    for (const line of lines) {
+      expect(line["ms"]).toBeGreaterThan(0);
+      expect(line["limit"]).toBe(getHeapStatistics().heap_size_limit);
+    }
   });
 });

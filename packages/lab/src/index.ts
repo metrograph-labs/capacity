@@ -104,6 +104,7 @@ export { START_MEASURES, type StartMeasure } from "./start-record.ts";
 export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
 export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, GC_FLOOR_MEASURES, LAW_MEASURES, floorCheck, floorLimit, floorPair, gcFloorCheck, type FloorMeasure, type FloorPair, type PlainMeasure } from "./floor.ts";
+export { HEAP_LIMIT_SHARES, heapLimitOf, type HeapLimitRead } from "./heap-limit.ts";
 export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } from "./rate.ts";
 export { HOST_SIDES, OVERHEAD_MEASURES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck, type OverheadMeasure } from "./overhead.ts";
 export {
