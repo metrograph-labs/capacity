@@ -10,7 +10,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, ageOf, conditionsOf, lawIdleOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
+import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
@@ -122,6 +122,21 @@ describe("the laws of a plan", () => {
       expect(problems).toHaveLength(3 * CASES.length);
       expect(problems.every((each) => each.code === "case" && each.message.endsWith("in subject.files."))).toBe(true);
     }
+  });
+
+  it("reads the variable concurrency from the pool of connections of a case, and keeps the size of the pool out of the conditions", () => {
+    const set: LawSet = { ...SET, variable: { id: POOL_VARIABLE, unit: "{connection}", scale: "log" } };
+    const pooled = { ...CASES[0]!, connections: { mode: "pool" as const, size: 128 } };
+    const record = recordFor(pooled, 0, 1, EPYC);
+    expect(lawSetProblems(set, [pooled])).toEqual([]);
+    expect(lawPointOf(set, set.measures[0]!, record, "job")).toMatchObject({ x: 128 });
+    const conditions = conditionsOf(record, set);
+    expect(conditions["connections"]).toBe("pool");
+    expect(conditions).not.toHaveProperty("connections.size");
+    expect(conditionsOf(record, SET)["connections.size"]).toBe(128);
+    // a case with no pool, thus a pipeline, gives no amount of the variable
+    const { connections: _pool, ...pipelined } = CASES[0]!;
+    expect(lawSetProblems(set, [pipelined]).map((each) => each.message)).toEqual([expect.stringContaining(`no amount for the variable "${POOL_VARIABLE}"`)]);
   });
 
   it("skips a job of another plan, with no CI run, with a problem in its verdict or with no record", () => {

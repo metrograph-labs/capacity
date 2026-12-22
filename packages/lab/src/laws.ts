@@ -118,7 +118,7 @@ export interface LawVariable {
  * model. The field `laws` of a plan holds it.
  *
  * Each case of the plan is a case of load with one class, the class `class`. The demand of each case
- * gives the value of the variable (`loadPointOf`). The time of the runs gives the variable `age` (`ageOf`). The records give the conditions of each law. The
+ * gives the value of the variable (`loadPointOf`). The time of the runs gives the variable `age` (`ageOf`), and the pool of connections gives the variable `concurrency`. The records give the conditions of each law. The
  * field `conditions` adds the facts that the records do not hold.
  *
  * A set with the field `base` gives the laws of an overhead. Each case is a side of a pair, with the id `<pair>/<side>`.
@@ -192,14 +192,26 @@ export const AGE_VARIABLE = "age";
  */
 export const ageOf = (value: Pick<Case, "duration" | "runs">): number => (1 + (value.runs + 1) / 2) * valueIn(value.duration, "ms");
 
+/** This name is the variable of a law set that the size of the pool of connections of a case gives. */
+export const POOL_VARIABLE = "concurrency";
+
 /**
- * This function gives the load point of a case for the variable of a law set. With the variable `AGE_VARIABLE`, the time of the runs
- * gives the amount (`ageOf`). The demand of the case gives each other variable (`loadPointOf`).
+ * This function gives the amount of a load variable that a case holds outside its demand. The time of the runs gives `AGE_VARIABLE`
+ * (`ageOf`), and the size of the pool of connections gives `POOL_VARIABLE`. A case with no pool has no amount of `POOL_VARIABLE`.
  */
-export const casePointOf = (value: Case, set: LawSet, id: string): ReturnType<typeof loadPointOf> => {
-  const given = set.variable.id === AGE_VARIABLE ? { [AGE_VARIABLE]: { value: ageOf(value), unit: LOAD_UNITS.age } } : {};
-  return loadPointOf(value.demand, set.class, pointLawOf(id, set.variable), given);
+const givenAmountOf = (value: Case, variable: string): NonNullable<Parameters<typeof loadPointOf>[3]> => {
+  if (variable === AGE_VARIABLE) return { [AGE_VARIABLE]: { value: ageOf(value), unit: LOAD_UNITS.age } };
+  const connections = connectionsOf(value);
+  if (variable === POOL_VARIABLE && connections.mode === "pool") return { [POOL_VARIABLE]: { value: connections.size, unit: LOAD_UNITS.concurrency } };
+  return {};
 };
+
+/**
+ * This function gives the load point of a case for the variable of a law set. The case gives the variables `AGE_VARIABLE` and
+ * `POOL_VARIABLE` (`givenAmountOf`). The demand of the case gives each other variable (`loadPointOf`).
+ */
+export const casePointOf = (value: Case, set: LawSet, id: string): ReturnType<typeof loadPointOf> =>
+  loadPointOf(value.demand, set.class, pointLawOf(id, set.variable), givenAmountOf(value, set.variable.id));
 
 /** This function tells if a measure name is the name of a quantile measure of the driver. */
 const isQuantile = (id: string): id is QuantileMeasure => Object.hasOwn(QUANTILE_MEASURES, id);
@@ -481,6 +493,7 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
  * and the version of the harness are conditions too. Each amount of the request and each level of the demand, other than
  * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
+ * The size of the pool is not a condition of a law of `POOL_VARIABLE`.
  * The digest of the files of the subject is not one of them (`conditionsOf`).
  */
 export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Record<string, ConditionValue>> => {
@@ -491,7 +504,7 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
   conditions["arrivals"] = value.arrivals.arrivals;
   const connections = connectionsOf(value);
   conditions["connections"] = connections.mode;
-  if (connections.mode === "pool") conditions["connections.size"] = connections.size;
+  if (connections.mode === "pool" && set.variable.id !== POOL_VARIABLE) conditions["connections.size"] = connections.size;
   if (record.machine.harness !== null) conditions["harness"] = record.machine.harness;
   const request = value.demand.classes.find((entry) => entry.id === set.class)?.request ?? {};
   for (const [name, amount] of Object.entries(request)) if (name !== set.variable.id) conditions[`request.${name}`] = amount;
