@@ -163,8 +163,8 @@ const termsOfLevel = (composition: Composition, compositions: readonly Compositi
 /**
  * This function gives the model, the laws, the load and the state of the slider of some compositions on an instance, or a
  * text. Without a level, the slider moves the load of the terms with no base. With the level of the terms with a base, the
- * slider moves that level. Then the first load is a state of the instance too, at the low end of its measures: the ladder
- * of the level had no such load.
+ * slider moves that level. Then the first load is a state of the instance too, at the low end of its measures. The ladder of
+ * the level had no such load.
  */
 const basisOf = (compositions: readonly Composition[], setting: InstanceSetting, catalog: Catalog, level?: string) => {
   const model = scaleModelOf(compositions, setting, catalog);
@@ -276,7 +276,7 @@ export interface ScaleSubject {
   readonly laws: readonly string[];
   /** These ids are the measures of the other compositions of the subject on the CPU model. The page sets no limit on them. */
   readonly unlimited: readonly string[];
-  /** These ids are the loads that the slider can move: the load of the terms with no base, then each level of `LEVEL_NAMES` with a law in each composition. */
+  /** These ids are the loads that the slider can move. The load of the terms with no base is first. Each level of `LEVEL_NAMES` with a law in each composition follows. */
   readonly levels: readonly string[];
 }
 
