@@ -1045,6 +1045,23 @@ A person starts a derivation by hand:
 gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f derive='[{"limits":"alerts-tail-gate.limits.json"}]'
 ```
 
+##### The pin of the app
+
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file comes in its own change. Until then, a person starts the two commands at the end of this section.
+
+- **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
+- **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
+- **The move.** `pinMoveOf` writes the new commit into each call of the workflow and into each input `capacity`. Pins at two commits are a fault, because the code of the gate and its limits are one build.
+- **The pull request.** The app gets one pull request from the branch `capacity-pin`. A later change of the limits moves the same pull request. It merges when its checks pass.
+- **The token.** The pull request comes from the App that opens the pull requests of a derivation. The App needs the access to `contents`, `pull requests` and `workflows` in the repository of the app.
+
+A person can see the move on a copy of the app, with the limits files at the pin in the folder `earlier`:
+
+```sh
+node src/start-pin.main.ts commit <app>/.github/workflows/start-gate.yml
+node src/start-pin.main.ts move --app https://github.com/metrograph-labs/alerts.git --to <commit> --earlier earlier --limits ../capacity/limits <app>/.github/workflows/start-gate.yml
+```
+
 ##### The tail gate of alerts
 
 The cloud copy of alerts starts from an old snapshot and then folds the tail of its log (AL-222). The plan `alerts-tail-gate` holds that start, apart from the start gate (CAP-111).
