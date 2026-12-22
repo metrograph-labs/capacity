@@ -952,7 +952,7 @@ export interface AppVariable extends AppRange {
 }
 
 ### build/scale-policy.chunk.d.ts#BodyContent
-interface BodyContent {
+export interface BodyContent {
   readonly type: string;
   readonly open: string;
   readonly item: string;
