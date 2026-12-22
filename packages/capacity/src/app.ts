@@ -40,14 +40,36 @@ export interface AppVariable extends AppRange {
 }
 
 /**
+ * The content of a body tells how to make a body of a correct format at each count of bytes. The lab writes `open`,
+ * then as many items as fit with `between` between them, then spaces, then `close`. Thus the format permits spaces before
+ * `close`, as JSON does.
+ *
+ * Each text has only printable characters of ASCII. It can hold these tokens, and the lab puts in their values:
+ *
+ * - `{time.ns}`: the time of the send, in nanoseconds from the epoch, as 19 digits.
+ * - `{request.id}`: the id of the request, as 32 hexadecimal digits.
+ * - `{item.id}`: the id of the item, as 16 hexadecimal digits. Only `item` can hold it.
+ */
+export interface BodyContent {
+  /** This type is the media type of the body: the header `content-type` of the request. */
+  readonly type: string;
+  readonly open: string;
+  readonly item: string;
+  readonly between: string;
+  readonly close: string;
+}
+
+/**
  * A request of HTTP comes from a client of the app. The path is a template: each `{id}` in it is a request
  * variable of the class. The variable `body`, when it is there, gives the bytes of the body of the request.
+ * `content` gives the format of the body. A body with no `content` is bytes with no format.
  */
 export interface HttpEntry {
   readonly kind: "http";
   readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly path: string;
   readonly body?: string | undefined;
+  readonly content?: BodyContent | undefined;
 }
 
 /**
@@ -181,7 +203,9 @@ export type SeriesTarget =
   | { readonly measure: string };
 
 /**
- * A series is one live metric of an app. Its `id` is the name of the metric in the readings of the app.
+ * A series is one live metric of an app. Its `id` is the name of the metric in the readings of the app. A metric with
+ * attributes has them after its name, for example `app.requests{app.class="read"}`. A pull reader of OpenTelemetry
+ * readings gives this form.
  * A counter only goes up, until the process starts again. A gauge is an amount at the time of its reading.
  */
 export interface AppSeries {

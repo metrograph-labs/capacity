@@ -27,7 +27,12 @@ type AppSeries: build/scale-policy.chunk.d.ts#AppSeries
 type AppService: build/scale-policy.chunk.d.ts#AppService
 type AppStart: build/scale-policy.chunk.d.ts#AppStart
 type AppVariable: build/scale-policy.chunk.d.ts#AppVariable
+BODY_TOKENS: build/index.d.ts#BODY_TOKENS
 type Binding: build/index.d.ts#Binding
+type BodyContent: build/scale-policy.chunk.d.ts#BodyContent
+type BodyMaker: build/index.d.ts#BodyMaker
+type BodyRequest: build/index.d.ts#BodyRequest
+type BodyToken: build/index.d.ts#BodyToken
 type Bounds: build/index.d.ts#Bounds
 COMPOSITION_FORMAT: build/scale-policy.chunk.d.ts#COMPOSITION_FORMAT
 type Catalog: build/scale-policy.chunk.d.ts#Catalog
@@ -189,6 +194,7 @@ type WorkloadProblemCode: build/scale-policy.chunk.d.ts#WorkloadProblemCode
 type WorkloadSource: build/scale-policy.chunk.d.ts#WorkloadSource
 appWorkloadProblems: build/index.d.ts#appWorkloadProblems
 arrivalWindows: build/index.d.ts#arrivalWindows
+bodyMaker: build/index.d.ts#bodyMaker
 bootstrapDraws: build/scale-policy.chunk.d.ts#bootstrapDraws
 catalogForm: build/index.d.ts#catalogForm
 checkApp: build/index.d.ts#checkApp
@@ -201,6 +207,7 @@ checkWorkload: build/index.d.ts#checkWorkload
 compositionValue: build/scale-policy.chunk.d.ts#compositionValue
 constantIdsOf: build/index.d.ts#constantIdsOf
 constantIntervals: build/scale-policy.chunk.d.ts#constantIntervals
+contentFaults: build/index.d.ts#contentFaults
 countReach: build/scale-policy.chunk.d.ts#countReach
 counterIncrease: build/index.d.ts#counterIncrease
 cpuFactor: build/index.d.ts#cpuFactor
@@ -253,6 +260,7 @@ scaleRule: build/scale-policy.chunk.d.ts#scaleRule
 separableOf: build/index.d.ts#separableOf
 shareOf: build/scale-policy.chunk.d.ts#shareOf
 slopeOf: build/index.d.ts#slopeOf
+smallestBody: build/index.d.ts#smallestBody
 startOf: build/index.d.ts#startOf
 totalRate: build/scale-policy.chunk.d.ts#totalRate
 withHistory: build/index.d.ts#withHistory
@@ -277,6 +285,7 @@ workloadSchema: build/schema.d.ts#workloadSchema
 
 ## ./limits/*.json: no declaration pattern for ./limits/*.json
 
+file ./limits/alerts-fold.reach.json: limits/alerts-fold.reach.json
 file ./limits/alerts-routes.line.json: limits/alerts-routes.line.json
 file ./limits/alerts-scale.limits.json: limits/alerts-scale.limits.json
 file ./limits/alerts-scale.line.json: limits/alerts-scale.line.json
@@ -289,11 +298,33 @@ file ./limits/alerts.scale.json: limits/alerts.scale.json
 
 ## Declarations
 
+### build/index.d.ts#BODY_TOKENS
+export declare const BODY_TOKENS: {
+  readonly "time.ns": 19;
+  readonly "request.id": 32;
+  readonly "item.id": 16;
+};
+
 ### build/index.d.ts#Binding
 interface Binding {
   readonly variable: string;
   readonly constants?: Readonly<Record<string, string>>;
 }
+
+### build/index.d.ts#BodyMaker
+interface BodyMaker {
+  readonly items: number;
+  readonly bodyOf: (request: BodyRequest) => string;
+}
+
+### build/index.d.ts#BodyRequest
+interface BodyRequest {
+  readonly index: number;
+  readonly ms: number;
+}
+
+### build/index.d.ts#BodyToken
+type BodyToken = keyof typeof BODY_TOKENS;
 
 ### build/index.d.ts#Bounds
 type Bounds = {
@@ -650,6 +681,9 @@ export declare const appWorkloadProblems: (app: AppContract, workload: Workload)
 ### build/index.d.ts#arrivalWindows
 export declare function arrivalWindows(starts: readonly number[], limit?: number): number[];
 
+### build/index.d.ts#bodyMaker
+export declare const bodyMaker: (content: BodyContent, bytes: number) => BodyMaker | undefined;
+
 ### build/index.d.ts#catalogForm
 export declare const catalogForm: (id: string) => CatalogForm | undefined;
 
@@ -670,6 +704,12 @@ export declare const checkWorkload: (workload: Workload) => readonly WorkloadPro
 
 ### build/index.d.ts#constantIdsOf
 export declare const constantIdsOf: (form: CatalogForm) => readonly string[];
+
+### build/index.d.ts#contentFaults
+export declare const contentFaults: (content: BodyContent) => readonly {
+  readonly field: keyof BodyContent;
+  readonly message: string;
+}[];
 
 ### build/index.d.ts#counterIncrease
 export declare const counterIncrease: (values: readonly number[]) => number;
@@ -778,6 +818,9 @@ export declare const separableOf: (form: CatalogForm, xs: readonly number[]) => 
 
 ### build/index.d.ts#slopeOf
 export declare const slopeOf: (form: CatalogForm, binding: Binding) => Expr;
+
+### build/index.d.ts#smallestBody
+export declare const smallestBody: (content: BodyContent) => number;
 
 ### build/index.d.ts#startOf
 export declare const startOf: (form: CatalogForm, points: Points) => Result<Start, string>;
@@ -906,6 +949,15 @@ interface AppVariable extends AppRange {
   readonly id: string;
   readonly title: string;
   readonly kind: VariableKind;
+}
+
+### build/scale-policy.chunk.d.ts#BodyContent
+interface BodyContent {
+  readonly type: string;
+  readonly open: string;
+  readonly item: string;
+  readonly between: string;
+  readonly close: string;
 }
 
 ### build/scale-policy.chunk.d.ts#COMPOSITION_FORMAT
@@ -1037,6 +1089,7 @@ interface HttpEntry {
   readonly method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   readonly path: string;
   readonly body?: string | undefined;
+  readonly content?: BodyContent | undefined;
 }
 
 ### build/scale-policy.chunk.d.ts#INSTANCE_FORMAT

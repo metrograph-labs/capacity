@@ -823,6 +823,7 @@ A class of a contract can have the entry `http`: its requests come from a client
 - The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
 - The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
 - Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.
+- A class with a `content` in its contract gets a new body for each request, with its content type. The body has as many items as fit, the time of the send and new ids.
 - The header `x-capacity-class` names the class of the request.
 - After the watch, the driver waits 5 s at most for the last replies. This time is not in the measures of the watch.
 
@@ -834,9 +835,21 @@ A reading does not have the load of its point in these cases, and the record the
 - The app did not answer a request, or it answered with a status that is not 200 to 299.
 - The watch is too short for one request.
 
-A body has no format: it is the letter `x` again and again. An app that reads the body as JSON refuses it, thus such a class needs a path that accepts bytes.
+A class with no `content` gets a body with no format: the letter `x` again and again. An app that reads the body as JSON refuses it.
 
-No plan drives a class of HTTP yet, because no app with a plan has one. The tests send real requests from the sidecar program to the app of the tests.
+#### The ladders of the OTLP sink
+
+The OTLP sink of [otel-ts](https://github.com/mark1russell7/otel-ts) is the second app of the lab. Two plans start it from its contract, with the target of `alerts-start-log`.
+
+| Plan | The rungs | The laws |
+| --- | --- | --- |
+| `otel-sink-start-store` | The store: 2, 4, 8, 16, 32, 64, 128 and 256 MiB, and 400,000,000 B | The time to ready, the memory, the heap and the CPU of the watch over the store |
+| `otel-sink-start-traces` | The exports of spans: 0, 1, 3, 10, 20, 40, 60, 80 and 100 each second, of 16 KiB each, with a store of 16 MiB | The CPU, the memory and the heap of the watch over the rate |
+
+- An export of 16 KiB has 39 spans.
+- The rate stops at 100 exports each second. A job with a late driver or a failed request gives no point to a law, thus the top rung has a margin.
+- The plans have no trigger: a person starts them. The laws come after 5 jobs or more on one CPU model.
+- The arm and the seeder are one commit of the sink. Its contract has the bodies of the exports and the counters of the receiver.
 
 #### The load ladder of events
 

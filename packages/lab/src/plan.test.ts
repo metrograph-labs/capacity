@@ -202,6 +202,8 @@ describe("the plan files of the lab", () => {
       ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
       ["alerts-start-bytes-peak", ["alerts-start/bytes-peak"], ["main"]],
+      ["otel-sink-start-store", ["otel-sink-start-store/ladder"], ["main"]],
+      ["otel-sink-start-traces", ["otel-sink-start-traces/ladder"], ["main"]],
     ] as const;
     for (const [id, cases, arms] of plans) {
       const start = readPlans(PLANS).plans.find((each) => each.id === id);
@@ -233,6 +235,24 @@ describe("the plan files of the lab", () => {
     // The other facts of the start are those of the old ladder, thus the two ladders compare.
     const before = (old?.cases ?? []).filter(isStartCase)[0]!;
     expect([ladder!.target, ladder!.watch, ladder!.probe]).toEqual([before.target, before.watch, before.probe]);
+  });
+
+  it("have two ladders of the sink: its store, and the rate of the exports of spans, with enough points for a law and one base point", () => {
+    const plans = readPlans(PLANS).plans;
+    const ladderOf = (id: string): StartCase => (plans.find((each) => each.id === id)?.cases ?? []).filter(isStartCase)[0]!;
+    const [store, traces] = [ladderOf("otel-sink-start-store"), ladderOf("otel-sink-start-traces")];
+    // A law needs 40 points, and a plan has 5 jobs.
+    for (const { points } of [store, traces]) expect(5 * points.length).toBeGreaterThanOrEqual(40);
+    expect([traces.target, traces.arms, traces.seeder, traces.watch]).toEqual([store.target, store.arms, store.seeder, store.watch]);
+    // The seed is the bench of the same build. The contract accepts a store from 2 MB to 400 MB.
+    expect(store.arms.map((arm) => arm.commit)).toEqual([store.seeder]);
+    const sizes = store.points.map((point) => valueIn(point.at["store"]!, "B"));
+    expect([Math.min(...sizes), Math.max(...sizes)]).toEqual([2 * 1024 * 1024, 400_000_000]);
+    // The two ladders meet at the base point. A body of 16 KiB is below the limit of the receiver.
+    const base = traces.points.map((point) => point.at["store"]!);
+    expect(new Set(base.map((amount) => valueIn(amount, "B")))).toEqual(new Set([16 * 1024 * 1024]));
+    expect(sizes).toContain(16 * 1024 * 1024);
+    expect(traces.points.map((point) => valueIn(point.at["traces"]!, "{request}/s"))).toEqual([0, 1, 3, 10, 20, 40, 60, 80, 100]);
   });
 
   it("have a plan of the full fold of alerts: the events of the run, 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine", () => {

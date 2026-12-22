@@ -1,0 +1,245 @@
+{
+  "format": "capacity-plan/1",
+  "id": "otel-sink-start-store",
+  "title": "The start of the OTLP sink from its contract at each rung of its store, from 2 MiB to the largest store of the contract",
+  "check": null,
+  "triggers": [],
+  "jobs": 5,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "otel-sink-start-store/ladder",
+      "title": "The start of the sink at each rung of its store. The store is the file sink.db at the start, and no sender sends an export.",
+      "subject": "otel-sink",
+      "app": "https://github.com/mark1russell7/otel-ts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "0166a6a39696a95f1eaf1505a80fc42b372c6067"
+        }
+      ],
+      "seeder": "0166a6a39696a95f1eaf1505a80fc42b372c6067",
+      "seed": "sink1",
+      "rounds": 1,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 556269568,
+          "unit": "B"
+        }
+      },
+      "limit": {
+        "value": 240,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 90,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "store-2",
+          "at": {
+            "store": {
+              "value": 2097152,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-4",
+          "at": {
+            "store": {
+              "value": 4194304,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-8",
+          "at": {
+            "store": {
+              "value": 8388608,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-16",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-32",
+          "at": {
+            "store": {
+              "value": 33554432,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-64",
+          "at": {
+            "store": {
+              "value": 67108864,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-128",
+          "at": {
+            "store": {
+              "value": 134217728,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-256",
+          "at": {
+            "store": {
+              "value": 268435456,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "store-max",
+          "at": {
+            "store": {
+              "value": 400000000,
+              "unit": "B"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "store",
+      "unit": "MiB",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time from the start of the process to the ready signal",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "peak",
+        "law": "peak",
+        "title": "The highest memory of the process from its start to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heap",
+        "law": "heap",
+        "title": "The used heap at ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "heapPeak",
+        "law": "heap-peak",
+        "title": "The highest used heap from the start of the process to ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch after ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchHeapPeak",
+        "law": "watch-heap-peak",
+        "title": "The highest used heap of the process in the watch after ready",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchCores",
+        "law": "watch-cores",
+        "title": "The CPU time of the process in the watch after ready, over the time of the watch",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ]
+  }
+}

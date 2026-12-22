@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { APP_FILE, WORKLOAD_FORMAT, fillPlaceholders, placeholdersOf, requestPath, type AppCommand, type AppContract, type AppLine, type AppReady, type HttpEntry, type Workload } from "@mark1russell7/capacity";
+import { APP_FILE, WORKLOAD_FORMAT, fillPlaceholders, placeholdersOf, requestPath, type AppCommand, type AppContract, type AppLine, type AppReady, type BodyContent, type HttpEntry, type Workload } from "@mark1russell7/capacity";
 import { readApp } from "@mark1russell7/capacity/schema";
 import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
@@ -85,6 +85,8 @@ export interface HttpLoad {
   readonly path: string;
   /** This count is the bytes of the body of a request. It is 0 for a class with no variable of the body. */
   readonly bytes: number;
+  /** This content is the format of the body. A body with no content is the letter `x` again and again. */
+  readonly content?: BodyContent | undefined;
 }
 
 /** The load of HTTP of a point is the input of the driver: the classes, the port of the app and the control port. */
@@ -229,7 +231,7 @@ const perSecondOf = (unit: string): string => (convertible(unit, "/s") ? "/s" : 
 
 /**
  * This function gives the load of HTTP of an app case at a point: each class of HTTP with a rate above 0. Each class
- * has the path and the bytes of the body of one request. The point gives the amount of each request variable. The function throws a `RangeError`
+ * has the path, the bytes and the content of the body of one request. The point gives the amount of each request variable. The function throws a `RangeError`
  * for a class whose path has a variable with no amount, which `appCaseProblems` refuses.
  */
 export const httpLoadOf = (app: AppContract, point: StartPoint): readonly HttpLoad[] => {
@@ -241,7 +243,7 @@ export const httpLoadOf = (app: AppContract, point: StartPoint): readonly HttpLo
     const path = requestPath(entry, values);
     if (path === undefined) throw new RangeError(`The point "${point.id}" does not give each variable of the path "${entry.path}" of the class "${id}".`);
     const body = entry.body === undefined ? undefined : request[entry.body];
-    return [{ id, rate: valueIn(rate, perSecondOf(rate.unit)), method: entry.method, path, bytes: body === undefined ? 0 : Math.round(valueIn(body, "B")) }];
+    return [{ id, rate: valueIn(rate, perSecondOf(rate.unit)), method: entry.method, path, bytes: body === undefined ? 0 : Math.round(valueIn(body, "B")), ...(entry.content === undefined ? {} : { content: entry.content }) }];
   });
 };
 

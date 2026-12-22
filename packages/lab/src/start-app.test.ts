@@ -339,6 +339,10 @@ describe("the load of HTTP of a point", () => {
       { id: "list", rate: 2, method: "GET", path: "/rows?limit=50", bytes: 0 },
       { id: "save", rate: 1, method: "PUT", path: "/rows/1", bytes: 2048 },
     ]);
+    const content = { type: "application/json", open: "[", item: '"{item.id}"', between: ",", close: "]" };
+    const [list, save] = app.classes as [AppContract["classes"][number], AppContract["classes"][number]];
+    const typed = { ...app, classes: [list, { ...save, entry: { ...save.entry, content } as typeof save.entry }] };
+    expect(httpLoadOf(typed, point).map((each) => each.content)).toEqual([undefined, content]);
     expect(httpLoadOf(app, { id: "idle", at: { ...point.at, list: { value: 0, unit: "{request}/min" }, save: { value: 0, unit: "{request}/s" } } })).toEqual([]);
     const { limit: _limit, ...unnamed } = point.at;
     expect(() => httpLoadOf(app, { id: "unnamed", at: unnamed })).toThrow(/does not give each variable of the path/);
