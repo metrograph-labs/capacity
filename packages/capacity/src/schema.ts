@@ -17,6 +17,7 @@ import {
 } from "./instance.ts";
 import { LAW_FORMAT, type Law, type LawProblem, type Problem } from "./law.ts";
 import { LAW_DOMAINS } from "./program.ts";
+import { PRICES_FORMAT, checkPrices, type PriceList, type PriceProblem } from "./price.ts";
 import { SCALE_POLICY_FORMAT, checkScalePolicy, type ScalePolicy, type ScalePolicyProblem } from "./scale-policy.ts";
 import { checkWorkload } from "./workload-check.ts";
 import { WORKLOAD_FORMAT, type Workload, type WorkloadProblem } from "./workload.ts";
@@ -202,6 +203,25 @@ export const limitsSchema: z.ZodType<LimitSet> = z.strictObject({
  * data has the shape of one and `checkLimits` finds no problem. If not, it gives each problem.
  */
 export const readLimits: (data: unknown) => Result<LimitSet, readonly LimitProblem[]> = reader(limitsSchema, checkLimits);
+
+/**
+ * This schema accepts the shape of a prices file: each field with its type, and no other field.
+ * It does not examine what the fields mean. The function `checkPrices` does that.
+ */
+export const pricesSchema: z.ZodType<PriceList> = z.strictObject({
+  format: z.literal(PRICES_FORMAT),
+  id: z.string(),
+  title: z.string(),
+  source: z.string(),
+  date: z.string(),
+  prices: z.array(z.strictObject({ instance: z.string(), price: amountSchema })),
+});
+
+/**
+ * This function reads a price list from the data of a prices file. It gives the list when the data
+ * has the shape of one and `checkPrices` finds no problem. If not, it gives each problem.
+ */
+export const readPrices: (data: unknown) => Result<PriceList, readonly PriceProblem[]> = reader(pricesSchema, checkPrices);
 
 const demandSchema = z.strictObject({ classes: classesSchema, levels: amountsSchema });
 

@@ -71,7 +71,7 @@ The other laws of layer 1 and the laws of layer 2 follow. They tell where the co
 | CAP-6 | The scale rule as a query | done | P1 | M | CAP-3, CAP-4, CAP-5, CAP-7 | The query gives the lowest count of instances that holds each limit at a load, the resource that binds first, and the load of the next step, each with an interval. The inverse query gives the highest load of a count. |
 | CAP-7 | The workload as data | done | P1 | S | CAP-1 | A workload is a mix of request classes, each with a rate and the variables of one request, with the levels of the app. A workload comes from a plan or from the live metrics of an app. A demand scales, adds and divides between instances, and it gives the load point of a class for a law. |
 | CAP-8 | The first npm release of the package | done | P2 | S | CAP-6 | The package `@mark1russell7/capacity` goes to npm through the release workflow. The owner of npm does the first publish of a new package. CAP-116 makes the package public, with the entry `./limits/*.json`. The release after the merge fails for the new package until the bootstrap, and the bootstrap starts the release again. Version 0.1.0 is on npm with provenance (2026-11-30). |
-| CAP-9 | The cost in money | blocked (alerts first) | P3 | S | CAP-6, CAP-39 | The prices of machine types are input data. The cost of one request in money follows from the laws and the prices. |
+| CAP-9 | The cost in money | done | P3 | S | CAP-6 | The prices of machine types are input data (`capacity-prices/1`). The cost of one request in money follows from the laws and the prices: `requestCost` at one load, and `instanceCosts` for each machine type. The laws of a real cloud machine come from CAP-39. |
 
 ## Measurement
 

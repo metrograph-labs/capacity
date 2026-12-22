@@ -42,6 +42,8 @@ type CompositionValue: build/scale-policy.chunk.d.ts#CompositionValue
 type ConditionValue: build/scale-policy.chunk.d.ts#ConditionValue
 type Constant: build/scale-policy.chunk.d.ts#Constant
 type ConstantInterval: build/scale-policy.chunk.d.ts#ConstantInterval
+type CostOptions: build/scale-policy.chunk.d.ts#CostOptions
+type CostProblem: build/scale-policy.chunk.d.ts#CostProblem
 type CountReach: build/scale-policy.chunk.d.ts#CountReach
 type CpuFactor: build/index.d.ts#CpuFactor
 type Crossing: build/scale-policy.chunk.d.ts#Crossing
@@ -72,6 +74,9 @@ IN_SERVICE_LAST: build/index.d.ts#IN_SERVICE_LAST
 type InService: build/index.d.ts#InService
 type InServiceOptions: build/index.d.ts#InServiceOptions
 type Instance: build/scale-policy.chunk.d.ts#Instance
+type InstanceCost: build/scale-policy.chunk.d.ts#InstanceCost
+type InstanceModel: build/scale-policy.chunk.d.ts#InstanceModel
+type InstancePrice: build/scale-policy.chunk.d.ts#InstancePrice
 type InstanceProblem: build/scale-policy.chunk.d.ts#InstanceProblem
 type InstanceProblemCode: build/scale-policy.chunk.d.ts#InstanceProblemCode
 type InstanceType: build/scale-policy.chunk.d.ts#InstanceType
@@ -135,6 +140,7 @@ type ObservedClass: build/index.d.ts#ObservedClass
 type OpenRange: build/scale-policy.chunk.d.ts#OpenRange
 type OpenValue: build/scale-policy.chunk.d.ts#OpenValue
 type Over: build/scale-policy.chunk.d.ts#Over
+PRICES_FORMAT: build/scale-policy.chunk.d.ts#PRICES_FORMAT
 type PairFit: build/index.d.ts#PairFit
 type PairOptions: build/index.d.ts#PairOptions
 type PairRank: build/index.d.ts#PairRank
@@ -143,6 +149,8 @@ type PlanSource: build/scale-policy.chunk.d.ts#PlanSource
 type PointLaw: build/scale-policy.chunk.d.ts#PointLaw
 type PointOptions: build/scale-policy.chunk.d.ts#PointOptions
 type Points: build/index.d.ts#Points
+type PriceList: build/scale-policy.chunk.d.ts#PriceList
+type PriceProblem: build/scale-policy.chunk.d.ts#PriceProblem
 type Problem: build/scale-policy.chunk.d.ts#Problem
 type ProblemCode: build/scale-policy.chunk.d.ts#ProblemCode
 RATE: build/scale-policy.chunk.d.ts#RATE
@@ -151,6 +159,7 @@ type Range: build/scale-policy.chunk.d.ts#Range
 type RankingOptions: build/index.d.ts#RankingOptions
 type Reach: build/scale-policy.chunk.d.ts#Reach
 type ReadSide: build/index.d.ts#ReadSide
+type RequestCost: build/scale-policy.chunk.d.ts#RequestCost
 type ResidualKind: build/scale-policy.chunk.d.ts#ResidualKind
 type ResourceCeiling: build/scale-policy.chunk.d.ts#ResourceCeiling
 type Run: build/scale-policy.chunk.d.ts#Run
@@ -207,6 +216,7 @@ checkComposition: build/scale-policy.chunk.d.ts#checkComposition
 checkInstance: build/index.d.ts#checkInstance
 checkLaw: build/index.d.ts#checkLaw
 checkLimits: build/index.d.ts#checkLimits
+checkPrices: build/scale-policy.chunk.d.ts#checkPrices
 checkScalePolicy: build/scale-policy.chunk.d.ts#checkScalePolicy
 checkWorkload: build/index.d.ts#checkWorkload
 compositionValue: build/scale-policy.chunk.d.ts#compositionValue
@@ -226,6 +236,7 @@ gridOf: build/index.d.ts#gridOf
 heldOutCheck: build/index.d.ts#heldOutCheck
 inService: build/index.d.ts#inService
 inServiceExpected: build/index.d.ts#inServiceExpected
+instanceCosts: build/scale-policy.chunk.d.ts#instanceCosts
 instancePointOf: build/scale-policy.chunk.d.ts#instancePointOf
 instanceProblems: build/index.d.ts#instanceProblems
 isHttps: build/index.d.ts#isHttps
@@ -259,6 +270,7 @@ pairLaw: build/index.d.ts#pairLaw
 placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
 ratesAsLevels: build/index.d.ts#ratesAsLevels
+requestCost: build/scale-policy.chunk.d.ts#requestCost
 requestPath: build/index.d.ts#requestPath
 retryFactor: build/index.d.ts#retryFactor
 runFits: build/index.d.ts#runFits
@@ -282,11 +294,13 @@ instanceSchema: build/schema.d.ts#instanceSchema
 lawSchema: build/schema.d.ts#lawSchema
 limitSchema: build/schema.d.ts#limitSchema
 limitsSchema: build/schema.d.ts#limitsSchema
+pricesSchema: build/schema.d.ts#pricesSchema
 readApp: build/schema.d.ts#readApp
 readComposition: build/schema.d.ts#readComposition
 readInstance: build/schema.d.ts#readInstance
 readLaw: build/schema.d.ts#readLaw
 readLimits: build/schema.d.ts#readLimits
+readPrices: build/schema.d.ts#readPrices
 readScalePolicy: build/schema.d.ts#readScalePolicy
 readWorkload: build/schema.d.ts#readWorkload
 scalePolicySchema: build/schema.d.ts#scalePolicySchema
@@ -1094,6 +1108,14 @@ interface ConstantInterval {
   readonly interval: Range;
 }
 
+### build/scale-policy.chunk.d.ts#CostOptions
+interface CostOptions extends ScaleOptions {
+  readonly rate?: string;
+}
+
+### build/scale-policy.chunk.d.ts#CostProblem
+type CostProblem = ScaleProblem | Problem<"price">;
+
 ### build/scale-policy.chunk.d.ts#CountReach
 interface CountReach {
   readonly count: number;
@@ -1166,6 +1188,23 @@ declare const INSTANCE_FORMAT = "capacity-instance/1";
 ### build/scale-policy.chunk.d.ts#Instance
 interface Instance {
   readonly resources: Amounts;
+}
+
+### build/scale-policy.chunk.d.ts#InstanceCost
+interface InstanceCost extends RequestCost {
+  readonly instance: string;
+  readonly price: Quantity;
+}
+
+### build/scale-policy.chunk.d.ts#InstanceModel
+interface InstanceModel extends ScaleModel {
+  readonly instance: InstanceType;
+}
+
+### build/scale-policy.chunk.d.ts#InstancePrice
+interface InstancePrice {
+  readonly instance: string;
+  readonly price: Quantity;
 }
 
 ### build/scale-policy.chunk.d.ts#InstanceProblem
@@ -1426,6 +1465,9 @@ interface OpenValue {
 ### build/scale-policy.chunk.d.ts#Over
 type Over = "instance" | "each" | readonly string[];
 
+### build/scale-policy.chunk.d.ts#PRICES_FORMAT
+declare const PRICES_FORMAT = "capacity-prices/1";
+
 ### build/scale-policy.chunk.d.ts#PartValue
 type PartValue = LawPart | NestedPart;
 
@@ -1444,6 +1486,19 @@ interface PointLaw extends Pick<Law, "id"> {
 interface PointOptions {
   readonly load?: Load;
 }
+
+### build/scale-policy.chunk.d.ts#PriceList
+interface PriceList {
+  readonly format: typeof PRICES_FORMAT;
+  readonly id: string;
+  readonly title: string;
+  readonly source: string;
+  readonly date: string;
+  readonly prices: readonly InstancePrice[];
+}
+
+### build/scale-policy.chunk.d.ts#PriceProblem
+type PriceProblem = Problem<"shape" | "format" | "id" | "source" | "date" | "amount" | "unit">;
 
 ### build/scale-policy.chunk.d.ts#Problem
 interface Problem<Code extends string> {
@@ -1477,6 +1532,16 @@ interface Reach {
   readonly crossing: Crossing;
   readonly edge: Crossing;
   readonly outside: readonly string[];
+}
+
+### build/scale-policy.chunk.d.ts#RequestCost
+interface RequestCost {
+  readonly unit: string;
+  readonly count: OpenValue;
+  readonly binding: string | null;
+  readonly extrapolated: boolean;
+  readonly cost: OpenValue;
+  readonly full: OpenValue;
 }
 
 ### build/scale-policy.chunk.d.ts#ResidualKind
@@ -1701,6 +1766,9 @@ declare const bootstrapDraws: (groups: number) => number;
 ### build/scale-policy.chunk.d.ts#checkComposition
 declare const checkComposition: (composition: Composition) => readonly CompositionProblem[];
 
+### build/scale-policy.chunk.d.ts#checkPrices
+declare const checkPrices: (list: PriceList) => readonly PriceProblem[];
+
 ### build/scale-policy.chunk.d.ts#checkScalePolicy
 declare const checkScalePolicy: (policy: ScalePolicy) => readonly ScalePolicyProblem[];
 
@@ -1712,6 +1780,9 @@ declare const constantIntervals: (law: Law, options?: LevelOptions) => Result<re
 
 ### build/scale-policy.chunk.d.ts#countReach
 declare const countReach: (model: ScaleModel, count: number, demand: Demand, options?: ScaleOptions) => Result<CountReach, ScaleProblem>;
+
+### build/scale-policy.chunk.d.ts#instanceCosts
+declare const instanceCosts: (models: readonly InstanceModel[], list: PriceList, demand: Demand, options?: CostOptions) => Result<readonly InstanceCost[], CostProblem>;
 
 ### build/scale-policy.chunk.d.ts#instancePointOf
 declare const instancePointOf: (demand: Demand, law: PointLaw, given?: Amounts) => Result<LoadPoint, WorkloadProblem>;
@@ -1742,6 +1813,9 @@ declare const loadPointOf: (demand: Demand, id: string, law: PointLaw, given?: A
 
 ### build/scale-policy.chunk.d.ts#mergeDemands
 declare const mergeDemands: (first: Demand, second: Demand) => Result<Demand, WorkloadProblem>;
+
+### build/scale-policy.chunk.d.ts#requestCost
+declare const requestCost: (model: ScaleModel, demand: Demand, price: Quantity, options?: CostOptions) => Result<RequestCost, CostProblem>;
 
 ### build/scale-policy.chunk.d.ts#scaleDemand
 declare const scaleDemand: (demand: Demand, by: number) => Result<Demand, WorkloadProblem>;
@@ -1779,6 +1853,9 @@ export declare const limitSchema: z.ZodType<Limit>;
 ### build/schema.d.ts#limitsSchema
 export declare const limitsSchema: z.ZodType<LimitSet>;
 
+### build/schema.d.ts#pricesSchema
+export declare const pricesSchema: z.ZodType<PriceList>;
+
 ### build/schema.d.ts#readApp
 export declare const readApp: (data: unknown) => Result<AppContract, readonly AppProblem[]>;
 
@@ -1793,6 +1870,9 @@ export declare const readLaw: (data: unknown) => Result<Law, readonly LawProblem
 
 ### build/schema.d.ts#readLimits
 export declare const readLimits: (data: unknown) => Result<LimitSet, readonly LimitProblem[]>;
+
+### build/schema.d.ts#readPrices
+export declare const readPrices: (data: unknown) => Result<PriceList, readonly PriceProblem[]>;
 
 ### build/schema.d.ts#readScalePolicy
 export declare const readScalePolicy: (data: unknown) => Result<ScalePolicy, readonly (ScalePolicyProblem | Problem<"shape">)[]>;

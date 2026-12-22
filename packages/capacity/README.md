@@ -1067,7 +1067,7 @@ The limits file `limits/alerts-scale.limits.json` holds the limits of one copy o
 
 ### What an instance type and a limit do not have
 
-- An instance type does not have a price. No query reads a price at this time.
+- An instance type does not have a price. A price list is a different file, because prices change and sizes do not ([The cost in money](#the-cost-in-money)).
 - A limit does not name a request class. The query that reads the limit gives the value of each measure.
 - A limit is not a floor: no limit keeps a measure above an amount.
 
@@ -1408,6 +1408,41 @@ The rule does not tell these parts yet:
 - The failed starts in the fit of the laws (CAP-103).
 - The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
 - The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
+
+## The cost in money
+
+The prices of instance types are input data. The package holds no price, only the format `capacity-prices/1`. A price list has a source, a date and one price for each instance type. `readPrices` of the entry `/schema` reads it.
+
+```json
+{
+  "format": "capacity-prices/1",
+  "id": "cloud/sample",
+  "title": "The prices of two machines",
+  "source": "https://example.com/prices",
+  "date": "2026-12-22",
+  "prices": [{ "instance": "container/small", "price": { "value": 0.09, "unit": "USD/h" } }]
+}
+```
+
+| Function | What it gives |
+| --- | --- |
+| `requestCost(model, demand, price)` | The cost of one request at a load: the price of the instances of `scaleRule`, divided by the rate |
+| `instanceCosts(models, list, demand)` | That cost on each instance type, from the lowest to the highest |
+
+```ts
+import { requestCost } from "@mark1russell7/capacity";
+
+const found = requestCost(model, demand, { value: 0.09, unit: "USD/h" });
+// found.value: { unit: "USD/{request}", count: { value: 3, … }, binding: "cpu", cost: { value: 1.5e-8, … }, full: { value: 1.25e-8, … }, … }
+```
+
+- **The cost.** It holds the part of each instance that does no work. Thus it falls as the load rises, until the next instance starts.
+- **The full cost.** It is the cost at the highest load of that count of instances, where the `binding` limit breaks.
+- **The interval.** It comes from the doubt of the laws. A price has no interval.
+- **No end.** A null is a cost with no value: no count of instances in the search holds the load.
+- **The currency.** Two currencies have no fixed rate, thus `instanceCosts` refuses a list that mixes them.
+- **The CPU model.** Each instance type needs the laws of its CPU model. `moveLaw` moves a law from a different one.
+- **What it does not count.** The network, the disk and the discounts of a provider are not in the cost. `@mark1russell7/stack-spend` has the plans and the monthly limits of a provider.
 
 ## The live check of a law
 
