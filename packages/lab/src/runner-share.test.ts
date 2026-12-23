@@ -22,7 +22,7 @@ const lab = workflows.find((workflow) => workflow.file === "lab.yml");
 describe("the share of the runners", () => {
   it("one Lab run holds at most 3 runners at one time on each event", () => {
     // A burst of 1 gives the peak of one run: the antichain with the largest weight of the graph of the needs.
-    // pull-request.yml calls lab.yml on each pull request, so lab.yml has no class pull of its own.
+    // pull-request.yml calls lab.yml on a pull request, so lab.yml has no class pull of its own.
     const [peak] = workflowPeaks(lab === undefined ? [] : [lab], { burst: 1, called: calledJobs(TEMPLATE_CALLED) });
     const classes = Object.entries(peak?.classes ?? {});
     expect(classes.map(([kind]) => kind).sort()).toEqual(["other"]);
@@ -37,9 +37,9 @@ describe("the share of the runners", () => {
     expect(pull[0]?.classes.pull?.peak).toBeLessThanOrEqual(PULL_PEAK);
   });
 
-  it("each bench job of a pull request takes its base from the shared action merge-parents", () => {
+  it("each bench job of a pull request, and the compare of the arms, take their base from the shared action merge-parents", () => {
     const text = readFileSync(new URL("lab.yml", folder), "utf8");
-    expect(text.match(/uses: mark1russell7\/template\/\.github\/actions\/merge-parents@/g)).toHaveLength(2);
+    expect(text.match(/uses: mark1russell7\/template\/\.github\/actions\/merge-parents@/g)).toHaveLength(3);
     expect(text.match(/BASE: \$\{\{ steps\.parents\.outputs\.base \|\| inputs\.base/g)).toHaveLength(2);
     expect(text).not.toContain("HEAD^1");
   });

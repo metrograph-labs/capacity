@@ -4,18 +4,19 @@
 #
 # - Each night, the schedule starts each plan with the trigger "schedule" on main. A push to main starts no run: the night
 #   measures each merge of the day in one run, and a red run on main tells the owner.
-# - A pull request that changes the lab, the model or the laws starts each plan with the trigger "pull_request". A change
-#   of only Markdown or tests of the lab or the model starts no plan. A change of only the lockfile or of this file starts
-#   the smoke run: one job of the plan control, with no bench and no gate. A template sync changes the pins of this file
-#   each day, and a renovate pull request changes the lockfile. The smoke run finds a break of the runner, the image or
-#   the harness (the runner ubuntu 26 broke the build of the image in #82). The next night starts the plans on main. To
-#   try all the plans on a change of this file, start a dispatch on its branch.
+# - A pull request starts what its change can reach. The job give-way of pull-request.yml computes it from the imports of
+#   the programs of this file (packages/lab/src/pull-plan.ts), and gives it in the input start. A draft and a change that
+#   reaches no program do not call this file. An unknown path starts each plan.
+# - A change of only this file, or of only the lockfile entry of a package that the programs load, starts the smoke run: one
+#   job of the plan control, with no bench and no gate. The smoke run finds a break of the runner, the image or the harness
+#   (the runner ubuntu 26 broke the build of the image in #82). The next night starts the plans on main. To try all the
+#   plans on a change of this file, start a dispatch on its branch.
 # - The stamp of a pass (the action pass-stamp of the template) is the hash of the inputs of the timed runs. A schedule or
 #   a pull request with the stamp of an earlier pass starts no plan, no gate and no smoke run: the same inputs passed. A
 #   dispatch always starts its plans.
 # - The gate plan gate-rate has the trigger "pull_request" too (CAP-60). A pull request starts it only when it changes a
 #   file of the gate: the subject, the harness (its version is in packages/lab/package.json), the laws or the gate. The
-#   step gate of the job changes gives that answer.
+#   input start is then "gates".
 # - A person starts plans by hand. For example, 5 runs of the plan control, each on its own runner, 3 at once:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 #
@@ -29,8 +30,9 @@
 # expects fails the job. A gate with no read fails the job too: no read is not a pass. A gate plan has 13 jobs: a runner
 # gets its CPU model at random, and 13 jobs give 2 jobs on the CPU model with laws 99 times in 100 (gateJobsFor).
 #
-# The bench of the scale query times the head against its base commit, two jobs for each case (bench-scale.main.ts). A pull
-# request always starts it. In a pull request, the head is the merge commit of the checkout, and its base is the first parent
+# The bench of the scale query times the head against its base commit, two jobs for each case (bench-scale.main.ts). It
+# starts with the plans of a pull request ("gates" and "plans"), when the two arms do not load the same bytes
+# (bench-arms.main.ts). In a pull request, the head is the merge commit of the checkout, and its base is the first parent
 # of that commit: the tip of main that the merge holds. The field base.sha of the event can be an older commit of main.
 # Its gate, the job bench-gate, fails when a case is slower than the A/A arm by more than 1.1 times in a sign test of each
 # job, when a case cannot decide, or when a case has no record. A head can change the value of a case on purpose.
@@ -64,10 +66,14 @@ on:
   schedule:
     # each night at 06:37 UTC: the rule runner-budget gives the minute of this repository and file
     - cron: "37 6 * * *"
-  # pull-request.yml calls this file on each pull request, after its jobs give-way and ci (CAP-126). Thus the summary
-  # check of the gate is always present. The job changes skips the work when the pull request changes no file of the
-  # gate (CI.md of the template, "A gate with paths").
+  # pull-request.yml calls this file on a ready pull request that needs it, after its jobs give-way and ci (CAP-126). Its
+  # job CI OK fails when a needed call has no pass.
   workflow_call:
+    inputs:
+      start:
+        description: The work that the change needs. "gates" starts each plan and the bench, "plans" starts them with no gate plan, and "smoke" starts one job of the plan control.
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -86,55 +92,18 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read
-    # A stamp of a pass (the step pass) gives no match of the three steps: the same inputs passed in an earlier run.
+    # A schedule and a dispatch start each part. A stamp of a pass (the step pass) starts none: the same inputs passed in an
+    # earlier run.
     outputs:
-      match: ${{ steps.changes.outputs.match == 'true' && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
-      gate: ${{ steps.gate.outputs.match == 'true' && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
-      smoke: ${{ steps.smoke.outputs.match == 'true' && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
+      match: ${{ (github.event_name != 'pull_request' || inputs.start == 'gates' || inputs.start == 'plans') && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
+      gate: ${{ (github.event_name != 'pull_request' || inputs.start == 'gates') && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
+      smoke: ${{ github.event_name == 'pull_request' && inputs.start == 'smoke' && steps.pass.outputs.hit != 'true' && 'true' || 'false' }}
       pass: ${{ steps.pass.outputs.run }}
       stamp: ${{ steps.pass.outputs.stamp }}
     steps:
-      - id: changes
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          # The lockfile and this file are paths of the step smoke, not of this step: each renovate pull request changes
-          # the lockfile, and each template sync changes this file. The next night starts the plans on main.
-          paths: |
-            packages/lab/**
-            !packages/lab/**/*.md
-            !packages/lab/**/*.test.ts
-            packages/capacity/src/**
-            !packages/capacity/src/**/*.test.ts
-            packages/capacity/laws/**
-      # The files of the gate plans: the subject and the cell (packages/lab/src), the harness (its version is in the
-      # package file of the lab), the laws and their plans, and the gate of the model. Each path is also a path of the
-      # step changes. A schedule and a dispatch give a match.
-      - id: gate
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            packages/lab/package.json
-            packages/lab/src/**
-            !packages/lab/src/**/*.test.ts
-            packages/lab/plans/floor.json
-            packages/lab/plans/rate.json
-            packages/lab/plans/overhead.json
-            packages/lab/plans/gate-*.json
-            packages/capacity/laws/**
-            packages/capacity/src/**
-            !packages/capacity/src/**/*.test.ts
-      # The files of the smoke run: the runner, the image and the harness can break with them. The smoke run starts only
-      # when the step changes gives no match. A schedule and a dispatch give a match of the step changes.
-      - id: smoke
-        uses: mark1russell7/template/.github/actions/changes@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
-        with:
-          paths: |
-            .github/workflows/lab.yml
-            pnpm-lock.yaml
-      # The stamp of the inputs of the timed runs: the paths of the step changes (the limits of the bench are in
-      # packages/lab), the lockfile and this file, with the runner and the Node.js major of the jobs. A pull request stamps
-      # its merge commit and its base, because the bench times the two. The job lab-ok keeps the stamp of each run that
+      # The stamp of the inputs of the timed runs: the lab with the limits of the bench, the model, its laws and compositions,
+      # the document service, the lockfile and this file, with the runner and the Node.js major of the jobs. A pull request
+      # stamps its merge commit and its base, because the bench times the two. The job lab-ok keeps the stamp of each run that
       # passed its plans. A dispatch gets no stamp: it always starts its plans.
       - if: github.event_name != 'workflow_dispatch'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -154,6 +123,8 @@ jobs:
             packages/capacity/src/**
             !packages/capacity/src/**/*.test.ts
             packages/capacity/laws/**
+            packages/capacity/compositions/**
+            packages/documents/src/**
             .github/workflows/lab.yml
             pnpm-lock.yaml
           extra: |
@@ -175,9 +146,11 @@ jobs:
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
+      # the merge commit and its first parent: the step arms compares the two
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       # The pnpm version comes from "packageManager" in package.json
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -199,8 +172,21 @@ jobs:
           earlier: true
           wait-minutes: "60"
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      # The content of the two arms of the bench (bench-arms.ts): the hash of each file that the bench loads on the base and on
+      # the head. Two equal arms are the same program, thus the plan starts no bench. One changed byte starts it, and so does an
+      # error of this step. A dispatch does not compare the arms: it always starts its bench.
+      - id: parents
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - id: arms
+        name: The arms of the bench
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        env:
+          BASE: ${{ steps.parents.outputs.base }}
+        run: node packages/lab/src/bench-arms.main.ts "$BASE"
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
-      # A pull request always gets the plans and the bench. A dispatch with bench "only" gets no plan.
+      # A pull request with the start "gates" or "plans" gets the plans and the bench. It gets no bench when the two arms are
+      # equal (EQUAL is "true"). A dispatch with bench "only" gets no plan.
       # A pull request that changes no file of the gate gets no gate plan (GATES is false).
       # The smoke run (SMOKE is true) gets one job of the plan control, with no gate plan and no bench.
       - id: plan
@@ -211,6 +197,7 @@ jobs:
           RUNS: ${{ inputs.runs }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
+          EQUAL: ${{ steps.arms.outputs.equal }}
           SMOKE: ${{ needs.changes.outputs.match != 'true' && needs.changes.outputs.smoke == 'true' }}
         run: |
           if [ "$SMOKE" = "true" ]; then
@@ -228,13 +215,15 @@ jobs:
             matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES")
             gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES")
           fi
-          if [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" != "none" ]; }; then
+          if [ "$EVENT" = "pull_request" ] && [ "$EQUAL" = "true" ]; then
+            bench='[]'
+          elif [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" != "none" ]; }; then
             bench=$(node packages/lab/src/bench-scale.main.ts cases)
           else
             bench='[]'
           fi
-          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || [ "$bench" = "[]" ]; }; then
-            echo "::error::A pull request needs each plan and the bench. The plan of the run is empty."
+          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || { [ "$bench" = "[]" ] && [ "$EQUAL" != "true" ]; }; }; then
+            echo "::error::A pull request needs each plan, and the bench of two different arms. The plan of the run is empty."
             exit 1
           fi
           echo "$matrix"
@@ -581,8 +570,8 @@ jobs:
           needs: ${{ toJSON(needs) }}
           gate: speed
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a dispatch with no bench and the smoke run. A pull request with no plan or no bench fails
-          # the job plan, other than the smoke run. The jobs lab-again and gate-final start only for a gate with no read.
+          # bench skips a schedule, a dispatch with no bench, the smoke run and a pull request with two equal arms. Any other pull
+          # request with no plan or no bench fails the job plan. The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.

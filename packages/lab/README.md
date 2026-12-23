@@ -433,8 +433,9 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 | Event | The plans |
 | --- | --- |
 | The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule`, on `main`. A red run on `main` tells the owner. |
-| A pull request that changes the lab, the model or the laws, other than Markdown and tests | Each plan with the trigger `pull_request`. A gate plan starts only for a change of a file of the gate. |
-| A pull request that changes only the lockfile or `lab.yml` | The smoke run: one job of the plan `control`, with no bench and no gate. It finds a break of the runner, the image or the harness. |
+| A ready pull request that changes an input of the timed runs | Each plan with the trigger `pull_request`, and the bench. A gate plan starts only for a change of an input of the gates. The bench starts only for two different arms ("The arms of the bench"). |
+| A ready pull request that changes only `lab.yml`, or the lockfile entry of a package that the programs load | The smoke run: one job of the plan `control`, with no bench and no gate. It finds a break of the runner, the image or the harness. |
+| A draft, and a pull request that changes no input | None. The section "The gates of a pull request" tells how the plan finds the inputs. |
 | A dispatch by hand, with the input `plans` | The plans of the input. With no input, each plan with the trigger `pull_request`. |
 
 A push to `main` starts no run: the next night measures each merge of the day in one run. A schedule or a pull request with the stamp of an earlier pass starts no plan ("The stamp of a pass").
@@ -454,11 +455,43 @@ The workflow has three steps:
 
 A rerun of the failed jobs of a run uploads only the artifacts of those jobs, with the next try. The other artifacts keep their first try. Thus the gates download the artifacts of all tries. With `--latest`, `gate.main.ts` and the bench gate read only the latest try of each artifact (`latestAttempts`).
 
+### The gates of a pull request
+
+A draft starts one job: `checks` of the shared CI. The other gates start when the pull request becomes ready, and at each push to a ready pull request. A draft has no check with the name `CI OK`. Thus the ruleset of `main` holds the merge until the ready run passes.
+
+The job `give-way` of `pull-request.yml` computes the gates that a change needs, with `pull-plan.main.ts`. The value `lab` is one of these:
+
+| Value | The change | What starts |
+| --- | --- | --- |
+| `gates` | An input of the gate plans, or an unknown path | Each plan with the trigger `pull_request`, and the bench |
+| `plans` | An input of only the bench or the plan `control` | The bench and the plans with no gate |
+| `smoke` | `lab.yml`, or the lockfile entry of a package that the programs load | One job of the plan `control` |
+| `none` | No input | Nothing |
+
+- **The modules.** `esbuild` gives each module and each package that the programs of `lab.yml` load. The programs of the subjects come from the plan files. An import of only a type is not an input.
+- **The data.** `DATA` of `pull-plan.ts` names the data that the programs read. A test starts the programs, records each file that they read, and fails when an input is missing.
+- **The packages.** A new range of a loaded package in `packages/lab/package.json` starts the plans of that package. Thus an update of the harness starts the gates.
+- **An unknown path** starts each gate. A path is known when a program loads it, or when a class of `KNOWN` holds it. An error of the plan starts each gate too.
+- **The rig records.** The workflow `rigs.yml` starts for a change of `docs/rigs.json` or of the workflow.
+- **The night** starts each plan on `main`, for each merge.
+
+To show the inputs of each part, start `node packages/lab/src/pull-plan.main.ts --list`.
+
+### The arms of the bench
+
+The bench times the head against its base commit. Two arms with the same bytes are the same program, thus their times answer no question. The job `plan` compares the arms with `bench-arms.main.ts` before it starts the bench.
+
+- **The content of an arm.** It is each file that the bench loads or reads in the checkout of the arm. It has the programs of the bench, the package `capacity` and the files of each npm package. It also has the laws, the compositions and the files of the gate.
+- **The hash.** The command installs the base commit in a git worktree, as the bench does. The hash of an arm is the SHA-256 of its paths and of the bytes of each file.
+- **Two equal hashes** start no bench. The summary of the job `plan` has the two hashes.
+- **One changed byte** starts the bench, and so does an error of the compare. The summary names the first file that is different.
+- **A dispatch** does not compare the arms. A bench of two equal arms measures the noise and the offset of the bench.
+
 ### The stamp of a pass
 
 The stamp is the SHA-256 of the inputs of the timed runs: the action `pass-stamp` of the template makes it in the job `changes`.
 
-- **The inputs.** The stamp holds each file of the paths of the step `changes`, the lockfile and `lab.yml`. It also holds the label of the runner and the Node.js major. The limits of the bench are in `packages/lab`.
+- **The inputs.** The stamp holds each file of the paths of the step `pass`, the lockfile and `lab.yml`. It also holds the label of the runner and the Node.js major. The limits of the bench are in `packages/lab`.
 - **The commits.** A pull request stamps its merge commit and its base, because the bench times the two. A schedule stamps `main`.
 - **The skip.** A run with the stamp of an earlier pass starts no plan, no gate and no smoke run. The summary `Lab OK` names the run that passed.
 - **The record.** The job `Lab OK` keeps the stamp of each run that started its plans and passed, in the cache of GitHub Actions. A record of `main` is for all runs. A record of a pull request is for that pull request only.
@@ -477,7 +510,7 @@ The runners of the owner of the repository are a pool of 60 jobs, and the reposi
 
 - **A burst of merges.** A push to `main` starts no run. The next night measures each merge of the day in one run.
 - **The peak of a run.** Each matrix starts at most 3 jobs at one time (the rule `runner-budget` of `@mark1russell7/conventions`). The bench starts after the lab, its gate and the second look of the gate (CAP-37, CAP-120). Thus a run has at most 3 jobs at one time. The test `runner-share.test.ts` holds this peak.
-- **One workflow of pull requests.** `pull-request.yml` is the only workflow with the event `pull_request` (CAP-126). Its job `give-way` lets one run past at a time. Then it calls `ci.yml`, and after it `security.yml`, `lab.yml` and `rigs.yml`. Thus a run holds at most 7 jobs, and 8 runs that wait hold 1 runner each: 15 runners. The test `runner-share.test.ts` holds this peak.
+- **One workflow of pull requests.** `pull-request.yml` is the only workflow with the event `pull_request` (CAP-126). Its job `give-way` lets one run past at a time. Then it calls `ci.yml`, and after it `security.yml`, `lab.yml` and `rigs.yml`. Thus a run holds at most 7 jobs, and 8 runs that wait hold 1 runner each: 15 runners. A draft holds 1 runner and does not wait. The test `runner-share.test.ts` holds this peak.
 - **The rule.** At most 2 dispatches go on at one time, next to the one run of a pull request. Each run that waits holds 1 more runner. The schedule starts at 06:37 UTC, when the other runs are few.
 - **The measure.** On 1 December 2026 at 18:09 UTC, the Lab runs of pull requests held 18 runners at one time. At 21:55 UTC, the shared pool had 60 jobs in progress and 398 queued jobs. Thus the rule went from 3 runs to 2 runs (CAP-120).
 - **The slot.** The first step after the setup of the job `plan` holds the rule: the action `give-way` of the template. A run of a pull request or a dispatch waits while 2 earlier dispatches are open. The run with the lowest id goes first, so the wait ends. A waiting run holds one runner, not the runners of its matrices. The wait stops at 60 minutes: then the run goes on, and a notice names the runs that it counted.
@@ -669,16 +702,16 @@ The plans `gate-overhead` and `gate-overhead-cost` hold the overhead laws of the
 - The base side must have the subject `base` of the law, the conditions of the service side and the same rate. A rule that cuts either side cuts the read.
 - The second plan adds 100 µs to each request of the service side, thus its gate must block.
 - The update of `@mark1russell7/service` changes `packages/lab/package.json`. Thus the plan `gate-overhead` starts on the pull request of the update, and a law that moves blocks it.
-- A change of only the lockfile or of `lab.yml` starts only the smoke run in its pull request. The next night starts the plans on `main`. To try all the plans on a change of `lab.yml`, start a dispatch on its branch.
+- A change of only a loaded package in the lockfile or of `lab.yml` starts only the smoke run in its pull request. The next night starts the plans on `main`. To try all the plans on a change of `lab.yml`, start a dispatch on its branch.
 
-The plans `gate-rate` and `gate-overhead` also start on a pull request that changes a file of the gate (CAP-60). The step `gate` of the job `changes` finds these files:
+The plans `gate-rate` and `gate-overhead` also start on a pull request that changes an input of the gates (CAP-60). The section "The gates of a pull request" tells how the plan finds these files:
 
 | Part | The files |
 | --- | --- |
-| The subject and the cell | `packages/lab/src/**`, other than the tests |
-| The harness | `packages/lab/package.json`: it has the version of `@mark1russell7/harness` |
-| The laws | `packages/capacity/laws/**`, and the plans `floor`, `rate`, `overhead` and `gate-*` |
-| The gate | `packages/capacity/src/**`, other than the tests |
+| The subject and the cell | Each module of `packages/lab/src` that the programs of the gates or the subjects load |
+| The harness | The range of each loaded package in `packages/lab/package.json`, for example of `@mark1russell7/harness` |
+| The laws | `packages/capacity/laws/**`, and the plans `floor`, `rate`, `overhead`, `gate-rate` and `gate-overhead` |
+| The gate | Each module of `packages/capacity/src` that the programs load |
 
 A pull request that changes no such file starts no gate plan. The plans `gate-rate-cost` and `gate-overhead-cost` start only each night.
 
