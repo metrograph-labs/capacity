@@ -620,6 +620,16 @@ The bench times the head against its base commit. Two arms with the same bytes a
 - **One changed byte** starts the bench, and so does an error of the compare. The summary names the first file that is different.
 - **A dispatch** does not compare the arms. A bench of two equal arms measures the noise and the offset of the bench.
 
+### The bench of the earlier heads
+
+A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it after `notes/bench-history.patch` is applied.
+
+- **The reason.** The summary tells why the bench jobs were skipped. For example, the push did not touch their paths, or the same inputs passed in an earlier run.
+- **The verdict of a run.** The job `bench-final` decides when it started, and `bench-gate` decides when it did not. A cancelled or skipped bench decides nothing.
+- **The rule.** The newest run with a verdict decides. A red bench with no green bench after it fails the job, and the text names the run.
+- **The exit.** Correct the cause, or start a dispatch of `lab.yml` on the branch with `bench` "only" and no `base`. After a green bench, start the job `Lab OK` again. A dispatch with a named `base` does not count, because it can compare a commit with itself.
+- **An error** of the GitHub API fails the job: no read is not a pass.
+
 ### The stamp of a pass
 
 The stamp is the SHA-256 of the inputs of the timed runs: the action `pass-stamp` of the template makes it in the job `changes`.
