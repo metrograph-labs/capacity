@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { parseWorkflow } from "@mark1russell7/conventions";
 import { describe, expect, it } from "vitest";
 import { readPlans, selectPlans } from "./plan.ts";
+import { LAB_TITLE } from "./bench-history.ts";
+import { BENCH_TRIES } from "./bench-scale.ts";
 import { DATA, KNOWN, labInputs, LAB_FILE, LAB_MANIFEST, LOCK, locks, PLAN_FILES, PROGRAMS, pullPlanOf, RIGS_FILES, ROOT, type Change, type Inputs, type LabStart } from "./pull-plan.ts";
 
 /** The time budget of a test that starts Node, in ms. */
@@ -65,8 +67,8 @@ describe("the inputs of the Lab", () => {
   it("have each program that lab.yml starts", () => {
     const code = readFileSync(join(ROOT, LAB_FILE), "utf8").replaceAll(/^\s*#.*$/gm, "");
     const named = [...new Set([...code.matchAll(/packages\/lab\/src\/([\w.-]+\.main\.ts)/g)].map((match) => match[1]))];
-    // The command of the job rules decides the plan, and it makes no record of a part.
-    const programs = [...PROGRAMS.gates, ...PROGRAMS.plans, "plan-inputs.main.ts"].filter((name) => name.endsWith(".main.ts"));
+    // The command of the job rules decides the plan, and the command of the bench history reads the earlier runs. They make no record of a part.
+    const programs = [...PROGRAMS.gates, ...PROGRAMS.plans, "plan-inputs.main.ts", "bench-history.main.ts"].filter((name) => name.endsWith(".main.ts"));
     expect(programs.sort()).toEqual(named.sort());
     expect(PLAN_FILES).toContain("packages/lab/src/plan-inputs.main.ts");
   });
@@ -243,7 +245,8 @@ describe("the workflow of pull requests", () => {
   });
 
   it("starts lab and rigs from the plan, and the plan reads the change of the merge", () => {
-    expect(jobOf("lab").if).toContain("needs.give-way.outputs.lab != 'none'");
+    // The job lab starts for each ready change. With the start "none", only its job Lab OK reads the bench of the earlier heads.
+    expect(jobOf("lab").if).toBe("${{ !github.event.pull_request.draft }}");
     expect(jobOf("lab").with).toEqual({ start: "${{ needs.give-way.outputs.lab }}", every: "${{ needs.give-way.outputs.every }}" });
     expect(jobOf("rigs").if).toContain("needs.give-way.outputs.rigs != 'false'");
     expect(jobOf("give-way").steps.map((step) => step.run)).toContain("node packages/lab/src/pull-plan.main.ts HEAD^1");
@@ -304,5 +307,42 @@ describe("the workflow of pull requests", () => {
     expect(save).toBeGreaterThan(ok.indexOf("/.github/actions/gate-summary@"));
     // A smoke run starts one job of one plan, so it is not a pass of the plans.
     expect(ok).toContain("- if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''\n");
+  });
+
+  it("lab.yml has a try of the bench for each look of the gate, so a case with no read at 24 rounds gets the look of 48", () => {
+    const lab = workflowOf("lab.yml");
+    const jobsWith = (command: string): readonly (readonly [string, string])[] =>
+      lab.jobs.flatMap((job) => job.steps.filter((step) => step.run.includes(`bench-scale.main.ts ${command} `)).map((step) => [job.id, step.run] as const));
+    const [tries, gates] = [jobsWith("measure"), jobsWith("gate")];
+    expect([tries.length, gates.length]).toEqual([BENCH_TRIES, BENCH_TRIES]);
+    for (const [index, [gate, run]] of gates.entries()) {
+      expect(jobOf(gate, lab).needs).toContain(tries[index]?.[0]);
+      // Each gate before the last one hands its cases with no read to the next try. The last gate decides.
+      expect([gate, run.includes("--again-out")]).toEqual([gate, index < BENCH_TRIES - 1]);
+      const next = tries[index + 1];
+      if (next === undefined) continue;
+      const job = jobOf(next[0], lab);
+      expect(job.needs).toContain(gate);
+      expect(job.if).toContain(`needs.${gate}.outputs.again != '[]'`);
+      expect(next[1]).toContain(`--try ${index === 0 ? "2" : '"$TRY"'} `);
+      expect(next[1]).toContain('--rounds "$ROUNDS"');
+    }
+    expect(jobOf("lab-ok", lab).needs).toEqual(expect.arrayContaining([...tries, ...gates].map(([id]) => id)));
+  });
+
+  it("lab.yml reads the bench of the earlier heads in each run, before it keeps the stamp", () => {
+    const lab = readFileSync(join(ROOT, LAB_FILE), "utf8");
+    const { steps } = jobOf("lab-ok", workflowOf("lab.yml"));
+    const at = steps.findIndex((step) => step.run === "node packages/lab/src/bench-history.main.ts");
+    expect(steps[at]?.if).toBe("${{ !cancelled() }}");
+    const actionAt = (name: string): number => steps.findIndex((step) => step.uses.endsWith(`/${name}`));
+    expect(actionAt("gate-summary")).toBeGreaterThan(actionAt("pnpm-install"));
+    expect(at).toBeGreaterThan(actionAt("gate-summary"));
+    expect(actionAt("pass-stamp")).toBeGreaterThan(at);
+    const ok = lab.slice(lab.indexOf("\n  lab-ok:\n"));
+    for (const line of ["      actions: read", "          GH_TOKEN: ${{ github.token }}", "          NEEDS: ${{ toJSON(needs) }}", "          START: ${{ inputs.start }}"]) expect(ok).toContain(`\n${line}\n`);
+    // The reason of a skip for two equal arms, and the title of a dispatch with a named base.
+    expect(lab).toContain("\n      equal: ${{ steps.arms.outputs.equal }}\n");
+    expect(lab).toContain(`format('${LAB_TITLE}, the bench against {0}', inputs.base) || '${LAB_TITLE}' }}`);
   });
 });

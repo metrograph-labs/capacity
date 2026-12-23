@@ -10,7 +10,8 @@
  * ```
  *
  * - `cases` prints the matrix of the bench jobs as JSON: `BENCH_SLOTS` entries for each case, each with its slot and its index.
- * - `measure` makes a git worktree of the base commit and installs it. Then it times one case with `freshArms` of
+ * - `measure` makes a git worktree of the base commit and a git worktree of `HEAD`, and installs each one (`measureBench`).
+ *   Thus it times commits: a change that is not in a commit is not in the head arm. Then it times one case with `freshArms` of
  *   `@mark1russell7/rigor-bench`. Each round starts one fresh child for the base, the head and a second base child.
  *   The two base children are the A/A pair. The command also operates the case once in this process on each commit, and compares the hashes of the two values.
  *   It writes the record `bench.json` into the folder `--out`, with the slot and the try of the job. The default rounds are `BENCH_ROUNDS`.
@@ -18,12 +19,16 @@
  *   slower than the A/A arm by more than `--limit` times" for each case with `benchRead`, and writes a summary into
  *   `GITHUB_STEP_SUMMARY`. The exit code is 1 when the gate does not pass or when a case has no record. The summary names
  *   each case whose value the head changes.
+ * - When the base and the head are the same commit, the run is an A/A proof. Then the gate reads the claim in the two directions:
+ *   a head that is faster than the base by more than the limit fails too.
  * - The file `--changes` gives the changes of value that the head makes on purpose. The default is `packages/lab/bench-changes.json`.
  *   The gate does not time such a case against the base. A change of value that the file does not name gives the exit code 1.
  * - With `--again-out`, a gate with no read of some cases does not decide. It writes the matrix `again` of `benchAgainOf` into the
  *   file of the outputs of the job. Its fresh jobs take each slot of these cases to their next look.
  *   A case beyond the limit is not measured again.
  * - With `--again`, the gate adds the records of that folder to the rounds of their slots.
+ * - With `--again` and `--again-out`, the gate is the gate of the second try. Its matrix `again` is the last try, `BENCH_TRIES`,
+ *   and it takes each case with no read to the last look. The gate after the last try has no `--again-out`, thus it decides.
  * - With `--latest`, the gate reads only the latest try of each artifact folder `<name>-<attempt>` (`latestAttempts`).
  *   This gate decides.
  * - The noise cap of the gate comes from `packages/lab/bench-limits.json`. The option `--noise-cap` replaces it.
@@ -33,22 +38,19 @@
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gateLine, jobModels, writeGateLine } from "@mark1russell7/rigor-bench";
-import { checkoutArm, freshArms, repoCommit, type CaseArm } from "@mark1russell7/rigor-bench/fresh";
 import { errorMessage } from "@mark1russell7/text";
+import { measureBench } from "./bench-run.ts";
 import {
-  AA_ARM,
-  BASE_ARM,
-  BENCH_FORMAT,
   BENCH_CHANGES,
   BENCH_LIMIT,
   BENCH_LIMITS,
   BENCH_RECORD,
   BENCH_ROUNDS,
   BENCH_SLOTS,
-  HEAD_ARM,
+  BENCH_TRIES,
   benchCases,
   benchAgainOf,
   benchGate,
@@ -58,9 +60,6 @@ import {
   readBenchChanges,
   readBenchLimits,
   readBenchRecords,
-  resultHash,
-  type BenchApi,
-  type BenchRecord,
 } from "./bench-scale.ts";
 import { readCompositions, readLaws } from "./jobs.ts";
 
@@ -81,9 +80,6 @@ const USAGE = [
 ].join("\n");
 
 const catalogOf = () => ({ laws: readLaws(join(CAPACITY, "laws")), compositions: readCompositions(join(CAPACITY, "compositions")) });
-
-/** This function imports the package capacity of the checkout at `root`. */
-const apiAt = async (root: string): Promise<BenchApi> => (await import(pathToFileURL(join(root, "packages", "capacity", "src", "index.ts")).href)) as BenchApi;
 
 const positive = (text: string | undefined, name: string): number | undefined => {
   if (text === undefined) return undefined;
@@ -108,45 +104,25 @@ const measure = async (args: readonly string[]): Promise<void> => {
   if (!Number.isInteger(slot) || slot > BENCH_SLOTS) throw new Error(`The slot ${slot} is not a whole number from 1 to ${BENCH_SLOTS}.`);
   const found = benchCases(catalogOf()).find((each) => each.id === values.case);
   if (found === undefined) throw new Error(`The bench has no case "${values.case}".`);
-  const head = await repoCommit("HEAD", { repo: ROOT });
   const scratch = mkdtempSync(join(tmpdir(), "bench-scale-"));
-  const command = ["node", CHILD];
-  const base = await checkoutArm({ id: BASE_ARM, commit: values.base, dir: join(scratch, "base"), command, setup: [["pnpm", "install", "--frozen-lockfile"]], repo: ROOT });
   try {
-    const hashes = { base: resultHash(found.run(await apiAt(base.cwd))), head: resultHash(found.run(await apiAt(ROOT))) };
-    const same = hashes.base === hashes.head;
-    const arms: CaseArm[] = [
-      { id: BASE_ARM, case: found.id, command, cwd: base.cwd },
-      { id: AA_ARM, case: found.id, command, cwd: base.cwd },
-      { id: HEAD_ARM, case: found.id, command, cwd: ROOT },
-    ];
-    const run = await freshArms({
-      arms,
-      aa: [BASE_ARM, AA_ARM],
+    const record = await measureBench({
+      repo: ROOT,
+      base: values.base,
+      scratch,
+      command: ["node", CHILD],
+      setup: [["pnpm", "install", "--frozen-lockfile"]],
+      case: found,
       rounds,
-      warmUp: 1,
-      job: found.id,
-      onProcess: (each) => process.stdout.write(`round ${each.round}, ${each.arm}: ${each.ms.toFixed(2)} ms\n`),
-    });
-    for (const warning of run.warnings) process.stdout.write(`${warning}\n`);
-    const record: BenchRecord = {
-      format: BENCH_FORMAT,
-      case: found.id,
-      commits: { base: base.commit, head },
-      env: run.env,
-      rounds: run.rounds,
-      processes: run.processes,
-      aa: run.aa,
-      same,
-      hashes,
       slot,
       try: tried,
-    };
+      onProcess: (each) => process.stdout.write(`round ${each.round}, ${each.arm}: ${each.ms.toFixed(2)} ms\n`),
+      onWarning: (warning) => process.stdout.write(`${warning}\n`),
+    });
     mkdirSync(values.out, { recursive: true });
     writeFileSync(join(values.out, BENCH_RECORD), `${JSON.stringify(record, null, 1)}\n`);
-    process.stdout.write(`The case ${found.id} has ${run.processes.length} children on ${run.env.cpu}. The base and the head give ${same ? "the same value" : "different values"}: ${hashes.base} and ${hashes.head}.\n`);
+    process.stdout.write(`The case ${found.id} has ${record.processes.length} children on ${record.env.cpu}. The base and the head give ${record.same ? "the same value" : "different values"}: ${record.hashes.base} and ${record.hashes.head}.\n`);
   } finally {
-    await base.remove();
     rmSync(scratch, { recursive: true, force: true });
   }
 };
@@ -163,9 +139,9 @@ const gate = (args: readonly string[]): void => {
   const changes = readBenchChanges(values.changes ?? join(ROOT, "packages", "lab", BENCH_CHANGES));
   const result = benchGate(records, ids, { limit, changes, ...(noiseCap === undefined ? {} : { noiseCap }) });
   const againOut = values["again-out"];
-  const again = againOut === undefined ? [] : benchAgainOf(result, ids);
+  const again = againOut === undefined ? [] : benchAgainOf(result, ids, values.again === undefined ? 2 : BENCH_TRIES);
   const againCases = [...new Set(again.map((each) => each.case))];
-  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs take their slots to the next look: ${againCases.join(", ")}.`, ""];
+  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} take their slots to a later look: ${againCases.join(", ")}.`, ""];
   const text = [benchSummaryOf(result.read, result.commits), benchNotesOf(result), ...againNote].join("\n");
   process.stdout.write(text);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
@@ -173,7 +149,7 @@ const gate = (args: readonly string[]): void => {
   if (againOut !== undefined) {
     appendFileSync(againOut, `again=${JSON.stringify(again)}\n`);
   }
-  // The second try decides, so the first try writes no gate line and does not fail.
+  // A later try decides, so this gate writes no gate line and does not fail.
   if (again.length > 0) return;
   const line = gateLine(result.read.cases, {
     title: "The bench of the scale query",

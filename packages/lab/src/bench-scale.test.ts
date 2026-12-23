@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import type { PairedTime } from "@mark1russell7/rigor-bench";
+import { GATE_LOOKS, type PairedTime } from "@mark1russell7/rigor-bench";
 import type { ArmProcess } from "@mark1russell7/rigor-bench/fresh";
 import {
   AA_ARM,
@@ -15,6 +16,7 @@ import {
   BENCH_RECORD,
   BENCH_ROUNDS,
   BENCH_SLOTS,
+  BENCH_TRIES,
   HEAD_ARM,
   benchCases, kneeLaws,
   benchAgainOf,
@@ -30,6 +32,7 @@ import {
   readsRate,
   resultHash,
   slotJobs,
+  type BenchCaseRead,
   type BenchJob,
   type BenchChange,
   type BenchRecord,
@@ -259,6 +262,97 @@ describe("benchAgainOf", () => {
   });
 });
 
+/** The rounds of a slot at the last look of the gate. */
+const LAST_LOOK = GATE_LOOKS.at(-1) ?? 48;
+
+/**
+ * This function gives a record of a slot with some rounds of a head that is 1.3 times slower than the base, from the first
+ * round. The other rounds have equal arms. The arms are one commit, as in an A/A proof.
+ */
+const slowRecordOf = (id: string, slot: number, tried: number, rounds: number, slow: number): BenchRecord => {
+  const { processes, aa } = processesOf(id, 1, rounds);
+  const commit = "c".repeat(40);
+  return {
+    ...recordOf(id, 1, true, { base: commit, head: commit }, slot, tried),
+    rounds,
+    processes: processes.map((each) => (each.arm === HEAD_ARM && each.round < slow ? { ...each, ms: each.ms * 1.3 } : each)),
+    aa,
+  };
+};
+
+/** The pairs of the case that had no read on the runners: 10 of 12 and 12 of 12 below the margin, then 8 of 12 and 12 of 12. */
+const FIRST_TRY = [slowRecordOf("x", 1, 1, 12, 2), slowRecordOf("x", 2, 1, 12, 0)];
+const SECOND_TRY = [slowRecordOf("x", 1, 2, 12, 4), slowRecordOf("x", 2, 2, 12, 0)];
+
+describe("the last try of a case with no read", () => {
+  // The gate corrects its level over all its cases. The bench of the red run had nine, and eight of them had a read at the first look.
+  const QUIET = Array.from({ length: 8 }, (_, index) => `quiet-${index + 1}`);
+  const quiet = QUIET.flatMap((id) => [1, 2].map((slot) => slowRecordOf(id, slot, 1, 12, 0)));
+  const ids = ["x", ...QUIET];
+  const gateOfTries = (records: readonly BenchRecord[], cases: readonly string[] = ids): ReturnType<typeof benchGate> => benchGate([...quiet, ...records], cases);
+  const readOf = (gate: ReturnType<typeof benchGate>): BenchCaseRead | undefined => gate.read.cases.find((each) => each.case === "x");
+
+  it("a case with no read at 24 rounds gets the rounds up to the last look, in one more try", () => {
+    expect(benchAgainOf(gateOfTries(FIRST_TRY), ids)).toEqual([1, 2].map((slot, index) => ({ case: "x", index, slot, try: 2, rounds: 12 })));
+    const second = gateOfTries([...FIRST_TRY, ...SECOND_TRY]);
+    const read = readOf(second);
+    expect([read?.outcome, read?.slots, read?.jobs.map((job) => [job.below, job.rounds])]).toEqual(["cannot decide", [24, 24], [[18, 24], [24, 24]]]);
+    expect(benchAgainOf(second, ids, BENCH_TRIES)).toEqual([1, 2].map((slot, index) => ({ case: "x", index, slot, try: 3, rounds: LAST_LOOK - 24 })));
+  });
+
+  it("the last look decides the case after the last try", () => {
+    const read = readOf(gateOfTries([...FIRST_TRY, ...SECOND_TRY, slowRecordOf("x", 1, 3, 24, 4), slowRecordOf("x", 2, 3, 24, 0)]));
+    expect([read?.outcome, read?.look, read?.slots]).toEqual(["within", LAST_LOOK, [LAST_LOOK, LAST_LOOK]]);
+  });
+
+  it("a case with no read at the last look gets no more rounds, and the gate does not pass", () => {
+    const noisy = gateOfTries([...FIRST_TRY, ...SECOND_TRY, slowRecordOf("x", 1, 3, 24, 12), slowRecordOf("x", 2, 3, 24, 0)]);
+    expect([noisy.read.gate.outcome, readOf(noisy)?.outcome, noisy.read.more]).toEqual(["no read", "cannot decide", []]);
+    expect(benchAgainOf(noisy, ids, BENCH_TRIES)).toEqual([]);
+  });
+
+  it("the last try takes a slot with a lost job to the last look too, and measures a case with no record at the first look", () => {
+    const lost = gateOfTries([...FIRST_TRY, SECOND_TRY[0] as BenchRecord], [...ids, "y"]);
+    expect(benchAgainOf(lost, [...ids, "y"], BENCH_TRIES).map((each) => [each.case, each.slot, each.try, each.rounds])).toEqual([
+      ["x", 1, 3, LAST_LOOK - 24],
+      ["x", 2, 3, LAST_LOOK - 12],
+      ["y", 1, 3, BENCH_ROUNDS],
+      ["y", 2, 3, BENCH_ROUNDS],
+    ]);
+  });
+});
+
+describe("the command gate of bench-scale.main.ts", () => {
+  const ids = benchCases({ laws: readLaws(join(CAPACITY, "laws")), compositions: readCompositions(join(CAPACITY, "compositions")) }).map((each) => each.id);
+  const id = ids[0] ?? "";
+  const named = (record: BenchRecord): BenchRecord => ({ ...record, case: id, processes: record.processes.map((each) => ({ ...each, case: id })), aa: record.aa.map((each) => ({ ...each, case: id })) });
+  /** This function writes each record into an artifact folder of its own, as the workflow does. */
+  const write = (name: string, records: readonly BenchRecord[]): string => {
+    for (const [index, record] of records.entries()) {
+      const into = join(folder, name, `${name}-${index}-1`);
+      mkdirSync(into, { recursive: true });
+      writeFileSync(join(into, BENCH_RECORD), JSON.stringify(record));
+    }
+    return join(folder, name);
+  };
+  const start = (args: readonly string[]): SpawnSyncReturns<string> =>
+    spawnSync(process.execPath, [fileURLToPath(new URL("./bench-scale.main.ts", import.meta.url)), "gate", ...args], { encoding: "utf8", env: { PATH: process.env["PATH"] ?? "" } });
+
+  it("the gate of the second try hands a case with no read to the last try, and the gate with no --again-out fails", { timeout: 60_000 }, () => {
+    folder = mkdtempSync(join(tmpdir(), "bench-tries-"));
+    const quiet = ids.slice(1).flatMap((other) => [1, 2].map((slot) => slowRecordOf(other, slot, 1, 12, 0)));
+    const records = write("bench", [...FIRST_TRY.map(named), ...quiet]);
+    const again = write("bench-again", SECOND_TRY.map(named));
+    const out = join(folder, "output");
+    const handed = start(["--records", records, "--again", again, "--again-out", out, "--latest"]);
+    expect([handed.status, handed.stderr]).toEqual([0, ""]);
+    expect(JSON.parse(readFileSync(out, "utf8").replace("again=", ""))).toEqual([1, 2].map((slot, index) => ({ case: id, index, slot, try: 3, rounds: 24 })));
+    const last = start(["--records", records, "--again", again, "--latest"]);
+    expect(last.status).toBe(1);
+    expect(last.stdout).toContain("no read");
+  });
+});
+
 describe("benchGate", () => {
   it("joins the records of the slots and the tries of a case, and a case is the same only when each job gives the same value", () => {
     const tries = [...pairOf("x", 0.5), recordOf("x", 0.5, true, undefined, 1, 2), recordOf("x", 0.5, true, undefined, 2, 2)];
@@ -377,5 +471,33 @@ describe("latestAttempts", () => {
     expect(latestAttempts(paths)).toEqual(["bench-0-1/bench.json", "bench-1-3\\bench.json", "bench-again-1-2/bench.json", "top.json", "plain/bench.json"]);
     // a stem with ten attempts compares them as numbers
     expect(latestAttempts(["lab-gate-1-9/t.json", "lab-gate-1-10/t.json"])).toEqual(["lab-gate-1-10/t.json"]);
+  });
+});
+
+describe("the read of an A/A proof", () => {
+  const equal = { base: "a".repeat(40), head: "a".repeat(40) };
+  /** This function gives the records of one case, one for each slot. */
+  const slotsOf = (factor: number, commits: { base: string; head: string }): BenchRecord[] =>
+    Array.from({ length: BENCH_SLOTS }, (_, index) => recordOf("x", factor, true, commits, index + 1));
+
+  it("passes when the two arms of one commit have the same time", () => {
+    const { read, commits } = benchGate(slotsOf(1, equal), ["x"]);
+    expect([read.gate.outcome, read.bothWays]).toEqual(["pass", true]);
+    expect(benchSummaryOf(read, commits)).toContain("this run is an A/A proof");
+  });
+
+  it("fails for a head that is 12 % faster, and for a head that is 12 % slower", () => {
+    const fast = benchGate(slotsOf(1 / 1.12, equal), ["x"]).read;
+    expect([fast.gate.outcome, fast.cases[0]?.outcome]).toEqual(["block", "beyond"]);
+    expect(fast.cases[0]?.reason).toMatch(/^The base against the head: /u);
+    const slow = benchGate(slotsOf(1.12, equal), ["x"]).read;
+    expect([slow.gate.outcome, slow.cases[0]?.outcome]).toEqual(["block", "beyond"]);
+    expect(slow.cases[0]?.reason).not.toMatch(/^The base against the head: /u);
+  });
+
+  it("does not change the gate of two different commits: a faster head passes", () => {
+    const { read, commits } = benchGate(slotsOf(1 / 1.12, { base: "a".repeat(40), head: "b".repeat(40) }), ["x"]);
+    expect([read.gate.outcome, read.bothWays]).toEqual(["pass", undefined]);
+    expect(benchSummaryOf(read, commits)).not.toContain("A/A proof");
   });
 });
