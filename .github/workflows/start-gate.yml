@@ -144,6 +144,9 @@ jobs:
           node-version: 26
           cache: pnpm
       - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - name: The reason of a run with no job gate
+        if: ${{ inputs.gate == false }}
+        run: echo "The job gate does not run, because the input gate is not true." >> "$GITHUB_STEP_SUMMARY"
       # A commit of another shape, a count that is not a whole number above 0 and a plan with no such arm stop the run here.
       - id: plan
         name: The plan at the commit of the app and at its base

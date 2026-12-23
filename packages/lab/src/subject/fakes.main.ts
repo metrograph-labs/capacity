@@ -93,8 +93,11 @@ const readies = file.fakes.map(
     }),
 );
 await Promise.all(readies);
-if (file.load !== undefined) await serveDriver(file.load);
+const driver = file.load === undefined ? undefined : await serveDriver(file.load);
 if (!ended) {
-  emit("fakes", { services: file.fakes.map((fake) => fake.service), classes: (file.load?.classes ?? []).map((each) => each.id), ms: performance.now() - started });
+  // The control port of the file can be 0. Then the system gives the port, and the line tells it.
+  const address = driver?.address();
+  const control = typeof address === "object" && address !== null ? { control: address.port } : {};
+  emit("fakes", { ...control, services: file.fakes.map((fake) => fake.service), classes: (file.load?.classes ?? []).map((each) => each.id), ms: performance.now() - started });
   writeFileSync(READY_FILE, "ready\n");
 }

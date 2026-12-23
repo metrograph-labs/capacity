@@ -8,8 +8,10 @@
 //
 // With --seeded, the program copies the store into a new folder, and the app opens the copy. With --home, the app opens
 // the folder in place: the lab copied the store before the child. The folder is the placeholder `{store}` of the run.
-// A run with the placeholder `{port}` gets a free port of the loopback. At a point with a load of HTTP, it gets the port of
-// the run file, because the driver in the sidecar sends its requests to that port. Each --ballast starts a process that holds BYTES
+// A run with the placeholder `{port}` gets the port 0, thus the system gives the app a free port at its bind. The program
+// reads that port from the server in its own process. At a point with a load of HTTP, the run gets the port of
+// the run file, and the driver in the sidecar sends its requests to that port. When the port of the run file is 0, the
+// program tells the driver the port that the app got. Each --ballast starts a process that holds BYTES
 // of resident memory, at the MOMENT `start` (before the import of the app) or `ready` (at the ready signal). With
 // --samples, a worker samples the reads, the major faults and the resident set of the process.
 //
@@ -18,7 +20,7 @@
 // profiler slows the start, thus the lab does not judge the measures of such a child.
 //
 // The app is ready at its ready signal. A signal `line` is a write of the text of the signal to stdout or to stderr. A
-// signal `http` is the first status 200 of the path, with a probe each 10 milliseconds. After the signal, the program
+// signal `http` is the first status 200 of the path on a port of the app, with a probe each 10 milliseconds. After the signal, the program
 // watches the memory for --watch milliseconds. At a point with a load of HTTP, the program starts the load at the start of
 // the watch, and it waits for the read of the driver after the watch. Then it stops the ballasts and the samples, and it sends SIGTERM to its
 // own process: the listeners of the app close it. The close ends at the exit of the process.
@@ -54,9 +56,10 @@
 // An app that ends before the end of the watch, or whose import fails, ends the child with the exit code 1. A driver with
 // no read also does this.
 
+import { tracingChannel } from "node:diagnostics_channel";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { Session } from "node:inspector/promises";
-import { connect, createServer, type Socket } from "node:net";
+import { connect, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -128,23 +131,13 @@ if (values.home === undefined) {
   home = values.home;
 }
 
-/** This function gives a free port of the loopback. */
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const server = createServer();
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => (typeof address === "object" && address !== null ? resolve(address.port) : reject(new Error("The loopback gave no port."))));
-    });
-  });
 const load = run.load?.points.includes(values.case ?? "") === true ? run.load : undefined;
-const port = run.slots.port === undefined ? undefined : String(load?.port ?? (await freePort()));
+const port = run.slots.port === undefined ? undefined : String(load?.port ?? 0);
 
 /** This function puts the folder of the store and the port into a text of the run, in place of the tokens of the lab. */
 const filled = (text: string): string => {
-  let out = text.replaceAll(run.slots.store, home);
-  if (run.slots.port !== undefined && port !== undefined) out = out.replaceAll(run.slots.port, port);
+  let out = text.replaceAll(run.slots.store, () => home);
+  if (run.slots.port !== undefined && port !== undefined) out = out.replaceAll(run.slots.port, () => port);
   return out;
 };
 
@@ -198,6 +191,27 @@ if (ready.kind === "line" || kinds.length > 0) {
 }
 const http = ready.kind === "http" ? await import("node:http") : undefined;
 
+/** This port is the port of the app: the port of its ready path, or the port of its first server. The run file gives it when it is not 0. */
+let appPort = load?.port === 0 ? undefined : load?.port;
+/** This function probes the ready path on one port until the app is ready. Each port has its own loop, thus a slow server holds no other probe back. */
+const probe = async (each: number): Promise<void> => {
+  while (http !== undefined && ready.kind === "http" && readyAt === undefined) {
+    if (await httpProbe(http, each, ready.path)) {
+      if (readyAt === undefined) appPort = each;
+      mark();
+    } else await sleep(READY_POLL_MS);
+  }
+};
+if (appPort === undefined) {
+  // Node tells each bind of a server of this process. Thus the port has one owner from its bind to the end.
+  tracingChannel("net.server.listen").asyncEnd.subscribe((message) => {
+    const address = (message as { readonly server: Server }).server.address();
+    if (typeof address !== "object" || address === null) return;
+    appPort ??= address.port;
+    void probe(address.port);
+  });
+}
+
 // The arguments, the folder and the environment of the run. The script of the run reads them as the main module does.
 process.chdir(run.cwd);
 process.argv = [process.argv[0] ?? process.execPath, run.script, ...run.args.map(filled)];
@@ -220,12 +234,7 @@ void import(pathToFileURL(run.script).href).catch((error: unknown) => {
   process.exit(1);
 });
 
-if (http !== undefined && ready.kind === "http") {
-  while (readyAt === undefined) {
-    if (await httpProbe(http, Number(port), ready.path)) mark();
-    else await sleep(READY_POLL_MS);
-  }
-}
+if (appPort !== undefined) void probe(appPort);
 await signalled;
 const at = readyAt ?? performance.now();
 const startLoop = blocksOf(loop.span());
@@ -274,7 +283,7 @@ const watch = watchMemory();
 const heapOfWatch = watchHeap();
 const cpuOfReady = process.cpuUsage();
 const watchStarted = performance.now();
-driver?.socket.write(`${watchMs}\n`);
+driver?.socket.write(`${watchMs} ${appPort ?? 0}\n`);
 await sleep(watchMs);
 const cpuOfWatch = process.cpuUsage(cpuOfReady);
 const watchCpu = (cpuOfWatch.user + cpuOfWatch.system) / 1000;

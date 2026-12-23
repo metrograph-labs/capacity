@@ -241,7 +241,9 @@ describe("the fakes of the services of a contract", () => {
     expect(appFakesOf(served(), dir, "/work/fakes/base.workload.json")).toEqual({
       app: "fixture-app",
       fakes: [
+        // test-ports: a value of the fakes file, no bind here
         { service: "feed", argv: ["node", "feed.ts", "--port", "4100", "--rates", "/work/fakes/base.workload.json"], cwd: join(dir, "fakes"), env: { FAKE_PORT: "4100" }, port: 4100, ready: { kind: "line", text: "feed up" } },
+        // test-ports: a value of the fakes file, no bind here
         { service: "channel", argv: ["node", "channel.ts", "--port", "4101", "--rates", "/work/fakes/base.workload.json"], cwd: join(dir, "fakes"), env: { FAKE_PORT: "4101" }, port: 4101, ready: { kind: "http", path: "/ready" } },
       ],
     });

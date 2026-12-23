@@ -113,7 +113,7 @@ export const pinMoveOf = (files: readonly PinFile[], options: { readonly to: str
       path,
       text: text
         .split("\n")
-        .map((line) => line.replace(USES, `$1${to}`).replace(INPUT, `$1${to}`))
+        .map((line) => [USES, INPUT].reduce((moving, pin) => moving.replace(pin, (_match, before: string) => before + to), line))
         .join("\n"),
     }));
   return { from, to, changed, pins, files: moved };

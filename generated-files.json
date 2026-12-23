@@ -1,0 +1,11 @@
+{
+  "files": [
+    {
+      "kind": "record",
+      "path": "packages/lab/bench-limits.json",
+      "writer": "packages/lab/src/bench-scale.main.ts",
+      "scope": "package",
+      "reason": "The command limits writes the limits of the bench gate from the records of earlier CI runs. A check in CI cannot make those runs again."
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 // of a fake do. Thus each child of a point gets the same count of requests.
 //
 // The program `app-start` tells the driver when the load starts, on the control port. It writes the time of the load in
-// milliseconds as one line. The driver sends the requests for that time. It waits `DRAIN_MS` at most for the last
+// milliseconds and the port of the app as one line. The driver sends the requests for that time. It waits `DRAIN_MS` at most for the last
 // replies, and it answers with one JSON line: the read of each class (`LoadRead`).
 
 import { Agent, request as httpRequest } from "node:http";
@@ -162,8 +162,8 @@ export const drive = async (loads: readonly HttpLoad[], port: number, ms: number
 
 /**
  * This function starts the control server of the driver on the loopback. Each connection gives one load. The client writes
- * the time of the load in milliseconds as one line. The server answers with one JSON line. The line has the field
- * `load`, or the field `error` for a time that is not above 0.
+ * the time of the load in milliseconds as one line. A port after the time replaces the port of the load. The server
+ * answers with one JSON line. The line has the field `load`, or the field `error` for a time that is not above 0.
  */
 export const serveDriver = (load: AppLoad): Promise<Server> =>
   new Promise((resolve, reject) => {
@@ -177,12 +177,12 @@ export const serveDriver = (load: AppLoad): Promise<Server> =>
         text += chunk;
         if (begun || !text.includes("\n")) return;
         begun = true;
-        const ms = Number(text.slice(0, text.indexOf("\n")));
+        const [ms = Number.NaN, port = load.port] = text.slice(0, text.indexOf("\n")).split(" ").map(Number);
         if (!(Number.isFinite(ms) && ms > 0)) {
           socket.end(`${JSON.stringify({ error: "The time of the load is not above 0." })}\n`);
           return;
         }
-        void drive(load.classes, load.port, ms).then(
+        void drive(load.classes, port, ms).then(
           (reads) => socket.end(`${JSON.stringify({ load: reads })}\n`),
           (error: unknown) => socket.end(`${JSON.stringify({ error: errorMessage(error) })}\n`),
         );
