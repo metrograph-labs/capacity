@@ -1,0 +1,597 @@
+{
+  "format": "capacity-plan/1",
+  "id": "parts-loops",
+  "title": "The laws of a part of the runner: a count of loops from 10 to 700, each with a period of 100 ms, at 100 requests each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "parts-loops",
+    "variable": {
+      "id": "loops",
+      "unit": "{loop}",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of the subject for each request, with the work of the parts",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "loop.busy",
+        "title": "The busy share of the event loop",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/10",
+      "title": "The service subject with 10 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 10,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/25",
+      "title": "The service subject with 25 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 25,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/50",
+      "title": "The service subject with 50 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 50,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/100",
+      "title": "The service subject with 100 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 100,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/150",
+      "title": "The service subject with 150 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 150,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/200",
+      "title": "The service subject with 200 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 200,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/300",
+      "title": "The service subject with 300 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 300,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/400",
+      "title": "The service subject with 400 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 400,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/500",
+      "title": "The service subject with 500 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 500,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-loops/700",
+      "title": "The service subject with 700 loops",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-loops",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "loops": {
+            "value": 700,
+            "unit": "{loop}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-loops"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

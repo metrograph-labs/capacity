@@ -29,7 +29,8 @@ import {
   type LawsProblem,
   type LawVariable,
 } from "./laws.ts";
-import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure, type StartReading, type StartRecord } from "./start-measure.ts";
+import type { StartReading, StartRecord } from "./start-measure.ts";
+import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure } from "./start-record.ts";
 import { isStartCase, type StartArm, type StartCase } from "./start.ts";
 import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 

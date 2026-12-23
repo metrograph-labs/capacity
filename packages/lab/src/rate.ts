@@ -1,4 +1,5 @@
 import { median } from "@mark1russell7/rigor-statistics";
+import { heapLimitOf } from "./heap-limit.ts";
 import { caseValue, countProblems, lagProblems, measured, worstLag } from "./reads.ts";
 import type { CaseRecord } from "./record.ts";
 import type { Check, CheckProblem } from "./verdict.ts";
@@ -83,6 +84,7 @@ export const coresOf = (record: CaseRecord): number | CheckProblem => {
  * - `<case>.cores` is the CPU use of the case in cores (`coresOf`). At the limit of one core it is near 1.
  * - `<case>.<measure>` is the median over the runs of each measure of `RATE_MEASURES`.
  * - `<case>.cpuset.busy` less `<case>.cores` is the use of the CPU of the subject outside its control group.
+ * - `<case>.gc.heap.limit` is the heap limit of V8 of a case of the subject `node-http-gc`. `heapLimitOf` examines it.
  * - `lag.max.worst` is the largest lag of the driver in a run of the plan.
  *
  * A plan with no record, and a run with no read of a measure, are problems.
@@ -99,6 +101,9 @@ export const rateCheck: Check = (records) => {
     const id = record.case.id;
     read(`${id}.cores`, coresOf(record));
     for (const name of RATE_MEASURES) if (measured(record, name)) read(`${id}.${name}`, caseValue(record, name));
+    const heap = heapLimitOf(record);
+    if (heap.limit !== undefined) values[`${id}.gc.heap.limit`] = heap.limit;
+    problems.push(...heap.problems);
   }
   const lag = worstLag(records);
   if (lag !== undefined) values["lag.max.worst"] = lag;

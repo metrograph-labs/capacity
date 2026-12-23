@@ -172,6 +172,30 @@ describe("the scale rule of alerts", () => {
     expect(rise).toBeLessThan(0.07);
   }, QUERY_TIME);
 
+  it("agrees with the hours after a start when the log term is the start from the snapshot", () => {
+    // The memory of a first start holds the fold of the log. The hours of the series start one hour after a start.
+    // Thus the rule with the log term of a second start is the value to compare with the median of an hour.
+    const memory = ALERTS.find((each) => each.measure.id === "memory")!;
+    const valueAt = (composition: Composition, given: Amounts) => {
+      const value = compositionValue(composition, { laws, compositions }, { classes: [], levels: { event: { value: 0.01, unit: "{event}/s" } } }, { given });
+      if (value.tag !== "ok") throw new Error(value.error.message);
+      return value.value.value / 1e6;
+    };
+    const log: Amounts = { log: { value: 197_156_864, unit: "B" } };
+    const watch = (start: "first" | "second") => {
+      const law = `alerts-runtime/alerts-start-log/xeon-6975p-c/main/${start}/watch-peak`;
+      return valueAt({ ...memory, id: `log-${start}`, terms: [{ law, over: "instance" }] }, log);
+    };
+    const fold = watch("first") - watch("second");
+    const settled = (incidents: number) =>
+      valueAt(memory, { ...log, persons: { value: 2, unit: "{person}" }, feeds: { value: 66, unit: "{feed}" }, incidents: { value: incidents, unit: "{incident}" } }) - fold;
+    // The medians of the series: 363 MB at 879 incidents, and 395 MB at 1537 incidents.
+    expect(Math.abs(settled(879) - 363)).toBeLessThan(10);
+    expect(Math.abs(settled(1537) - 395)).toBeLessThan(10);
+    // The first hour after a start with a new key had a median of 389 MB. The full rule, with the memory of the fold, is above it.
+    expect(settled(879) + fold).toBeGreaterThan(389);
+  }, QUERY_TIME);
+
   it("holds 9.4 events each second at 1000 open incidents and the live feeds on the small cloud machine (CAP-104)", () => {
     const live: Amounts = { persons: { value: 2, unit: "{person}" }, feeds: { value: 74, unit: "{feed}" }, log: { value: 197_156_864, unit: "B" }, incidents: { value: 1000, unit: "{incident}" } };
     const reach = reachOf(alertsOn("small-cloud-1gb"), ONE_EVENT, live);

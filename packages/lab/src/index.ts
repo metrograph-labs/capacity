@@ -12,8 +12,15 @@ export {
   DOCUMENTS_HTTP,
   DOCUMENTS_MCP,
   DOCUMENTS_WEBSOCKET,
+  DRIVERS,
   NODE_HTTP,
+  NODE_HTTP2,
+  NODE_HTTP_GC,
+  NODE_HTTP_PARTS,
+  NODE_HTTP_RUNS,
   NODE_HTTP_SERVICE,
+  NODE_TLS,
+  NODE_WEBSOCKET,
   SUBJECT_FOLDER,
   driverProgram,
   packageFiles,
@@ -67,14 +74,17 @@ export {
   type CellOptions,
   type CpuSets,
 } from "./cell.ts";
+export { PROTOCOLS, type Protocol } from "./protocol-links.ts";
 export {
   CPUSET_MEASURES,
   LOAD_MEASURES,
+  GC_MEASURES,
   LOOP_MEASURES,
   RECORD_FORMAT,
   RUN_MEASURES,
   cpusetMeasures,
   loadMeasures,
+  gcMeasures,
   loopMeasures,
   recordOf,
   runMeasures,
@@ -83,6 +93,7 @@ export {
   type CpusetMeasure,
   type Host,
   type LoadMeasure,
+  type GcMeasure,
   type LoopMeasure,
   type Machine,
   type Measures,
@@ -90,10 +101,11 @@ export {
   type RunRecord,
 } from "./record.ts";
 export { measureCase, type MeasureOptions, type Measurement } from "./measure.ts";
-export { START_MEASURES, type StartMeasure } from "./start-measure.ts";
+export { START_MEASURES, type StartMeasure } from "./start-record.ts";
 export { CHECKS, verdictOf } from "./check.ts";
 export { CONTROL_CASES, CONTROL_LIMITS, controlCheck, type ControlValue, type Limit } from "./control.ts";
-export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, floorCheck, floorPair, type FloorMeasure, type FloorPair } from "./floor.ts";
+export { FLOOR_K, FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, GC_FLOOR_MEASURES, LAW_MEASURES, floorCheck, floorLimit, floorPair, gcFloorCheck, type FloorMeasure, type FloorPair, type PlainMeasure } from "./floor.ts";
+export { HEAP_LIMIT_SHARES, heapLimitOf, type HeapLimitRead } from "./heap-limit.ts";
 export { RATE_LAG_LIMIT, RATE_MEASURES, coresOf, rateCheck, type RateMeasure } from "./rate.ts";
 export { HOST_SIDES, OVERHEAD_MEASURES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck, type OverheadMeasure } from "./overhead.ts";
 export {
@@ -158,6 +170,34 @@ export {
   type PlanTrigger,
   type Selection,
 } from "./plan.ts";
+export { LAZY, planInputs, planRules, type PlanRule } from "./plan-inputs.ts";
+export {
+  CLOUD_JOBS,
+  cloudBudget,
+  cloudBudgetSummary,
+  machineFactorSummary,
+  machineFactors,
+  type CloudBudget,
+  type MachineBudget,
+  type MachineFactor,
+  type MachineFactors,
+} from "./cloud.ts";
+export {
+  BORDER_FORMAT,
+  BORDER_SUFFIX,
+  borderOf,
+  borderPathOf,
+  borderSummaryOf,
+  borderWeightsOf,
+  type Border,
+  type BorderResult,
+  type BorderWeights,
+  type ServiceParts,
+  type Term,
+  type Weight,
+} from "./border.ts";
+export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
+export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
 export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";
 export { MANIFEST, TIMED_FORMAT, type LawJob, type Timed, type TimedFiles } from "./manifest.ts";

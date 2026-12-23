@@ -1,0 +1,2809 @@
+{
+  "format": "capacity-plan/1",
+  "id": "together",
+  "title": "The variables together: 40 points of a seeded design that moves the 8 load variables of the bare request, held out of each law",
+  "check": "rate",
+  "triggers": [],
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/1",
+      "title": "The bare request, with rate 299 {request}/s, body 4796 B, alloc 17013 B, work 347 us, wait 193 ms, reply 20 B, concurrency 620 {connection}, heap 59920762 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 299,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 4796,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 17013,
+                "unit": "B"
+              },
+              "work": {
+                "value": 347,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 193,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 20,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 59920762,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 620
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/2",
+      "title": "The bare request, with rate 315 {request}/s, body 851 B, alloc 14606 B, work 146 us, wait 1 ms, reply 35133 B, concurrency 381 {connection}, heap 128242446 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 315,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 851,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 14606,
+                "unit": "B"
+              },
+              "work": {
+                "value": 146,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 35133,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 128242446,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 381
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/3",
+      "title": "The bare request, with rate 180 {request}/s, body 365 B, alloc 2106 B, work 452 us, wait 1 ms, reply 46824 B, concurrency 697 {connection}, heap 19198802 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 180,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 365,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 2106,
+                "unit": "B"
+              },
+              "work": {
+                "value": 452,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 46824,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 19198802,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 697
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/4",
+      "title": "The bare request, with rate 236 {request}/s, body 15265 B, alloc 24643 B, work 620 us, wait 3 ms, reply 1116 B, concurrency 728 {connection}, heap 9694219 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 236,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 15265,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 24643,
+                "unit": "B"
+              },
+              "work": {
+                "value": 620,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 3,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 1116,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 9694219,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 728
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/5",
+      "title": "The bare request, with rate 281 {request}/s, body 5756 B, alloc 32852 B, work 152 us, wait 47 ms, reply 70 B, concurrency 284 {connection}, heap 38380072 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 281,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 5756,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 32852,
+                "unit": "B"
+              },
+              "work": {
+                "value": 152,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 47,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 70,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 38380072,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 284
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/6",
+      "title": "The bare request, with rate 338 {request}/s, body 84472 B, alloc 220262 B, work 100 us, wait 11 ms, reply 10849 B, concurrency 147 {connection}, heap 11312483 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 338,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 84472,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 220262,
+                "unit": "B"
+              },
+              "work": {
+                "value": 100,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 11,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 10849,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 11312483,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 147
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/7",
+      "title": "The bare request, with rate 126 {request}/s, body 503 B, alloc 53308 B, work 1361 us, wait 1 ms, reply 3916 B, concurrency 325 {connection}, heap 90953914 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 126,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 503,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 53308,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1361,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 3916,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 90953914,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 325
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/8",
+      "title": "The bare request, with rate 130 {request}/s, body 1513 B, alloc 1378 B, work 125 us, wait 16 ms, reply 198798 B, concurrency 176 {connection}, heap 27598660 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 130,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 1513,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1378,
+                "unit": "B"
+              },
+              "work": {
+                "value": 125,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 16,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 198798,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 27598660,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 176
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/9",
+      "title": "The bare request, with rate 117 {request}/s, body 92 B, alloc 76579 B, work 309 us, wait 187 ms, reply 6447 B, concurrency 462 {connection}, heap 26711211 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 117,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 92,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 76579,
+                "unit": "B"
+              },
+              "work": {
+                "value": 309,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 187,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 6447,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 26711211,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 462
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/10",
+      "title": "The bare request, with rate 325 {request}/s, body 44527 B, alloc 671111 B, work 423 us, wait 8 ms, reply 42 B, concurrency 868 {connection}, heap 10650902 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 325,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 44527,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 671111,
+                "unit": "B"
+              },
+              "work": {
+                "value": 423,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 8,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 42,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 10650902,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 868
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/11",
+      "title": "The bare request, with rate 384 {request}/s, body 466 B, alloc 45019 B, work 713 us, wait 19 ms, reply 232 B, concurrency 546 {connection}, heap 64896313 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 384,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 466,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 45019,
+                "unit": "B"
+              },
+              "work": {
+                "value": 713,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 19,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 232,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 64896313,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 546
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/12",
+      "title": "The bare request, with rate 168 {request}/s, body 3685 B, alloc 4498 B, work 1294 us, wait 3 ms, reply 4581 B, concurrency 552 {connection}, heap 120402875 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 168,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 3685,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 4498,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1294,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 3,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 4581,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 120402875,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 552
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/13",
+      "title": "The bare request, with rate 200 {request}/s, body 73088 B, alloc 897489 B, work 896 us, wait 130 ms, reply 350 B, concurrency 137 {connection}, heap 22931557 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 73088,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 897489,
+                "unit": "B"
+              },
+              "work": {
+                "value": 896,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 130,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 350,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 22931557,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 137
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/14",
+      "title": "The bare request, with rate 306 {request}/s, body 164173 B, alloc 453502 B, work 117 us, wait 70 ms, reply 33 B, concurrency 167 {connection}, heap 50912875 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 306,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 164173,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 453502,
+                "unit": "B"
+              },
+              "work": {
+                "value": 117,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 70,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 33,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 50912875,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 167
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/15",
+      "title": "The bare request, with rate 143 {request}/s, body 19170 B, alloc 331714 B, work 1418 us, wait 111 ms, reply 21728 B, concurrency 160 {connection}, heap 13779952 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 143,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 19170,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 331714,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1418,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 111,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 21728,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 13779952,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 160
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/16",
+      "title": "The bare request, with rate 153 {request}/s, body 20 B, alloc 11758 B, work 205 us, wait 2 ms, reply 149622 B, concurrency 496 {connection}, heap 83129003 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 153,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 20,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 11758,
+                "unit": "B"
+              },
+              "work": {
+                "value": 205,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 2,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 149622,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 83129003,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 496
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/17",
+      "title": "The bare request, with rate 158 {request}/s, body 103778 B, alloc 94827 B, work 565 us, wait 73 ms, reply 124 B, concurrency 666 {connection}, heap 8710400 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 158,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 103778,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 94827,
+                "unit": "B"
+              },
+              "work": {
+                "value": 565,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 73,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 124,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8710400,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 666
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/18",
+      "title": "The bare request, with rate 104 {request}/s, body 2094 B, alloc 399770 B, work 180 us, wait 7 ms, reply 509 B, concurrency 947 {connection}, heap 9230313 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 104,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 2094,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 399770,
+                "unit": "B"
+              },
+              "work": {
+                "value": 180,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 7,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 509,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 9230313,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 947
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/19",
+      "title": "The bare request, with rate 391 {request}/s, body 38 B, alloc 83470 B, work 327 us, wait 6 ms, reply 90300 B, concurrency 348 {connection}, heap 55799447 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 391,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 38,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 83470,
+                "unit": "B"
+              },
+              "work": {
+                "value": 327,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 6,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 90300,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 55799447,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 348
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/20",
+      "title": "The bare request, with rate 223 {request}/s, body 10849 B, alloc 2722 B, work 1085 us, wait 2 ms, reply 835 B, concurrency 237 {connection}, heap 20064976 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 223,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 10849,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 2722,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1085,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 2,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 835,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 20064976,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 237
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/21",
+      "title": "The bare request, with rate 175 {request}/s, body 42 B, alloc 29566 B, work 525 us, wait 4 ms, reply 106616 B, concurrency 489 {connection}, heap 35550990 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 175,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 42,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 29566,
+                "unit": "B"
+              },
+              "work": {
+                "value": 525,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 4,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 106616,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 35550990,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 489
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/22",
+      "title": "The bare request, with rate 138 {request}/s, body 129523 B, alloc 10620 B, work 691 us, wait 22 ms, reply 14077 B, concurrency 185 {connection}, heap 104242569 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 138,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 129523,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 10620,
+                "unit": "B"
+              },
+              "work": {
+                "value": 691,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 22,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 14077,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 104242569,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 185
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/23",
+      "title": "The bare request, with rate 238 {request}/s, body 12352 B, alloc 286898 B, work 111 us, wait 13 ms, reply 104 B, concurrency 370 {connection}, heap 12117179 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 238,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 12352,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 286898,
+                "unit": "B"
+              },
+              "work": {
+                "value": 111,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 13,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 104,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 12117179,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 370
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/24",
+      "title": "The bare request, with rate 119 {request}/s, body 2683 B, alloc 3913 B, work 281 us, wait 107 ms, reply 223970 B, concurrency 240 {connection}, heap 67356637 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 119,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 2683,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 3913,
+                "unit": "B"
+              },
+              "work": {
+                "value": 281,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 107,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 223970,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67356637,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 240
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/25",
+      "title": "The bare request, with rate 111 {request}/s, body 126 B, alloc 9053 B, work 231 us, wait 95 ms, reply 17551 B, concurrency 826 {connection}, heap 24341347 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 111,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 126,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 9053,
+                "unit": "B"
+              },
+              "work": {
+                "value": 231,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 95,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 17551,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 24341347,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 826
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/26",
+      "title": "The bare request, with rate 188 {request}/s, body 26 B, alloc 19633 B, work 222 us, wait 1 ms, reply 63 B, concurrency 339 {connection}, heap 17636487 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 188,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 26,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 19633,
+                "unit": "B"
+              },
+              "work": {
+                "value": 222,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 63,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 17636487,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 339
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/27",
+      "title": "The bare request, with rate 171 {request}/s, body 225 B, alloc 3322 B, work 935 us, wait 15 ms, reply 165 B, concurrency 131 {connection}, heap 75532345 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 171,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 225,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 3322,
+                "unit": "B"
+              },
+              "work": {
+                "value": 935,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 15,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 165,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 75532345,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 131
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/28",
+      "title": "The bare request, with rate 248 {request}/s, body 240 B, alloc 5877 B, work 250 us, wait 34 ms, reply 648 B, concurrency 268 {connection}, heap 45087405 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 248,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 240,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 5877,
+                "unit": "B"
+              },
+              "work": {
+                "value": 250,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 34,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 648,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 45087405,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 268
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/29",
+      "title": "The bare request, with rate 132 {request}/s, body 54556 B, alloc 1873 B, work 650 us, wait 5 ms, reply 57799 B, concurrency 775 {connection}, heap 21863832 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 132,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 54556,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1873,
+                "unit": "B"
+              },
+              "work": {
+                "value": 650,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 5,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 57799,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 21863832,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 775
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/30",
+      "title": "The bare request, with rate 358 {request}/s, body 695 B, alloc 5415 B, work 797 us, wait 40 ms, reply 3121 B, concurrency 214 {connection}, heap 112063815 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 358,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 695,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 5415,
+                "unit": "B"
+              },
+              "work": {
+                "value": 797,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 40,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 3121,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 112063815,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 214
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/31",
+      "title": "The bare request, with rate 289 {request}/s, body 8685 B, alloc 61659 B, work 1048 us, wait 46 ms, reply 1737 B, concurrency 226 {connection}, heap 79811318 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 289,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 8685,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 61659,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1048,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 46,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 1737,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 79811318,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 226
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/32",
+      "title": "The bare request, with rate 270 {request}/s, body 75 B, alloc 125001 B, work 412 us, wait 2 ms, reply 19 B, concurrency 425 {connection}, heap 40106235 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 270,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 75,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 125001,
+                "unit": "B"
+              },
+              "work": {
+                "value": 412,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 2,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 19,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 40106235,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 425
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/33",
+      "title": "The bare request, with rate 108 {request}/s, body 177 B, alloc 140449 B, work 486 us, wait 24 ms, reply 439 B, concurrency 418 {connection}, heap 15645521 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 108,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 177,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 140449,
+                "unit": "B"
+              },
+              "work": {
+                "value": 486,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 24,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 439,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 15645521,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 418
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/34",
+      "title": "The bare request, with rate 361 {request}/s, body 32546 B, alloc 1585 B, work 168 us, wait 150 ms, reply 26709 B, concurrency 198 {connection}, heap 96295528 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 361,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 32546,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1585,
+                "unit": "B"
+              },
+              "work": {
+                "value": 168,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 150,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 26709,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 96295528,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 198
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/35",
+      "title": "The bare request, with rate 197 {request}/s, body 28806 B, alloc 7585 B, work 1173 us, wait 31 ms, reply 74368 B, concurrency 295 {connection}, heap 50791939 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 197,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 28806,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 7585,
+                "unit": "B"
+              },
+              "work": {
+                "value": 1173,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 31,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 74368,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 50791939,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 295
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/36",
+      "title": "The bare request, with rate 208 {request}/s, body 206836 B, alloc 1187 B, work 131 us, wait 4 ms, reply 195 B, concurrency 912 {connection}, heap 32704097 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 208,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 206836,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 1187,
+                "unit": "B"
+              },
+              "work": {
+                "value": 131,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 4,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 195,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 32704097,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 912
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/37",
+      "title": "The bare request, with rate 258 {request}/s, body 2027 B, alloc 162411 B, work 185 us, wait 58 ms, reply 2488 B, concurrency 592 {connection}, heap 12915845 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 258,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 2027,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 162411,
+                "unit": "B"
+              },
+              "work": {
+                "value": 185,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 58,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 2488,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 12915845,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 592
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/38",
+      "title": "The bare request, with rate 150 {request}/s, body 1069 B, alloc 243464 B, work 272 us, wait 10 ms, reply 1261 B, concurrency 264 {connection}, heap 42233842 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 150,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 1069,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 243464,
+                "unit": "B"
+              },
+              "work": {
+                "value": 272,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 10,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 1261,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 42233842,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 264
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/39",
+      "title": "The bare request, with rate 221 {request}/s, body 22 B, alloc 573718 B, work 852 us, wait 1 ms, reply 7671 B, concurrency 156 {connection}, heap 30574140 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 221,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 22,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 573718,
+                "unit": "B"
+              },
+              "work": {
+                "value": 852,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 1,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 7671,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 30574140,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 156
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "base/together/40",
+      "title": "The bare request, with rate 100 {request}/s, body 57 B, alloc 757004 B, work 368 us, wait 231 ms, reply 31 B, concurrency 977 {connection}, heap 15817298 B",
+      "subject": "node-http",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "together",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "body": {
+                "value": 57,
+                "unit": "B"
+              },
+              "alloc": {
+                "value": 757004,
+                "unit": "B"
+              },
+              "work": {
+                "value": 368,
+                "unit": "us"
+              },
+              "wait": {
+                "value": 231,
+                "unit": "ms"
+              },
+              "reply": {
+                "value": 31,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 15817298,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "together"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 977
+      },
+      "runs": 3
+    }
+  ]
+}

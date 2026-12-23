@@ -886,6 +886,33 @@ The sum has the laws of a linear map, and property tests hold each of them:
 - A nested composition gives the value of its terms in line, times its factor.
 - A composition of constant costs scales with the demand, and the sum of two demands gives the sum of the values.
 
+### The factor of retries
+
+A client that tries again multiplies the load of a service. `retryFactor(failure, tries)` gives the factor: the mean count of tries for each request, `(1 − f^n) / (1 − f)`. The factor is `n` when each try fails.
+
+```ts
+import { retryFactor, scaleDemand } from "@mark1russell7/capacity";
+
+retryFactor(0.1, 3); // 1.11
+const more = scaleDemand(demand, retryFactor(0.1, 3)); // the demand of the service with the retries
+```
+
+- The factors of layers multiply. Three layers with 3 tries send 27 requests when each try fails.
+- The function takes each failure as independent. In an overload, more load makes more failures. Thus the factor is the least load of an overload.
+
+`lawChange(law, from, to)` gives the change of a law between two load points, with its interval. Each replicate gives the two values. Thus a doubt that they share goes out. The lab divides the change by a count to get the cost of one check or of one retry.
+
+### The variables together
+
+A ladder moves one load variable, and a composition of ladders adds the changes. These functions tell if that sum is correct when all the variables move together:
+
+- `ladderComposition(name, first, others)` gives the composition: the first law, and the change of each other law from its base.
+- `heldOutCheck(composition, catalog, points)` compares the composition with points that no law used. Each demand gives one read: the median of its jobs against the range of one more measured value. The check has the count of the reads inside, the p of the count (a binomial test) and the flag `holds`.
+- `pairLaw(check, points, options)` tries each pair of variables with the term `scale · (a − a0) · (b − b0)`. It ranks the pairs by their held-out error. The p of each pair has the Holm correction. When the best pair helps, it gives the variables, the form, the constant and the replicates of a law.
+- `variableRanking(points, options)` gives the share of the variance of each variable, alone and with its products (the Sobol indices).
+
+The term of a pair is 0 where one of the two variables is at its base. Thus it changes no ladder.
+
 ### The check of a composition
 
 `checkComposition(composition)` gives each problem of a composition, with a code and the path of the field. `readComposition(data)` examines the shape of the data first.
@@ -1051,7 +1078,7 @@ The limits file `limits/alerts-scale.limits.json` holds the limits of one copy o
 
 ### What an instance type and a limit do not have
 
-- An instance type does not have a price. No query reads a price at this time.
+- An instance type does not have a price. A price list is a different file, because prices change and sizes do not ([The cost in money](#the-cost-in-money)).
 - A limit does not name a request class. The query that reads the limit gives the value of each measure.
 - A limit is not a floor: no limit keeps a measure above an amount.
 
@@ -1295,6 +1322,22 @@ The live setup of the rule had 10 open incidents, the base of the incidents law.
 - **The rule is high at the live incidents.** At each hour, the rule at the live incidents is 38 MB to 66 MB above the median of the hour. The rule gives the highest memory of a start and its watch, and the series has no value of the first 10 minutes of a child.
 - **The end of the law.** The incidents law ends at 1000 incidents. Thus the rule at more incidents is an extrapolation. CAP-135 measures the incidents up to 3000.
 
+##### The memory of the fold goes away (CAP-110)
+
+After a change of the snapshot key, alerts folds the full log. At the live log, a start with that fold holds 42 MB more than a start from the snapshot. The series tells if this memory stays.
+
+| The hour after the start | A child with a new key | A child that starts from the snapshot |
+| --- | --- | --- |
+| 0 | 389 MB | 353 MB to 364 MB |
+| 1 | 363 MB | 353 MB to 364 MB |
+| 2 | 358 MB | 353 MB to 364 MB |
+| 3 | 355 MB | 353 MB to 364 MB |
+
+- **The answer.** The memory of the fold goes away in approximately 1 to 2 hours. The two children had different builds of alerts, thus this is one comparison and not a law.
+- **The rule agrees with it.** The rule without the memory of the fold gives 362 MB at 879 live incidents and 398 MB at 1537. The medians of the series are 363 MB and 395 MB. The test `src/scale-files.test.ts` holds the two values.
+- **No second start is necessary.** The deploy command of alerts folds the log in its own process while the runtime is stopped. Then the runtime starts from the new snapshot.
+- **The rule keeps the first start.** A start can fold the full log in its own process in some cases: a broken snapshot, or a new source. The rule gives the highest memory, thus it keeps the term `first`.
+
 #### The scale line
 
 The file `limits/alerts-scale.line.json` gives these reaches as data. Its format is `capacity-line/1`. An app reads the file in its configuration check, and it fits no law. Each point is one instance file, with its CPU, its memory ceiling and its heap limit. For each variable, the point has one hold with 0 events:
@@ -1372,11 +1415,46 @@ The plan `alerts-start-config` measures the start of alerts at the live log, at 
 
 The rule does not tell these parts yet:
 
-- The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
+- The incidents law up to 3000 open incidents, for the live copy with no extrapolation. The plan `alerts-start-incidents-3000` gives it after its runs (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
 - The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs, and the log terms then read them.
 - The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs. Then the memory and the used heap get a term of the level `burst`.
 - The time of a full fold. The file `limits/alerts-fold.reach.json` asks for the events of the log where a fold passes 60 minutes. Its list `answers` is empty until the plan `alerts-fold` has laws.
+
+## The cost in money
+
+The prices of instance types are input data. The package holds no price, only the format `capacity-prices/1`. A price list has a source, a date and one price for each instance type. `readPrices` of the entry `/schema` reads it.
+
+```json
+{
+  "format": "capacity-prices/1",
+  "id": "cloud/sample",
+  "title": "The prices of two machines",
+  "source": "https://example.com/prices",
+  "date": "2026-12-22",
+  "prices": [{ "instance": "container/small", "price": { "value": 0.09, "unit": "USD/h" } }]
+}
+```
+
+| Function | What it gives |
+| --- | --- |
+| `requestCost(model, demand, price)` | The cost of one request at a load: the price of the instances of `scaleRule`, divided by the rate |
+| `instanceCosts(models, list, demand)` | That cost on each instance type, from the lowest to the highest |
+
+```ts
+import { requestCost } from "@mark1russell7/capacity";
+
+const found = requestCost(model, demand, { value: 0.09, unit: "USD/h" });
+// found.value: { unit: "USD/{request}", count: { value: 3, … }, binding: "cpu", cost: { value: 1.5e-8, … }, full: { value: 1.25e-8, … }, … }
+```
+
+- **The cost.** It holds the part of each instance that does no work. Thus it falls as the load rises, until the next instance starts.
+- **The full cost.** It is the cost at the highest load of that count of instances, where the `binding` limit breaks.
+- **The interval.** It comes from the doubt of the laws. A price has no interval.
+- **No end.** A null is a cost with no value: no count of instances in the search holds the load.
+- **The currency.** Two currencies have no fixed rate, thus `instanceCosts` refuses a list that mixes them.
+- **The CPU model.** Each instance type needs the laws of its CPU model. `moveLaw` moves a law from a different one.
+- **What it does not count.** The network, the disk and the discounts of a provider are not in the cost. `@mark1russell7/stack-spend` has the plans and the monthly limits of a provider.
 
 ## The live check of a law
 

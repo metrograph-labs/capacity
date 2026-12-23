@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { verdictOf } from "./check.ts";
-import { FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, floorCheck, floorPair, type FloorMeasure } from "./floor.ts";
+import { FLOOR_LIMITS, FLOOR_MEASURES, FLOOR_PAIRS, GC_FLOOR_MEASURES, floorCheck, floorLimit, floorPair, gcFloorCheck, type FloorMeasure } from "./floor.ts";
 import { LAG_LIMIT, caseValue, worstLag } from "./reads.ts";
 import { LOOP_MEASURES, type CaseRecord, type LoadMeasure, type LoopMeasure, type RunMeasure, type RunRecord } from "./record.ts";
 
@@ -99,6 +99,27 @@ describe("the check of the noise floor", () => {
     expect(problems).toEqual([]);
     expect(values["loop.lag.mean.floor"]).toBeCloseTo(twoSd([0.01, 0.02, 0.03, 0.04, 0.05]), 9);
     expect(values["loop.lag.mean.floor"]).toBeLessThan(FLOOR_LIMITS["loop.lag.mean"]);
+  });
+
+  it("gives the floors of the GC measures from the plan floor-gc, with no limit", () => {
+    const pairs = Array.from({ length: FLOOR_PAIRS }, (_, index) => floorPair(index + 1, "floor-gc"));
+    const withGc = (id: string, share: number): CaseRecord =>
+      eachRun(caseOf(id), (run) => withMeasures(run, { "gc.share": { value: share, unit: "%" }, "gc.pause.max": { value: 4, unit: "ms" } }));
+    const records = pairs.flatMap(({ a, b }, index) => [withGc(a, 2), withGc(b, 2.01 + 0.01 * index)]);
+    const { values, problems } = gcFloorCheck(records);
+    expect(problems).toEqual([]);
+    expect(values["gc.share.floor"]).toBeCloseTo(twoSd([0.01, 0.02, 0.03, 0.04, 0.05]), 9);
+    expect(values["gc.pause.max.floor"]).toBe(0);
+    // only the GC measures: the other measures keep the floor of the plan floor
+    expect(Object.keys(values).sort()).toEqual([...GC_FLOOR_MEASURES.flatMap((name) => [`${name}.bias`, `${name}.floor`, `${name}.level`]), "lag.max.worst"].sort());
+    expect(verdictOf("floor-gc", records).problems).toEqual([]);
+    expect(GC_FLOOR_MEASURES.map(floorLimit)).toEqual([undefined, undefined]);
+    expect(floorLimit("cpu.request")).toBe(FLOOR_LIMITS["cpu.request"]);
+    // a run of a subject with no watch of its collector has the key with no value: a problem
+    const silent = records.map((record, index) => (index === 0 ? eachRun(record, (run) => withMeasures(run, { "gc.share": null })) : record));
+    expect(gcFloorCheck(silent).problems.map((each) => `${each.code} ${each.path}`)).toEqual(["read floor-gc/a1 run 0"]);
+    // the records of the plan floor are not the pairs of this plan
+    expect(gcFloorCheck(plan()).problems).toHaveLength(2 * FLOOR_PAIRS);
   });
 
   it("is the check floor of the plans", () => {

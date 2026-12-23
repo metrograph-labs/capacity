@@ -3,24 +3,10 @@
 
 import { Agent, request, type IncomingMessage } from "node:http";
 import { TOKEN, type DocumentCall, type Wire } from "./calls.ts";
+import type { Address, Answer, LinkOf } from "./open-loop.ts";
 
-/** An answer is the status of a call and the time at which its last byte came, in ns. A call that failed on its wire has the status 500. */
-export interface Answer {
-  readonly status: number;
-  readonly t: bigint;
-}
-
-/** A link is one open connection. Its caller waits for the answer of a call before it sends the next call. */
-export interface Link {
-  readonly call: (call: DocumentCall) => Promise<Answer>;
-  readonly close: () => void;
-}
-
-/** The address of a server. */
-export interface Address {
-  readonly host: string;
-  readonly port: number;
-}
+/** A link of the document service sends document calls. */
+export type Link = LinkOf<DocumentCall>;
 
 const now = (): bigint => process.hrtime.bigint();
 

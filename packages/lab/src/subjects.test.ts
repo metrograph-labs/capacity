@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { callOf } from "@capacity/documents";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_SERVICE, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -90,7 +90,15 @@ describe("NODE_HTTP", () => {
     expect(service).toEqual(["node-http-service.main.ts", "node-http-service.ts"]);
     const documents = ["documents-bare.main.ts", "documents-host.main.ts", "documents.ts"];
     expect([...new Set([DOCUMENTS_BARE, DOCUMENTS_HTTP].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name)).sort()).toEqual(documents);
-    expect([...NODE_HTTP.files, ...service, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    const gc = NODE_HTTP_GC.files.filter((name) => !NODE_HTTP.files.includes(name));
+    expect(gc).toEqual(["gc.ts", "node-http-gc.main.ts"]);
+    const parts = NODE_HTTP_PARTS.files.filter((name) => !NODE_HTTP_SERVICE.files.includes(name));
+    expect(parts).toEqual(["node-http-parts.main.ts", "parts.ts"]);
+    const runs = NODE_HTTP_RUNS.files.filter((name) => ![...NODE_HTTP_SERVICE.files, ...parts].includes(name));
+    expect(runs).toEqual(["node-http-runs.main.ts", "runs.ts"]);
+    const protocols = [...new Set([NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name));
+    expect([...protocols].sort()).toEqual(["certificate.ts", "node-http2.main.ts", "node-http2.ts", "node-tls.main.ts", "node-tls.ts", "node-websocket.main.ts", "node-websocket.ts", "protocol.ts"]);
+    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...runs, ...protocols, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });
@@ -146,6 +154,109 @@ describe("NODE_HTTP", () => {
     const line = await next();
     expect(line).toMatchObject({ ev: "fail" });
     expect(String(line["why"])).toContain("--port");
+    expect(await ended).toBe(1);
+  });
+});
+
+describe("NODE_HTTP_GC", () => {
+  it("adds only the watch of the collector to the bare subject, and it writes the pauses of the garbage of its requests", async () => {
+    // the files of the bare subject stay the same: its version and its laws do not change
+    const bare = subjectFiles(NODE_HTTP);
+    const files = subjectFiles(NODE_HTTP_GC);
+    for (const [path, content] of Object.entries(bare)) expect(files[path]).toBe(content);
+    expect(subjectDigest(NODE_HTTP_GC)).not.toBe(subjectDigest(NODE_HTTP));
+
+    const { child, next, loop, ended } = start(["--port", "0"], NODE_HTTP_GC);
+    let listening = await next();
+    while (listening.ev === "gc") listening = await next();
+    expect(listening.ev).toBe("listening");
+    expectLoop(await loop());
+    // 16 requests of 16 MiB: more garbage than the young generation holds
+    for (let sent = 0; sent < 16; sent += 1) expect((await fetch(`http://127.0.0.1:${String(listening["port"])}/?alloc=16777216`)).status).toBe(200);
+    let pauses = 0;
+    while (pauses === 0) {
+      const line = await next();
+      expect(line).toMatchObject({ ev: "gc" });
+      expect(line["ms"]).toBeGreaterThan(0);
+      expect(Number(line["total"])).toBeGreaterThanOrEqual(Number(line["max"]));
+      pauses += Number(line["count"]);
+    }
+    if (process.platform === "win32") {
+      child.kill();
+      await ended;
+      return;
+    }
+    child.kill("SIGTERM");
+    let last = await next();
+    while (last.ev === "gc") last = await next();
+    expect(last).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+    expect(await ended).toBe(0);
+  });
+});
+
+describe("NODE_HTTP_PARTS", () => {
+  it("adds the parts of the runner to the service subject, and it tells the work of the parts at its end", async () => {
+    const service = subjectFiles(NODE_HTTP_SERVICE);
+    const files = subjectFiles(NODE_HTTP_PARTS);
+    for (const name of NODE_HTTP_PARTS.files.filter((each) => NODE_HTTP_SERVICE.files.includes(each))) expect(files[`${SUBJECT_FOLDER}/${name}`]).toBe(service[`${SUBJECT_FOLDER}/${name}`]);
+
+    const { child, next, ended } = start(["--port", "0", "--loops", "3", "--checks", "2", "--period", "20", "--decisions", "5", "--retries", "2"], NODE_HTTP_PARTS);
+    const listening = await next();
+    expect(listening).toMatchObject({ ev: "listening", state: "running", parts: { loops: 3, checks: 2, period: 20, decisions: 5, retries: 2 } });
+    for (let sent = 0; sent < 4; sent += 1) expect((await fetch(`http://127.0.0.1:${String(listening["port"])}/?reply=3`)).status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    if (process.platform === "win32") {
+      child.kill();
+      await ended;
+      return;
+    }
+    child.kill("SIGTERM");
+    const parts = await next();
+    expect(parts).toMatchObject({ ev: "parts", decisions: 20, refused: 0, retries: 8 });
+    expect(Number(parts["rounds"])).toBeGreaterThan(3);
+    expect(Number(parts["checks"])).toBeGreaterThan(2);
+    expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+    expect(await ended).toBe(0);
+  });
+
+  it("stops with a line for loops with no period", async () => {
+    const { next, ended } = start(["--port", "0", "--loops", "3"], NODE_HTTP_PARTS);
+    expect(await next()).toMatchObject({ ev: "fail", why: expect.stringContaining("--period") });
+    expect(await ended).toBe(1);
+  });
+});
+
+describe("NODE_HTTP_RUNS", () => {
+  it("starts from a copy of its files with its packages, and it tells the work of the workflow runner at its end", async () => {
+    const service = subjectFiles(NODE_HTTP_SERVICE);
+    const files = subjectFiles(NODE_HTTP_RUNS);
+    for (const name of NODE_HTTP_RUNS.files.filter((each) => NODE_HTTP_SERVICE.files.includes(each))) expect(files[`${SUBJECT_FOLDER}/${name}`]).toBe(service[`${SUBJECT_FOLDER}/${name}`]);
+
+    const { child, next, ended } = start(["--port", "0", "--open", "4", "--period", "20", "--starts", "2", "--steps", "3"], NODE_HTTP_RUNS);
+    const listening = await next();
+    expect(listening).toMatchObject({ ev: "listening", state: "running", runs: { open: 4, period: 20, starts: 2, steps: 3 } });
+    for (let sent = 0; sent < 3; sent += 1) expect((await fetch(`http://127.0.0.1:${String(listening["port"])}/?reply=3`)).status).toBe(200);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    if (process.platform === "win32") {
+      child.kill();
+      await ended;
+      return;
+    }
+    child.kill("SIGTERM");
+    const runs = await next();
+    expect(runs).toMatchObject({ ev: "runs", taken: 0, started: 6, succeeded: 6, failed: 0, calls: 18 });
+    expect(Number(runs["sweeps"])).toBeGreaterThan(3);
+    expect(runs["held"]).toBe(4 * Number(runs["sweeps"]));
+    expect(await next()).toMatchObject({ ev: "stopping", signal: "SIGTERM" });
+    expect(await ended).toBe(0);
+  });
+
+  it.each([
+    [["--open", "3", "--steps", "1"], "--period"],
+    [["--starts", "3"], "--steps"],
+  ])("stops with a line for the flags %j", async (flags, name) => {
+    const { next, ended } = start(["--port", "0", ...flags], NODE_HTTP_RUNS);
+    expect(await next()).toMatchObject({ ev: "fail", why: expect.stringContaining(name) });
     expect(await ended).toBe(1);
   });
 });
@@ -221,7 +332,10 @@ describe("the subjects of the document service", () => {
     expect([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => subject.wire)).toEqual(["bare", "http", "websocket", "mcp"]);
   });
 
-  it.each([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP])(
+});
+
+describe("each subject with a driver on Node", () => {
+  it.each([DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET])(
     "$name starts from its files, answers each call of the driver as its container starts it, and stops at a signal",
     async (subject) => {
       const { child, next, loop, ended } = start(["--port", "0", "--ballast", "1048576", "--keep-alive-timeout", "0", "--cost", "20"], subject);
@@ -232,10 +346,10 @@ describe("the subjects of the document service", () => {
       folders.push(folder);
       const plan = join(folder, "load.json");
       const times = Array.from({ length: 50 }, (_, index) => index * 4);
-      const requests = [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call));
+      const requests = subject.protocol === undefined ? [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call)) : ["/?reply=1024", "/?body=512"];
       writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams: [{ key: "rate", schedule: { times }, requests, connections: { mode: "pool", size: 8 } }] }));
-      const args = ["--wire", String(subject.wire), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
-      const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
+      const args = ["--wire", String(subject.wire ?? subject.protocol), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
+      const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(subject.protocol === undefined ? "documents" : "protocols"), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
       children.push(driver);
       const code = new Promise((resolve) => driver.once("exit", resolve));
       const seen: Line[] = [];

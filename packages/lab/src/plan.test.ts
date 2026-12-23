@@ -6,7 +6,7 @@ import { GATE_JOBS } from "@mark1russell7/capacity";
 import { valueIn } from "@mark1russell7/quantity";
 import { binomialTest } from "@mark1russell7/rigor-statistics";
 import { afterEach, describe, expect, it } from "vitest";
-import { CASE_FORMAT, MAX_ARRIVALS, arrivalsOf, isIdleCase, type Case } from "./case.ts";
+import { CASE_FORMAT, MAX_ARRIVALS, arrivalsOf, caseLevel, isIdleCase, requestClassOf, type Case } from "./case.ts";
 import { windowOf } from "./cell.ts";
 import { CONTROL_CASES } from "./control.ts";
 import { FLOOR_IDS, FLOOR_PAIRS, floorPair } from "./floor.ts";
@@ -19,9 +19,11 @@ import {
   MAX_JOBS,
   PLAN_FORMAT,
   SETUP_MINUTES,
+  LAW_PLAN_JOBS,
   gateJobsFor,
   gatePlanProblems,
   matrixOf,
+  runsOf,
   planMinutes,
   planProblems,
   planSwap,
@@ -84,6 +86,33 @@ describe("the plan files of the lab", () => {
     for (const each of floor?.cases ?? []) expect({ ...each, id: base?.id, title: base?.title }).toEqual(base);
     // 10 cases: each one 4 runs with the warm-up, each run in a window of 2 x 10 s and a drain of 30 s
     expect(planMinutes(floor!)).toBe(SETUP_MINUTES + Math.ceil((10 * 4 * 50) / 60));
+  });
+
+  it("have the two plans of the laws of the garbage collector and their noise floor, by hand only", () => {
+    const { plans } = readPlans(PLANS);
+    const [heap, alloc, floor] = ["gc-heap", "gc-alloc", "floor-gc"].map((id) => plans.find((each) => each.id === id)!);
+    for (const each of [heap!, alloc!, floor!]) {
+      expect(each.triggers).toEqual([]);
+      expect(planProblems(each)).toEqual([]);
+      expect((each.cases as readonly Case[]).every((value) => value.subject === "node-http-gc")).toBe(true);
+    }
+    // each plan moves one variable, and 5 jobs give the 40 points of a law
+    const amounts = (plan: Plan, id: string): readonly number[] => (plan.cases as readonly Case[]).map((value) => (id === "heap" ? caseLevel(value, "heap") : requestClassOf(value.demand.classes[0]!.request).alloc));
+    for (const [plan, moved, held] of [[heap!, "heap", "alloc"], [alloc!, "alloc", "heap"]] as const) {
+      expect(plan.laws?.variable.id).toBe(moved);
+      expect(plan.laws?.measures.map((each) => each.id)).toEqual(["gc.share", "gc.pause.max", "latency.p90"]);
+      const values = amounts(plan, moved);
+      expect(values).toEqual([...new Set(values)].sort((a, b) => a - b));
+      expect(5 * values.length).toBeGreaterThanOrEqual(40);
+      expect(new Set(amounts(plan, held)).size).toBe(1);
+    }
+    // the noise floor is at a load of the two plans: a live heap of 64 MiB, and 1 MiB for each request
+    const loads = (plan: Plan): readonly string[] => (plan.cases as readonly Case[]).map((value) => `${caseLevel(value, "heap")} ${requestClassOf(value.demand.classes[0]!.request).alloc}`);
+    expect(floor!.check).toBe("floor-gc");
+    expect(floor!.cases.map((each) => each.id)).toEqual(Array.from({ length: FLOOR_PAIRS }, (_, index) => floorPair(index + 1, "floor-gc")).flatMap((pair) => [pair.a, pair.b]));
+    expect(new Set(loads(floor!)).size).toBe(1);
+    expect(loads(heap!)).toContain(loads(floor!)[0]);
+    expect(loads(alloc!)).toContain(loads(floor!)[0]);
   });
 
   it("have the two gate plans of the laws of the request rate, in 13 jobs: the first also on a pull request, the second adds a cost and must block", () => {
@@ -198,6 +227,7 @@ describe("the plan files of the lab", () => {
     const plans = [
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
       ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
+      ["alerts-start-incidents-3000", ["alerts-start-incidents-3000/ladder"], ["main"]],
       ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
       ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
@@ -253,6 +283,26 @@ describe("the plan files of the lab", () => {
     expect(new Set(base.map((amount) => valueIn(amount, "B")))).toEqual(new Set([16 * 1024 * 1024]));
     expect(sizes).toContain(16 * 1024 * 1024);
     expect(traces.points.map((point) => valueIn(point.at["traces"]!, "{request}/s"))).toEqual([0, 1, 3, 10, 20, 40, 60, 80, 100]);
+  });
+
+  it("have an incidents ladder of alerts up to 3000: the laws and the facts of the old ladder, and one build that accepts the count", () => {
+    const plans = readPlans(PLANS).plans;
+    const old = plans.find((each) => each.id === "alerts-start-incidents");
+    const plan = plans.find((each) => each.id === "alerts-start-incidents-3000");
+    const [ladder] = (plan?.cases ?? []).filter(isStartCase);
+    const before = (old?.cases ?? []).filter(isStartCase)[0]!;
+    const counts = ladder!.points.map((point) => point.at["incidents"]!.value);
+    expect(counts).toEqual([0, 10, 500, 1000, 1400, 1800, 2200, 2600, 3000]);
+    // The old ladder ends at 1000. Thus the count 1000 compares the two ladders, and 5 rungs are above it.
+    expect(Math.max(...before.points.map((point) => point.at["incidents"]!.value))).toBe(1000);
+    expect(plan?.startLaws).toEqual(old?.startLaws);
+    // Each other level stays at the base point of the compositions. The newer contract also has the level tail, at 0.
+    const zero = before.points[0]!.at;
+    const base = { ...zero, tail: { value: 0, unit: "{event}" } };
+    for (const point of ladder!.points) expect({ ...point.at, incidents: zero["incidents"] }).toEqual(base);
+    // The contract of an older build refuses a count above 1000. Thus the seeder and the arm are the same build.
+    expect(ladder!.arms.map((arm) => arm.commit)).toEqual([ladder!.seeder]);
+    expect([ladder!.target, ladder!.watch, ladder!.probe, ladder!.windows]).toEqual([before.target, before.watch, before.probe, before.windows]);
   });
 
   it("have a plan of the full fold of alerts: the events of the run, 1 GB of memory, a heap of 1536 MB and the disk of the cloud machine", () => {
@@ -471,6 +521,11 @@ describe("the count of jobs of a gate plan", () => {
     expect(miss(6, LAW_CPU_SHARE)).toBeCloseTo(0.208, 3);
   });
 
+  it("gives 24 jobs for the 5 jobs of a law: 5 jobs get them 1 time in 80", () => {
+    expect(LAW_PLAN_JOBS).toBe(24);
+    expect(LAW_CPU_SHARE ** 5).toBeCloseTo(1 / 80, 3);
+  });
+
   it("gives the least count: each count below it misses more often than the chance", () => {
     for (const share of [0.1, 0.25, 0.5, 0.8]) {
       for (const chance of [0.05, 0.01, 0.001]) {
@@ -567,6 +622,14 @@ describe("the matrix of the workflow", () => {
     const more: StartCase = { ...first, id: `${first.id}-more`, target: { ...first.target, swap: { value: 5, unit: "GiB" } } };
     expect(planSwap({ ...app, cases: [...app.cases, more] })).toBe(5 * 1024 ** 3);
     expect(planSwap(PLAN)).toBe(0);
+  });
+
+  it("reads the runs of a dispatch: a list, a count or no text", () => {
+    expect(runsOf("")).toBeUndefined();
+    expect(runsOf("[3,1]")).toEqual([3, 1]);
+    expect(runsOf("3")).toEqual([1, 2, 3]);
+    expect(matrixOf([PLAN], runsOf(String(LAW_PLAN_JOBS))).include).toHaveLength(24);
+    for (const text of ["0", "1.5", String(MAX_JOBS + 1), "x", "{}", '"2"']) expect(() => runsOf(text)).toThrow(/not a JSON list or a count/);
   });
 
   it("refuses runs that are not different whole numbers above 0, and a matrix that GitHub does not start", () => {

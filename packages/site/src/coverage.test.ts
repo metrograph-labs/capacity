@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { LOAD_GRID, LOAD_MEASURES, LOOP_MEASURES, RUN_MEASURES, START_MEASURES } from "@capacity/lab";
+import { GC_MEASURES, LOAD_GRID, LOAD_MEASURES, LOOP_MEASURES, RUN_MEASURES, START_MEASURES } from "@capacity/lab";
 import { describe, expect, it } from "vitest";
 import {
   FAMILIES,
@@ -61,6 +61,7 @@ describe("the lists of the page and of the lab", () => {
       ...Object.keys(RUN_MEASURES),
       ...Object.keys(LOAD_MEASURES).filter((each) => each.startsWith("latency.")),
       ...Object.keys(LOOP_MEASURES),
+      ...Object.keys(GC_MEASURES),
     ]);
     expect(RECORD_MEASURES.filter((each) => familyOf(each) === undefined)).toEqual(["elapsed"]);
   });
@@ -181,6 +182,13 @@ describe("the coverage query", () => {
     const matrices = coverage(laws, [plans[1]!], "CPU A");
     expect(tally(goalCells(matrices)).measured).toBe(0);
     expect(coverage(laws, plans, "CPU A").map((each) => each.families.length)).toEqual([6, 6, 6, 7, 6]);
+  });
+
+  it("gives the garbage collection of a request only for the plans of the subject with the watch of its collector", () => {
+    const withGc = coverage(laws, [...plans, plan("gc-heap", ["node-http-gc"], "heap")], "CPU A");
+    expect(cellOf(withGc, "node", "heap", "gc").state).toBe("measured");
+    expect(cellOf(withGc, "node", "heap", "latency").state).toBe("measured");
+    expect(cellOf(withGc, "node", "rate", "gc").state).toBe("none");
   });
 
   it("gives each CPU model one time, the model with the most laws first, and its short name", () => {

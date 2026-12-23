@@ -5,7 +5,7 @@ import { CASE_FORMAT, SUBJECTS, type Case } from "./case.ts";
 import { subjectDigest } from "./subjects.ts";
 import { cellOf, streamsOf } from "./cell.ts";
 import { measureCase } from "./measure.ts";
-import { CPUSET_MEASURES, LOAD_MEASURES, LOOP_MEASURES, RECORD_FORMAT, RUN_MEASURES, cpusetMeasures, loadMeasures, loopMeasures, recordOf, runRecordOf } from "./record.ts";
+import { CPUSET_MEASURES, LOAD_MEASURES, GC_MEASURES, LOOP_MEASURES, RECORD_FORMAT, RUN_MEASURES, cpusetMeasures, loadMeasures, gcMeasures, loopMeasures, recordOf, runRecordOf } from "./record.ts";
 
 const MIB = 1024 * 1024;
 
@@ -146,7 +146,7 @@ describe("the record of one run", () => {
     ]);
     expect(value(measures["lag.max"])).toBeCloseTo(0.2, 6);
     expect(Object.keys(measures).sort()).toEqual(
-      [...Object.keys(RUN_MEASURES), ...Object.keys(LOAD_MEASURES), ...Object.keys(CPUSET_MEASURES), ...Object.keys(LOOP_MEASURES)].sort(),
+      [...Object.keys(RUN_MEASURES), ...Object.keys(LOAD_MEASURES), ...Object.keys(CPUSET_MEASURES), ...Object.keys(LOOP_MEASURES), ...Object.keys(GC_MEASURES)].sort(),
     );
     expect(record.resets).toEqual([]);
     expect(record.missing).toBeNull();
@@ -189,6 +189,33 @@ describe("the record of one run", () => {
     expect(empty(loopMeasures([{ ev: "listening", t: at(0) }], run(0).resources))).toBe(true);
     // a record of a subject before CAP-68 has no lines `loop`
     for (const name of Object.keys(LOOP_MEASURES)) expect(runRecordOf(run(0)).measures[name as keyof typeof LOOP_MEASURES]).toBeNull();
+  });
+
+  it("gives the share of time in garbage collection and the longest pause from the lines `gc` inside the window of the readings", () => {
+    // a span of 100 ms that ends at the time `end` (ms after the start of the schedule), on the clock of the readings
+    const span = (end: number, total: number, max: number): ProbeEvent => ({ ev: "gc", t: at(end), ms: 100, count: 1, total, max, limit: 281_018_368 });
+    const server: readonly ProbeEvent[] = [
+      // before the first reading (4.001 s) and after the last reading (7 s): they do not count
+      span(-1_000, 100, 100),
+      span(2_100, 100, 100),
+      span(100, 12, 9),
+      span(200, 0, 0),
+      span(300, 3, 2),
+      // a line of the loop, and a line with no time of its pauses: they do not count
+      { ev: "loop", t: at(150), ms: 100, resolution: 10, count: 1, mean: 11, max: 50, active: 1, idle: 1 },
+      { ev: "gc", t: at(400), ms: 100 },
+    ];
+    expect(gcMeasures(server, run(0).resources)).toEqual({ "gc.share": { value: 5, unit: "%" }, "gc.pause.max": { value: 9, unit: "ms" }, "gc.heap.limit": { value: 281_018_368, unit: "B" } });
+    expect(runRecordOf(run(0, { server })).measures["gc.share"]).toEqual({ value: 5, unit: "%" });
+    // a subject with the watch and no pause has the share 0
+    expect(gcMeasures([span(100, 0, 0)], run(0).resources)).toEqual({ "gc.share": { value: 0, unit: "%" }, "gc.pause.max": { value: 0, unit: "ms" }, "gc.heap.limit": { value: 281_018_368, unit: "B" } });
+    // a line of a subject before the limit has the pauses and no limit
+    expect(gcMeasures([{ ev: "gc", t: at(100), ms: 100, count: 1, total: 1, max: 1 }], run(0).resources)).toMatchObject({ "gc.share": { value: 1 }, "gc.heap.limit": null });
+    // a subject with no watch, and a run with no readings, have no read
+    const none = { "gc.share": null, "gc.pause.max": null, "gc.heap.limit": null };
+    expect(gcMeasures([{ ev: "listening", t: at(0) }], run(0).resources)).toEqual(none);
+    expect(gcMeasures(undefined, run(0).resources)).toEqual(none);
+    expect(gcMeasures(server, undefined)).toEqual(none);
   });
 
   it("gives the use of the CPUs of each CPU set in cores, with the parts of the busy time", () => {

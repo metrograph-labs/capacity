@@ -8,13 +8,13 @@ import { readLaw } from "@mark1russell7/capacity/schema";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
-import type { Case } from "./case.ts";
+import { caseLevel, type Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
 import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { isStartCase } from "./start.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, wave, FAST_FORMS } from "./law-fixtures.ts";
 import type { LawJob, Timed } from "./manifest.ts";
 
 describe("the laws of a plan", () => {
@@ -775,5 +775,40 @@ describe("the laws net of the idle base", () => {
     expect(messages({ net: true })).toEqual([]);
     expect(messages({ net: false })).toEqual(["laws.measures[0].net: The net mark is not true."]);
     expect(messages({ id: "latency.p50", net: true })).toEqual(['laws.measures[0].net: The measure "latency.p50" has no idle part. Only cpu.request, memory, memory.high take the net mark.']);
+  });
+});
+
+describe("the laws of the garbage collector", () => {
+  const HEAP = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "gc-heap")!;
+  const MIB = 1024 * 1024;
+  // the true law of the fixtures: 2 % of the time, and 0.01 % more for each MiB of live heap
+  const shareOf = (heap: number): number => 2 + (0.01 * heap) / MIB;
+  const jobs: readonly LawJob[] = Array.from({ length: 5 }, (_, k) => ({
+    timed: timedOf("gc-heap", runOf(1), EPYC, `2026-12-22T06:0${k}:00Z`),
+    records: (HEAP.cases as readonly Case[]).map((value, index) => {
+      const record = recordFor(value, index, k + 1, EPYC);
+      const heap = caseLevel(value, "heap");
+      return { ...record, runs: record.runs.map((run, r): RunRecord => ({ ...run, measures: { ...run.measures, "gc.share": { value: shareOf(heap) + 0.01 * wave(index, k, r), unit: "%" } } })) };
+    }),
+  }));
+  const plan = { id: "gc-heap", laws: { ...HEAP.laws!, measures: HEAP.laws!.measures.filter((each) => each.id === "gc.share").map((each) => ({ ...each, forms: FAST_FORMS })) } };
+  const gcFloor: Timed = { ...timedOf("floor-gc", runOf(20), EPYC, "2026-12-22T05:00:00Z"), verdict: { check: "floor-gc", values: { "gc.share.floor": 0.04 }, problems: [] } };
+
+  it("gives the law of the share of time in garbage collection over the live heap, with the noise of the plan floor-gc", () => {
+    const { laws, problems } = lawsOf(plan, jobs, [...FLOORS, gcFloor], OPTIONS);
+    expect(problems).toEqual([]);
+    expect(laws.map(({ law }) => law.id)).toEqual(["node-http-gc/gc-heap/epyc-7763/gc.share"]);
+    const [{ law }] = laws as readonly [(typeof laws)[number]];
+    expect(checkLaw(law)).toEqual([]);
+    expect(law.measure).toEqual({ id: "gc.share", unit: "%" });
+    expect(law.form.id).toBe("linear");
+    expect(law.noise).toEqual({ floor: 0.04, cpu: EPYC, runs: [runOf(20)] });
+    expect(law.variables).toEqual([{ id: "heap", unit: "B", min: 8 * MIB, max: 232 * MIB, scale: "linear" }]);
+  });
+
+  it("gives no law with only the plan floor, because that plan has no noise of the collector", () => {
+    const { laws, problems } = lawsOf(plan, jobs, FLOORS, OPTIONS);
+    expect(laws).toEqual([]);
+    expect(problems).toEqual([{ code: "noise", path: "node-http-gc/gc-heap/epyc-7763/gc.share", message: "No floor job with no problem has a noise floor of gc.share." }]);
   });
 });

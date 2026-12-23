@@ -62,6 +62,9 @@ export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range, RunSpr
 export { constantIntervals, lawValue } from "./value.ts";
 export type { DriftVerdict, LawDrift } from "./drift.ts";
 export { lawDrift } from "./drift.ts";
+export type { LawChange } from "./change.ts";
+export { lawChange } from "./change.ts";
+export { retryFactor } from "./retry.ts";
 export type { CpuFactor } from "./factor.ts";
 export { MEASURED_CPU, cpuFactor, moveLaw } from "./factor.ts";
 export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue, Reach } from "./knee.ts";
@@ -131,6 +134,19 @@ export type {
   PartValue,
 } from "./composition.ts";
 export { COMPOSITION_FORMAT, checkComposition, compositionValue, isLawTerm } from "./composition.ts";
+export type {
+  HeldOutCheck,
+  HeldOutPoint,
+  HeldOutRead,
+  PairFit,
+  PairOptions,
+  PairRank,
+  RankingOptions,
+  TogetherProblem,
+  VariableRank,
+  VariableRanking,
+} from "./together.ts";
+export { heldOutCheck, ladderComposition, pairLaw, variableRanking } from "./together.ts";
 export type { Observation, ObservedClass, WorkloadName } from "./observe.ts";
 export { observedWorkload } from "./observe.ts";
 export type {
@@ -152,6 +168,8 @@ export type { LimitUse } from "./limit.ts";
 export { limitAmount, limitUse, limitUses } from "./limit.ts";
 export type { CountReach, LimitCount, LimitLadder, LimitReach, ScaleLadder, ScaleModel, ScaleOptions, ScaleProblem, ScaleProblemCode, ScaleRule } from "./scale.ts";
 export { SCALE_MOST, SCALE_STEPS, countReach, scaleLadder, scaleRule } from "./scale.ts";
+export type { CostOptions, CostProblem, InstanceCost, InstanceModel, InstancePrice, PriceList, PriceProblem, RequestCost } from "./price.ts";
+export { PRICES_FORMAT, checkPrices, instanceCosts, requestCost } from "./price.ts";
 export type { ScaleLoads, ScalePolicy, ScalePolicyModel, ScalePolicyName, ScalePolicyOptions, ScalePolicyProblem, ScalePolicySource, ScaleStep } from "./scale-policy.ts";
 export { SCALE_POLICY_FORMAT, SCALE_POLICY_MOST, checkScalePolicy, scalePolicy } from "./scale-policy.ts";
 export type { LiveCheck, LiveDrift, LiveState, LiveUse, MeasureDrift, MeasureRead } from "./live-check.ts";

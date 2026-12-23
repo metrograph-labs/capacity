@@ -3,7 +3,8 @@ import type { Cell, ClientImage, LoadStream, Target } from "@mark1russell7/harne
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { constant, type ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { CASE_RATE, SUBJECTS, caseCost, caseLevel, caseProblems, isIdleCase, requestClassOf, type Case } from "./case.ts";
-import { requestOf } from "./subject/class.ts";
+import type { Protocol } from "./protocol-links.ts";
+import { pathOf, requestOf } from "./subject/class.ts";
 import { NODE_IMAGE, SUBJECT_FOLDER, driverProgram, subjectFiles, type LabSubject } from "./subjects.ts";
 
 /** This number is the port of the listener of a subject in its container. */
@@ -17,6 +18,12 @@ export const READING_PERIOD: Quantity = { value: 250, unit: "ms" };
  * queue for up to one more duration. A request with no reply at the end is unfinished.
  */
 export const DRAIN: Quantity = { value: 30, unit: "s" };
+
+/**
+ * These sysctls of the client give a case of fresh connections more local ports: 1024 to 65535. A closed connection keeps its port
+ * for one minute. Thus the ports are the limit of the connections of a case in all its runs.
+ */
+export const FRESH_PORTS = { first: 1024, last: 65_535 } as const;
 
 /** The options of a cell tell the host of the lab. */
 export interface CellOptions {
@@ -58,10 +65,12 @@ export const subjectOf = (value: Case): LabSubject => {
 /**
  * This function gives the command of the subject of a case. The subject keeps each connection
  * (`--keep-alive-timeout 0`), and the level `heap` of the demand is its ballast. A case with a cost (`caseCost`) gives the flag `--cost`.
+ * Each level that the subject names (`LabSubject.levels`) gives a flag with the name of the level.
  */
 export const commandOf = (value: Case): readonly string[] => {
   const heap = caseLevel(value, "heap");
   const cost = caseCost(value);
+  const levels = (subjectOf(value).levels ?? []).filter((name) => caseLevel(value, name) > 0);
   return [
     "node",
     `${SUBJECT_FOLDER}/${subjectOf(value).program}`,
@@ -71,6 +80,7 @@ export const commandOf = (value: Case): readonly string[] => {
     "0",
     ...(heap > 0 ? ["--ballast", String(heap)] : []),
     ...(cost > 0 ? ["--cost", String(cost)] : []),
+    ...levels.flatMap((name) => [`--${name}`, String(caseLevel(value, name))]),
   ];
 };
 
@@ -82,26 +92,57 @@ export const streamArrivals = (arrivals: ScheduleOptions, key: string): Schedule
   arrivals.arrivals === "poisson" ? { arrivals: "poisson", seed: `${arrivals.seed}/${key}` } : arrivals;
 
 /**
+ * This function gives the text of the request of a class for the driver of its subject. The client
+ * `load` gets a whole HTTP/1.1 request. A wire gets a call of the document service as JSON (`callOf`), and a protocol gets the
+ * path of the class.
+ */
+const requestTextOf = (value: Case, request: Case["demand"]["classes"][number]["request"]): string => {
+  const subject = subjectOf(value);
+  const asked = requestClassOf(request);
+  if (subject.protocol !== undefined) return pathOf(asked);
+  return subject.wire === undefined ? requestOf(asked, `${value.subject}:${SUBJECT_PORT}`) : JSON.stringify(callOf(asked));
+};
+
+/**
  * This function gives the streams of the driver for a case: one stream for each class. A stream
  * has the rate of its class for the duration of the case. Each request of a stream is the request of its class.
  * Each stream has the connections of the case. A case with no connections gives streams with no such field: a pipeline.
  * The classes of an idle case have the rate 0, thus their streams have no arrival.
- *
- * The request of a subject with a wire is a call of the document service as JSON (`callOf`). Its driver writes the call for its wire.
  */
 export const streamsOf = (value: Case): readonly LoadStream[] =>
   value.demand.classes.map((entry) => ({
     key: entry.id,
     plan: { profile: constant(valueIn(entry.rate, CASE_RATE), valueIn(value.duration, "ms")), options: streamArrivals(value.arrivals, entry.id) },
-    requests: [subjectOf(value).wire === undefined ? requestOf(requestClassOf(entry.request), `${value.subject}:${SUBJECT_PORT}`) : JSON.stringify(callOf(requestClassOf(entry.request)))],
+    requests: [requestTextOf(value, entry.request)],
     ...(value.connections === undefined ? {} : { connections: value.connections }),
   }));
 
-/** This function gives the driver of a wire: the driver of the document service, on the stock image of Node. */
-export const wireClient = (wire: Wire): ClientImage => ({
+/** This function gives a driver on Node for one way of the requests, on the stock image of Node. */
+const nodeClient = (driver: Parameters<typeof driverProgram>[0], way: string, options: readonly string[] = []): ClientImage => ({
   image: NODE_IMAGE,
-  command: ["node", "--input-type=module", "-e", driverProgram(), "--", "--wire", wire],
+  command: ["node", "--input-type=module", "-e", driverProgram(driver), "--", "--wire", way, ...options],
 });
+
+/** This count is the most processes of the driver of a protocol. A subject with one core leaves 3 CPUs on a runner with 4 CPUs. */
+export const DRIVER_PROCESSES = 3;
+
+/** This function gives the driver of a wire: the driver of the document service. */
+export const wireClient = (wire: Wire): ClientImage => nodeClient("documents", wire);
+
+/**
+ * This function gives the driver of a protocol: the driver of the request classes on TLS, HTTP/2 or a WebSocket. One process
+ * of the driver uses one core, as the subject does. Thus some processes send the plan together. The subject then comes to its limit first.
+ */
+export const protocolClient = (protocol: Protocol, processes: number = DRIVER_PROCESSES): ClientImage => nodeClient("protocols", protocol, ["--processes", String(processes)]);
+
+/**
+ * This function gives the client of a subject: the driver of its wire or of its protocol, or the client `load`. The driver of
+ * a protocol has one process for each of its CPUs, and at most `DRIVER_PROCESSES`.
+ */
+const clientOf = ({ wire, protocol }: LabSubject, cpus: number): ClientImage | "load" => {
+  if (protocol !== undefined) return protocolClient(protocol, Math.min(DRIVER_PROCESSES, cpus));
+  return wire === undefined ? "load" : wireClient(wire);
+};
 
 /**
  * This function gives the longest time of one run of a case. For a case of load, it is two durations and the drain. For an
@@ -115,7 +156,7 @@ export const windowOf = (value: Case): Quantity =>
  * the record of the case with `recordOf`.
  *
  * - The subject has the CPU quota and the memory limit of the instance, on its own CPUs.
- * - The driver is the client `load`, or the driver of the document service for a subject with a wire (`wireClient`).
+ * - The driver is the client `load`, the driver of the document service for a wire (`wireClient`), or the driver of a protocol (`protocolClient`).
  * - The driver sends each class as one stream, and the reader reads the subject at `READING_PERIOD`.
  *   The two have the other CPUs of the host.
  * - The cell predicts no detection. Its verdict is a measure, and the record keeps each measure.
@@ -133,6 +174,7 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
   if (cpu === undefined || memory === undefined) throw new RangeError("The instance of the case has no cpu or no memory.");
   const cores = valueIn(cpu, "{core}");
   const sets = cpuSetsOf(cores, options.cpus);
+  const driverCpus = options.cpus - Math.max(1, Math.ceil(cores - 1e-9));
   const idle = isIdleCase(value);
   const target: Target = {
     image: subject.image,
@@ -147,8 +189,8 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
   return {
     name: `${value.id}: ${value.title}`,
     target,
-    sysctls: {},
-    client: subject.wire === undefined ? "load" : wireClient(subject.wire),
+    sysctls: value.connections?.mode === "fresh" ? { "net.ipv4.ip_local_port_range": `${FRESH_PORTS.first} ${FRESH_PORTS.last}` } : {},
+    client: clientOf(subject, driverCpus),
     probe: { mode: "schedule", keepalive: false, streams: streamsOf(value) },
     fault: "none",
     // the harness waits for the driver for the window after the hold

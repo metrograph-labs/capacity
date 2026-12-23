@@ -120,6 +120,8 @@ Each run record has the measures of the container and the measures of the driver
 | `others.cpuset.busy` and the same parts | `{core}` | The use of the CPUs of the driver and of the reader. |
 | `loop.lag.mean`, `loop.lag.max` | `ms` | The mean and the largest lag of the event loop of the subject. |
 | `loop.busy` | `%` | The busy part of the time of the event loop of the subject. |
+| `gc.share` | `%` | The part of the time of the subject in the pauses of its garbage collector. |
+| `gc.pause.max` | `ms` | The longest pause of the garbage collector of the subject. |
 
 The measures of the driver are also in `classes`, for each class of the demand.
 
@@ -131,6 +133,7 @@ The measures of the driver are also in `classes`, for each class of the demand.
   - The lag of a sample is its delay less the 10 ms step of the timer of the watch. A delay below the step gives a lag of 0.
   - `loop.lag.mean` adds the mean of each span times its count. Thus the mean of a run has no error.
   - Only the spans in the window of `elapsed` count. A record of a lab before CAP-68 has no loop measures.
+- **The collector measures** come from the lines `gc` of the subject, in the window of `elapsed`. Only the subject `node-http-gc` writes them. A run of each other subject has `null`, because the watch has its own cost (refer to "The subject with a watch of the collector").
 - **The lag of the driver** has no limit in the record. The checks `control` and `floor` give a limit at their light load: `LAG_LIMIT`. The check `rate` gives its own limit: `RATE_LAG_LIMIT`.
 
 ## The plans
@@ -206,6 +209,8 @@ Each limit is the worst floor plus the spread of the floors, rounded outward. Th
 
 The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. `cpuFactor` of `@mark1russell7/capacity` gives a factor for each CPU model from two laws.
 
+The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live heap of 64 MiB and 1 MiB of allocation for each request. Its check gives the noise floor of `gc.share` and of `gc.pause.max`. The two floors have no limit at this time, because a limit comes from the first 5 runs. A person starts this plan.
+
 The plan runs each night, not on each pull request. Its time limit is 54 minutes, and the floor is a property of the runners, not of the code. A test examines the check with records, with no Docker.
 
 ### The request rate
@@ -268,7 +273,116 @@ The two law sets have these measures:
 | `latency.p50` | The median latency over the size. Its knee is the first size where the latency is two times its floor. |
 
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
-- The plans have no trigger: a person starts each one with 5 runs. The time limit of each job is 53 minutes.
+- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
+
+### The heap and the garbage collector
+
+The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-23). Each plan moves one part of the work of the collector, and the other part stays.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `gc-heap` | `heap`, the live heap | 8, 64, 112, 144, 176, 192, 208, 216, 224 and 232 MiB | Each request allocates 1 MiB. |
+| `gc-alloc` | `alloc`, the allocation of a request | 128 KiB to 16 MiB, in 10 rungs | The live heap is 64 MiB. |
+
+- The rate is 100 requests each second. Thus an allocation of 1 MiB for each request is 100 MiB each second. The allocation rate is the rate times the variable `alloc`.
+- The container has 512 MiB. V8 takes its heap limit from the memory of the container: half of the memory for the old space, and the young space. By that rule, the limit of this container is approximately 270 MiB.
+- Each run gives the limit as the measure `gc.heap.limit`. `heapLimitOf` examines it in the checks of the three GC plans. The limit must be 0.5 to 0.6 of the memory of the container, and the live heap of the case must be below it.
+- The steps of `gc-heap` become smaller near the limit, because the knee is there. The last rung is below the limit, thus the process does not stop.
+- The laws are `gc.share`, `gc.pause.max` and `latency.p90`. The knee of `gc.share` is the first load where the share is two times its floor.
+- The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
+- The plans have no trigger. A person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
+
+### The variables together
+
+The plan `together` moves 8 load variables at the same time (CAP-25). Each ladder moves one variable, and its laws know no other variable. The points of the plan `together` are held out: no law uses them. They tell if the sum of the ladders is correct.
+
+- The cases come from `designCases` with the constants of `src/together.ts`: 40 points of a Latin hypercube, with a seed. A test compares the plan file with the design.
+- The range of each variable is in the range of its ladder. No case needs more than 0.65 cores for its work, thus the queue of a run is stable.
+- The composition starts with the law of the plan `base-rate`. This plan moves the rate from 100 to 400 requests each second, with each other variable at its base.
+- Each other ladder adds the change of its law from its base:
+
+| Variable | Ladder | Base | Range of the plan `together` |
+| --- | --- | --- | --- |
+| `body` | `size-body` | 16 B | 16 B to 256 KiB |
+| `alloc` | `alloc` | 1 KiB | 1 KiB to 1 MiB |
+| `work` | `block-work` | 100 us | 100 us to 1.5 ms |
+| `wait` | `inflight` | 1 ms | 1 ms to 250 ms |
+| `reply` | `size-reply` | 16 B | 16 B to 256 KiB |
+| `concurrency` | `connections` | 64 connections | 128 to 1024 connections |
+| `heap` | `heap` | 8 MiB | 8 MiB to 128 MiB |
+
+The workflow `laws.yml` does the check when its runs have jobs of the plan `together` (`togetherOf`). It gives a result for `cpu.request`, `memory.high` and `latency.p50` on each CPU model:
+
+1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law is a problem that names the law.
+2. `heldOutCheck` counts the demands with a measured value in the range of one more run. The composition holds when the count is not too small.
+3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
+4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
+
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+
+The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
+
+Start the plans `base-rate`, `heap`, `alloc` and `together` with [24 runs on one CPU model](#the-runs-of-a-law) each. The other ladders also need their laws on the same CPU model.
+
+### The parts of the runner
+
+Six plans give the laws of the parts of the service runner (CAP-30). The subject `node-http-parts` is the service subject with added parts. A part does no work of its own, thus its cost is the cost of the runner.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `parts-loops` | `loops` | 10 to 700 loops | A period of 100 ms |
+| `parts-loops-period` | `period` | 20 ms to 1 s | 100 loops |
+| `parts-checks` | `checks` | 10 to 700 checks | A period of 100 ms |
+| `parts-checks-period` | `period` | 20 ms to 1 s | 100 checks |
+| `parts-decisions` | `decisions`, for each request | 1 to 1000 decisions of a token bucket | No loop and no check |
+| `parts-retries` | `retries`, for each request | 1 to 10 retries, each 1 ms after its try | No loop and no check |
+
+- The rate is 100 requests each second on one core. The laws are `cpu.request`, `loop.busy`, `memory.high` and `latency.p50`.
+- A case gives each part as a level of its demand. A different subject refuses these levels.
+- At its stop, the subject writes the line `parts` with the count of rounds, polls, decisions and retries. The line shows that each part did its work.
+- The retries operate beside the reply, thus they do not delay it. Their cost is the CPU time of the client that retries.
+- The load that the retries add to the server is a different cost. `retryFactor` of `@mark1russell7/capacity` gives its factor.
+
+The summary of the workflow `laws.yml` gives the CPU time of one round, one poll, one decision and one retry (`partCostsOf`). It divides the change of the law of `cpu.request` by the units that the ladder adds. A loop and a check have two ladders, thus their cost comes in two ways. When the two costs are different, the count or the period has a cost of its own.
+
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
+
+#### The stability border
+
+A service is stable if its load is below `C / (wL · wC)`. The theorem comes from [Metastable Failures in the Wild](https://www.usenix.org/conference/osdi22/presentation/huang-lexiang). The laws of the parts give the numbers (CAP-31).
+
+| Term | What it is | The weights that give it |
+| --- | --- | --- |
+| `C` | The requests each second that the CPU can serve with no part | The CPU time of one request |
+| `wL` | The work that one arrival adds, as a factor | The CPU time of one decision and of one retry, and `retryFactor` |
+| `wC` | The loss of capacity, as a factor | The CPU time of one loop round and of one check poll |
+
+- `borderWeightsOf` gives the weights of each CPU model as data, each with its interval and its laws. The format is `capacity-border/1`.
+- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts.
+- `borderOf` gives the four terms for a service: its loops, checks, decisions, retries and CPU.
+- A loop and a check have two ladders. Their interval holds the two costs, thus it is wide when the costs do not agree.
+- The CPU time of a request comes from `parts-decisions`, less its decisions. It holds the idle work of the runner at 100 requests each second.
+
+### The runs of a workflow runner
+
+Four plans give the laws of the workflow runner `@mark1russell7/workflow-runner` (CAP-141). The subject `node-http-runs` is the service subject with that runner. The procedure of each step does no work, and the store is in memory. Thus the cost is the cost of the runner.
+
+| Plan | The variable | The rungs | What stays |
+| --- | --- | --- | --- |
+| `runs-open` | `open` | 50 to 3000 open runs of another runner | A sweep each 100 ms |
+| `runs-open-period` | `period` | 20 ms to 1 s between two sweeps | 500 open runs |
+| `runs-starts` | `starts`, for each request | 1 to 10 runs with one step | No sweep |
+| `runs-steps` | `steps`, for each run | 1 to 25 steps | One run for each request, and no sweep |
+
+- A sweep calls `recover` of the runner. It reads the record of each open run, and it takes each run with no live lease.
+- Each open run of the subject has the live lease of another runner. Thus a sweep reads each one and takes none.
+- The runs operate beside the reply. The subject drops the record of each run at its end, thus its memory does not grow with the count of runs.
+- At its stop, the subject writes the line `runs` with the count of sweeps, open runs, starts, ends and calls. The line shows that the runner did its work.
+- A store on a disk has a cost of its own. These laws do not hold it.
+
+The summary of the workflow `laws.yml` gives the CPU time of one read of an open run, one run and one more step (`partCostsOf`). The load of a service is the sum of its parts. For example, 300 open runs with a sweep each 20 s are 15 reads each second.
+
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 ### The process age
 
@@ -440,11 +554,27 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 
 A push to `main` starts no run: the next night measures each merge of the day in one run. A schedule or a pull request with the stamp of an earlier pass starts no plan ("The stamp of a pass").
 
-The input `runs` of a dispatch is a JSON list of numbers. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
+The input `runs` of a dispatch is a JSON list of numbers, or a count. Each run of each plan is a job on its own runner, thus a limit can take the worst of many runners. For example, 5 runs of the plan `control`:
 
 ```sh
 gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 ```
+
+### The runs of a law
+
+A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 5 of 12 jobs get the Intel Xeon 6975P-C, the model of the laws. Thus 24 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 5 jobs give them 1 time in 80.
+
+The input `models` of a dispatch names the CPU ids that measure (`CPU_IDS`). A job on another CPU model measures nothing. It ends after its setup and keeps its runner for some minutes only.
+
+This command compares the law files with the plans. It gives each plan with no law, each plan with laws of another harness, and the commands that start their runs. It starts no run.
+
+```sh
+node src/laws.main.ts waiting
+```
+
+- One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
+- The command names only plans with laws. The laws of the collector also need the plan `floor-gc`, and each other law needs the plan `floor`. The variables together need the plan `together`.
+- When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
 The workflow has three steps:
 
@@ -498,6 +628,33 @@ The stamp is the SHA-256 of the inputs of the timed runs: the action `pass-stamp
 - **A dispatch** gets no stamp: it always starts its plans.
 - **A fault** of the stamp gives no stamp. Then the plans start.
 
+### The inputs of a plan
+
+The function `planInputs` gives the files that can change the records of a plan. The command `plan-inputs.main.ts` writes them as job rules (`planRules`), in the format of the selector of precise CI:
+
+```sh
+node packages/lab/src/plan-inputs.main.ts                 # each plan of the trigger pull_request
+node packages/lab/src/plan-inputs.main.ts --plans rate    # one plan
+```
+
+```json
+{ "workflow": "lab.yml", "job": "lab/rate", "packages": "none", "paths": ["packages/lab/plans/rate.json", "packages/lab/src/cell.ts"] }
+```
+
+- **The modules.** `esbuild` finds each module that the program of the job and the subjects of the plan load. Thus the list follows the code, and no person keeps it.
+- **The code of a start.** Only a plan with a start case loads `start-measure.ts`, with a lazy import. Thus a change of the code of a start starts no plan of load. The list `LAZY` names each lazy import, and a lazy import that is not in the list is an error.
+- **The data.** The rule has the plan file. A gate plan also has the plan of its laws, the plan `floor` and the law files.
+- **The check.** A test starts the program and makes the cells of a plan in a child process. A hook records each file that the child loads or reads. A file that the rule does not cover fails the test.
+- **The choice.** In a pull request, the job `plan` of `lab.yml` writes the rules and gives them to the action `select` of the template. The action writes the choice of each plan. `timed.main.ts plan --selection <file>` then leaves out each plan that the change does not reach (`choosePlans`).
+- **The safe side.** A rule that fails, a record with no read and a plan with no choice start the plan. A change of the lockfile or of a workflow starts each plan. The schedule and a dispatch do not read the choice, thus each night measures each plan on `main`.
+- **The files that decide.** A change of `pull-plan.ts` or `plan-inputs.ts`, or of their commands, starts each plan (the input `global` of the action).
+
+| A pull request that changes only | The plans of the trigger `pull_request` that it can change |
+| --- | --- |
+| `src/start-measure.ts` or `src/subject/app-start.main.ts` | 0 of 3 |
+| `plans/rate.json` | 1 of 3: `gate-rate` |
+| `src/subject/node-http.ts` or `src/gate.ts` | 3 of 3 |
+
 ### The share of the runners
 
 The runners of the owner of the repository are a pool of 60 jobs, and the repositories of the owner share it. This repository uses at most 60 % of the pool: 36 jobs at one time.
@@ -542,6 +699,22 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
 - **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
 - **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+- **The peak.** The command also tells the peak of the rule with the new values and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
+
+##### The first refresh
+
+The first refresh read the 252 runs of 15 to 22 December 2026. The rule then counts 40 jobs, and the share is 36. Thus `package.json` does not hold the values, and the burst stays.
+
+| Class | With the burst | With the measured runs |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 15 jobs, a burst of 9 runs | 14 jobs, 8 measured runs |
+| The classes `other` | 7 jobs, the largest class one time | 15 jobs, the sum of the measured classes and the largest other class |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 11 jobs |
+
+- **The cause.** The rule adds up each measured class `other`: `lab.yml`, `start-limits.yml`, `pages.yml` and `security.yml` give 8 jobs. Without the measured runs, the rule counts only the largest class.
+- **The true peak.** In the same 7 days, these four classes held at most 6 jobs at one time. The sum of 8 is thus a bound that the records did not reach.
+- **The parts of 40.** The one pull workflow gives 14 jobs, and the classes `push` with `queue.yml@pull` give 11. The measured classes `other` give 8. A dispatch of `release.yml` gives 7, because the shared CI in it has 7 jobs.
+- **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
 ### The folder of a run
 
@@ -583,11 +756,11 @@ The law sets have these measures:
 | `block-work` and `block-rate` | `latency.p50` and `latency.p90` with the forms `constant`, `linear`, `power`, `hinge` and `queue`, and `cpu.request` |
 
 - The check `rate` judges the records, as for the plans of the request size.
-- The plans have no trigger: a person starts each one with 5 runs.
+- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law).
 
 ## The laws
 
-A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work` and `block-rate` have a law set. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
+A plan with the field `laws` gives laws from its records. The law set tells the class of its cases, the load variable and each measure of a law. The plans `rate`, `age`, `overhead`, `overhead-host`, `size-body`, `size-reply`, `connections`, `inflight`, `block-work`, `block-rate`, `gc-heap`, `gc-alloc`, `base-rate`, `heap` and `alloc` have a law set. The six plans `parts-*` and the four plans `runs-*` also have one. The variable of a law set is the rate, a field of the request, a level, `age` or `concurrency`. The time of the runs of each case gives `age`, and the size of its pool of connections gives `concurrency`.
 
 ```json
 "laws": {
@@ -681,6 +854,26 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
 - The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
 
+### New laws for a newer harness
+
+Each law has the version of `@mark1russell7/harness` as a condition. Thus one pull request moves the pin and the laws together. The test `harness-pin.test.ts` is red until the two agree.
+
+1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
+2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench.
+3. Start `laws.yml` on the same branch, with the id of the Lab run.
+4. Download the artifact `laws-<run>` into `packages/capacity/laws`. Examine each law that moved, then commit the files.
+5. Push the files. The gate plans of the pull request then compare new records with the new laws.
+
+```sh
+gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f bench=none -f runs="[$(seq -s, 24)]"
+gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
+gh run download <laws run> -R metrograph-labs/capacity -n laws-<laws run> -D packages/capacity/laws
+```
+
+- **The count of the runs.** A law needs 5 jobs on its CPU model, and 5 of 12 jobs get the model of the laws. `gateJobsFor(LAW_CPU_SHARE, GATE_MISS, 5)` gives 24 jobs. A plan with 5 jobs gets the 5 only 1 time in 80.
+- **Too few jobs.** Start the Lab run again, and give the ids of the two runs to `laws.yml`. The fit pools their jobs.
+- **A measure with no new law.** Its old file stays, and the test stays red. Do not write the new version into the old file: the condition tells what measured the law.
+
 ### The gate of the laws
 
 A gate plan measures the subject again at some points of the laws of another plan. The gate compares each value with the run range of its law (`planGate`). Thus a change of Node, of the runner or of the subject cannot move a law with no signal.
@@ -763,6 +956,25 @@ node src/gate.main.ts --records <folder> [--records <folder>] [--laws <folder>] 
 - The default folder of the laws is the folder `laws` of the package capacity.
 - The summary of the job has a row for each law, each job with no read and the first reads that the laws left out.
 - The exit code is 1 when a gate does not give the outcome that its plan expects. A gate with no job also gives 1.
+
+### The runs on cloud machines
+
+The laws hold for the CPU model of the CI runners. Runs on a cloud machine give the factor of its CPU model (CAP-39). These runs cost money, thus a person sets a monthly cap first.
+
+```sh
+node src/cloud.main.ts budget --prices prices.json --plans rate,floor --cap 10 --unit USD
+node src/cloud.main.ts factors --laws ../capacity/laws --from "Intel(R) Xeon(R) 6975P-C"
+```
+
+1. Write the prices of the machine types into a file of the format `capacity-prices/1`. The prices are input data, thus the repository does not hold them.
+2. Start `budget`. It counts the time limit of each job, thus the real cost of the jobs is lower. It fails when the total is above the cap.
+3. Register one runner for each machine type, with a label of its own. The machine needs 4 CPUs, Docker and privileged containers, as the CI runner.
+4. Start the plan `rate` and the plan `floor` with 5 jobs on each label. The input `runner` of `lab.yml` gives the label. With no input, the runner is the runner of the laws.
+5. Fit the laws, then start `factors`. It compares each law with the law of the same plan on the CPU model `--from` (`cpuFactor`).
+
+- **The cost of the plans.** `rate` and `floor` with 5 jobs each need at most 11.3 hours on one machine type.
+- **What the budget does not count.** The start of a machine is not in the time limit of a job. A provider can also bill a least time, a disk and the network.
+- **What the factor does.** `moveLaw` moves each other law to the machine type. Thus `instanceCosts` can compare the types in money.
 
 ## The start cases
 
@@ -1548,6 +1760,14 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, the command `compose.main.ts` gives the log terms of the compositions of alerts from them.
 
+The plan `alerts-start-incidents-3000` moves the end of the incidents ladder from 1000 to 3000 open incidents. The home copy had more than 1000.
+
+- It has 9 rungs, and 5 rungs are above 1000. The rungs 0, 10 and 1000 are in the two ladders, thus the ladders compare there.
+- Its laws, its target and its watch are those of `alerts-start-incidents`. The base of the compositions is 10 incidents, thus the ladder holds that rung.
+- The contract of an older build refuses a count above 1000. Thus the seeder and the arm are one newer commit: <https://github.com/metrograph-labs/alerts/pull/947>.
+- At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
+- The plan has no run yet, thus the catalog has no law from it.
+
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
 - The target is the cloud machine: 1 GB of memory, a heap of 1536 MB, the mean byte rate of its disk and a cold cache.
@@ -1612,6 +1832,40 @@ node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
 - **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
+
+## The protocols
+
+Three subjects do the work of the bare subject on a different protocol (CAP-28). They take the same request classes, the same flags and the same lines.
+
+| Subject | The server | The difference from the bare subject |
+| --- | --- | --- |
+| `node-tls` | `node:https` | HTTP/1.1 on TLS. The handler is the handler of the bare subject. |
+| `node-http2` | `node:http2` | HTTP/2 with no TLS. Each request is one stream of a session. |
+| `node-websocket` | The package `ws` | One binary frame for each request, and one for its reply. |
+
+The certificate of `node-tls` is new at each start (`subject/certificate.ts`). Thus the repository holds no key. The driver does not check the certificate.
+
+The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driver `protocol-driver.ts` sends the requests of the three subjects. It uses the open loop of the driver of the document service, and it writes the lines of `load`.
+
+The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-processes.ts`). Each process sends its part of the arrivals over its part of the pool. The first process gives all of them one start time, and it writes their lines as the lines of one driver. One process has one core, as the subject has. Thus one process cannot take the subject to its limit.
+
+| Plans | The variable | The connections |
+| --- | --- | --- |
+| `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 36000 requests each second: the ladder of the plan `rate` | A pool of 64 |
+| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
+| `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
+| `fresh-rate` | 100 to 14000 requests each second to `node-http` | A new TCP connection for each request |
+| `tls-fresh-rate` | 20 to 3200 requests each second to `node-tls` | A new connection and a full handshake for each request |
+
+- The plans `rate`, `size-body` and `size-reply` give the same laws of the bare subject. The change between two laws is the cost of the protocol.
+- The ladders pass the expected limit of one core, thus the laws can have a knee. A quick run on a shared machine gave these limits: 13500 new connections each second, and 2000 full handshakes. The runs of the lab give the true values.
+- The WebSocket used 0.7 cores at 36000 requests each second in that quick run. Thus its ladder can end before the limit. A case plans at most 150000 arrivals (`MAX_ARRIVALS`).
+- A closed connection keeps a local port of the driver for one minute. Thus the cell gives the driver the ports 1024 to 65535 (`FRESH_PORTS`), and a case of fresh connections opens fewer connections than that.
+- The pool has one queue in each process. Thus an arrival can wait in one process while a connection of a different process is idle. This occurs only near the limit of the subject.
+- The latency of a request on a new connection includes the connect and the handshake.
+- The driver on Node is not the client `load`. Compare the CPU time and the memory of the subject. Do not compare a latency with a latency of `load`.
+
+Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 ## The subjects of the document service
 
@@ -1727,6 +1981,14 @@ The program writes JSON lines on its standard output. Each line has `ev` and `t`
 ### What the subject does not have
 
 The subject has no instrument. The CPU time, the memory and the network bytes of a run come from the container (CAP-11). The event-loop lag and the readings of the heap come later from their homes, as a preload of Node (CAP-12 and CAP-13). Thus each subject of each layer has the same instruments, and the subject stays bare.
+
+## The subject with a watch of the collector
+
+The subject `node-http-gc` (`NODE_HTTP_GC`) is the bare subject with a watch of its garbage collector. The program `node-http-gc.main.ts` starts the watch and then the bare program. Thus the two subjects do the same work.
+
+- The watch writes one line `gc` each 100 ms: the length of the span, the count of the pauses, their time and the longest one. The line also gives the heap limit of V8.
+- The watch uses the `gc` entries of `PerformanceObserver`. The reads of an earlier watch raised the CPU time of a request (CAP-140). Thus the watch is a subject of its own, and the laws of the CPU time come from the bare subject.
+- The digest of the bare subject does not change. Thus the new runs of the bare subject pool with the old runs.
 
 ## The service subject
 

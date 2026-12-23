@@ -6,7 +6,8 @@
 #   measures each merge of the day in one run, and a red run on main tells the owner.
 # - A pull request starts what its change can reach. The job give-way of pull-request.yml computes it from the imports of
 #   the programs of this file (packages/lab/src/pull-plan.ts), and gives it in the input start. A draft and a change that
-#   reaches no program do not call this file. An unknown path starts each plan.
+#   reaches no program do not call this file. An unknown path starts each plan. Then the job plan leaves out each plan that
+#   the change cannot reach (its step selection, the lab README, "The inputs of a plan").
 # - A change of only this file, or of only the lockfile entry of a package that the programs load, starts the smoke run: one
 #   job of the plan control, with no bench and no gate. The smoke run finds a break of the runner, the image or the harness
 #   (the runner ubuntu 26 broke the build of the image in #82). The next night starts the plans on main. To try all the
@@ -19,6 +20,8 @@
 #   input start is then "gates".
 # - A person starts plans by hand. For example, 5 runs of the plan control, each on its own runner, 3 at once:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
+#   The runs of a law need one CPU model, and a runner gets its CPU model at random. The input models makes a job on another
+#   CPU model measure nothing, thus a dispatch can start many jobs (the lab README, "The runs of a law").
 #
 # The job plan reads and examines each plan file. It gives the matrix: one job for each run of each plan, with the time
 # limit of the plan. With no runs, a plan has its count of jobs (the field jobs, 1 by default). Each job measures its
@@ -51,7 +54,7 @@ on:
         type: string
         default: ""
       runs:
-        description: The numbers of the runs, as a JSON list. Each run of each plan is a job on its own runner. Empty gives each plan its count of jobs.
+        description: The numbers of the runs, as a JSON list, or their count, for example 24. Each run of each plan is a job on its own runner. Empty gives each plan its count of jobs.
         type: string
         default: ""
       bench:
@@ -61,6 +64,14 @@ on:
         default: with
       base:
         description: The base commit of the bench. Empty gives origin/main.
+        type: string
+        default: ""
+      runner:
+        description: The label of the runner of the timed runs. Empty gives the runner of the laws. A cloud machine has its own label, and its runs cost money.
+        type: string
+        default: ""
+      models:
+        description: The CPU ids of the runners that measure, separated by commas, for example xeon-6975p-c. A job on another CPU model measures nothing. Empty measures on each CPU model.
         type: string
         default: ""
   schedule:
@@ -146,7 +157,7 @@ jobs:
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
-      # the merge commit and its first parent: the step arms compares the two
+      # the merge commit and its first parent: the steps arms and selection compare the two
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -172,21 +183,43 @@ jobs:
           earlier: true
           wait-minutes: "60"
       - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      # The base of the steps arms and selection. With no base, the bench starts and each plan starts.
+      - id: parents
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        continue-on-error: true
+        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # The content of the two arms of the bench (bench-arms.ts): the hash of each file that the bench loads on the base and on
       # the head. Two equal arms are the same program, thus the plan starts no bench. One changed byte starts it, and so does an
       # error of this step. A dispatch does not compare the arms: it always starts its bench.
-      - id: parents
-        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
-        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - id: arms
         name: The arms of the bench
         if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
         env:
           BASE: ${{ steps.parents.outputs.base }}
         run: node packages/lab/src/bench-arms.main.ts "$BASE"
+      # The plans that the change of a pull request can reach (the lab README, "The inputs of a plan"). The command writes the
+      # job rule of each plan, and the action select writes the choice of each one. A step that fails, a record with no read
+      # and a plan with no choice start the plan. A schedule and a dispatch do not read a record. A change of a file that
+      # decides the plans (the input global) starts each plan.
+      - name: The job rules of the plans
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        continue-on-error: true
+        run: node packages/lab/src/plan-inputs.main.ts > "$RUNNER_TEMP/lab-jobs.json"
+      - id: selection
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        continue-on-error: true
+        uses: mark1russell7/template/.github/actions/select@88d867839b2a903ee8c988bdb51044a843fb070b # main
+        with:
+          base-sha: ${{ steps.parents.outputs.base }}
+          jobs-file: ${{ runner.temp }}/lab-jobs.json
+          global: |
+            packages/lab/src/pull-plan.ts
+            packages/lab/src/pull-plan.main.ts
+            packages/lab/src/plan-inputs.ts
+            packages/lab/src/plan-inputs.main.ts
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
-      # A pull request with the start "gates" or "plans" gets the plans and the bench. It gets no bench when the two arms are
-      # equal (EQUAL is "true"). A dispatch with bench "only" gets no plan.
+      # A pull request with the start "gates" or "plans" gets the plans that its change can reach, and the bench. It gets no
+      # bench when the two arms are equal (EQUAL is "true"). A dispatch with bench "only" gets no plan.
       # A pull request that changes no file of the gate gets no gate plan (GATES is false).
       # The smoke run (SMOKE is true) gets one job of the plan control, with no gate plan and no bench.
       - id: plan
@@ -198,6 +231,7 @@ jobs:
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
           EQUAL: ${{ steps.arms.outputs.equal }}
+          SELECTION: ${{ steps.selection.outputs.file }}
           SMOKE: ${{ needs.changes.outputs.match != 'true' && needs.changes.outputs.smoke == 'true' }}
         run: |
           if [ "$SMOKE" = "true" ]; then
@@ -212,8 +246,8 @@ jobs:
             matrix='[]'
             gates='[]'
           else
-            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES")
-            gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES")
+            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --selection "$SELECTION")
+            gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES" --selection "$SELECTION")
           fi
           if [ "$EVENT" = "pull_request" ] && [ "$EQUAL" = "true" ]; then
             bench='[]'
@@ -222,8 +256,12 @@ jobs:
           else
             bench='[]'
           fi
-          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || { [ "$bench" = "[]" ] && [ "$EQUAL" != "true" ]; }; }; then
-            echo "::error::A pull request needs each plan, and the bench of two different arms. The plan of the run is empty."
+          if [ "$EVENT" = "pull_request" ] && [ "$matrix" = "[]" ] && [ ! -f "$SELECTION" ]; then
+            echo "::error::A pull request with no record of the selector needs each plan. The plan of the run is empty."
+            exit 1
+          fi
+          if [ "$EVENT" = "pull_request" ] && [ "$bench" = "[]" ] && [ "$EQUAL" != "true" ]; then
+            echo "::error::A pull request needs the bench of two different arms. The bench of the run is empty."
             exit 1
           fi
           echo "$matrix"
@@ -245,7 +283,8 @@ jobs:
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     # the subject has the first CPUs, and the driver and the reader have the others: this runner has 4 CPUs
     # the runner of the laws: the laws hold the CPU model of the runner, and Renovate does not change it (renovate.json)
-    runs-on: ubuntu-24.04
+    # a dispatch can name a cloud machine: the budget command of the lab gives its cost before a run (cloud.main.ts)
+    runs-on: ${{ inputs.runner || 'ubuntu-24.04' }}
     # the setup, the build of the image of the harness, and the longest window of each run of the plan (planMinutes)
     timeout-minutes: ${{ matrix.minutes }}
     steps:
@@ -285,7 +324,8 @@ jobs:
           RUN: ${{ matrix.run }}
           OUT: ${{ runner.temp }}/lab-records
           BEFORE: ${{ runner.temp }}/lab-before
-        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE"
+          MODELS: ${{ inputs.models }}
+        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE" --models "$MODELS"
       - name: The records of the run
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -570,8 +610,9 @@ jobs:
           needs: ${{ toJSON(needs) }}
           gate: speed
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a dispatch with no bench, the smoke run and a pull request with two equal arms. Any other pull
-          # request with no plan or no bench fails the job plan. The jobs lab-again and gate-final start only for a gate with no read.
+          # bench skips a schedule, a dispatch with no bench, the smoke run and a pull request with two equal arms. The job lab also
+          # skips a pull request whose change reaches no plan. Any other pull request with no plan or no bench fails the job plan.
+          # The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.

@@ -1,0 +1,600 @@
+{
+  "format": "capacity-plan/1",
+  "id": "gc-heap",
+  "title": "The laws of the live heap: a heap from 8 MiB to 232 MiB, near the heap limit of a container of 512 MiB, at 100 MiB allocated each second",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "gc",
+    "variable": {
+      "id": "heap",
+      "unit": "B",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "gc.share",
+        "title": "The share of time in garbage collection",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge",
+          "queue"
+        ],
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      },
+      {
+        "id": "gc.pause.max",
+        "title": "The longest pause of the garbage collector in a run",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "latency.p90",
+        "title": "The 90th percentile of the latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "hinge",
+          "queue"
+        ],
+        "tail": 10
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/8",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 8 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 8388608,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/64",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 64 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 67108864,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/112",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 112 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 117440512,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/144",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 144 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 150994944,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/176",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 176 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 184549376,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/192",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 192 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 201326592,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/208",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 208 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 218103808,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/216",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 216 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 226492416,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/224",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 224 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 234881024,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "gc-heap/232",
+      "title": "The bare request that allocates 1 MiB, at 100 requests each second, with a live heap of 232 MiB",
+      "subject": "node-http-gc",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "gc",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {
+              "alloc": {
+                "value": 1048576,
+                "unit": "B"
+              }
+            }
+          }
+        ],
+        "levels": {
+          "heap": {
+            "value": 243269632,
+            "unit": "B"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "gc-heap"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

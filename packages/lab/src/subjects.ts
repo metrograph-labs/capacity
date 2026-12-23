@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Wire } from "@capacity/documents";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { buildSync } from "esbuild";
+import type { Protocol } from "./protocol-links.ts";
 
 /** This folder is where the files of a subject are in its container. */
 export const SUBJECT_FOLDER = "/opt/subject";
@@ -33,6 +34,16 @@ export interface LabSubject {
    * package then sends the calls. With no value, the requests are the requests of `subject/class.ts`, from the client `load`.
    */
   readonly wire?: Wire;
+  /**
+   * This protocol is the way of each request to a protocol subject. The driver of the protocols (`protocol-driver.ts`) then sends
+   * the request classes. With no value, the requests go on HTTP/1.1 on plain TCP.
+   */
+  readonly protocol?: Protocol;
+  /**
+   * These names are the levels of a demand that the program takes as flags, for example `loops` as `--loops`. Each subject
+   * takes the level `heap`, thus the list does not name it. With no value, the subject takes no other level.
+   */
+  readonly levels?: readonly string[];
 }
 
 /**
@@ -55,6 +66,17 @@ export const NODE_HTTP: LabSubject = {
 };
 
 /**
+ * This subject is the bare subject with the watch of its garbage collector (`subject/gc.ts`). Its server and its work are the
+ * files of the bare subject. The watch raises the CPU time of a request, thus the other laws come from the bare subject.
+ */
+export const NODE_HTTP_GC: LabSubject = {
+  ...NODE_HTTP,
+  name: "node-http-gc",
+  files: [...NODE_HTTP.files, "gc.ts", "node-http-gc.main.ts"],
+  program: "node-http-gc.main.ts",
+};
+
+/**
  * This subject is the service subject of layer 2: the work of the bare subject through the service runner of
  * `@mark1russell7/service`. It has the flags and the lines of the bare subject. Thus a case can name either subject.
  * Its files start from TypeScript, as the files of the bare subject and of an app do. Its package is JavaScript in `node_modules`.
@@ -67,6 +89,52 @@ export const NODE_HTTP_SERVICE: LabSubject = {
   ready: '"ev":"listening"',
   packages: ["@mark1russell7/lag/node", "@mark1russell7/service", "@mark1russell7/service/http"],
 };
+
+/**
+ * This subject is the service subject with added parts of the runner (`subject/parts.ts`): loops, checks, the decisions of a
+ * limiter and retries. A case gives the count of each part as a level. The files of the service subject stay the same.
+ */
+export const NODE_HTTP_PARTS: LabSubject = {
+  ...NODE_HTTP_SERVICE,
+  name: "node-http-parts",
+  files: ["class.ts", "lines.ts", "loop.ts", "node-http-parts.main.ts", "node-http-service.ts", "parts.ts", "perform.ts"],
+  program: "node-http-parts.main.ts",
+  packages: [...(NODE_HTTP_SERVICE.packages ?? []), "@mark1russell7/service/clock", "@mark1russell7/service/limiter", "@mark1russell7/service/loop"],
+  levels: ["loops", "checks", "period", "decisions", "retries"],
+};
+
+/**
+ * This subject is the service subject with a workflow runner (`subject/runs.ts`). Each request starts runs, and a sweep reads
+ * the open runs of another runner. A case gives each amount as a level. The files of the service subject stay the same.
+ */
+export const NODE_HTTP_RUNS: LabSubject = {
+  ...NODE_HTTP_SERVICE,
+  name: "node-http-runs",
+  files: ["class.ts", "lines.ts", "loop.ts", "node-http-runs.main.ts", "node-http-service.ts", "parts.ts", "perform.ts", "runs.ts"],
+  program: "node-http-runs.main.ts",
+  packages: [...(NODE_HTTP_PARTS.packages ?? []), "@mark1russell7/workflow-runner"],
+  levels: ["open", "period", "starts", "steps"],
+};
+
+/** This function gives a protocol subject. It has the work, the flags and the lines of the bare subject, and its own server. */
+const protocolSubject = (protocol: Protocol, files: readonly string[], packages: readonly string[] = []): LabSubject => ({
+  name: `node-${protocol}`,
+  image: NODE_IMAGE,
+  files: ["class.ts", "lines.ts", "loop.ts", "node-http.ts", "perform.ts", "protocol.ts", `node-${protocol}.main.ts`, `node-${protocol}.ts`, ...files],
+  program: `node-${protocol}.main.ts`,
+  ready: '"ev":"listening"',
+  packages: ["@mark1russell7/lag/node", ...packages],
+  protocol,
+});
+
+/** This subject is the bare server behind TLS: `node:https` with a certificate that the program makes at its start. */
+export const NODE_TLS: LabSubject = protocolSubject("tls", ["certificate.ts"]);
+
+/** This subject does the work of the bare subject on HTTP/2 with no TLS: a server of `node:http2`. */
+export const NODE_HTTP2: LabSubject = protocolSubject("http2", []);
+
+/** This subject does the work of the bare subject on a WebSocket: a server of the package `ws`, with one frame for each request. */
+export const NODE_WEBSOCKET: LabSubject = protocolSubject("websocket", [], ["ws"]);
 
 const DOCUMENT_FILES: readonly string[] = ["class.ts", "documents.ts", "lines.ts", "loop.ts", "perform.ts"];
 
@@ -105,16 +173,21 @@ export const DOCUMENTS_WEBSOCKET: LabSubject = documentsHost("documents-websocke
 /** This subject is the document service on the procedures host. The driver sends each call in an open session of MCP. */
 export const DOCUMENTS_MCP: LabSubject = documentsHost("documents-mcp", "mcp");
 
-let driver: string | undefined;
+/** These modules are the drivers on Node: the driver of the document service, and the driver of the protocol subjects. */
+export const DRIVERS = { documents: "@capacity/documents/driver", protocols: "./protocol-driver.ts" } as const;
+
+const drivers = new Map<string, string>();
 
 /**
- * This function gives the program of the driver of the document service as one text of JavaScript. The driver imports only
- * Node. Thus its container is the stock image, and the text is an argument of `node -e`. The function makes the text one time.
+ * This function gives the program of a driver as one text of JavaScript. A driver imports only Node. Thus its container is
+ * the stock image, and the text is an argument of `node -e`. The function makes the text of one driver one time.
  */
-export const driverProgram = (): string => {
-  driver ??= buildSync({
+export const driverProgram = (name: keyof typeof DRIVERS = "documents"): string => {
+  const known = drivers.get(name);
+  if (known !== undefined) return known;
+  const text = buildSync({
     stdin: {
-      contents: 'import { main } from "@capacity/documents/driver"; process.exit(await main(process.argv.slice(1), (text) => process.stdout.write(text)));',
+      contents: `import { main } from "${DRIVERS[name]}"; process.exit(await main(process.argv.slice(1), (text) => process.stdout.write(text)));`,
       resolveDir: fileURLToPath(new URL("./", import.meta.url)),
     },
     bundle: true,
@@ -125,7 +198,8 @@ export const driverProgram = (): string => {
     write: false,
     logLevel: "silent",
   }).outputFiles[0]?.text as string;
-  return driver;
+  drivers.set(name, text);
+  return text;
 };
 
 /** This function gives the package and the export of an import: `@a/b/c` gives `@a/b` and `./c`, and `a` gives `a` and `.`. */
