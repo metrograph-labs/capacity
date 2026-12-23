@@ -379,3 +379,31 @@ describe("latestAttempts", () => {
     expect(latestAttempts(["lab-gate-1-9/t.json", "lab-gate-1-10/t.json"])).toEqual(["lab-gate-1-10/t.json"]);
   });
 });
+
+describe("the read of an A/A proof", () => {
+  const equal = { base: "a".repeat(40), head: "a".repeat(40) };
+  /** This function gives the records of one case, one for each slot. */
+  const slotsOf = (factor: number, commits: { base: string; head: string }): BenchRecord[] =>
+    Array.from({ length: BENCH_SLOTS }, (_, index) => recordOf("x", factor, true, commits, index + 1));
+
+  it("passes when the two arms of one commit have the same time", () => {
+    const { read, commits } = benchGate(slotsOf(1, equal), ["x"]);
+    expect([read.gate.outcome, read.bothWays]).toEqual(["pass", true]);
+    expect(benchSummaryOf(read, commits)).toContain("this run is an A/A proof");
+  });
+
+  it("fails for a head that is 12 % faster, and for a head that is 12 % slower", () => {
+    const fast = benchGate(slotsOf(1 / 1.12, equal), ["x"]).read;
+    expect([fast.gate.outcome, fast.cases[0]?.outcome]).toEqual(["block", "beyond"]);
+    expect(fast.cases[0]?.reason).toMatch(/^The base against the head: /u);
+    const slow = benchGate(slotsOf(1.12, equal), ["x"]).read;
+    expect([slow.gate.outcome, slow.cases[0]?.outcome]).toEqual(["block", "beyond"]);
+    expect(slow.cases[0]?.reason).not.toMatch(/^The base against the head: /u);
+  });
+
+  it("does not change the gate of two different commits: a faster head passes", () => {
+    const { read, commits } = benchGate(slotsOf(1 / 1.12, { base: "a".repeat(40), head: "b".repeat(40) }), ["x"]);
+    expect([read.gate.outcome, read.bothWays]).toEqual(["pass", undefined]);
+    expect(benchSummaryOf(read, commits)).not.toContain("A/A proof");
+  });
+});

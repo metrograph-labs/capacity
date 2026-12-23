@@ -274,6 +274,8 @@ export interface BenchRead {
   readonly cases: readonly BenchCaseRead[];
   /** These cases have no outcome yet, each with the rounds of its next look. The list is empty when the read is final. */
   readonly more: readonly BudgetMore[];
+  /** This flag tells that the read holds the claim in the two directions (`bothWaysRead`). */
+  readonly bothWays?: boolean;
 }
 
 /** One bench job of one case: the slot of the job in its case, its try, the children of its arms and its A/A rounds. */
@@ -384,6 +386,34 @@ export const benchRead = (jobs: readonly BenchJob[], options: BenchReadOptions =
   return { limit, margin, level: verdict.level, looks: verdict.looks, gate, cases, more: verdict.more };
 };
 
+/** This function gives the jobs of a bench with the names of the base and the head exchanged. The A/A pair does not change. */
+const swappedJobs = (jobs: readonly BenchJob[]): readonly BenchJob[] => {
+  const names = new Map([
+    [BASE_ARM, HEAD_ARM],
+    [HEAD_ARM, BASE_ARM],
+  ]);
+  return jobs.map((job) => ({ ...job, processes: job.processes.map((each) => ({ ...each, arm: names.get(each.arm) ?? each.arm })) }));
+};
+
+/**
+ * This function gives the read of an A/A proof: a bench whose base and head are the same commit. The claim of `benchRead` has one
+ * direction, thus a head that is too fast passes it. Two arms of one commit do the same work, so a fast head is a fault of
+ * the bench. This read holds the claim for the head against the base, and for the base against the head, with the same limit.
+ * A case is within the limit only when it is within in the two directions.
+ */
+export const bothWaysRead = (jobs: readonly BenchJob[], options: BenchReadOptions = {}): BenchRead => {
+  const read = benchRead(jobs, options);
+  const back = benchRead(swappedJobs(jobs), options);
+  const cases = read.cases.map((each): BenchCaseRead => {
+    const other = back.cases.find((found) => found.case === each.case);
+    if (other === undefined || other.outcome === "within" || each.outcome === "beyond") return each;
+    if (each.outcome === "cannot decide" && other.outcome !== "beyond") return each;
+    return { ...each, jobs: other.jobs, look: other.look, capped: other.capped, outcome: other.outcome, reason: `The base against the head: ${other.reason}` };
+  });
+  const more = [...read.more, ...back.more.filter((each) => !read.more.some((found) => found.case === each.case))];
+  return { ...read, cases, more, gate: gateOf(cases.map((each) => ({ case: each.case, outcome: each.outcome }))), bothWays: true };
+};
+
 const fixed = (value: number, digits: number): string => (Number.isFinite(value) ? value.toFixed(digits) : "none");
 
 /** This function gives the text of the jobs of a case read: the pairs below the margin and the pairs of each job. */
@@ -399,7 +429,7 @@ export const benchSummaryOf = (read: BenchRead, commits: { readonly base: string
   return [
     `## The bench of the scale query`,
     ``,
-    `The base is \`${commits.base.slice(0, 12)}\` and the head is \`${commits.head.slice(0, 12)}\`. The claim of each case is "the head is not slower than the A/A arm by more than ${read.limit} times".`,
+    `The base is \`${commits.base.slice(0, 12)}\` and the head is \`${commits.head.slice(0, 12)}\`. The claim of each case is "the head is not slower than the A/A arm by more than ${read.limit} times".${read.bothWays === true ? " The two arms are the same commit, thus this run is an A/A proof. The claim holds in the two directions: a head that is too fast fails too." : ""}`,
     `Each pair is one round: the log ratio of the head over the base, less the log ratio of the A/A arm. A sign test in each job compares the pairs with the margin.`,
     `A case is within the limit when each of its ${BENCH_SLOTS} jobs reads it at one look of ${read.looks.join(", ")} rounds. The chance of a false pass is ${read.level} over all cases and looks.`,
     ``,
@@ -517,7 +547,8 @@ export interface BenchGate {
 /**
  * This function gives the gate of the bench records of a run. The `cases` are the ids of the cases of the bench. A changed case
  * that a change of value names is not timed against the base, because its times compare different work. A case can have a
- * record of each slot and each try. Its read joins them with `benchRead`, and it is the same only when each job gives the same value. It throws an
+ * record of each slot and each try. Its read joins them with `benchRead`, and it is the same only when each job gives the same value.
+ * When the base and the head are the same commit, the read is `bothWaysRead`. The function throws an
  * `Error` when the records have more than one base or head, or no record.
  */
 export const benchGate = (records: readonly BenchRecord[], cases: readonly string[], options: BenchGateOptions = {}): BenchGate => {
@@ -535,7 +566,9 @@ export const benchGate = (records: readonly BenchRecord[], cases: readonly strin
   const timed = records.filter((each) => !skipped.has(each.case));
   const same = new Map<string, boolean>();
   for (const each of records) same.set(each.case, (same.get(each.case) ?? true) && each.same);
-  const read = benchRead(
+  // Two arms of one commit are an A/A proof: a head that is too fast is a fault of the bench too.
+  const readOf = first.commits.base === first.commits.head ? bothWaysRead : benchRead;
+  const read = readOf(
     timed.map((each) => ({ slot: each.slot ?? 1, try: each.try ?? 1, processes: each.processes, aa: each.aa })),
     { ...readOptions, same },
   );

@@ -613,6 +613,8 @@ To show the inputs of each part, start `node packages/lab/src/pull-plan.main.ts 
 The bench times the head against its base commit. Two arms with the same bytes are the same program, thus their times answer no question. The job `plan` compares the arms with `bench-arms.main.ts` before it starts the bench.
 
 - **The content of an arm.** It is each file that the bench loads or reads in the checkout of the arm. It has the programs of the bench, the package `capacity` and the files of each npm package. It also has the laws, the compositions and the files of the gate.
+- **The checkouts.** The bench makes a git worktree for each arm with the same steps (`benchCheckouts`). No arm is the work tree. The child of the bench loads modules of the package `capacity` of the work tree. An arm in the work tree shares them, and its times are then 10 to 14 % less in some cases.
+- **The A/A proof.** With one commit in the two arms, the gate reads the claim in the two directions (`bothWaysRead`). Then a head that is too fast is a fault of the bench, and the gate fails. The test `bench-run.test.ts` proves it with no clock. For a proof on the runners, start a dispatch with `bench` "only" and the commit of the branch in `base`.
 - **The hash.** The command installs the base commit in a git worktree, as the bench does. The hash of an arm is the SHA-256 of its paths and of the bytes of each file.
 - **Two equal hashes** start no bench. The summary of the job `plan` has the two hashes.
 - **One changed byte** starts the bench, and so does an error of the compare. The summary names the first file that is different.
