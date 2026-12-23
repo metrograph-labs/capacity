@@ -2,7 +2,7 @@
 // `load` of @mark1russell7/harness sends only whole HTTP/1.1 texts on plain TCP. A driver of this file reads the plan of `load`
 // and writes the lines of `load`, thus the harness reads its runs in the same way.
 //
-//   HOST PORT --wire WIRE --plan PATH [--go PATH] [--max-s N] [--processes N]
+//   HOST PORT --wire WIRE --plan PATH [--go PATH] [--max-s N] [--processes N] [--ca=PEM]
 //
 // - The driver opens each connection of each pool, and it makes `WARM_CALLS` calls on each. It makes the calls that the server
 //   needs before the plan (`seeds`). Then it writes `ready` and waits for the file --go.
@@ -11,6 +11,8 @@
 //   connection, in ns. That wait is not a lag of the driver.
 // - A fresh stream opens a new connection for each arrival at its time. The connect is a part of the latency.
 // - `done` tells that each stream has each reply, or has no connection. `deadline` ends a run after --max-s seconds.
+// - `--ca` is the certificate that the driver trusts, as PEM text. Only a wire on TLS reads it. The text starts with `-----`,
+//   thus it is in one argument with its name.
 // - With --processes, some copies of the driver send the plan together (driver-processes.ts).
 
 import { existsSync, readFileSync } from "node:fs";
@@ -210,7 +212,8 @@ export const openLoop = async <C>(options: OpenLoopOptions<C>): Promise<void> =>
 /** A driver program is its wires, the way of each wire, and the reader of a request of a plan. */
 export interface DriverProgram<C, W extends string> {
   readonly wires: readonly W[];
-  readonly wayOf: (wire: W) => Way<C>;
+  /** This function gives the way of a wire. `ca` is the certificate that the driver trusts, as PEM text. */
+  readonly wayOf: (wire: W, ca?: string) => Way<C>;
   readonly callOf: (request: string) => C;
 }
 
@@ -222,7 +225,7 @@ export interface DriverProgram<C, W extends string> {
  * stream, and it reads the time of its start from its standard input. Only the first copy makes the calls before the plan (`seeds`).
  */
 export const runDriver = async <C, W extends string>(program: DriverProgram<C, W>, argv: readonly string[], write: (text: string) => void): Promise<number> => {
-  const { values, positionals } = parseArgs({ args: [...argv], options: { wire: { type: "string" }, plan: { type: "string" }, go: { type: "string" }, "max-s": { type: "string" }, mode: { type: "string" }, processes: { type: "string" }, part: { type: "string" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ args: [...argv], options: { wire: { type: "string" }, plan: { type: "string" }, go: { type: "string" }, "max-s": { type: "string" }, mode: { type: "string" }, processes: { type: "string" }, ca: { type: "string" }, part: { type: "string" } }, allowPositionals: true });
   let lines: string[] = [];
   const flush = (): void => {
     if (lines.length > 0) write(lines.join(""));
@@ -238,13 +241,13 @@ export const runDriver = async <C, W extends string>(program: DriverProgram<C, W
   const goPath = values.go ?? "/tmp/go";
   const ended = new AbortController();
   try {
-    if (host === undefined || port === undefined || wire === undefined || values.plan === undefined) throw new Error(`The usage is HOST PORT --wire ${program.wires.join("|")} --plan PATH [--go PATH] [--max-s N] [--processes N].`);
+    if (host === undefined || port === undefined || wire === undefined || values.plan === undefined) throw new Error(`The usage is HOST PORT --wire ${program.wires.join("|")} --plan PATH [--go PATH] [--max-s N] [--processes N] [--ca=PEM].`);
     const go = async (): Promise<void> => {
       while (!existsSync(goPath)) await sleep(1);
     };
     const streams = readStreams(readFileSync(values.plan, "utf8"), program.callOf);
     const processes = processesOf(streams, readProcesses(values.processes ?? "1"));
-    const options = { address: { host, port: Number(port) }, way: program.wayOf(wire), emit };
+    const options = { address: { host, port: Number(port) }, way: program.wayOf(wire, values.ca), emit };
     const part = values.part === undefined ? undefined : readPart(values.part);
     const run =
       part !== undefined

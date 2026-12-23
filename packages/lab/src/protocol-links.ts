@@ -3,6 +3,7 @@
 
 import { connect } from "node:http2";
 import { Agent, request } from "node:https";
+import { createSecureContext, type SecureContext } from "node:tls";
 import type { Address, Answer, LinkOf } from "@capacity/documents/open-loop";
 import { pathOf, type RequestClass } from "./subject/class.ts";
 
@@ -14,6 +15,12 @@ export type Protocol = "tls" | "http2" | "websocket";
 
 /** These protocols are all the protocols. */
 export const PROTOCOLS: readonly Protocol[] = ["tls", "http2", "websocket"];
+
+/** This name is the DNS name of the certificate of the TLS subject. The address of the subject changes with its container, and this name does not. */
+export const TLS_NAME = "lab-subject";
+
+/** This function gives the trust of a driver in one certificate, as PEM text. The driver then trusts no other certificate. */
+export const trustOf = (ca: string): SecureContext => createSecureContext({ ca });
 
 const now = (): bigint => process.hrtime.bigint();
 
@@ -41,10 +48,13 @@ const wireTextOf = (asked: RequestClass): Text => {
   return text;
 };
 
-/** This function gives a link of HTTP/1.1 on TLS. Its agent is new, thus a new link has no session of TLS and does a full handshake. */
-const tlsLink = ({ host, port }: Address): LinkOf<RequestClass> => {
-  // the certificate of the subject is a new one that no authority signs
-  const agent = new Agent({ keepAlive: true, maxSockets: 1, rejectUnauthorized: false });
+/**
+ * This function gives a link of HTTP/1.1 on TLS. Its agent is new, thus a new link has no session of TLS and does a full handshake.
+ * The handshake fails when the server has another certificate than `trust`, or a certificate for another name than `TLS_NAME`.
+ */
+const tlsLink = ({ host, port }: Address, trust: SecureContext | undefined): LinkOf<RequestClass> => {
+  if (trust === undefined) throw new Error("A link of TLS needs the certificate of its server (--ca).");
+  const agent = new Agent({ keepAlive: true, maxSockets: 1, secureContext: trust, servername: TLS_NAME });
   return {
     call: (asked) =>
       new Promise((resolve, reject) => {
@@ -146,11 +156,11 @@ const webSocketLink = async ({ host, port }: Address): Promise<LinkOf<RequestCla
   };
 };
 
-/** This function opens a link to a protocol subject. A link of TLS connects at its first call. */
-export const openProtocolLink = async (protocol: Protocol, address: Address): Promise<LinkOf<RequestClass>> => {
+/** This function opens a link to a protocol subject. A link of TLS connects at its first call, and it needs `trust` (`trustOf`). */
+export const openProtocolLink = async (protocol: Protocol, address: Address, trust?: SecureContext): Promise<LinkOf<RequestClass>> => {
   switch (protocol) {
     case "tls":
-      return tlsLink(address);
+      return tlsLink(address, trust);
     case "http2":
       return http2Link(address);
     case "websocket":

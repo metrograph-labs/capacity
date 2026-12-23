@@ -3,9 +3,10 @@ import type { Cell, ClientImage, LoadStream, Target } from "@mark1russell7/harne
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { constant, type ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { CASE_RATE, SUBJECTS, caseCost, caseLevel, caseProblems, isIdleCase, requestClassOf, type Case } from "./case.ts";
-import type { Protocol } from "./protocol-links.ts";
+import { selfSigned } from "./certificate.ts";
+import { TLS_NAME, type Protocol } from "./protocol-links.ts";
 import { pathOf, requestOf } from "./subject/class.ts";
-import { NODE_IMAGE, SUBJECT_FOLDER, driverProgram, subjectFiles, type LabSubject } from "./subjects.ts";
+import { KEY_PATH, NODE_IMAGE, SUBJECT_FOLDER, driverProgram, identityFiles, subjectFiles, type LabSubject } from "./subjects.ts";
 
 /** This number is the port of the listener of a subject in its container. */
 export const SUBJECT_PORT = 8080;
@@ -132,15 +133,17 @@ export const wireClient = (wire: Wire): ClientImage => nodeClient("documents", w
 /**
  * This function gives the driver of a protocol: the driver of the request classes on TLS, HTTP/2 or a WebSocket. One process
  * of the driver uses one core, as the subject does. Thus some processes send the plan together. The subject then comes to its limit first.
+ * `ca` is the certificate of the TLS subject. The driver gets no file, thus the certificate is an argument, and it is public.
  */
-export const protocolClient = (protocol: Protocol, processes: number = DRIVER_PROCESSES): ClientImage => nodeClient("protocols", protocol, ["--processes", String(processes)]);
+export const protocolClient = (protocol: Protocol, processes: number = DRIVER_PROCESSES, ca?: string): ClientImage =>
+  nodeClient("protocols", protocol, ["--processes", String(processes), ...(ca === undefined ? [] : [`--ca=${ca}`])]);
 
 /**
  * This function gives the client of a subject: the driver of its wire or of its protocol, or the client `load`. The driver of
  * a protocol has one process for each of its CPUs, and at most `DRIVER_PROCESSES`.
  */
-const clientOf = ({ wire, protocol }: LabSubject, cpus: number): ClientImage | "load" => {
-  if (protocol !== undefined) return protocolClient(protocol, Math.min(DRIVER_PROCESSES, cpus));
+const clientOf = ({ wire, protocol }: LabSubject, cpus: number, ca: string | undefined): ClientImage | "load" => {
+  if (protocol !== undefined) return protocolClient(protocol, Math.min(DRIVER_PROCESSES, cpus), ca);
   return wire === undefined ? "load" : wireClient(wire);
 };
 
@@ -164,6 +167,9 @@ export const windowOf = (value: Case): Quantity =>
  * - An idle case (`Case.idle`) holds its duration with no request (`idleBefore`), between the two readings of each run.
  *   Each stream has the rate 0. After the hold, the cell waits for the driver for the drain only.
  *
+ * - A cell on TLS has a new key and a new certificate (`selfSigned`). The subject gets the two as files, and the driver gets only the
+ *   certificate. The cell holds the private key, thus `withNoKey` comes before a write of the cell.
+ *
  * It throws a `RangeError` for a case with a problem, and for a host with too few CPUs.
  */
 export const cellOf = (value: Case, options: CellOptions): Cell => {
@@ -176,12 +182,13 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
   const sets = cpuSetsOf(cores, options.cpus);
   const driverCpus = options.cpus - Math.max(1, Math.ceil(cores - 1e-9));
   const idle = isIdleCase(value);
+  const identity = subject.protocol === "tls" ? selfSigned(TLS_NAME) : undefined;
   const target: Target = {
     image: subject.image,
     subject: { kind: "pinned", image: subject.image },
     port: SUBJECT_PORT,
     ready: subject.ready,
-    files: subjectFiles(subject),
+    files: { ...subjectFiles(subject), ...(identity === undefined ? {} : identityFiles(identity)) },
     command: commandOf(value),
     lines: true,
     limits: { cpus: cores, cpuset: sets.subject, memory },
@@ -190,7 +197,7 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
     name: `${value.id}: ${value.title}`,
     target,
     sysctls: value.connections?.mode === "fresh" ? { "net.ipv4.ip_local_port_range": `${FRESH_PORTS.first} ${FRESH_PORTS.last}` } : {},
-    client: clientOf(subject, driverCpus),
+    client: clientOf(subject, driverCpus, identity?.cert),
     probe: { mode: "schedule", keepalive: false, streams: streamsOf(value) },
     fault: "none",
     // the harness waits for the driver for the window after the hold
@@ -202,4 +209,13 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
     clientLimits: { cpuset: sets.others },
     resources: { period: READING_PERIOD, cpuset: sets.others },
   };
+};
+
+/**
+ * This function gives a cell with no private key: a cell on TLS loses the file of its key. The lab writes the raw result of a cell,
+ * and the records of the lab are public.
+ */
+export const withNoKey = (cell: Cell): Cell => {
+  const { [KEY_PATH]: key, ...files } = cell.target.files ?? {};
+  return key === undefined ? cell : { ...cell, target: { ...cell.target, files } };
 };

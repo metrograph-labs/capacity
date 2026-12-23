@@ -5,6 +5,7 @@ import type { Wire } from "@capacity/documents";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { buildSync } from "esbuild";
 import type { Protocol } from "./protocol-links.ts";
+import type { TlsIdentity } from "./subject/node-tls.ts";
 
 /** This folder is where the files of a subject are in its container. */
 export const SUBJECT_FOLDER = "/opt/subject";
@@ -127,8 +128,8 @@ const protocolSubject = (protocol: Protocol, files: readonly string[], packages:
   protocol,
 });
 
-/** This subject is the bare server behind TLS: `node:https` with a certificate that the program makes at its start. */
-export const NODE_TLS: LabSubject = protocolSubject("tls", ["certificate.ts"]);
+/** This subject is the bare server behind TLS: `node:https` with a key and a certificate that each cell gives it (`identityFiles`). */
+export const NODE_TLS: LabSubject = protocolSubject("tls", []);
 
 /** This subject does the work of the bare subject on HTTP/2 with no TLS: a server of `node:http2`. */
 export const NODE_HTTP2: LabSubject = protocolSubject("http2", []);
@@ -209,6 +210,15 @@ const exportOf = (entry: string): { readonly name: string; readonly path: string
   const rest = parts.slice(size).join("/");
   return { name: parts.slice(0, size).join("/"), path: rest === "" ? "." : `./${rest}`, file: rest === "" ? "index" : rest };
 };
+
+/** This path is the file of the private key of the TLS subject in its container. */
+export const KEY_PATH: string = `${SUBJECT_FOLDER}/key.pem`;
+
+/**
+ * This function gives the files of the key and the certificate of the TLS subject for its container. They are new for each cell,
+ * thus they are not in `subjectFiles` and not in the digest of the subject.
+ */
+export const identityFiles = ({ key, cert }: TlsIdentity): Readonly<Record<string, string>> => ({ [KEY_PATH]: key, [`${SUBJECT_FOLDER}/cert.pem`]: cert });
 
 /** This text is in each output of esbuild that loads a module with `require` when it starts. An ES module of Node has no `require`. */
 const DYNAMIC_REQUIRE = "Dynamic require of";

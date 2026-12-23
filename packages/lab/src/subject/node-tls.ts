@@ -2,15 +2,20 @@
 // the two subjects is TLS alone.
 
 import { createServer, type Server } from "node:https";
-import { selfSigned } from "./certificate.ts";
 import { nodeHttp, type NodeHttpOptions } from "./node-http.ts";
 
+/** The key and the certificate of the server, each as PEM text. */
+export interface TlsIdentity {
+  readonly key: string;
+  readonly cert: string;
+}
+
 /**
- * This function makes the TLS subject: a server of `node:https` at the defaults of Node, with a new certificate. It gives the
- * answers of the bare subject (`nodeHttp`).
+ * This function makes the TLS subject: a server of `node:https` at the defaults of Node, with the key and the certificate that it
+ * gets. It gives the answers of the bare subject (`nodeHttp`).
  */
-export const nodeTls = (options: NodeHttpOptions = {}): Server => {
-  const server = createServer(selfSigned());
+export const nodeTls = ({ key, cert }: TlsIdentity, options: NodeHttpOptions = {}): Server => {
+  const server = createServer({ key, cert });
   for (const listener of nodeHttp(options).listeners("request")) server.on("request", listener as (...args: unknown[]) => void);
   return server;
 };

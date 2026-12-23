@@ -6,8 +6,10 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { callOf } from "@capacity/documents";
+import { selfSigned } from "./certificate.ts";
+import { TLS_NAME } from "./protocol-links.ts";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, SUBJECT_FOLDER, driverProgram, digestFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, SUBJECT_FOLDER, driverProgram, digestFiles, identityFiles, packageFiles, subjectDigest, subjectFiles, type LabSubject } from "./subjects.ts";
 
 type Line = { readonly ev: string; readonly t: number } & Readonly<Record<string, unknown>>;
 
@@ -19,11 +21,14 @@ afterAll(() => {
   for (const folder of folders) rmSync(folder, { recursive: true, force: true });
 });
 
+/** This identity is the key and the certificate of the TLS subject. The subject gets it with its files, as its container does. */
+const IDENTITY = selfSigned(TLS_NAME);
+
 /** This function writes the files of a subject to a new folder, as a container gets them, and gives the folder. */
 const copyOf = (subject: LabSubject): string => {
   const folder = mkdtempSync(join(tmpdir(), "capacity-subject-"));
   folders.push(folder);
-  for (const [path, content] of Object.entries(subjectFiles(subject))) {
+  for (const [path, content] of Object.entries({ ...subjectFiles(subject), ...(subject.protocol === "tls" ? identityFiles(IDENTITY) : {}) })) {
     const file = join(folder, path.slice(SUBJECT_FOLDER.length + 1));
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, content);
@@ -97,7 +102,7 @@ describe("NODE_HTTP", () => {
     const runs = NODE_HTTP_RUNS.files.filter((name) => ![...NODE_HTTP_SERVICE.files, ...parts].includes(name));
     expect(runs).toEqual(["node-http-runs.main.ts", "runs.ts"]);
     const protocols = [...new Set([NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name));
-    expect([...protocols].sort()).toEqual(["certificate.ts", "node-http2.main.ts", "node-http2.ts", "node-tls.main.ts", "node-tls.ts", "node-websocket.main.ts", "node-websocket.ts", "protocol.ts"]);
+    expect([...protocols].sort()).toEqual(["node-http2.main.ts", "node-http2.ts", "node-tls.main.ts", "node-tls.ts", "node-websocket.main.ts", "node-websocket.ts", "protocol.ts"]);
     expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...runs, ...protocols, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
@@ -348,7 +353,7 @@ describe("each subject with a driver on Node", () => {
       const times = Array.from({ length: 50 }, (_, index) => index * 4);
       const requests = subject.protocol === undefined ? [callOf({ body: 0, reply: 1024 }), callOf({ body: 512, reply: 0 })].map((call) => JSON.stringify(call)) : ["/?reply=1024", "/?body=512"];
       writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams: [{ key: "rate", schedule: { times }, requests, connections: { mode: "pool", size: 8 } }] }));
-      const args = ["--wire", String(subject.wire ?? subject.protocol), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20"];
+      const args = ["--wire", String(subject.wire ?? subject.protocol), "127.0.0.1", String(listening["port"]), "--mode", "schedule", "--plan", plan, "--go", join(folder, "go"), "--max-s", "20", ...(subject.protocol === "tls" ? [`--ca=${IDENTITY.cert}`] : [])];
       const driver = spawn(process.execPath, ["--input-type=module", "-e", driverProgram(subject.protocol === undefined ? "documents" : "protocols"), "--", ...args], { stdio: ["ignore", "pipe", "inherit"] });
       children.push(driver);
       const code = new Promise((resolve) => driver.once("exit", resolve));

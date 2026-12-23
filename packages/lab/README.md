@@ -1844,7 +1844,9 @@ Three subjects do the work of the bare subject on a different protocol (CAP-28).
 | `node-http2` | `node:http2` | HTTP/2 with no TLS. Each request is one stream of a session. |
 | `node-websocket` | The package `ws` | One binary frame for each request, and one for its reply. |
 
-The certificate of `node-tls` is new at each start (`subject/certificate.ts`). Thus the repository holds no key. The driver does not check the certificate.
+The lab makes a new key and a new certificate for each cell of `node-tls` (`certificate.ts`). Thus the repository holds no key. The subject gets the two as files. The driver gets only the certificate (`--ca`), and it trusts no other one. A link to a server with another certificate or another name fails. Each new link does a full handshake.
+
+The raw result of a cell is a public artifact. `measureCase` removes the private key from it (`withNoKey`).
 
 The client `load` of the harness sends HTTP/1.1 on plain TCP only. Thus the driver `protocol-driver.ts` sends the requests of the three subjects. It uses the open loop of the driver of the document service, and it writes the lines of `load`.
 

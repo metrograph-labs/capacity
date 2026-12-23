@@ -345,6 +345,21 @@ describe("the record of a case", () => {
     expect(() => recordOf(CASE, resultOf([], []), { cpu: "x", cores: 2 })).toThrow(/has no manifest/);
   });
 
+  it("gives the subject on TLS its private key, and keeps the key out of the result and the record that the lab writes", async () => {
+    let given = "";
+    const measurement = await measureCase({ ...CASE, subject: "node-tls", connections: { mode: "pool", size: 2 } }, {
+      cpus: 4,
+      host: { cpu: "test CPU", cores: 4 },
+      run: async (cell) => {
+        given = JSON.stringify(cell);
+        return { ...resultOf([run(0)]), cell };
+      },
+    });
+    expect(given).toContain("BEGIN PRIVATE KEY");
+    expect(measurement.result.cell.name).toContain(CASE.title);
+    expect(JSON.stringify(measurement)).not.toContain("PRIVATE KEY");
+  });
+
   it("measures a case through one path: the cell, the run and the record", async () => {
     const cells: string[] = [];
     const { record, result } = await measureCase(CASE, {
@@ -359,6 +374,7 @@ describe("the record of a case", () => {
     expect(record.machine.cpu).toBe("test CPU");
     expect(record.runs).toHaveLength(1);
     expect(result.runs).toHaveLength(1);
+    expect(result).toEqual(resultOf([run(0)]));
     await expect(measureCase({ ...CASE, runs: 0 }, { cpus: 4, run: async () => resultOf([]) })).rejects.toThrow(RangeError);
   });
 });

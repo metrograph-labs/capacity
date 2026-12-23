@@ -7,11 +7,13 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { openLoop } from "@capacity/documents/open-loop";
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import type { TLSSocket } from "node:tls";
 import type { Case } from "./case.ts";
 import { FRESH_PORTS } from "./cell.ts";
+import { selfSigned } from "./certificate.ts";
 import { MAX_JOB_MINUTES, planMinutes, readPlans, type Plan } from "./plan.ts";
 import { protocolWay, main } from "./protocol-driver.ts";
-import { PROTOCOLS, openProtocolLink, type Protocol } from "./protocol-links.ts";
+import { PROTOCOLS, TLS_NAME, openProtocolLink, trustOf, type Protocol } from "./protocol-links.ts";
 import { driverProgram } from "./subjects.ts";
 import { EMPTY, type RequestClass } from "./subject/class.ts";
 import { nodeHttp2 } from "./subject/node-http2.ts";
@@ -30,9 +32,13 @@ interface Running {
   readonly opened: () => number;
 }
 
+/** This identity is the key and the certificate of each TLS server of the tests. */
+const IDENTITY = selfSigned(TLS_NAME);
+const TRUST = trustOf(IDENTITY.cert);
+
 /** This function starts the server of a protocol on a free port. */
-const serve = async (protocol: Protocol, cost = 0): Promise<Running> => {
-  const server = protocol === "websocket" ? nodeWebSocket(0, { cost }) : protocol === "tls" ? nodeTls({ cost }) : nodeHttp2({ cost });
+const serve = async (protocol: Protocol, cost = 0, identity = IDENTITY): Promise<Running> => {
+  const server = protocol === "websocket" ? nodeWebSocket(0, { cost }) : protocol === "tls" ? nodeTls(identity, { cost }) : nodeHttp2({ cost });
   let opened = 0;
   server.on(protocol === "tls" ? "secureConnection" : protocol === "http2" ? "session" : "connection", () => {
     opened += 1;
@@ -56,7 +62,7 @@ describe.each(PROTOCOLS)("the subject of %s", (protocol) => {
   it("answers each class on one connection with the reply of the class", async () => {
     const { port, opened } = servers[protocol];
     const before = opened();
-    const link = await openProtocolLink(protocol, { host: HOST, port });
+    const link = await openProtocolLink(protocol, { host: HOST, port }, TRUST);
     const classes: readonly RequestClass[] = [EMPTY, { ...EMPTY, reply: 5000 }, { ...EMPTY, body: 100_000, reply: 3 }, { body: 10, alloc: 50_000, work: 1000, wait: 30, reply: 20 }, { ...EMPTY, body: 1_048_576, reply: 1_048_576 }];
     for (const asked of classes) {
       const start = process.hrtime.bigint();
@@ -70,7 +76,7 @@ describe.each(PROTOCOLS)("the subject of %s", (protocol) => {
 
   it("adds the CPU time of the option cost to each request", async () => {
     const slow = await serve(protocol, COST);
-    const link = await openProtocolLink(protocol, { host: HOST, port: slow.port });
+    const link = await openProtocolLink(protocol, { host: HOST, port: slow.port }, TRUST);
     const before = processCpu();
     expect((await link.call(EMPTY)).status).toBe(200);
     expect(processCpu() - before).toBeGreaterThanOrEqual(COST);
@@ -84,7 +90,7 @@ describe.each(PROTOCOLS)("the subject of %s", (protocol) => {
     let ready = 0;
     const go = async (): Promise<void> => void (ready = opened());
     const run = (size: number | "fresh"): Promise<void> =>
-      openLoop({ address: { host: HOST, port }, way: protocolWay(protocol), streams: [{ key: "a", times: [0, 2, 4, 6, 8, 10], calls: [{ ...EMPTY, body: 9, reply: 7 }], size }], go, emit: (ev, _t, fields) => events.push({ ev, status: fields?.["status"] }) });
+      openLoop({ address: { host: HOST, port }, way: protocolWay(protocol, IDENTITY.cert), streams: [{ key: "a", times: [0, 2, 4, 6, 8, 10], calls: [{ ...EMPTY, body: 9, reply: 7 }], size }], go, emit: (ev, _t, fields) => events.push({ ev, status: fields?.["status"] }) });
     for (const [size, connections] of [[2, 0], ["fresh", 6]] as const) {
       events.length = 0;
       await run(size);
@@ -97,8 +103,8 @@ describe.each(PROTOCOLS)("the subject of %s", (protocol) => {
   it("rejects a call when no server listens", async () => {
     const gone = await serve(protocol);
     gone.stop();
-    const call = async (): Promise<unknown> => (await openProtocolLink(protocol, { host: HOST, port: gone.port })).call(EMPTY);
-    await expect(call()).rejects.toThrow();
+    const call = async (): Promise<unknown> => (await openProtocolLink(protocol, { host: HOST, port: gone.port }, TRUST)).call(EMPTY);
+    await expect(call()).rejects.toThrow(protocol === "websocket" ? /did not open/ : /ECONNREFUSED/);
   });
 });
 
@@ -114,12 +120,12 @@ describe("a driver with some processes", () => {
   }
 
   /** This function starts the program of the driver as its container does, and gives its lines and its exit code. */
-  const drive = async (port: number, streams: readonly unknown[], options: readonly string[]): Promise<{ readonly lines: readonly DriverLine[]; readonly code: unknown }> => {
+  const drive = async (port: number, streams: readonly unknown[], options: readonly string[], wire: Protocol = "http2"): Promise<{ readonly lines: readonly DriverLine[]; readonly code: unknown }> => {
     const folder = mkdtempSync(join(tmpdir(), "capacity-processes-"));
     onTestFinished(() => rmSync(folder, { recursive: true, force: true }));
     const [plan, go] = [join(folder, "load.json"), join(folder, "go")];
     writeFileSync(plan, JSON.stringify({ format: "systems-load/1", streams }));
-    const child = spawn(process.execPath, ["--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "http2", ...options, HOST, String(port), "--plan", plan, "--go", go], { stdio: ["ignore", "pipe", "inherit"] });
+    const child = spawn(process.execPath, ["--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", wire, ...options, HOST, String(port), "--plan", plan, "--go", go], { stdio: ["ignore", "pipe", "inherit"] });
     onTestFinished(() => void child.kill());
     const ended = new Promise((resolve) => child.once("exit", resolve));
     const lines: DriverLine[] = [];
@@ -170,6 +176,64 @@ describe("a driver with some processes", () => {
     expect(late.code).toBe(0);
     expect(late.lines.map(({ ev }) => ev)).toEqual(["ready", "scheduled", "sent", "replied", "deadline"]);
   }, 20_000);
+
+  it("gives each copy the certificate of the TLS subject, and ends with the line fail for another certificate or for none", async () => {
+    const stream = { key: "a", schedule: { times: times(10, 5) }, requests: ["/?reply=9"], connections: { mode: "pool", size: 4 } };
+    const run = (...ca: readonly string[]): ReturnType<typeof drive> => drive(servers.tls.port, [stream], ["--processes", "2", "--max-s", "10", ...ca], "tls");
+    const right = await run(`--ca=${IDENTITY.cert}`);
+    expect(right.code).toBe(0);
+    expect(right.lines.filter(({ ev }) => ev === "replied").map(({ status }) => status)).toEqual(Array.from({ length: 10 }, () => 200));
+    for (const [ca, why] of [[[`--ca=${selfSigned(TLS_NAME).cert}`], /self-signed certificate/], [[], /needs the certificate of its server/]] as const) {
+      const refused = await run(...ca);
+      expect(refused.code).toBe(1);
+      expect(refused.lines.map(({ ev }) => ev)).toEqual(["fail"]);
+      expect(refused.lines[0]?.why).toMatch(why);
+    }
+  }, 20_000);
+});
+
+describe("a link of TLS", () => {
+  const call = async (port: number, ca: string): Promise<unknown> => {
+    const link = await openProtocolLink("tls", { host: HOST, port }, trustOf(ca));
+    try {
+      return (await link.call(EMPTY)).status;
+    } finally {
+      link.close();
+    }
+  };
+
+  it("answers with the certificate of its server, and refuses another certificate of the same name", async () => {
+    const { port } = servers.tls;
+    expect(await call(port, IDENTITY.cert)).toBe(200);
+    await expect(call(port, selfSigned(TLS_NAME).cert)).rejects.toMatchObject({ code: "DEPTH_ZERO_SELF_SIGNED_CERT" });
+  });
+
+  it("refuses a trusted certificate of another name, and a certificate out of its time", async () => {
+    for (const [identity, code] of [[selfSigned("another-subject"), "ERR_TLS_CERT_ALTNAME_INVALID"], [selfSigned(TLS_NAME, new Date("2020-01-01T00:00:00.000Z")), "CERT_HAS_EXPIRED"]] as const) {
+      const server = await serve("tls", 0, identity);
+      await expect(call(server.port, identity.cert)).rejects.toMatchObject({ code });
+      server.stop();
+    }
+  });
+
+  it("does not open with no certificate to trust", async () => {
+    await expect(openProtocolLink("tls", { host: HOST, port: servers.tls.port })).rejects.toThrow(/needs the certificate of its server/);
+  });
+
+  it("does one full handshake for each new link, also when the links share their trust", async () => {
+    const server = nodeTls(IDENTITY);
+    const reused: boolean[] = [];
+    server.on("secureConnection", (socket: TLSSocket) => reused.push(socket.isSessionReused()));
+    await new Promise<void>((resolve) => server.listen(0, HOST, () => resolve()));
+    onTestFinished(() => void server.close());
+    const way = protocolWay("tls", IDENTITY.cert);
+    for (let count = 0; count < 3; count += 1) {
+      const link = await way.open({ host: HOST, port: (server.address() as AddressInfo).port });
+      for (let calls = 0; calls < 2; calls += 1) expect((await link.call(EMPTY)).status).toBe(200);
+      link.close();
+    }
+    expect(reused).toEqual([false, false, false]);
+  });
 });
 
 describe("a request that is not correct", () => {
