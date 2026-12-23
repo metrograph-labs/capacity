@@ -31,7 +31,8 @@
 # gets its CPU model at random, and 13 jobs give 2 jobs on the CPU model with laws 99 times in 100 (gateJobsFor).
 #
 # The bench of the scale query times the head against its base commit, two jobs for each case (bench-scale.main.ts). It
-# starts with the plans of a pull request ("gates" and "plans"). In a pull request, the head is the merge commit of the checkout, and its base is the first parent
+# starts with the plans of a pull request ("gates" and "plans"), when the two arms do not load the same bytes
+# (bench-arms.main.ts). In a pull request, the head is the merge commit of the checkout, and its base is the first parent
 # of that commit: the tip of main that the merge holds. The field base.sha of the event can be an older commit of main.
 # Its gate, the job bench-gate, fails when a case is slower than the A/A arm by more than 1.1 times in a sign test of each
 # job, when a case cannot decide, or when a case has no record. A head can change the value of a case on purpose.
@@ -145,9 +146,11 @@ jobs:
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
     steps:
+      # the merge commit and its first parent: the step arms compares the two
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       # The pnpm version comes from "packageManager" in package.json
       - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -169,8 +172,21 @@ jobs:
           earlier: true
           wait-minutes: "60"
       - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      # The content of the two arms of the bench (bench-arms.ts): the hash of each file that the bench loads on the base and on
+      # the head. Two equal arms are the same program, thus the plan starts no bench. One changed byte starts it, and so does an
+      # error of this step. A dispatch does not compare the arms: it always starts its bench.
+      - id: parents
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - id: arms
+        name: The arms of the bench
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        env:
+          BASE: ${{ steps.parents.outputs.base }}
+        run: node packages/lab/src/bench-arms.main.ts "$BASE"
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
-      # A pull request with the start "gates" or "plans" gets the plans and the bench. A dispatch with bench "only" gets no plan.
+      # A pull request with the start "gates" or "plans" gets the plans and the bench. It gets no bench when the two arms are
+      # equal (EQUAL is "true"). A dispatch with bench "only" gets no plan.
       # A pull request that changes no file of the gate gets no gate plan (GATES is false).
       # The smoke run (SMOKE is true) gets one job of the plan control, with no gate plan and no bench.
       - id: plan
@@ -181,6 +197,7 @@ jobs:
           RUNS: ${{ inputs.runs }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
+          EQUAL: ${{ steps.arms.outputs.equal }}
           SMOKE: ${{ needs.changes.outputs.match != 'true' && needs.changes.outputs.smoke == 'true' }}
         run: |
           if [ "$SMOKE" = "true" ]; then
@@ -198,13 +215,15 @@ jobs:
             matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES")
             gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES")
           fi
-          if [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" != "none" ]; }; then
+          if [ "$EVENT" = "pull_request" ] && [ "$EQUAL" = "true" ]; then
+            bench='[]'
+          elif [ "$EVENT" = "pull_request" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$BENCH" != "none" ]; }; then
             bench=$(node packages/lab/src/bench-scale.main.ts cases)
           else
             bench='[]'
           fi
-          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || [ "$bench" = "[]" ]; }; then
-            echo "::error::A pull request needs each plan and the bench. The plan of the run is empty."
+          if [ "$EVENT" = "pull_request" ] && { [ "$matrix" = "[]" ] || { [ "$bench" = "[]" ] && [ "$EQUAL" != "true" ]; }; }; then
+            echo "::error::A pull request needs each plan, and the bench of two different arms. The plan of the run is empty."
             exit 1
           fi
           echo "$matrix"
@@ -551,8 +570,8 @@ jobs:
           needs: ${{ toJSON(needs) }}
           gate: speed
           # The job gate starts only for a selection with a gate plan. The job lab skips a dispatch of the bench only, and the
-          # bench skips a schedule, a dispatch with no bench and the smoke run. A pull request with no plan or no bench fails
-          # the job plan, other than the smoke run. The jobs lab-again and gate-final start only for a gate with no read.
+          # bench skips a schedule, a dispatch with no bench, the smoke run and a pull request with two equal arms. Any other pull
+          # request with no plan or no bench fails the job plan. The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.

@@ -433,7 +433,7 @@ A timed run is one job of the workflow `lab.yml`: it measures one plan on one ru
 | Event | The plans |
 | --- | --- |
 | The schedule, each night at 06:37 UTC | Each plan with the trigger `schedule`, on `main`. A red run on `main` tells the owner. |
-| A ready pull request that changes an input of the timed runs | Each plan with the trigger `pull_request`, and the bench. A gate plan starts only for a change of an input of the gates. |
+| A ready pull request that changes an input of the timed runs | Each plan with the trigger `pull_request`, and the bench. A gate plan starts only for a change of an input of the gates. The bench starts only for two different arms ("The arms of the bench"). |
 | A ready pull request that changes only `lab.yml`, or the lockfile entry of a package that the programs load | The smoke run: one job of the plan `control`, with no bench and no gate. It finds a break of the runner, the image or the harness. |
 | A draft, and a pull request that changes no input | None. The section "The gates of a pull request" tells how the plan finds the inputs. |
 | A dispatch by hand, with the input `plans` | The plans of the input. With no input, each plan with the trigger `pull_request`. |
@@ -476,6 +476,16 @@ The job `give-way` of `pull-request.yml` computes the gates that a change needs,
 - **The night** starts each plan on `main`, for each merge.
 
 To show the inputs of each part, start `node packages/lab/src/pull-plan.main.ts --list`.
+
+### The arms of the bench
+
+The bench times the head against its base commit. Two arms with the same bytes are the same program, thus their times answer no question. The job `plan` compares the arms with `bench-arms.main.ts` before it starts the bench.
+
+- **The content of an arm.** It is each file that the bench loads or reads in the checkout of the arm. It has the programs of the bench, the package `capacity` and the files of each npm package. It also has the laws, the compositions and the files of the gate.
+- **The hash.** The command installs the base commit in a git worktree, as the bench does. The hash of an arm is the SHA-256 of its paths and of the bytes of each file.
+- **Two equal hashes** start no bench. The summary of the job `plan` has the two hashes.
+- **One changed byte** starts the bench, and so does an error of the compare. The summary names the first file that is different.
+- **A dispatch** does not compare the arms. A bench of two equal arms measures the noise and the offset of the bench.
 
 ### The stamp of a pass
 

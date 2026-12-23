@@ -19,19 +19,19 @@ import { isStartCase } from "./start.ts";
 /** This folder is the root of the repository. */
 export const ROOT: string = fileURLToPath(new URL("../../../", import.meta.url));
 
-/** This folder holds the programs of the lab. */
-const SOURCE = fileURLToPath(new URL("./", import.meta.url));
-
 /** The work of the Lab for a change, from the least to the most. `plans` has no gate plan. `smoke` is one job of the plan `control`. */
 export const LAB_STARTS = ["none", "smoke", "plans", "gates"] as const;
 
 /** One value of {@link LAB_STARTS}. It is the input `start` of `lab.yml`. */
 export type LabStart = (typeof LAB_STARTS)[number];
 
-/** The programs of each part of the Lab. The bench starts its child from its path, so no import names the child. */
+/** The programs of the bench. The bench starts its child from its path, so no import names the child. */
+export const BENCH_PROGRAMS: readonly string[] = ["bench-scale.main.ts", "bench-scale.child.ts"];
+
+/** The programs of each part of the Lab. The command `bench-arms.main.ts` decides if the bench starts. */
 export const PROGRAMS: Readonly<Record<"gates" | "plans", readonly string[]>> = {
   gates: ["timed.main.ts", "gate.main.ts", "swap.main.ts"],
-  plans: ["bench-scale.main.ts", "bench-scale.child.ts"],
+  plans: [...BENCH_PROGRAMS, "bench-arms.main.ts"],
 };
 
 /** The data that the programs of each part read, as folders and files from the root. The plan files are not here. */
@@ -77,18 +77,27 @@ export interface Inputs {
   readonly packages: ReadonlySet<string>;
 }
 
+/**
+ * This function gives the absolute path of each file that some entries load in a checkout. An entry is a path from the folder of
+ * the lab programs, an absolute path or a package. An import of only a type is not a file of an entry.
+ */
+export function modulesOf(entries: readonly string[], root: string = ROOT): readonly string[] {
+  const source = join(root, "packages", "lab", "src");
+  const { metafile } = buildSync({ entryPoints: [...entries], absWorkingDir: source, bundle: true, platform: "node", format: "esm", target: "node24", outdir: source, external: ["*.node"], metafile: true, write: false, logLevel: "silent" });
+  return Object.keys(metafile.inputs).map((path) => join(source, path));
+}
+
 /** This function gives the modules of the repository and the npm packages that some entries load. An import of only a type is not one. */
 export function graphOf(entries: readonly string[]): Inputs {
-  const { metafile } = buildSync({ entryPoints: [...entries], absWorkingDir: SOURCE, bundle: true, platform: "node", format: "esm", target: "node24", outdir: SOURCE, external: ["*.node"], metafile: true, write: false, logLevel: "silent" });
   const files = new Set<string>();
   const packages = new Set<string>();
-  for (const path of Object.keys(metafile.inputs)) {
-    const found = /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path)?.[0];
+  for (const path of modulesOf(entries)) {
+    const found = /^.*\/node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path.split(sep).join("/"))?.[0];
     if (found === undefined) {
-      files.add(relative(ROOT, join(SOURCE, path)).split(sep).join("/"));
+      files.add(relative(ROOT, path).split(sep).join("/"));
       continue;
     }
-    const manifest: unknown = JSON.parse(readFileSync(join(SOURCE, found, "package.json"), "utf8"));
+    const manifest: unknown = JSON.parse(readFileSync(join(found, "package.json"), "utf8"));
     if (!isRecord(manifest)) throw new Error(`The package ${found} has no manifest.`);
     packages.add(`${String(manifest["name"])}@${String(manifest["version"])}`);
   }
