@@ -14,10 +14,13 @@ export interface Subject {
   readonly ids: readonly string[];
 }
 
+/** This id is the subject of the lab that watches its garbage collector. No other subject of requests gives the GC measures. */
+export const GC_SUBJECT = "node-http-gc";
+
 /** These subjects are the layers of the goal, in the order of the page. Each subject id of the lab is in one of them. */
 export const SUBJECTS: readonly Subject[] = [
-  { id: "node", title: "Bare Node", note: "A Node HTTP server with no framework.", ids: ["node-http"] },
-  { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service"] },
+  { id: "node", title: "Bare Node", note: "A Node server with no framework, on HTTP/1.1, TLS, HTTP/2 and WebSocket.", ids: ["node-http", GC_SUBJECT, "node-tls", "node-http2", "node-websocket"] },
+  { id: "runner", title: "The service runner", note: "The same server on @mark1russell7/service. A law of this layer is the cost above bare Node.", ids: ["node-http-service", "node-http-parts", "node-http-runs"] },
   {
     id: "host",
     title: "The procedures host",
@@ -25,6 +28,7 @@ export const SUBJECTS: readonly Subject[] = [
     ids: ["documents-bare", "documents-http", "documents-websocket", "documents-mcp"],
   },
   { id: "alerts", title: "alerts", note: "The alerts app, with fakes of its outside services.", ids: ["alerts", "alerts-runtime"] },
+  { id: "sink", title: "The OTLP sink", note: "The sink of OpenTelemetry signals, with its store on SQLite.", ids: ["otel-sink"] },
 ];
 
 /** A row is one load variable of the goal, or a variable of one app. */
@@ -45,6 +49,18 @@ export const VARIABLES: readonly Row[] = [
   { id: "heap", title: "The live heap that the subject holds" },
   { id: "age", title: "The duration of each run" },
 ];
+
+/** These titles are the titles of the levels of the runner: the parts that a plan of the lab adds. They are not variables of the goal. */
+export const PART_TITLES: Readonly<Record<string, string>> = {
+  loops: "The count of loops of the process",
+  checks: "The count of checks of the service",
+  period: "The period of each loop and each check",
+  decisions: "The decisions of a limiter for each request",
+  retries: "The retries for each request",
+  open: "The open runs of the workflow runner",
+  starts: "The runs that each request starts",
+  steps: "The steps of each run",
+};
 
 /** A family is one column of the matrix: the measures of one resource. */
 export interface Family {
@@ -68,7 +84,7 @@ export const START: Family = { id: "start", short: "Start", title: "The start: t
 
 /**
  * These measures are the measures of the subject that each run of the lab records (`RUN_MEASURES`, the latency
- * quantiles of `LOAD_MEASURES` and `LOOP_MEASURES` of the lab). A test holds this list equal to the lists of the lab.
+ * quantiles of `LOAD_MEASURES`, `LOOP_MEASURES` and `GC_MEASURES` of the lab). A test holds this list equal to the lists of the lab.
  */
 export const RECORD_MEASURES: readonly string[] = [
   "elapsed",
@@ -93,6 +109,9 @@ export const RECORD_MEASURES: readonly string[] = [
   "loop.lag.mean",
   "loop.lag.max",
   "loop.busy",
+  "gc.share",
+  "gc.pause.max",
+  "gc.heap.limit",
 ];
 
 /**
@@ -235,7 +254,7 @@ export const cpuModels = (laws: readonly LawEntry[]): readonly string[] => {
 /**
  * This function gives the matrix of each subject on one CPU model. A cell has the state `law` when a law of its subject,
  * variable and family is on the CPU model. Else it has the state `measured` when a plan of the lab moves its variable
- * for its subject and records its family. The plans have no CPU model, because each runner of CI has its own.
+ * for its subject and records its family. Only a plan of `GC_SUBJECT` records the family `gc` of a request. The plans have no CPU model, because each runner of CI has its own.
  */
 export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[], cpu: string): readonly SubjectMatrix[] => {
   const start: Readonly<Record<string, string>> = Object.assign({}, ...plans.map((plan) => plan.start));
@@ -243,14 +262,15 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
   // A start plan measures the families of the measures of its laws. A plan of requests records each family of RECORD_MEASURES.
   const familiesOf = (plan: PlanEntry): ReadonlySet<string> => {
     const measures = Object.values(plan.start);
-    return measures.length > 0 ? new Set(measures.map((id) => START_FAMILIES[id] ?? START.id)) : recorded;
+    if (measures.length > 0) return new Set(measures.map((id) => START_FAMILIES[id] ?? START.id));
+    return plan.subjects.includes(GC_SUBJECT) ? recorded : new Set([...recorded].filter((id) => id !== "gc"));
   };
   return SUBJECTS.map((subject) => {
     const mine = laws.filter((law) => law.cpu === cpu && subject.ids.includes(law.subject));
     const measuring = plans.filter((plan) => plan.variable !== undefined && plan.subjects.some((id) => subject.ids.includes(id)));
     const own = [...new Set([...mine.flatMap((law) => law.variables), ...measuring.map((plan) => plan.variable!)])]
       .filter((id) => !VARIABLES.some((each) => each.id === id))
-      .map((id) => ({ id, title: `The ${id} of the app` }));
+      .map((id) => ({ id, title: PART_TITLES[id] ?? `The ${id} of the app` }));
     const hasStart = measuring.some((plan) => familiesOf(plan).has(START.id)) || mine.some((law) => familyOf(law.measure, start) === START.id);
     const families = hasStart ? [...FAMILIES, START] : FAMILIES;
     const rows = [...VARIABLES, ...own];
@@ -311,6 +331,7 @@ export const ITEMS: Readonly<Record<string, NextItem>> = {
   host: { title: "The overhead of the procedures host" },
   lag: { id: "CAP-68", title: "The event-loop lag of a subject" },
   alerts: { id: "CAP-36", title: "The laws of alerts" },
+  sink: { id: "CAP-42", title: "The next apps" },
 };
 
 const ITEM_OF_VARIABLE: Readonly<Record<string, string>> = {

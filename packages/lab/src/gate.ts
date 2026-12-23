@@ -2,7 +2,7 @@ import { GATE_JOBS, gateReadsFor, lawGate, type GateJob, type GateRead, type Law
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { escapeMarkdown } from "@mark1russell7/text";
 import { arrivalsOf, caseCost, sideOf, type Case } from "./case.ts";
-import { FLOOR_IDS, FLOOR_LIMITS, floorCheck } from "./floor.ts";
+import { FLOOR_IDS, floorLimit, floorCheck } from "./floor.ts";
 import type { JobIdleBase } from "./idle.ts";
 import {
   CPU_IDS,
@@ -139,8 +139,9 @@ const gateJobOf = (set: LawSet, law: Law, job: string, timed: Timed, records: re
   const measure = set.measures.find((each) => each.id === id);
   if (measure === undefined) return { job, reads: [], noRead: `The law set of the plan has no measure "${id}".` };
   const floor = timed.verdict.values[`${measure.id}.floor`];
-  const limit = FLOOR_LIMITS[measure.id];
+  const limit = floorLimit(measure.id);
   if (floor === undefined || !Number.isFinite(floor)) return { job, reads: [], noRead: `The job has no noise floor of ${measure.id}. A job with no read of its noise gives no read.` };
+  if (limit === undefined) return { job, reads: [], noRead: `The noise floor of ${measure.id} has no limit. A gate needs a limit of the noise.` };
   if (floor > limit) return { job, reads: [], noRead: `The noise floor of ${measure.id} in the job is ${short(floor)}. Its limit is ${limit}, thus the runner is too noisy.` };
   const rules = rulesOf(measure, law);
   const reads: GateRead[] = [];

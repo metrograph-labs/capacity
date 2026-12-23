@@ -3,7 +3,8 @@ import { basename, dirname, join } from "node:path";
 import type { Composition, Law } from "@mark1russell7/capacity";
 import { readComposition, readLaw } from "@mark1russell7/capacity/schema";
 import { RECORD_FORMAT, type CaseRecord } from "./record.ts";
-import { START_RECORD_FORMAT, type StartRecord } from "./start-measure.ts";
+import type { StartRecord } from "./start-measure.ts";
+import { START_RECORD_FORMAT } from "./start-record.ts";
 import { MANIFEST, TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 
 /** This text is the end of the name of a law file. */

@@ -11,6 +11,7 @@
     "./bare": "./src/bare.ts",
     "./driver": "./src/driver.ts",
     "./host": "./src/host.ts",
+    "./open-loop": "./src/open-loop.ts",
     "./store": "./src/store.ts"
   },
   "scripts": {

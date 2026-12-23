@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { parseWorkflow } from "@mark1russell7/conventions";
 import { describe, expect, it } from "vitest";
 import {
   coverageProblem,
@@ -10,6 +11,7 @@ import {
   runnerLoad,
   runStays,
   runsOption,
+  sharePeak,
   withRunsOption,
 } from "./runner-load.ts";
 
@@ -126,6 +128,30 @@ describe("refreshWindow", () => {
     expect(window).toEqual({ problem: expect.stringContaining("cover 2.5 days of 7") });
     expect("problem" in window && window.problem).toContain("waits until 2026-12-09T09:53:49.000Z");
     expect(refreshWindow(ONE_PULL_SINCE - DAY)).toEqual({ problem: expect.stringContaining("cover 0.0 days") });
+  });
+});
+
+describe("sharePeak", () => {
+  /** A workflow that a person starts, with one group for each run and a matrix of `jobs` jobs. */
+  const manual = (file: string, jobs: number) =>
+    parseWorkflow(
+      file,
+      `on:\n  workflow_dispatch:\nconcurrency:\n  group: x-\${{ github.run_id }}\njobs:\n  a:\n    runs-on: ubuntu-latest\n    strategy:\n      matrix:\n        n: [${Array.from({ length: jobs }, (_, index) => index).join(", ")}]\n    steps:\n      - run: "true"\n`,
+    );
+  const workflows = [manual("a.yml", 3), manual("b.yml", 2)];
+  const manifest = (share: number, runs?: readonly string[]) => ({ conventions: { rules: { "runner-peak": { share, burst: 5, ...(runs ? { runs } : {}) } } } });
+
+  it("counts the largest class other one time with no measured runs", () => {
+    expect(sharePeak(workflows, manifest(4))).toEqual({ peak: 3, share: 4, fits: true });
+  });
+
+  it("adds up the measured classes other, so the same workflows can pass the share", () => {
+    expect(sharePeak(workflows, manifest(4, ["a.yml@other=1", "b.yml@other=1"]))).toEqual({ peak: 5, share: 4, fits: false });
+    expect(sharePeak(workflows, manifest(5, ["a.yml@other=1", "b.yml@other=1"])).fits).toBe(true);
+  });
+
+  it("throws for a rule with no share", () => {
+    expect(() => sharePeak(workflows, { conventions: { rules: { "runner-peak": { burst: 5 } } } })).toThrow("no share or no burst");
   });
 });
 

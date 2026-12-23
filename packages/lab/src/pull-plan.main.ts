@@ -6,8 +6,8 @@
  * node src/pull-plan.main.ts --list
  * ```
  *
- * It compares the commit `base` with `HEAD`. It writes the outputs `lab` and `rigs` of the step, and a table with the reason of
- * each. An error starts each gate. `--list` writes the inputs of each part of the Lab.
+ * It compares the commit `base` with `HEAD`. It writes the outputs `lab`, `rigs` and `every` of the step, and a table with the
+ * reason of each. An error starts each gate. `--list` writes the inputs of each part of the Lab.
  */
 import { execFileSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
@@ -47,10 +47,10 @@ const { values, positionals } = parseArgs({ allowPositionals: true, options: { l
 if (values.list) {
   for (const [id, { files, packages }] of Object.entries(inputs())) process.stdout.write(`${[id, ...[...files, ...packages].sort().map((each) => `  ${each}`)].join("\n")}\n`);
 } else {
-  const { lab, rigs, reasons } = planOf(positionals[0]);
+  const { lab, rigs, every, reasons } = planOf(positionals[0]);
   const table = ["| Gate | Start | Reason |", "| --- | --- | --- |", `| Lab | ${lab} | ${reasons.lab} |`, `| Rigs | ${String(rigs)} | ${reasons.rigs} |`, ""].join("\n");
   process.stdout.write(table);
   const { GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary } = process.env;
   if (summary) appendFileSync(summary, table);
-  if (output) appendFileSync(output, `lab=${lab}\nrigs=${String(rigs)}\n`);
+  if (output) appendFileSync(output, `lab=${lab}\nrigs=${String(rigs)}\nevery=${String(every)}\n`);
 }

@@ -25,13 +25,23 @@ const programFor = (expr: Expr): Program => {
 /** A record that a program reads: the values of the variables and the constants by name. */
 type Row = Readonly<Record<string, number>>;
 
-/** These keys are the keys of the longest list of records that a program read. The keys of a shorter list are its first keys. */
-let known: readonly string[] = [];
+/** This number is the largest count of the key lists that this module keeps. The laws and the grids of a process use fewer lengths. */
+export const KEY_LISTS = 64;
 
-/** This function gives the first `count` keys of a list: the text of each index. A list of one record is the usual case of a search. */
+/** These lists are the keys of the lists of records that a program read, by their count of records. */
+const known = new Map<number, readonly string[]>();
+
+/**
+ * This function gives the keys of a list of `count` records: the text of each index. It keeps one list for each count. Thus a
+ * fit does not copy its keys at each read, also when the process read a longer list before. A full map starts again.
+ */
 const keysOf = (count: number): readonly string[] => {
-  if (known.length < count) known = Object.freeze(Array.from({ length: count }, (_, index) => `${index}`));
-  return known.length === count ? known : known.slice(0, count);
+  const kept = known.get(count);
+  if (kept !== undefined) return kept;
+  const keys = Object.freeze(Array.from({ length: count }, (_, index) => `${index}`));
+  if (known.size >= KEY_LISTS) known.clear();
+  known.set(count, keys);
+  return keys;
 };
 
 const ONE_KEY: readonly string[] = Object.freeze(["0"]);

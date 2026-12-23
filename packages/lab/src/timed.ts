@@ -9,7 +9,7 @@ import { measureCase, type Measurement } from "./measure.ts";
 import type { Plan } from "./plan.ts";
 import type { CaseRecord } from "./record.ts";
 import { isStartCase, type StartCase } from "./start.ts";
-import { measureStart, startRecordProblems, type StartMeasurement, type StartRecord } from "./start-measure.ts";
+import type { StartMeasurement, StartRecord } from "./start-measure.ts";
 import { MANIFEST, TIMED_FORMAT, type Timed, type TimedFiles } from "./manifest.ts";
 
 /** The variables of the environment of a process. */
@@ -71,6 +71,9 @@ export interface TimeOptions {
  * records of load with the check of the plan (`verdictOf`), and each start record with
  * `startRecordProblems`. It writes the manifest `timed.json`.
  *
+ * Only a plan with a start case loads the code of a start (`start-measure.ts`). Thus a change of that code cannot change the
+ * records of a plan of load (`planInputs`).
+ *
  * It gives the manifest. A case that throws stops the plan with no manifest, and the files of the
  * cases before it stay in `out`.
  */
@@ -95,6 +98,7 @@ export const timePlan = async (plan: Plan, options: TimeOptions): Promise<Timed>
     files.push(names);
   }
   const verdict = verdictOf(plan.check, records);
+  const startProblems = starts.length === 0 ? [] : starts.flatMap((await import("./start-measure.ts")).startRecordProblems);
   const ended = now();
   const timed: Timed = {
     format: TIMED_FORMAT,
@@ -104,7 +108,7 @@ export const timePlan = async (plan: Plan, options: TimeOptions): Promise<Timed>
     machine: records[0]?.machine ?? starts[0]?.machine ?? null,
     at: { started: started.toISOString(), ended: ended.toISOString() },
     files,
-    verdict: { ...verdict, problems: [...verdict.problems, ...starts.flatMap(startRecordProblems)] },
+    verdict: { ...verdict, problems: [...verdict.problems, ...startProblems] },
   };
   writeFileSync(join(options.out, MANIFEST), `${JSON.stringify(timed, null, 2)}\n`);
   return timed;
@@ -116,6 +120,7 @@ export const timePlan = async (plan: Plan, options: TimeOptions): Promise<Timed>
  */
 const measureStartIn = async (value: StartCase, run: number, profiles: string): Promise<StartMeasurement> => {
   const work = mkdtempSync(join(tmpdir(), "capacity-start-"));
+  const { measureStart } = await import("./start-measure.ts");
   try {
     return await measureStart(value, { work, run, profiles });
   } finally {

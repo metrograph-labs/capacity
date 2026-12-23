@@ -137,9 +137,10 @@ describe("the driver", () => {
   const plan = (connections: unknown, format = "systems-load/1"): string =>
     JSON.stringify({ format, streams: [{ key: "rate", schedule: { times: [0, 1, 2] }, requests: [JSON.stringify(callOf({ body: 0, reply: 0 }))], connections }] });
 
-  it("refuses another format, and a stream with no pool", () => {
+  it("refuses another format, and a stream with a pipeline", () => {
     expect(() => streamsOf(plan({ mode: "pool", size: 1 }, "other/1"))).toThrow(/format other\/1/);
-    expect(() => streamsOf(plan({ mode: "fresh" }))).toThrow(/no pool/);
+    expect(() => streamsOf(plan({ mode: "pipeline" }))).toThrow(/no pool/);
+    expect(streamsOf(plan({ mode: "fresh" }))[0]?.size).toBe("fresh");
     expect(streamsOf(plan({ mode: "pool", size: 2 }))).toEqual([{ key: "rate", times: [0, 1, 2], calls: [callOf({ body: 0, reply: 0 })], size: 2 }]);
   });
 
@@ -184,5 +185,29 @@ describe("the driver", () => {
     expect(waits[0]).toBe(0);
     expect(waits[1]).toBeGreaterThan(20);
     expect(waits[2]).toBeGreaterThan(50);
+  });
+
+  it("opens a new connection for each arrival of a fresh stream, and a failed connection stops only its arrival", async () => {
+    let opened = 0;
+    let warm = true;
+    const server = createServer((request, response) => {
+      request.resume().on("end", () => response.writeHead(200, { "content-length": 2 }).end("{}"));
+    });
+    server.on("connection", (socket) => {
+      if (warm) return;
+      opened += 1;
+      if (opened === 2) socket.destroy();
+    });
+    await new Promise<void>((resolve) => server.listen(0, HOST, resolve));
+    const lines: Line[] = [];
+    const streams: DriverStream[] = [{ key: "rate", times: [0, 20, 40, 60], calls: [callOf({ body: 0, reply: 0 })], size: "fresh" }];
+    const go = async (): Promise<void> => void (warm = false);
+    await drive({ host: HOST, port: (server.address() as AddressInfo).port, wire: "bare", streams, go, emit: (ev, t, fields) => lines.push({ ev, t: Number(t), ...fields }) });
+    server.close();
+    expect(opened).toBe(4);
+    expect(lines.filter((line) => line.ev === "sent").map((line) => line["wait"])).toEqual([0, 0, 0, 0]);
+    expect(lines.filter((line) => line.ev === "replied")).toHaveLength(3);
+    expect(lines.filter((line) => line.ev === "error")).toHaveLength(1);
+    expect(lines.at(-1)?.ev).toBe("done");
   });
 });

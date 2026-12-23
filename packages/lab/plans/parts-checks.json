@@ -1,0 +1,597 @@
+{
+  "format": "capacity-plan/1",
+  "id": "parts-checks",
+  "title": "The laws of a part of the runner: a count of checks from 10 to 700, each with a period of 100 ms, at 100 requests each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "parts-checks",
+    "variable": {
+      "id": "checks",
+      "unit": "{check}",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of the subject for each request, with the work of the parts",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "loop.busy",
+        "title": "The busy share of the event loop",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge"
+        ]
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/10",
+      "title": "The service subject with 10 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 10,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/25",
+      "title": "The service subject with 25 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 25,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/50",
+      "title": "The service subject with 50 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 50,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/100",
+      "title": "The service subject with 100 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 100,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/150",
+      "title": "The service subject with 150 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 150,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/200",
+      "title": "The service subject with 200 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 200,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/300",
+      "title": "The service subject with 300 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 300,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/400",
+      "title": "The service subject with 400 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 400,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/500",
+      "title": "The service subject with 500 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 500,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "parts-checks/700",
+      "title": "The service subject with 700 checks",
+      "subject": "node-http-parts",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "parts-checks",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {
+          "period": {
+            "value": 100,
+            "unit": "ms"
+          },
+          "checks": {
+            "value": 700,
+            "unit": "{check}"
+          }
+        }
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "parts-checks"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

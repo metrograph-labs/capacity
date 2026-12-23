@@ -1,0 +1,1394 @@
+{
+  "format": "capacity-plan/1",
+  "id": "http2-rate",
+  "title": "The laws of the request rate on HTTP/2: the smallest request from 100 to 36000 requests each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "rate",
+    "variable": {
+      "id": "rate",
+      "unit": "{request}/s",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of one request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "The memory of the subject at the end of a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      },
+      {
+        "id": "latency.p90",
+        "title": "The 90th percentile of the latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      },
+      {
+        "id": "latency.p99",
+        "title": "The 99th percentile of the latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/100",
+      "title": "The smallest request on HTTP/2 at 100 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/200",
+      "title": "The smallest request on HTTP/2 at 200 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/300",
+      "title": "The smallest request on HTTP/2 at 300 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 300,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/400",
+      "title": "The smallest request on HTTP/2 at 400 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/550",
+      "title": "The smallest request on HTTP/2 at 550 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 550,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/750",
+      "title": "The smallest request on HTTP/2 at 750 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 750,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/1000",
+      "title": "The smallest request on HTTP/2 at 1000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/2000",
+      "title": "The smallest request on HTTP/2 at 2000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 2000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/3000",
+      "title": "The smallest request on HTTP/2 at 3000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 3000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/4000",
+      "title": "The smallest request on HTTP/2 at 4000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 4000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/5000",
+      "title": "The smallest request on HTTP/2 at 5000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 5000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/6000",
+      "title": "The smallest request on HTTP/2 at 6000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 6000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/7000",
+      "title": "The smallest request on HTTP/2 at 7000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 7000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/8000",
+      "title": "The smallest request on HTTP/2 at 8000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 8000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/9000",
+      "title": "The smallest request on HTTP/2 at 9000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 9000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/10000",
+      "title": "The smallest request on HTTP/2 at 10000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 10000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/11000",
+      "title": "The smallest request on HTTP/2 at 11000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 11000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/12000",
+      "title": "The smallest request on HTTP/2 at 12000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 12000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/13000",
+      "title": "The smallest request on HTTP/2 at 13000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 13000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/14000",
+      "title": "The smallest request on HTTP/2 at 14000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 14000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/16000",
+      "title": "The smallest request on HTTP/2 at 16000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 16000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/18000",
+      "title": "The smallest request on HTTP/2 at 18000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 18000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/20000",
+      "title": "The smallest request on HTTP/2 at 20000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 20000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/22000",
+      "title": "The smallest request on HTTP/2 at 22000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 22000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/24000",
+      "title": "The smallest request on HTTP/2 at 24000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 24000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/27000",
+      "title": "The smallest request on HTTP/2 at 27000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 27000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/30000",
+      "title": "The smallest request on HTTP/2 at 30000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 30000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/33000",
+      "title": "The smallest request on HTTP/2 at 33000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 33000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "http2-rate/36000",
+      "title": "The smallest request on HTTP/2 at 36000 requests each second",
+      "subject": "node-http2",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 36000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 1,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "http2-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    }
+  ]
+}

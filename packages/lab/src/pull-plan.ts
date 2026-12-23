@@ -41,7 +41,7 @@ export const DATA: Readonly<Record<"gates" | "plans", readonly string[]>> = {
 };
 
 /** The files that decide the plan. A change of one of them starts each gate. */
-export const PLAN_FILES: readonly string[] = ["packages/lab/src/pull-plan.ts", "packages/lab/src/pull-plan.main.ts"];
+export const PLAN_FILES: readonly string[] = ["pull-plan.ts", "pull-plan.main.ts", "plan-inputs.ts", "plan-inputs.main.ts"].map((name) => `packages/lab/src/${name}`);
 
 /** The files of the check of the rig records. */
 export const RIGS_FILES: readonly string[] = ["docs/rigs.json", ".github/workflows/rigs.yml"];
@@ -145,11 +145,13 @@ export interface Change {
 export interface PullPlan {
   readonly lab: LabStart;
   readonly rigs: boolean;
+  /** This field tells that each plan starts. The job `plan` of `lab.yml` then leaves out no plan (`choosePlans`). */
+  readonly every: boolean;
   readonly reasons: { readonly lab: string; readonly rigs: string };
 }
 
 /** This plan starts each gate. The command gives it after an error. */
-export const everyGate = (reason: string): PullPlan => ({ lab: "gates", rigs: true, reasons: { lab: reason, rigs: reason } });
+export const everyGate = (reason: string): PullPlan => ({ lab: "gates", rigs: true, every: true, reasons: { lab: reason, rigs: reason } });
 
 /** This function gives the fields of a manifest. A manifest that is not there has none. */
 const manifestOf = (text: string | undefined): Readonly<Record<string, unknown>> => {
@@ -207,5 +209,5 @@ export function pullPlanOf(inputs: ReturnType<typeof labInputs>, change: Change)
     ["smoke", smokeReason([inputs.gates, inputs.plans], change)],
   ];
   const [lab, reason] = found.find((each) => each[1] !== undefined) ?? ["none" as const, undefined];
-  return { lab, rigs: rig !== undefined, reasons: { lab: reason ?? "No input changed.", rigs: rig ?? "No input changed." } };
+  return { lab, rigs: rig !== undefined, every: false, reasons: { lab: reason ?? "No input changed.", rigs: rig ?? "No input changed." } };
 }

@@ -5,6 +5,7 @@
  * node src/start-line.main.ts bracket --runs <folder> [--runs <folder>] --plan <id> --variable <id> --unit <unit> --measure <name> --out <file> [--case <id>]
  * node src/start-line.main.ts line <file> [<file>]
  * node src/start-line.main.ts policy <file> [<file>]
+ * node src/start-line.main.ts reach <file> [<file>]
  * ```
  *
  * - `bracket` reads the jobs of each folder `--runs` with `readJobs`, as `gh run download <run>` writes them. It writes the
@@ -13,6 +14,7 @@
  * - `line` reads the spec of each line file, and it writes the file again with the line of its brackets (`expectedStartLine`).
  *   A scale line gets the line of its laws (`expectedScaleLine`).
  * - `policy` reads the inputs of each scale policy file, and it writes the file again with the policy of the laws (`expectedScalePolicy`).
+ * - `reach` reads the questions of each reach file, and it writes the file again with the answers of the laws (`expectedReachFile`).
  * - A problem gives the exit code 1 and writes no file.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -23,6 +25,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { readJobs } from "./jobs.ts";
 import { readPlans } from "./plan.ts";
 import { expectedScalePolicy } from "./policy-file.ts";
+import { expectedReachFile } from "./reach-file.ts";
 import { expectedScaleLine, isScaleLine } from "./scale-line.ts";
 import { START_MEASURES, type StartMeasure } from "./start-measure.ts";
 import { expectedStartLine, readStartBracket, startBracketOf } from "./start-line.ts";
@@ -34,6 +37,7 @@ const USAGE = [
   "node src/start-line.main.ts bracket --runs <folder> [--runs <folder>] --plan <id> --variable <id> --unit <unit> --measure <name> --out <file> [--case <id>]",
   "node src/start-line.main.ts line <file> [<file>]",
   "node src/start-line.main.ts policy <file> [<file>]",
+  "node src/start-line.main.ts reach <file> [<file>]",
 ].join("\n");
 
 const isMeasure = (name: string): name is StartMeasure => Object.hasOwn(START_MEASURES, name);
@@ -96,12 +100,26 @@ const policy = (files: readonly string[]): void => {
   }
 };
 
+const reach = (files: readonly string[]): void => {
+  if (files.length === 0) throw new Error(`The command reach needs one file or more.\n${USAGE}`);
+  const reaches = files.map((file) => ({ file, value: expectedReachFile(file).expected }));
+  for (const { file, value } of reaches) {
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    if (value.answers.length === 0) process.stdout.write(`${file}: no law of the plan ${value.plan}, thus no answer\n`);
+    for (const each of value.answers) {
+      const past = each.extrapolated ? `, past the end of the law at ${each.end}` : "";
+      process.stdout.write(`${file}: ${each.question} at ${each.reach ?? "none"} ${value.variable.unit} (${each.low ?? "none"} to ${each.high ?? "none"}) on ${each.cpu}${past}\n`);
+    }
+  }
+};
+
 const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "bracket") return bracket(rest);
   if (command === "line") return line(rest);
   if (command === "policy") return policy(rest);
-  throw new Error(`The command "${command ?? ""}" is not bracket, line or policy.\n${USAGE}`);
+  if (command === "reach") return reach(rest);
+  throw new Error(`The command "${command ?? ""}" is not bracket, line, policy or reach.\n${USAGE}`);
 };
 
 try {

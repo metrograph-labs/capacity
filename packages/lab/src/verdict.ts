@@ -2,7 +2,7 @@ import type { Problem } from "@mark1russell7/capacity";
 import type { CaseRecord } from "./record.ts";
 
 /** These names are the names of the checks that a plan can name. `CHECKS` of `check.ts` has a check for each name, in this order. */
-export const CHECK_NAMES = ["control", "floor", "rate", "gate", "overhead", "overhead-host", "idle"] as const;
+export const CHECK_NAMES = ["control", "floor", "floor-gc", "rate", "gate", "overhead", "overhead-host", "idle"] as const;
 
 /** A check name is one of `CHECK_NAMES`. */
 export type CheckName = (typeof CHECK_NAMES)[number];

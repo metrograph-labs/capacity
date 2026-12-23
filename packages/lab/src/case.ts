@@ -4,14 +4,14 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, kindOf, valueIn, type Quantity } from "@mark1russell7/quantity";
 import type { ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { FIELDS, LIMITS, UNITS, type Field, type RequestClass } from "./subject/class.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP_SERVICE, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, type LabSubject } from "./subjects.ts";
 
 /** This text is the format of a case file. */
 export const CASE_FORMAT = "capacity-case/1";
 
 /** These subjects are the subjects that a case can name, by their names. */
 export const SUBJECTS: Readonly<Record<string, LabSubject>> = Object.fromEntries(
-  [NODE_HTTP, NODE_HTTP_SERVICE, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
+  [NODE_HTTP, NODE_HTTP_GC, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET, NODE_HTTP_SERVICE, NODE_HTTP_PARTS, NODE_HTTP_RUNS, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
 );
 
 /**
@@ -20,8 +20,21 @@ export const SUBJECTS: Readonly<Record<string, LabSubject>> = Object.fromEntries
  */
 export const CASE_RESOURCES: Readonly<Record<string, string>> = { cpu: "{core}", memory: "B" };
 
-/** These levels are the levels of a demand that a subject holds, with the unit of each. `heap` is the live heap of the subject. */
-export const CASE_LEVELS: Readonly<Record<string, string>> = { heap: "B" };
+/**
+ * These levels are the levels of a demand that a subject holds, with the unit of each. `heap` is the live heap of the subject.
+ * The other levels are the parts of the service runner (`subject/parts.ts`) and the runs of a workflow runner (`subject/runs.ts`). Only a subject that names a level takes it (`LabSubject.levels`).
+ */
+export const CASE_LEVELS: Readonly<Record<string, string>> = {
+  heap: "B",
+  loops: "{loop}",
+  checks: "{check}",
+  period: "ms",
+  decisions: "{decision}/{request}",
+  retries: "{retry}/{request}",
+  open: "{run}",
+  starts: "{run}/{request}",
+  steps: "{step}/{run}",
+};
 
 /** This unit is the unit of the rate of a class: the driver sends requests. */
 export const CASE_RATE = "{request}/s";
@@ -231,14 +244,43 @@ const wireProblems = (value: Case): readonly CaseProblem[] => {
 };
 
 /**
+ * This function gives the problem of a case of a protocol subject (`LabSubject.protocol`) with a pipeline. Its driver has one
+ * request in flight on each connection, thus the case needs a pool or a new connection for each request.
+ */
+const protocolProblems = (value: Case): readonly CaseProblem[] =>
+  SUBJECTS[value.subject]?.protocol !== undefined && connectionsOf(value).mode === "pipeline"
+    ? [problem("connections", "connections", `The subject "${value.subject}" needs a pool of connections or fresh connections.`)]
+    : [];
+
+/**
+ * This function gives the problems of the levels of a case for its subject. A subject takes the level `heap` and the levels
+ * that it names. A case with loops, checks or open runs needs a `period` above 0, because the period is the time between two
+ * rounds. A case with runs needs `steps` above 0.
+ */
+const levelProblems = (value: Case): readonly CaseProblem[] => {
+  const taken = ["heap", ...(SUBJECTS[value.subject]?.levels ?? [])];
+  const problems = Object.keys(value.demand.levels)
+    .filter((name) => !taken.includes(name))
+    .map((name) => problem("level", `demand.levels.${name}`, `The subject "${value.subject}" does not take the level "${name}". It takes ${taken.join(", ")}.`));
+  if (problems.length > 0) return problems;
+  const some = (...names: readonly string[]): boolean => names.some((name) => caseLevel(value, name) > 0);
+  return [
+    ...(some("loops", "checks", "open") && !some("period") ? [problem("level", "demand.levels.period", "The case has loops, checks or open runs, and no period above 0.")] : []),
+    ...(some("open", "starts") && !some("steps") ? [problem("level", "demand.levels.steps", "The case has runs, and no steps above 0.")] : []),
+  ];
+};
+
+/**
  * This function examines a case and gives each problem that it finds. A case with no problem gives
  * an empty list.
  *
  * It examines the format, the id, the title and the subject. It examines the instance and the
  * demand with `instanceProblems` and `demandProblems` of `@mark1russell7/capacity`. Then it
  * examines what the lab can do: the resources that it limits, the request variables and the levels.
+ * A subject refuses a level that it does not take (`levelProblems`).
  * It examines the connections with `connectionsProblems` of `@mark1russell7/harness`. The cost must be a whole number
- * of us, up to the limit of the field `work`. A case of the document service has a pool and small calls (`wireProblems`). A case with no other problem must plan `MAX_ARRIVALS` or fewer (`arrivalsOf`).
+ * of us, up to the limit of the field `work`. A case of the document service has a pool and small calls (`wireProblems`). A case of a protocol subject has no pipeline (`protocolProblems`).
+ * A case with no other problem must plan `MAX_ARRIVALS` or fewer (`arrivalsOf`).
  *
  * Each class of a case of load has a rate above 0. An idle case (`Case.idle`) has the rate 0 in each class, no cost and a
  * hold of `IDLE_MIN_HOLD` or more.
@@ -283,7 +325,7 @@ export const caseProblems = (value: Case): readonly CaseProblem[] => {
     }
   }
   problems.push(...idleProblems(value));
-  if (problems.length === 0) problems.push(...wireProblems(value));
+  if (problems.length === 0) problems.push(...levelProblems(value), ...wireProblems(value), ...protocolProblems(value));
   if (problems.length === 0 && (value.runs + 1) * arrivalsOf(value) > MAX_ARRIVALS) {
     const all = (value.runs + 1) * arrivalsOf(value);
     problems.push(problem("load", "demand", `The case plans ${all} arrivals in its ${value.runs + 1} runs, with the warm-up run. A case plans at most ${MAX_ARRIVALS}.`));

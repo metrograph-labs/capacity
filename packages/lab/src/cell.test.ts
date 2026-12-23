@@ -1,9 +1,11 @@
-import { environmentProblems, imageProblems, loadPlanOf } from "@mark1russell7/harness";
+import { X509Certificate, createPrivateKey } from "node:crypto";
+import { environmentProblems, imageProblems, loadPlanOf, type Cell, type ClientImage } from "@mark1russell7/harness";
 import { constant } from "@mark1russell7/rigor-chaos";
 import { describe, expect, it } from "vitest";
 import { CASE_FORMAT, type Case } from "./case.ts";
-import { DRAIN, READING_PERIOD, SUBJECT_PORT, cellOf, commandOf, cpuSetsOf, streamArrivals, streamsOf, windowOf } from "./cell.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_MCP, NODE_HTTP, NODE_IMAGE, driverProgram, subjectFiles } from "./subjects.ts";
+import { DRAIN, DRIVER_PROCESSES, READING_PERIOD, SUBJECT_PORT, cellOf, commandOf, cpuSetsOf, streamArrivals, streamsOf, windowOf, withNoKey } from "./cell.ts";
+import { TLS_NAME } from "./protocol-links.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_MCP, KEY_PATH, NODE_HTTP, NODE_HTTP2, NODE_IMAGE, NODE_TLS, SUBJECT_FOLDER, driverProgram, subjectFiles } from "./subjects.ts";
 
 const MEMORY = { value: 268_435_456, unit: "B" };
 
@@ -50,6 +52,11 @@ describe("the parts of a cell", () => {
     const plain = { ...CASE, demand: { ...CASE.demand, levels: {} } };
     expect(commandOf({ ...plain, cost: { value: 10, unit: "us" } })).toEqual(["node", "/opt/subject/node-http.main.ts", "--port", "8080", "--keep-alive-timeout", "0", "--cost", "10"]);
     expect(commandOf({ ...plain, cost: { value: 0, unit: "us" } })).toEqual(commandOf(plain));
+  });
+
+  it("gives a flag for each part of the runner above 0, for the subject that takes the parts", () => {
+    const levels = { period: { value: 0.1, unit: "s" }, loops: { value: 20, unit: "{loop}" }, checks: { value: 0, unit: "{check}" }, retries: { value: 2, unit: "{retry}/{request}" } };
+    expect(commandOf({ ...CASE, subject: "node-http-parts", demand: { ...CASE.demand, levels } }).slice(6)).toEqual(["--loops", "20", "--period", "100", "--retries", "2"]);
   });
 
   it("gives each stream its own Poisson seed, and keeps uniform arrivals", () => {
@@ -151,6 +158,53 @@ describe("the cell of a case", () => {
     // Linux takes at most 128 KiB in one argument of a command
     expect(Buffer.byteLength(driverProgram())).toBeLessThan(64 * 1024);
     expect([...driverProgram().matchAll(/ from "([^"]+)"/g)].every((match) => match[1]?.startsWith("node:"))).toBe(true);
+  });
+
+  it("gives a cell on TLS a new identity: the key goes only to the subject, and the driver trusts the certificate of the subject", () => {
+    const call: Case = { ...CASE, subject: "node-tls", connections: { mode: "pool", size: 2 } };
+    const partsOf = (cell: Cell): { readonly key: string; readonly cert: string; readonly command: readonly string[] } => {
+      const { [KEY_PATH]: key = "", [`${SUBJECT_FOLDER}/cert.pem`]: cert = "", ...files } = cell.target.files ?? {};
+      expect(files).toEqual(subjectFiles(NODE_TLS));
+      return { key, cert, command: (cell.client as ClientImage).command };
+    };
+    const cell = cellOf(call, { cpus: 4 });
+    const { key, cert, command } = partsOf(cell);
+    expect(new X509Certificate(cert).checkPrivateKey(createPrivateKey(key))).toBe(true);
+    expect(new X509Certificate(cert).checkHost(TLS_NAME)).toBe(TLS_NAME);
+    expect(command.at(-1)).toBe(`--ca=${cert}`);
+    expect(command.join("\n")).not.toContain("PRIVATE KEY");
+    expect(partsOf(cellOf(call, { cpus: 4 })).key).not.toBe(key);
+    expect(environmentProblems(cell)).toEqual([]);
+    // the cell with no key keeps each other part, and a cell with no key to remove stays as it is
+    expect(JSON.stringify(withNoKey(cell))).not.toContain("PRIVATE KEY");
+    expect(withNoKey(cell)).toEqual({ ...cell, target: { ...cell.target, files: { ...subjectFiles(NODE_TLS), [`${SUBJECT_FOLDER}/cert.pem`]: cert } } });
+    const bare = cellOf(CASE, { cpus: 4 });
+    expect(withNoKey(bare)).toBe(bare);
+  });
+
+  it("gives a protocol subject the driver of the protocols, and the path of each class", () => {
+    const call: Case = {
+      ...CASE,
+      subject: "node-tls",
+      connections: { mode: "fresh" },
+      demand: { classes: [{ id: "rate", rate: { value: 200, unit: "{request}/s" }, request: { reply: { value: 1024, unit: "B" } } }], levels: {} },
+    };
+    const cell = cellOf(call, { cpus: 4 });
+    expect(cell.client).toEqual({ image: NODE_IMAGE, command: ["node", "--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "tls", "--processes", String(DRIVER_PROCESSES), expect.stringMatching(/^--ca=-----BEGIN CERTIFICATE-----/)] });
+    // the driver has no more processes than CPUs
+    expect(cellOf(call, { cpus: 3 }).client).toMatchObject({ command: expect.arrayContaining(["--processes", "2"]) });
+    // fresh connections keep their ports for one minute, thus they get more ports than the default of Linux
+    expect(cell.sysctls).toEqual({ "net.ipv4.ip_local_port_range": "1024 65535" });
+    expect(cellOf({ ...call, connections: { mode: "pool", size: 64 } }, { cpus: 4 }).sysctls).toEqual({});
+    expect(cell.probe.streams?.map((stream) => [stream.requests, stream.connections])).toEqual([[["/?reply=1024"], { mode: "fresh" }]]);
+    expect(environmentProblems(cell)).toEqual([]);
+    expect(Buffer.byteLength(driverProgram("protocols"))).toBeLessThan(64 * 1024);
+    expect([...driverProgram("protocols").matchAll(/ from "([^"]+)"/g)].every((match) => match[1]?.startsWith("node:"))).toBe(true);
+    const http2 = cellOf({ ...call, subject: "node-http2" }, { cpus: 4 });
+    expect(http2.client).toMatchObject({ command: ["node", "--input-type=module", "-e", driverProgram("protocols"), "--", "--wire", "http2", "--processes", String(DRIVER_PROCESSES)] });
+    expect(http2.target.files).toEqual(subjectFiles(NODE_HTTP2));
+    const pipeline = { ...call, connections: { mode: "pipeline" } } as const;
+    expect(() => cellOf(pipeline, { cpus: 4 })).toThrow(/needs a pool of connections or fresh connections/);
   });
 
   it("gives the quota of a part of a core, on one CPU", () => {

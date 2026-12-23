@@ -55,6 +55,28 @@ describe("drive", () => {
     expect(lagMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("sends a new body of the content of its class with each request: the content type, the exact bytes and new ids", async () => {
+    const content = { type: "application/json", open: '{"trace":"{request.id}","ids":[', item: '"{item.id}"', between: ",", close: "]}" };
+    const seen: { trace: string; ids: string[] }[] = [];
+    const port = await appOf(
+      createServer((request, response) => {
+        let text = "";
+        request.on("data", (chunk: Buffer) => (text += chunk.toString("utf8")));
+        request.on("end", () => {
+          seen.push(JSON.parse(text) as (typeof seen)[number]);
+          response.writeHead(request.headers["content-type"] === content.type && text.length === 500 ? 200 : 415).end();
+        });
+      }),
+    );
+    const reads = await drive([classOf({ method: "POST", rate: 50, bytes: 500, content })], port, 200);
+    expect(reads["hit"]).toMatchObject({ planned: 10, unsent: 0, unanswered: 0, failed: 0 });
+    expect(new Set(seen.map((each) => each.trace)).size).toBe(10);
+    const ids = seen.flatMap((each) => each.ids);
+    expect(ids.length).toBeGreaterThan(100);
+    expect(new Set(ids).size).toBe(ids.length);
+    await expect(drive([classOf({ method: "POST", bytes: 10, content })], port, 200)).rejects.toThrow(/do not hold one item of its content/);
+  });
+
   it("keeps its rate for an app that does not answer, and counts each request with no reply", async () => {
     let requests = 0;
     const port = await appOf(createServer(() => (requests += 1)));

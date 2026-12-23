@@ -1,6 +1,7 @@
 import { mean, median, noiseFloor } from "@mark1russell7/rigor-statistics";
 import { caseValue, countProblems, lagProblems, measured, worstLag } from "./reads.ts";
-import type { CaseRecord } from "./record.ts";
+import { heapLimitOf } from "./heap-limit.ts";
+import type { CaseRecord, GcMeasure } from "./record.ts";
 import type { Check, CheckProblem } from "./verdict.ts";
 
 /**
@@ -13,10 +14,10 @@ export const FLOOR_PAIRS = 5;
 export const FLOOR_K = 2;
 
 /**
- * A floor measure is the name of a measure that gets a noise floor: a measure of the laws. The last
+ * A plain measure is the name of a measure of each subject that gets a noise floor from the plan `floor`. The last
  * three are the event loop of the subject (`LOOP_MEASURES`). A lab before CAP-68 does not give them.
  */
-export type FloorMeasure =
+export type PlainMeasure =
   | "cpu.request"
   | "memory"
   | "memory.high"
@@ -29,8 +30,14 @@ export type FloorMeasure =
   | "loop.lag.max"
   | "loop.busy";
 
-/** These measures are the measures that get a noise floor, in the order of the summary. */
-export const FLOOR_MEASURES: readonly FloorMeasure[] = [
+/**
+ * A floor measure is the name of a measure that gets a noise floor: a measure of the laws. The GC measures get their noise
+ * floor from the plan `floor-gc`, because only its subject gives them.
+ */
+export type FloorMeasure = PlainMeasure | GcMeasure;
+
+/** These measures are the measures that get a noise floor from the plan `floor`, in the order of the summary. */
+export const FLOOR_MEASURES: readonly PlainMeasure[] = [
   "cpu.request",
   "memory",
   "memory.high",
@@ -44,6 +51,15 @@ export const FLOOR_MEASURES: readonly FloorMeasure[] = [
   "loop.busy",
 ];
 
+/** These measures are the measures that get a noise floor from the plan `floor-gc`, in the order of the summary. */
+export const GC_FLOOR_MEASURES: readonly GcMeasure[] = ["gc.share", "gc.pause.max"];
+
+/** These measures are the measures that a law can have: each measure with a noise floor. */
+export const LAW_MEASURES: readonly FloorMeasure[] = [...FLOOR_MEASURES, ...GC_FLOOR_MEASURES];
+
+/** These names are the checks that give noise floors: `floorCheck` and `gcFloorCheck`. */
+export const FLOOR_CHECKS: readonly string[] = ["floor", "floor-gc"];
+
 /**
  * These limits are the highest noise floor of each measure that the check accepts. A higher floor
  * tells that the runners became noisier. Then a law cannot see a change of that size.
@@ -54,7 +70,7 @@ export const FLOOR_MEASURES: readonly FloorMeasure[] = [
  * AMD EPYC 9V74 and 7763, and Intel Xeon 6975P-C in three runs. Each limit is the worst floor plus the spread of the
  * floors (the highest less the lowest), rounded outward.
  */
-export const FLOOR_LIMITS: Readonly<Record<FloorMeasure, number>> = {
+export const FLOOR_LIMITS: Readonly<Record<PlainMeasure, number>> = {
   // the floors 0.011546 to 0.079390 ms, spread 0.067844: 0.147233
   "cpu.request": 0.148,
   // the floors 1137509 to 1414011 B, spread 276503: 1690514
@@ -79,39 +95,37 @@ export const FLOOR_LIMITS: Readonly<Record<FloorMeasure, number>> = {
   "loop.busy": 0.801,
 };
 
+/**
+ * This function gives the limit of the noise floor of a measure (`FLOOR_LIMITS`), or undefined. The GC measures have no limit
+ * until runs of the plan `floor-gc` give one.
+ */
+export const floorLimit = (measure: FloorMeasure): number | undefined => (FLOOR_LIMITS as Readonly<Partial<Record<FloorMeasure, number>>>)[measure];
+
 /** The ids of the two cases of one A/A pair. */
 export interface FloorPair {
   readonly a: string;
   readonly b: string;
 }
 
-/** This function gives the ids of the cases of the A/A pair `pair`, from 1 to `FLOOR_PAIRS`, in the plan `plans/floor.json`. */
-export const floorPair = (pair: number): FloorPair => ({ a: `floor/a${pair}`, b: `floor/b${pair}` });
+/**
+ * This function gives the ids of the cases of the A/A pair `pair`, from 1 to `FLOOR_PAIRS`, in a plan of A/A pairs. The
+ * default is the plan `plans/floor.json`.
+ */
+export const floorPair = (pair: number, plan = "floor"): FloorPair => ({ a: `${plan}/a${pair}`, b: `${plan}/b${pair}` });
 
 /** These ids are the ids of the cases of each A/A pair, in the order of the plan `plans/floor.json`. */
 export const FLOOR_IDS: readonly string[] = Array.from({ length: FLOOR_PAIRS }, (_, index) => floorPair(index + 1)).flatMap((pair) => [pair.a, pair.b]);
 
 /**
- * This check is the check of the noise floor. The plan `floor` has `FLOOR_PAIRS` A/A pairs. The two
- * cases of a pair are equal, and each one has its own container. Each case sends the load of `control/base`.
- *
- * - Each run must answer each request with no failure. Its driver must have a lag of `LAG_LIMIT` or less.
- * - The difference of a pair is the median of its case b less the median of its case a.
- * - `<measure>.floor` is the noise floor of the differences: `FLOOR_K` standard deviations. It must be inside its limit of `FLOOR_LIMITS`.
- * - `<measure>.level` is the median of the medians of the cases: the level of the measure at this load.
- * - `<measure>.bias` is the mean of the differences. A bias far from 0 is an effect of the order of the cases.
- * - `lag.max.worst` is the largest lag of the driver in a run.
- *
- * Each measure of `FLOOR_MEASURES` gets these values. A record that is not there, and a run with no
- * read of a measure, are problems. A measure with no read in a pair gets no value. A record of a lab
- * before CAP-68 has no loop measures, thus they get no value and give no problem.
+ * This function gives the values and the problems of the A/A pairs of the plan `plan` for some measures. `floorCheck` tells
+ * the values.
  */
-export const floorCheck: Check = (records) => {
+const pairFloors = (records: readonly CaseRecord[], plan: string, measures: readonly FloorMeasure[]): ReturnType<Check> => {
   const find = (id: string): CaseRecord | undefined => records.find((record) => record.case.id === id);
   const problems: CheckProblem[] = [];
   const pairs: { readonly a: CaseRecord; readonly b: CaseRecord }[] = [];
   for (let pair = 1; pair <= FLOOR_PAIRS; pair += 1) {
-    const ids = floorPair(pair);
+    const ids = floorPair(pair, plan);
     const a = find(ids.a);
     const b = find(ids.b);
     if (a === undefined) problems.push({ code: "record", path: ids.a, message: `The plan has no record of the case ${ids.a}.` });
@@ -120,9 +134,9 @@ export const floorCheck: Check = (records) => {
   }
   if (problems.length > 0) return { values: {}, problems };
   const cases = pairs.flatMap(({ a, b }) => [a, b]);
-  problems.push(...cases.flatMap((record) => [...countProblems(record), ...lagProblems(record)]));
+  problems.push(...cases.flatMap((record) => [...countProblems(record), ...lagProblems(record), ...heapLimitOf(record).problems]));
   const values: Record<string, number> = {};
-  for (const name of FLOOR_MEASURES) {
+  for (const name of measures) {
     const differences: number[] = [];
     const levels: number[] = [];
     for (const { a, b } of pairs) {
@@ -141,10 +155,35 @@ export const floorCheck: Check = (records) => {
     values[`${name}.floor`] = floor;
     values[`${name}.level`] = median(levels);
     values[`${name}.bias`] = mean(differences);
-    const limit = (FLOOR_LIMITS as Readonly<Record<string, number | undefined>>)[name];
+    const limit = floorLimit(name);
     if (limit !== undefined && !(floor <= limit)) problems.push({ code: "limit", path: `${name}.floor`, message: `The noise floor of ${name} is ${floor}. Its limit is ${limit}.` });
   }
   const lag = worstLag(cases);
   if (lag !== undefined) values["lag.max.worst"] = lag;
   return { values, problems };
 };
+
+/**
+ * This check is the check of the noise floor. The plan `floor` has `FLOOR_PAIRS` A/A pairs. The two
+ * cases of a pair are equal, and each one has its own container. Each case sends the load of `control/base`.
+ *
+ * - Each run must answer each request with no failure. Its driver must have a lag of `LAG_LIMIT` or less.
+ * - The difference of a pair is the median of its case b less the median of its case a.
+ * - `<measure>.floor` is the noise floor of the differences: `FLOOR_K` standard deviations. It must be inside its limit of `FLOOR_LIMITS`.
+ * - `<measure>.level` is the median of the medians of the cases: the level of the measure at this load.
+ * - `<measure>.bias` is the mean of the differences. A bias far from 0 is an effect of the order of the cases.
+ * - `lag.max.worst` is the largest lag of the driver in a run.
+ *
+ * Each measure of `FLOOR_MEASURES` gets these values. A record that is not there, and a run with no
+ * read of a measure, are problems. A measure with no read in a pair gets no value. A record of a lab
+ * before CAP-68 has no loop measures, thus they get no value and give no problem.
+ */
+export const floorCheck: Check = (records) => pairFloors(records, "floor", FLOOR_MEASURES);
+
+/**
+ * This check is the check of the noise floor of the GC measures. The plan `floor-gc` has `FLOOR_PAIRS` A/A pairs of the subject
+ * `node-http-gc`. Their live heap and their allocation are in the middle of the plans `gc-heap` and `gc-alloc`. The check has the
+ * rules and the values of `floorCheck` for the measures of `GC_FLOOR_MEASURES`. A record with no read of the collector is a problem,
+ * and a heap limit of V8 that `heapLimitOf` refuses is a problem.
+ */
+export const gcFloorCheck: Check = (records) => pairFloors(records, "floor-gc", GC_FLOOR_MEASURES);

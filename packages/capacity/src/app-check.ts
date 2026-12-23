@@ -1,4 +1,5 @@
 import { convertible, divideUnits, isCanonicalUnit, isQuantity, kindOf, valueIn, type Quantity } from "@mark1russell7/quantity";
+import { contentFaults, smallestBody } from "./app-body.ts";
 import {
   APP_FORMAT,
   type AppClass,
@@ -7,6 +8,7 @@ import {
   type AppSeries,
   type AppVariable,
   type AppCommand,
+  type BodyContent,
   type HttpEntry,
   type MetricsGap,
   type AppRange,
@@ -25,8 +27,11 @@ export const isHttps = (text: string): boolean => HTTPS.test(text);
 /** This function makes a problem of a contract or of a workload against a contract. */
 const appProblem = (code: AppProblem["code"], path: string, message: string): AppProblem => ({ code, path, message });
 
-/** The name of a series: letters, digits, `_`, `.`, `/` and `-`, that start with a letter. */
-const METRIC = /^[A-Za-z][A-Za-z0-9_./-]*$/;
+/**
+ * The name of a series: letters, digits, `_`, `.`, `/` and `-`, that start with a letter. The attributes of the series can come
+ * after the name, for example `app.requests{app.class="read"}`.
+ */
+const METRIC = /^[A-Za-z][A-Za-z0-9_./-]*(?:\{[A-Za-z][A-Za-z0-9_.]*="[^"\\{}]*"(?:,[A-Za-z][A-Za-z0-9_.]*="[^"\\{}]*")*\})?$/;
 
 /** The name of an environment variable: upper-case letters, digits and `_`, that start with a letter or `_`. */
 const ENV = /^[A-Z_][A-Z0-9_]*$/;
@@ -96,6 +101,22 @@ const variableProblems = (variables: readonly AppVariable[]): readonly AppProble
   return problems;
 };
 
+/**
+ * This function gives the problems of the content of the body of a class. The class has a variable of the body, and the
+ * smallest amount of the variable holds one item.
+ */
+const contentProblems = (app: AppContract, id: string, content: BodyContent, body: string | undefined, at: string): readonly AppProblem[] => {
+  if (body === undefined) return [appProblem("entry", at, `The class "${id}" has the content of a body, and no variable "body" that gives its bytes.`)];
+  const faults = contentFaults(content);
+  if (faults.length > 0) return faults.map(({ field, message }) => appProblem("entry", `${at}.${field}`, message));
+  const variable = app.variables.find((each) => each.id === body);
+  if (variable === undefined || !isCanonicalUnit(variable.unit) || !convertible(variable.unit, "B")) return [];
+  const least = valueIn({ value: variable.min, unit: variable.unit }, "B");
+  const smallest = smallestBody(content);
+  if (least >= smallest) return [];
+  return [appProblem("range", at, `The variable "${body}" starts at ${least} B. A body of the class "${id}" with one item has ${smallest} B.`)];
+};
+
 /** This function gives the problems of the entry of a class. An entry of HTTP sets each request variable of the class. */
 const entryProblems = (app: AppContract, entry: AppClass, path: string): readonly AppProblem[] => {
   const problems: AppProblem[] = [];
@@ -107,7 +128,7 @@ const entryProblems = (app: AppContract, entry: AppClass, path: string): readonl
     }
     return problems;
   }
-  const { path: template, body } = entry.entry;
+  const { path: template, body, content } = entry.entry;
   if (!template.startsWith("/")) problems.push(appProblem("entry", `${at}.path`, `The path of the class "${entry.id}" does not start with "/".`));
   const named = placeholdersOf(template);
   for (const name of named) {
@@ -123,6 +144,7 @@ const entryProblems = (app: AppContract, entry: AppClass, path: string): readonl
       problems.push(appProblem("unit", `${at}.body`, `The body of the class "${entry.id}" is the variable "${body}" in "${variable.unit}", not in bytes.`));
     }
   }
+  if (content !== undefined) problems.push(...contentProblems(app, entry.id, content, body, `${at}.content`));
   for (const name of entry.request) {
     if (!named.includes(name) && name !== body) {
       problems.push(appProblem("entry", at, `A request of the class "${entry.id}" cannot set the variable "${name}": neither the path nor the body holds it.`));
@@ -359,7 +381,7 @@ const metricsProblems = (app: AppContract): readonly AppProblem[] => {
   app.metrics.forEach((series, index) => {
     const path = `metrics[${index}]`;
     if (!METRIC.test(series.id)) {
-      problems.push(appProblem("id", `${path}.id`, `The id "${series.id}" is not a name of a metric: letters, digits, "_", ".", "/" and "-".`));
+      problems.push(appProblem("id", `${path}.id`, `The id "${series.id}" is not a name of a metric: letters, digits, "_", ".", "/" and "-", and then its attributes, for example {class="read"}.`));
     } else if (ids.has(series.id)) {
       problems.push(appProblem("id", `${path}.id`, `Two series have the id "${series.id}".`));
     }

@@ -72,6 +72,43 @@ describe("the contract of an app", () => {
     expect(problemsOf((app) => void (app.classes[2]!.entry = { kind: "service", service: "bank" }))).toEqual(["service classes[2].entry.service"]);
   });
 
+  it("examines the content of a body: its texts, its variable and the smallest body", () => {
+    const content = { type: "application/json", open: '{"rows":[', item: '{"id":"{item.id}"}', between: ",", close: "]}" };
+    const withContent = (more: Partial<typeof content>, change: (app: Mutable<AppContract>) => void = () => undefined): readonly string[] =>
+      problemsOf((app) => {
+        app.variables.find((each) => each.id === "body")!.min = 64;
+        app.classes[0]!.entry = { kind: "http", method: "POST", path: "/items?reply={reply}&wait={wait}", body: "body", content: { ...content, ...more } };
+        change(app);
+      });
+    expect(withContent({})).toEqual([]);
+    expect(withContent({ type: "json", open: "{rows}" })).toEqual(["entry classes[0].entry.content.type", "entry classes[0].entry.content.open"]);
+    // The smallest body has 36 B: a smaller amount of the variable cannot hold one item.
+    expect(withContent({}, (app) => void (app.variables.find((each) => each.id === "body")!.min = 36))).toEqual([]);
+    expect(withContent({}, (app) => void (app.variables.find((each) => each.id === "body")!.min = 35))).toEqual(["range classes[0].entry.content"]);
+    expect(withContent({}, (app) => void delete (app.classes[0]!.entry as { body?: string }).body)).toContain("entry classes[0].entry.content");
+  });
+
+  it("reads a content from the data of a file, and refuses a field that a content does not have", () => {
+    const withContent = (more: object): unknown => {
+      const app = structuredClone(sampleApp()) as Mutable<AppContract>;
+      app.variables.find((each) => each.id === "body")!.min = 64;
+      const content = { type: "application/json", open: "[", item: '"{item.id}"', between: ",", close: "]", ...more };
+      app.classes[0]!.entry = { kind: "http", method: "POST", path: "/items?reply={reply}&wait={wait}", body: "body", content };
+      return JSON.parse(JSON.stringify(app));
+    };
+    expect(readApp(withContent({}))).toEqual({ tag: "ok", value: withContent({}) });
+    expect(readApp(withContent({ seed: 1 }))).toMatchObject({ tag: "err", error: [{ code: "shape" }] });
+  });
+
+  it("accepts a series with the attributes of its metric, in the form of a reading", () => {
+    const named = (id: string): readonly string[] => problemsOf((app) => void (app.metrics[0]!.id = id));
+    expect(named('app.requests{app.class="read"}')).toEqual([]);
+    expect(named('app.requests{app.class="read",app.outcome="done"}')).toEqual([]);
+    for (const wrong of ["app.requests{}", "app.requests{app.class=read}", 'app.requests{app.class="read"', 'app.requests{app.class="read",}', 'app.requests{app.class="a"b"}']) {
+      expect(named(wrong), wrong).toEqual(["id metrics[0].id"]);
+    }
+  });
+
   it("gives a problem for a request variable that no class has", () => {
     expect(
       problemsOf((app) => {

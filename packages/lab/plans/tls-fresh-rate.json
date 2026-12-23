@@ -1,0 +1,1150 @@
+{
+  "format": "capacity-plan/1",
+  "id": "tls-fresh-rate",
+  "title": "The laws of a new TLS connection for each request: a full handshake from 20 to 3200 times each second on one core",
+  "check": "rate",
+  "triggers": [],
+  "laws": {
+    "class": "fresh-rate",
+    "variable": {
+      "id": "rate",
+      "unit": "{request}/s",
+      "scale": "log"
+    },
+    "measures": [
+      {
+        "id": "cpu.request",
+        "title": "The CPU time of one request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "memory",
+        "title": "The memory of the subject at the end of a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "memory.high",
+        "title": "The highest memory of the subject in a run",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ]
+      },
+      {
+        "id": "latency.p50",
+        "title": "The median latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      },
+      {
+        "id": "latency.p90",
+        "title": "The 90th percentile of the latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      },
+      {
+        "id": "latency.p99",
+        "title": "The 99th percentile of the latency of a request",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "power",
+          "fall-power",
+          "logarithm",
+          "hinge",
+          "queue"
+        ],
+        "served": 0.97,
+        "tail": 10,
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/20",
+      "title": "The smallest request on a new TLS connection at 20 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 20,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/40",
+      "title": "The smallest request on a new TLS connection at 40 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 40,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/60",
+      "title": "The smallest request on a new TLS connection at 60 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 60,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/80",
+      "title": "The smallest request on a new TLS connection at 80 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 80,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/100",
+      "title": "The smallest request on a new TLS connection at 100 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/120",
+      "title": "The smallest request on a new TLS connection at 120 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 120,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/140",
+      "title": "The smallest request on a new TLS connection at 140 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 140,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/160",
+      "title": "The smallest request on a new TLS connection at 160 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 160,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/200",
+      "title": "The smallest request on a new TLS connection at 200 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 200,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/240",
+      "title": "The smallest request on a new TLS connection at 240 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 240,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/280",
+      "title": "The smallest request on a new TLS connection at 280 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 280,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/320",
+      "title": "The smallest request on a new TLS connection at 320 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 320,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/400",
+      "title": "The smallest request on a new TLS connection at 400 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 400,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/500",
+      "title": "The smallest request on a new TLS connection at 500 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 500,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/640",
+      "title": "The smallest request on a new TLS connection at 640 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 640,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/800",
+      "title": "The smallest request on a new TLS connection at 800 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 800,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/1000",
+      "title": "The smallest request on a new TLS connection at 1000 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 1000,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/1200",
+      "title": "The smallest request on a new TLS connection at 1200 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 1200,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/1400",
+      "title": "The smallest request on a new TLS connection at 1400 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 1400,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/1600",
+      "title": "The smallest request on a new TLS connection at 1600 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 1600,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/1900",
+      "title": "The smallest request on a new TLS connection at 1900 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 1900,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/2200",
+      "title": "The smallest request on a new TLS connection at 2200 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 2200,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/2600",
+      "title": "The smallest request on a new TLS connection at 2600 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 2600,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-fresh-rate/3200",
+      "title": "The smallest request on a new TLS connection at 3200 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "fresh-rate",
+            "rate": {
+              "value": 3200,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-fresh-rate"
+      },
+      "connections": {
+        "mode": "fresh"
+      },
+      "runs": 3
+    }
+  ]
+}
