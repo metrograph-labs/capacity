@@ -622,7 +622,7 @@ The bench times the head against its base commit. Two arms with the same bytes a
 
 ### The bench of the earlier heads
 
-A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it after `notes/bench-history.patch` is applied.
+A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it.
 
 - **The reason.** The summary tells why the bench jobs were skipped. For example, the push did not touch their paths, or the same inputs passed in an earlier run.
 - **The verdict of a run.** The job `bench-final` decides when it started, and `bench-gate` decides when it did not. A cancelled or skipped bench decides nothing.
