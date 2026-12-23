@@ -293,4 +293,16 @@ describe("the workflow of pull requests", () => {
     for (const step of steps) expect(step.if).toBe("${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' && inputs.every == 'false' }}");
     expect(readFileSync(join(ROOT, LAB_FILE), "utf8")).toMatch(/\n {10}SELECTION: \$\{\{ steps\.selection\.outputs\.file \}\}\n/);
   });
+
+  it("lab.yml starts no part for inputs that passed before, and keeps the stamp only after a pass of the plans", () => {
+    const lab = readFileSync(join(ROOT, LAB_FILE), "utf8");
+    // Each part: without this condition, a schedule or a rebase with the same inputs starts the timed runs again.
+    for (const part of ["match", "gate", "smoke"]) expect(lab).toMatch(new RegExp(`\\n {6}${part}: .* && steps\\.pass\\.outputs\\.hit != 'true' && 'true' \\|\\| 'false' \\}\\}\\n`));
+    const ok = lab.slice(lab.indexOf("\n  lab-ok:\n"));
+    const save = ok.indexOf("mode: save");
+    expect(ok.indexOf("/.github/actions/gate-summary@")).toBeGreaterThan(0);
+    expect(save).toBeGreaterThan(ok.indexOf("/.github/actions/gate-summary@"));
+    // A smoke run starts one job of one plan, so it is not a pass of the plans.
+    expect(ok).toContain("- if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''\n");
+  });
 });
