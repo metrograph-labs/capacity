@@ -1161,12 +1161,12 @@ export interface ConstantInterval {
 }
 
 ### build/scale-policy.chunk.d.ts#CostOptions
-interface CostOptions extends ScaleOptions {
+export interface CostOptions extends ScaleOptions {
   readonly rate?: string;
 }
 
 ### build/scale-policy.chunk.d.ts#CostProblem
-type CostProblem = ScaleProblem | Problem<"price">;
+export type CostProblem = ScaleProblem | Problem<"price">;
 
 ### build/scale-policy.chunk.d.ts#CountReach
 export interface CountReach {
@@ -1244,18 +1244,18 @@ export interface Instance {
 }
 
 ### build/scale-policy.chunk.d.ts#InstanceCost
-interface InstanceCost extends RequestCost {
+export interface InstanceCost extends RequestCost {
   readonly instance: string;
   readonly price: Quantity;
 }
 
 ### build/scale-policy.chunk.d.ts#InstanceModel
-interface InstanceModel extends ScaleModel {
+export interface InstanceModel extends ScaleModel {
   readonly instance: InstanceType;
 }
 
 ### build/scale-policy.chunk.d.ts#InstancePrice
-interface InstancePrice {
+export interface InstancePrice {
   readonly instance: string;
   readonly price: Quantity;
 }
@@ -1519,7 +1519,7 @@ export interface OpenValue {
 export type Over = "instance" | "each" | readonly string[];
 
 ### build/scale-policy.chunk.d.ts#PRICES_FORMAT
-declare const PRICES_FORMAT = "capacity-prices/1";
+export declare const PRICES_FORMAT = "capacity-prices/1";
 
 ### build/scale-policy.chunk.d.ts#PartValue
 export type PartValue = LawPart | NestedPart;
@@ -1541,7 +1541,7 @@ export interface PointOptions {
 }
 
 ### build/scale-policy.chunk.d.ts#PriceList
-interface PriceList {
+export interface PriceList {
   readonly format: typeof PRICES_FORMAT;
   readonly id: string;
   readonly title: string;
@@ -1551,7 +1551,7 @@ interface PriceList {
 }
 
 ### build/scale-policy.chunk.d.ts#PriceProblem
-type PriceProblem = Problem<"shape" | "format" | "id" | "source" | "date" | "amount" | "unit">;
+export type PriceProblem = Problem<"shape" | "format" | "id" | "source" | "date" | "amount" | "unit">;
 
 ### build/scale-policy.chunk.d.ts#Problem
 export interface Problem<Code extends string> {
@@ -1588,7 +1588,7 @@ export interface Reach {
 }
 
 ### build/scale-policy.chunk.d.ts#RequestCost
-interface RequestCost {
+export interface RequestCost {
   readonly unit: string;
   readonly count: OpenValue;
   readonly binding: string | null;
@@ -1820,7 +1820,7 @@ export declare const bootstrapDraws: (groups: number) => number;
 export declare const checkComposition: (composition: Composition) => readonly CompositionProblem[];
 
 ### build/scale-policy.chunk.d.ts#checkPrices
-declare const checkPrices: (list: PriceList) => readonly PriceProblem[];
+export declare const checkPrices: (list: PriceList) => readonly PriceProblem[];
 
 ### build/scale-policy.chunk.d.ts#checkScalePolicy
 export declare const checkScalePolicy: (policy: ScalePolicy) => readonly ScalePolicyProblem[];
@@ -1835,7 +1835,7 @@ export declare const constantIntervals: (law: Law, options?: LevelOptions) => Re
 export declare const countReach: (model: ScaleModel, count: number, demand: Demand, options?: ScaleOptions) => Result<CountReach, ScaleProblem>;
 
 ### build/scale-policy.chunk.d.ts#instanceCosts
-declare const instanceCosts: (models: readonly InstanceModel[], list: PriceList, demand: Demand, options?: CostOptions) => Result<readonly InstanceCost[], CostProblem>;
+export declare const instanceCosts: (models: readonly InstanceModel[], list: PriceList, demand: Demand, options?: CostOptions) => Result<readonly InstanceCost[], CostProblem>;
 
 ### build/scale-policy.chunk.d.ts#instancePointOf
 export declare const instancePointOf: (demand: Demand, law: PointLaw, given?: Amounts) => Result<LoadPoint, WorkloadProblem>;
@@ -1868,7 +1868,7 @@ export declare const loadPointOf: (demand: Demand, id: string, law: PointLaw, gi
 export declare const mergeDemands: (first: Demand, second: Demand) => Result<Demand, WorkloadProblem>;
 
 ### build/scale-policy.chunk.d.ts#requestCost
-declare const requestCost: (model: ScaleModel, demand: Demand, price: Quantity, options?: CostOptions) => Result<RequestCost, CostProblem>;
+export declare const requestCost: (model: ScaleModel, demand: Demand, price: Quantity, options?: CostOptions) => Result<RequestCost, CostProblem>;
 
 ### build/scale-policy.chunk.d.ts#scaleDemand
 export declare const scaleDemand: (demand: Demand, by: number) => Result<Demand, WorkloadProblem>;

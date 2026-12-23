@@ -61,23 +61,14 @@ for (const name of ["readFileSync", "readdirSync", "createReadStream"]) {
 syncBuiltinESMExports();
 `;
 
-/** This pattern finds the input `global` of the step `selection` of `lab.yml`. */
-const GLOBAL = /^ {10}global: \|\n((?: {12}\S+\n)+)/m;
-
 describe("the inputs of the Lab", () => {
   it("have each program that lab.yml starts", () => {
-    // The list of the files that decide the plan starts no program. The next test holds it.
-    const code = readFileSync(join(ROOT, LAB_FILE), "utf8").replaceAll(/^\s*#.*$/gm, "").replace(GLOBAL, "");
+    const code = readFileSync(join(ROOT, LAB_FILE), "utf8").replaceAll(/^\s*#.*$/gm, "");
     const named = [...new Set([...code.matchAll(/packages\/lab\/src\/([\w.-]+\.main\.ts)/g)].map((match) => match[1]))];
     // The command of the job rules decides the plan, and it makes no record of a part.
     const programs = [...PROGRAMS.gates, ...PROGRAMS.plans, "plan-inputs.main.ts"].filter((name) => name.endsWith(".main.ts"));
     expect(programs.sort()).toEqual(named.sort());
     expect(PLAN_FILES).toContain("packages/lab/src/plan-inputs.main.ts");
-  });
-
-  it("give the choice of the plans the files that decide the plan, so a change of one starts each plan", () => {
-    const list = GLOBAL.exec(readFileSync(join(ROOT, LAB_FILE), "utf8"))?.[1] ?? "";
-    expect(list.trim().split(/\s+/)).toEqual(PLAN_FILES);
   });
 
   it("have each file of the repository that the programs read", { timeout: COMMAND_TIME }, () => {
@@ -163,7 +154,12 @@ describe("the plan of a change", () => {
   });
 
   it.each(["packages/new/src/index.ts", "packages/lab/tsconfig.json", "new.config.js", "packages/lab/new.json", "scripts/new.ts"])("starts each gate for the unknown path %s", (path) => {
-    expect(pullPlanOf(inputs, changeOf(["README.md", path]))).toEqual({ lab: "gates", rigs: true, reasons: { lab: path, rigs: path } });
+    expect(pullPlanOf(inputs, changeOf(["README.md", path]))).toEqual({ lab: "gates", rigs: true, every: true, reasons: { lab: path, rigs: path } });
+  });
+
+  it("leaves out no plan for a change of a file that decides the plan, and lets the choice of the plans read any other change", () => {
+    for (const path of PLAN_FILES) expect(pullPlanOf(inputs, changeOf([path]))).toMatchObject({ lab: "gates", every: true });
+    for (const path of ["packages/lab/src/cell.ts", "packages/lab/plans/gate-rate.json", LAB_FILE, "README.md"]) expect(pullPlanOf(inputs, changeOf([path])).every).toBe(false);
   });
 
   it("starts the smoke run for a change of lab.yml", () => {
@@ -217,7 +213,7 @@ describe("the plan of a change", () => {
       const output = join(out, "output");
       const run = spawnSync(process.execPath, [join(ROOT, "packages", "lab", "src", "pull-plan.main.ts"), "no-such-commit"], { encoding: "utf8", env: { ...process.env, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(out, "summary") } });
       expect(run.status, run.stderr).toBe(0);
-      expect(readFileSync(output, "utf8")).toBe("lab=gates\nrigs=true\n");
+      expect(readFileSync(output, "utf8")).toBe("lab=gates\nrigs=true\nevery=true\n");
       expect(run.stdout).toContain("The plan has an error");
     } finally {
       rmSync(out, { recursive: true, force: true });
@@ -248,7 +244,7 @@ describe("the workflow of pull requests", () => {
 
   it("starts lab and rigs from the plan, and the plan reads the change of the merge", () => {
     expect(jobOf("lab").if).toContain("needs.give-way.outputs.lab != 'none'");
-    expect(jobOf("lab").with).toEqual({ start: "${{ needs.give-way.outputs.lab }}" });
+    expect(jobOf("lab").with).toEqual({ start: "${{ needs.give-way.outputs.lab }}", every: "${{ needs.give-way.outputs.every }}" });
     expect(jobOf("rigs").if).toContain("needs.give-way.outputs.rigs != 'false'");
     expect(jobOf("give-way").steps.map((step) => step.run)).toContain("node packages/lab/src/pull-plan.main.ts HEAD^1");
   });
@@ -288,5 +284,13 @@ describe("the workflow of pull requests", () => {
     expect(lab).toMatch(/\n {6}match: .*inputs\.start == 'gates' \|\| inputs\.start == 'plans'/);
     expect(lab).toMatch(/\n {6}gate: .*github\.event_name != 'pull_request' \|\| inputs\.start == 'gates'\)/);
     expect(lab).toMatch(/\n {6}smoke: .*inputs\.start == 'smoke'/);
+  });
+
+  it("lab.yml leaves out a plan only for a change with the input every = false", () => {
+    // The step plan gets no record when the step selection does not start. Then each plan starts (choosePlansFrom).
+    const steps = jobOf("plan", workflowOf("lab.yml")).steps.filter((step) => step.uses.endsWith("/select") || step.run.includes("plan-inputs.main.ts"));
+    expect(steps).toHaveLength(2);
+    for (const step of steps) expect(step.if).toBe("${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' && inputs.every == 'false' }}");
+    expect(readFileSync(join(ROOT, LAB_FILE), "utf8")).toMatch(/\n {10}SELECTION: \$\{\{ steps\.selection\.outputs\.file \}\}\n/);
   });
 });

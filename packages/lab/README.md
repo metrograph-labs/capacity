@@ -602,6 +602,7 @@ The job `give-way` of `pull-request.yml` computes the gates that a change needs,
 - **The data.** `DATA` of `pull-plan.ts` names the data that the programs read. A test starts the programs, records each file that they read, and fails when an input is missing.
 - **The packages.** A new range of a loaded package in `packages/lab/package.json` starts the plans of that package. Thus an update of the harness starts the gates.
 - **An unknown path** starts each gate. A path is known when a program loads it, or when a class of `KNOWN` holds it. An error of the plan starts each gate too.
+- **The choice of each plan.** With `gates` or `plans`, the job `plan` of `lab.yml` leaves out each plan that the change cannot reach ("The inputs of a plan"). An unknown path and an error of the plan start each plan with no choice.
 - **The rig records.** The workflow `rigs.yml` starts for a change of `docs/rigs.json` or of the workflow.
 - **The night** starts each plan on `main`, for each merge.
 
@@ -647,7 +648,7 @@ node packages/lab/src/plan-inputs.main.ts --plans rate    # one plan
 - **The check.** A test starts the program and makes the cells of a plan in a child process. A hook records each file that the child loads or reads. A file that the rule does not cover fails the test.
 - **The choice.** In a pull request, the job `plan` of `lab.yml` writes the rules and gives them to the action `select` of the template. The action writes the choice of each plan. `timed.main.ts plan --selection <file>` then leaves out each plan that the change does not reach (`choosePlans`).
 - **The safe side.** A rule that fails, a record with no read and a plan with no choice start the plan. A change of the lockfile or of a workflow starts each plan. The schedule and a dispatch do not read the choice, thus each night measures each plan on `main`.
-- **The files that decide.** A change of `pull-plan.ts` or `plan-inputs.ts`, or of their commands, starts each plan (the input `global` of the action).
+- **The changes with no choice.** An unknown path, an error of `pull-plan.ts` and a change of a file of `PLAN_FILES` start each plan. The input `every` of `lab.yml` then stops the choice.
 
 | A pull request that changes only | The plans of the trigger `pull_request` that it can change |
 | --- | --- |

@@ -44,6 +44,7 @@ jobs:
     outputs:
       lab: ${{ steps.plan.outputs.lab }}
       rigs: ${{ steps.plan.outputs.rigs }}
+      every: ${{ steps.plan.outputs.every }}
     steps:
       # The merge commit and its first parent: the plan reads the change between them.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,6 +100,7 @@ jobs:
     uses: ./.github/workflows/lab.yml
     with:
       start: ${{ needs.give-way.outputs.lab }}
+      every: ${{ needs.give-way.outputs.every }}
     permissions:
       contents: read
       pull-requests: read

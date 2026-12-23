@@ -85,6 +85,10 @@ on:
         description: The work that the change needs. "gates" starts each plan and the bench, "plans" starts them with no gate plan, and "smoke" starts one job of the plan control.
         type: string
         required: true
+      every:
+        description: Only "false" lets the job plan leave out a plan that the change cannot reach. Any other text starts each plan.
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -199,24 +203,19 @@ jobs:
         run: node packages/lab/src/bench-arms.main.ts "$BASE"
       # The plans that the change of a pull request can reach (the lab README, "The inputs of a plan"). The command writes the
       # job rule of each plan, and the action select writes the choice of each one. A step that fails, a record with no read
-      # and a plan with no choice start the plan. A schedule and a dispatch do not read a record. A change of a file that
-      # decides the plans (the input global) starts each plan.
+      # and a plan with no choice start the plan. A schedule and a dispatch do not read a record. A change of an unknown path
+      # or of a file that decides the plan has the input every = "true": then the two steps do not start, and each plan starts.
       - name: The job rules of the plans
-        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' && inputs.every == 'false' }}
         continue-on-error: true
         run: node packages/lab/src/plan-inputs.main.ts > "$RUNNER_TEMP/lab-jobs.json"
       - id: selection
-        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
+        if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' && inputs.every == 'false' }}
         continue-on-error: true
         uses: mark1russell7/template/.github/actions/select@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           base-sha: ${{ steps.parents.outputs.base }}
           jobs-file: ${{ runner.temp }}/lab-jobs.json
-          global: |
-            packages/lab/src/pull-plan.ts
-            packages/lab/src/pull-plan.main.ts
-            packages/lab/src/plan-inputs.ts
-            packages/lab/src/plan-inputs.main.ts
       # A plan file with a problem, an unknown id and a selection with no plan stop the run here.
       # A pull request with the start "gates" or "plans" gets the plans that its change can reach, and the bench. It gets no
       # bench when the two arms are equal (EQUAL is "true"). A dispatch with bench "only" gets no plan.
