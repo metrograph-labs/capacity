@@ -596,7 +596,7 @@ The job `give-way` of `pull-request.yml` computes the gates that a change needs,
 | `gates` | An input of the gate plans, or an unknown path | Each plan with the trigger `pull_request`, and the bench |
 | `plans` | An input of only the bench or the plan `control` | The bench and the plans with no gate |
 | `smoke` | `lab.yml`, or the lockfile entry of a package that the programs load | One job of the plan `control` |
-| `none` | No input | Nothing |
+| `none` | No input | Only the job `Lab OK`, for the bench of the earlier heads |
 
 - **The modules.** `esbuild` gives each module and each package that the programs of `lab.yml` load. The programs of the subjects come from the plan files. An import of only a type is not an input.
 - **The data.** `DATA` of `pull-plan.ts` names the data that the programs read. A test starts the programs, records each file that they read, and fails when an input is missing.
@@ -613,10 +613,38 @@ To show the inputs of each part, start `node packages/lab/src/pull-plan.main.ts 
 The bench times the head against its base commit. Two arms with the same bytes are the same program, thus their times answer no question. The job `plan` compares the arms with `bench-arms.main.ts` before it starts the bench.
 
 - **The content of an arm.** It is each file that the bench loads or reads in the checkout of the arm. It has the programs of the bench, the package `capacity` and the files of each npm package. It also has the laws, the compositions and the files of the gate.
+- **The checkouts.** The bench makes a git worktree for each arm with the same steps (`benchCheckouts`). No arm is the work tree. The child of the bench loads modules of the package `capacity` of the work tree. An arm in the work tree shares them, and its times are then 10 to 14 % less in some cases.
+- **The A/A proof.** With one commit in the two arms, the gate reads the claim in the two directions (`bothWaysRead`). Then a head that is too fast is a fault of the bench, and the gate fails. The test `bench-run.test.ts` proves it with no clock. For a proof on the runners, start a dispatch with `bench` "only" and the commit of the branch in `base`.
 - **The hash.** The command installs the base commit in a git worktree, as the bench does. The hash of an arm is the SHA-256 of its paths and of the bytes of each file.
 - **Two equal hashes** start no bench. The summary of the job `plan` has the two hashes.
 - **One changed byte** starts the bench, and so does an error of the compare. The summary names the first file that is different.
 - **A dispatch** does not compare the arms. A bench of two equal arms measures the noise and the offset of the bench.
+
+### The tries of the bench
+
+The gate of the bench reads each case at 12, 24 and 48 rounds in each of its two jobs. Each look has a try of its own (`BENCH_TRIES`):
+
+| Try | Jobs | Rounds of each slot after it | The gate after it |
+| --- | --- | --- | --- |
+| 1 | `bench` | 12 | `bench-gate` |
+| 2 | `bench-again`, only for a case with no read | 24 | `bench-again-gate` |
+| 3 | `bench-last`, only for a case with no read | 48 | `bench-final` |
+
+- **No read is not a pass.** A gate with a next try gives its cases with no read to that try. A case with no read at 48 rounds fails `bench-final`.
+- **The cost.** A round of a short case takes approximately 4.8 s, and the fixed steps of a job take 27 s.
+  - A second try with 36 rounds costs 229 s more for each case with no read at 12 rounds.
+  - A third try costs 283 s for each case with no read at 24 rounds, and one more gate of 24 s.
+  - Thus the third try costs less when fewer than 3 of 4 cases reach it. In the two runs with short cases in the second try, 1 of 5 cases had no read at 24 rounds.
+
+### The bench of the earlier heads
+
+A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it.
+
+- **The reason.** The summary tells why the bench jobs were skipped. For example, the push did not touch their paths, or the same inputs passed in an earlier run.
+- **The verdict of a run.** The gate of the last try that started decides: `bench-final`, then `bench-again-gate`, then `bench-gate`. A cancelled or skipped bench decides nothing.
+- **The rule.** The newest run with a verdict decides. A red bench with no green bench after it fails the job, and the text names the run.
+- **The exit.** Correct the cause, or start a dispatch of `lab.yml` on the branch with `bench` "only" and no `base`. After a green bench, start the job `Lab OK` again. A dispatch with a named `base` does not count, because it can compare a commit with itself.
+- **An error** of the GitHub API fails the job: no read is not a pass.
 
 ### The stamp of a pass
 
