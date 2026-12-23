@@ -1,0 +1,42 @@
+{
+  "format": "capacity-reach/1",
+  "id": "alerts-fold",
+  "title": "The events of the log where a full fold of alerts passes a limit of a machine with 1 GB of memory",
+  "plan": "alerts-runtime/alerts-fold",
+  "arm": "main",
+  "variable": {
+    "id": "events",
+    "unit": "{event}"
+  },
+  "to": 10000000,
+  "questions": [
+    {
+      "id": "hour",
+      "title": "The fold passes 60 minutes",
+      "law": "ready",
+      "amount": {
+        "value": 60,
+        "unit": "min"
+      }
+    },
+    {
+      "id": "memory",
+      "title": "The peak of the resident set passes the memory of the machine",
+      "law": "peak",
+      "amount": {
+        "value": 1011425280,
+        "unit": "B"
+      }
+    },
+    {
+      "id": "heap",
+      "title": "The peak of the used heap passes the heap limit",
+      "law": "heap-peak",
+      "amount": {
+        "value": 1610612736,
+        "unit": "B"
+      }
+    }
+  ],
+  "answers": []
+}

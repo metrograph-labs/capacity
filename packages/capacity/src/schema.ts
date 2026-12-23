@@ -264,6 +264,7 @@ export const appSchema: z.ZodType<AppContract> = z.strictObject({
           method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]),
           path: z.string(),
           body: z.string().optional(),
+          content: z.strictObject({ type: z.string(), open: z.string(), item: z.string(), between: z.string(), close: z.string() }).optional(),
         }),
         z.strictObject({ kind: z.literal("service"), service: z.string() }),
       ]),

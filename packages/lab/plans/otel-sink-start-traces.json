@@ -1,0 +1,274 @@
+{
+  "format": "capacity-plan/1",
+  "id": "otel-sink-start-traces",
+  "title": "The load of the OTLP sink from its contract at 9 rungs of the rate of the exports of spans, with the store at the base point",
+  "check": null,
+  "triggers": [],
+  "jobs": 5,
+  "cases": [
+    {
+      "format": "capacity-start/1",
+      "id": "otel-sink-start-traces/ladder",
+      "title": "The sink under a constant rate of exports of spans of 16 KiB from the driver of the lab. The watch after ready holds the load.",
+      "subject": "otel-sink",
+      "app": "https://github.com/mark1russell7/otel-ts.git",
+      "arms": [
+        {
+          "id": "main",
+          "commit": "0166a6a39696a95f1eaf1505a80fc42b372c6067"
+        }
+      ],
+      "seeder": "0166a6a39696a95f1eaf1505a80fc42b372c6067",
+      "seed": "sink1",
+      "rounds": 1,
+      "watch": {
+        "value": 60,
+        "unit": "s"
+      },
+      "probe": {
+        "value": 500,
+        "unit": "ms"
+      },
+      "target": {
+        "image": "node:24.21.0-bookworm-slim",
+        "node": "v24.21.0",
+        "memory": {
+          "value": 1011425280,
+          "unit": "B"
+        },
+        "swap": {
+          "value": 2147483648,
+          "unit": "B"
+        },
+        "cpus": 2,
+        "heapLimit": {
+          "value": 556269568,
+          "unit": "B"
+        }
+      },
+      "fakes": {
+        "value": 1,
+        "unit": "GiB"
+      },
+      "limit": {
+        "value": 240,
+        "unit": "s"
+      },
+      "windows": [
+        {
+          "value": 90,
+          "unit": "s"
+        }
+      ],
+      "observed": [],
+      "points": [
+        {
+          "id": "traces-0",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 0,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-1",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 1,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-3",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 3,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-10",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 10,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-20",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 20,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-40",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 40,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-60",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 60,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-80",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 80,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        },
+        {
+          "id": "traces-100",
+          "at": {
+            "store": {
+              "value": 16777216,
+              "unit": "B"
+            },
+            "traces": {
+              "value": 100,
+              "unit": "{request}/s"
+            },
+            "body": {
+              "value": 16384,
+              "unit": "B"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "startLaws": {
+    "variable": {
+      "id": "traces",
+      "unit": "{request}/s",
+      "scale": "linear"
+    },
+    "measures": [
+      {
+        "id": "watchCores",
+        "law": "watch-cores",
+        "title": "The CPU cores of the process over the watch, under the load of the exports",
+        "residual": "absolute",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchPeak",
+        "law": "watch-peak",
+        "title": "The highest memory of the process in the watch, under the load of the exports",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      },
+      {
+        "id": "watchHeapPeak",
+        "law": "watch-heap-peak",
+        "title": "The highest used heap in the watch, under the load of the exports",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      },
+      {
+        "id": "ready",
+        "law": "ready",
+        "title": "The time from the start of the process to the ready signal",
+        "residual": "relative",
+        "forms": [
+          "constant",
+          "linear",
+          "hinge"
+        ]
+      }
+    ]
+  }
+}

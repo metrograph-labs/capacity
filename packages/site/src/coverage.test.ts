@@ -180,7 +180,7 @@ describe("the coverage query", () => {
   it("measures nothing for a plan with no variable, and adds the column start only for a subject with start plans", () => {
     const matrices = coverage(laws, [plans[1]!], "CPU A");
     expect(tally(goalCells(matrices)).measured).toBe(0);
-    expect(coverage(laws, plans, "CPU A").map((each) => each.families.length)).toEqual([6, 6, 6, 7]);
+    expect(coverage(laws, plans, "CPU A").map((each) => each.families.length)).toEqual([6, 6, 6, 7, 6]);
   });
 
   it("gives each CPU model one time, the model with the most laws first, and its short name", () => {

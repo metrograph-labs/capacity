@@ -602,6 +602,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 
 - **The check of the set.** `lawSetProblems` examines the set with the plan. Each case must be a case of load of the class of the set. The demand of each case must give a point of the variable. The time of the runs gives the variable `age`. Each measure must have a noise floor (`FLOOR_MEASURES`).
 - **One law for each CPU model.** The id of a law is `<subject>/<plan>/<cpu>/<measure>`, for example `node-http/rate/epyc-7763/cpu.request`. `CPU_IDS` gives the id of each CPU model of the runners. A CPU model with no id gives a problem, not a law.
+- **The arm64 runners.** `CPU_IDS` has the id `neoverse-n2`. Node gives the model `unknown` for a CPU part that it does not know. A later release of `@mark1russell7/rigor-bench` gives the name from the part number. Without that release, an arm64 runner gives no law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
 - **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
@@ -855,6 +856,7 @@ A class of a contract can have the entry `http`: its requests come from a client
 - The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
 - The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
 - Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.
+- A class with a `content` in its contract gets a new body for each request, with its content type. The body has as many items as fit, the time of the send and new ids.
 - The header `x-capacity-class` names the class of the request.
 - After the watch, the driver waits 5 s at most for the last replies. This time is not in the measures of the watch.
 
@@ -866,9 +868,21 @@ A reading does not have the load of its point in these cases, and the record the
 - The app did not answer a request, or it answered with a status that is not 200 to 299.
 - The watch is too short for one request.
 
-A body has no format: it is the letter `x` again and again. An app that reads the body as JSON refuses it, thus such a class needs a path that accepts bytes.
+A class with no `content` gets a body with no format: the letter `x` again and again. An app that reads the body as JSON refuses it.
 
-No plan drives a class of HTTP yet, because no app with a plan has one. The tests send real requests from the sidecar program to the app of the tests.
+#### The ladders of the OTLP sink
+
+The OTLP sink of [otel-ts](https://github.com/mark1russell7/otel-ts) is the second app of the lab. Two plans start it from its contract, with the target of `alerts-start-log`.
+
+| Plan | The rungs | The laws |
+| --- | --- | --- |
+| `otel-sink-start-store` | The store: 2, 4, 8, 16, 32, 64, 128 and 256 MiB, and 400,000,000 B | The time to ready, the memory, the heap and the CPU of the watch over the store |
+| `otel-sink-start-traces` | The exports of spans: 0, 1, 3, 10, 20, 40, 60, 80 and 100 each second, of 16 KiB each, with a store of 16 MiB | The CPU, the memory and the heap of the watch over the rate |
+
+- An export of 16 KiB has 39 spans.
+- The rate stops at 100 exports each second. A job with a late driver or a failed request gives no point to a law, thus the top rung has a margin.
+- The plans have no trigger: a person starts them. The laws come after 5 jobs or more on one CPU model.
+- The arm and the seeder are one commit of the sink. Its contract has the bodies of the exports and the counters of the receiver.
 
 #### The load ladder of events
 
@@ -1532,7 +1546,7 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - Its laws, its target and its watch are those of `alerts-start-log`. Thus the two ladders compare at the rungs that they share.
 - The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
-- After its laws are in the catalog, the terms of the log in the compositions of alerts read them.
+- After its laws are in the catalog, the command `compose.main.ts` gives the log terms of the compositions of alerts from them.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
@@ -1542,7 +1556,8 @@ The plan `alerts-fold` gives the time and the memory of a full fold as laws of t
 - The logs from 512 MiB have their own case, because they need a time limit of 1500 s. The two cases give one law.
 - A start that passes its time limit gives no reading. The result of the fit tells it in `skipped`.
 - `lawReach(ready, "events", { value: 60, unit: "min" }, { to })` gives the count of events where a fold passes 60 minutes. The range of the law can end before that count. Then `outside` names `events`, and the count is an extrapolation.
-- The plan has no run yet, thus the catalog has no law from it.
+- The file `limits/alerts-fold.reach.json` holds that question and two more: the memory of the machine and the heap limit. `start-line.main.ts reach` writes its answers from the laws.
+- The plan has no run yet, thus the catalog has no law from it, and the reach file has no answer.
 
 The plan `alerts-start-burst` gives the memory of a short burst of events. The highest minute of the live load had 34.7 events each second.
 
@@ -1550,6 +1565,7 @@ The plan `alerts-start-burst` gives the memory of a short burst of events. The h
 - The burst starts 60 s after the start of the load, and the watch is 180 s. Thus the watch holds the burst and the time after it.
 - `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
 - `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
+- After its laws are in the catalog, `compose.main.ts` adds the term of the burst to the compositions of the memory and the used heap. The CPU gets no term, because of that mean.
 - The plan has no run yet, thus the catalog has no law from it.
 
 A person starts a plan by hand, for example with 5 runs:
@@ -1578,6 +1594,24 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 
 The command `fit` of `laws.main.ts` fits the start laws of each plan with a start law set.
+
+### The files that new laws change
+
+Four commands write the files of the package `capacity` that come from the laws of alerts. Start them in this order after new laws are in the folder `packages/capacity/laws`:
+
+```sh
+cd packages/lab
+node src/compose.main.ts
+node src/start-line.main.ts line ../capacity/limits/alerts-scale.line.json
+node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
+node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
+```
+
+- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come.
+- **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
+- **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
+- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 
 ## The subjects of the document service
 

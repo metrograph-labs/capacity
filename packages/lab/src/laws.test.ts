@@ -186,6 +186,9 @@ describe("the laws of a plan", () => {
     // The Lab run 45562204832 of CAP-67 had a job on an Intel Xeon 6973P-C. Its id is not the id of the 6975P-C.
     expect(cpuEntry(CPU_IDS, "Intel(R) Xeon(R) 6973P-C").value).toBe("xeon-6973p-c");
     expect(cpuEntry(CPU_IDS, "Intel(R) Xeon(R) 6975P-C").value).toBe("xeon-6975p-c");
+    // An arm64 runner has an id too. A CPU with the name "unknown" has none, thus two such models do not share a law.
+    expect(cpuEntry(CPU_IDS, "Neoverse-N2").value).toBe("neoverse-n2");
+    expect(cpuEntry(CPU_IDS, "unknown").value).toBeNull();
     const { laws, problems } = lawsOf(FAST_PLAN, [jobOf(runOf(1), OTHER, 1)], FLOORS, OPTIONS);
     expect(laws).toEqual([]);
     expect(problems).toEqual([{ code: "cpu", path: OTHER, message: `The lab has no id for the CPU model "${OTHER}". Add a part of its name to CPU_IDS.` }]);

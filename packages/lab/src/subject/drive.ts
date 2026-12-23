@@ -11,6 +11,7 @@
 
 import { Agent, request as httpRequest } from "node:http";
 import { createServer, type Server } from "node:net";
+import { bodyMaker } from "@mark1russell7/capacity";
 import { constant, latencyQuantile, measureLoad, schedule, type Completion, type Schedule } from "@mark1russell7/rigor-chaos";
 import { errorMessage } from "@mark1russell7/text";
 import type { AppLoad, HttpLoad } from "../start-app.ts";
@@ -45,7 +46,8 @@ export interface LoadRead {
 interface ClassRun {
   readonly load: HttpLoad;
   readonly plan: Schedule;
-  readonly body: Buffer;
+  /** This function gives the body of the request at an index of the plan. */
+  readonly bodyOf: (index: number) => Buffer;
   readonly sent: number[];
   readonly done: (number | null)[];
   next: number;
@@ -56,6 +58,20 @@ interface ClassRun {
 }
 
 /**
+ * This function gives the bodies of the requests of a class. A class with a content gets a new body for each request, because
+ * the body has the time and the ids of its request. The function throws a `RangeError` for bytes that do not hold one item.
+ */
+const bodiesOf = ({ id, bytes, content }: HttpLoad): ((index: number) => Buffer) => {
+  if (content === undefined) {
+    const body = Buffer.alloc(bytes, "x");
+    return () => body;
+  }
+  const maker = bodyMaker(content, bytes);
+  if (maker === undefined) throw new RangeError(`The ${bytes} B of a body of the class "${id}" do not hold one item of its content.`);
+  return (index) => Buffer.from(maker.bodyOf({ index, ms: Date.now() }), "latin1");
+};
+
+/**
  * This function sends the requests of each class to the port of the loopback for `ms` milliseconds. It gives the read
  * of each class by its id. The first request of a class starts at the first time of its schedule.
  */
@@ -63,7 +79,7 @@ export const drive = async (loads: readonly HttpLoad[], port: number, ms: number
   // Each connection stays open for the next request, as the connections of a proxy do. No limit holds a request back.
   const agent = new Agent({ keepAlive: true });
   const runs = loads.map(
-    (load): ClassRun => ({ load, plan: schedule(constant(load.rate, ms), { arrivals: "uniform" }), body: Buffer.alloc(load.bytes, "x"), sent: [], done: [], next: 0, open: 0, failed: 0, failure: null, replyBytes: 0 }),
+    (load): ClassRun => ({ load, plan: schedule(constant(load.rate, ms), { arrivals: "uniform" }), bodyOf: bodiesOf(load), sent: [], done: [], next: 0, open: 0, failed: 0, failure: null, replyBytes: 0 }),
   );
   const started = performance.now();
   const clock = (): number => performance.now() - started;
@@ -73,6 +89,7 @@ export const drive = async (loads: readonly HttpLoad[], port: number, ms: number
     const index = run.next;
     run.next += 1;
     run.open += 1;
+    const body = run.bodyOf(index);
     run.sent[index] = clock();
     run.done[index] = null;
     let ended = false;
@@ -88,7 +105,7 @@ export const drive = async (loads: readonly HttpLoad[], port: number, ms: number
       idle();
     };
     const { method, path } = run.load;
-    const headers = { [CLASS_HEADER]: run.load.id, ...(run.body.length > 0 || method === "POST" || method === "PUT" || method === "PATCH" ? { "content-length": String(run.body.length) } : {}) };
+    const headers = { [CLASS_HEADER]: run.load.id, ...(body.length > 0 || method === "POST" || method === "PUT" || method === "PATCH" ? { "content-length": String(body.length) } : {}), ...(run.load.content === undefined ? {} : { "content-type": run.load.content.type }) };
     const request = httpRequest({ host: "127.0.0.1", port, method, path, agent, headers }, (response) => {
       const status = response.statusCode ?? 0;
       response.on("data", (chunk: Buffer) => (run.replyBytes += chunk.length));
@@ -96,7 +113,7 @@ export const drive = async (loads: readonly HttpLoad[], port: number, ms: number
       response.on("error", (error) => end(errorMessage(error)));
     });
     request.on("error", (error) => end(errorMessage(error)));
-    request.end(run.body.length > 0 ? run.body : undefined);
+    request.end(body.length > 0 ? body : undefined);
   };
 
   // One timer sends each request that is due. A late timer sends all of them at once, and the lag of each one tells it.

@@ -708,6 +708,16 @@ The contract of an app is one record that each app gives to the lab and to the m
 | `services` | Each outside service that the app calls, and the fake that the lab starts in its place. |
 | `metrics` | Each live series of the app: a counter or a gauge, its unit and what it measures. |
 
+The entry of a class of HTTP can have a `content`: the format of its body as data. It has the media type and four texts: `open`, `item`, `between` and `close`. `bodyMaker(content, bytes)` gives the bodies at one count of bytes. A body has as many items as fit, and spaces before `close` fill the rest.
+
+| Token | Its value |
+| --- | --- |
+| `{time.ns}` | The time of the send in nanoseconds from the epoch, as 19 digits |
+| `{request.id}` | The id of the request, as 32 hexadecimal digits |
+| `{item.id}` | The id of the item, as 16 hexadecimal digits. Only `item` can hold it. |
+
+The id of a series is the name of its metric. A metric with attributes has them after its name, for example `app.requests{app.class="read"}`.
+
 The lab puts a value into each placeholder of a command before the start: `{port}`, `{store}`, `{workload}`, `{service.<id>}` and `{variable.<id>}`. `fillPlaceholders(text, values)` does this, and `requestPath(entry, amounts)` gives the path of a request of HTTP.
 
 ### The lines of a run
@@ -737,6 +747,7 @@ A contract with a `run` variable has a line `amounts`. Only a store or a level v
 - Each unit is a canonical unit. Each range goes from a finite amount to the same or a larger amount. A range on the scale `log` starts above 0.
 - The rate of a class is a count in a unit of time.
 - A request of HTTP sets each request variable of its class, in its path or in its body. The body is in bytes.
+- The content of a body has only printable ASCII and the known tokens. The smallest amount of the variable `body` holds one item.
 - Each command has a program and a folder in the repository. It holds only the placeholders of its place.
 - The run gets its port, the store and the URL of each service. The seed gets the store and sets each store variable. Each fake gets its port.
 - The seed can get the amount of a store or a level variable. It writes the state of the app at the point, and the run opens it.
@@ -1363,8 +1374,9 @@ The rule does not tell these parts yet:
 
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation (CAP-135).
 - The failed starts in the fit of the laws (CAP-103).
-- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs.
-- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs.
+- The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs, and the log terms then read them.
+- The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs. Then the memory and the used heap get a term of the level `burst`.
+- The time of a full fold. The file `limits/alerts-fold.reach.json` asks for the events of the log where a fold passes 60 minutes. Its list `answers` is empty until the plan `alerts-fold` has laws.
 
 ## The live check of a law
 

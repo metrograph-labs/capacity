@@ -100,6 +100,7 @@ export type {
   AppService,
   AppStart,
   AppVariable,
+  BodyContent,
   HttpEntry,
   MetricsGap,
   SeriesTarget,
@@ -107,6 +108,8 @@ export type {
   VariableKind,
 } from "./app.ts";
 export { APP_FILE, APP_FORMAT, APP_LINE_KINDS } from "./app.ts";
+export type { BodyMaker, BodyRequest, BodyToken } from "./app-body.ts";
+export { BODY_TOKENS, bodyMaker, contentFaults, smallestBody } from "./app-body.ts";
 export { appWorkloadProblems, checkApp, fillPlaceholders, isHttps, metricsGaps, placeholdersOf, requestPath } from "./app-check.ts";
 export type { LiveMeasureOptions, MetricsWindow, ObservationOptions, SeriesReading } from "./app-metrics.ts";
 export { counterIncrease, liveMeasures, observationOf, ratesAsLevels } from "./app-metrics.ts";
