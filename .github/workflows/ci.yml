@@ -7,11 +7,17 @@
 # rule runner-peak does not count them (CAP-126).
 name: CI
 
-# Only other workflows start this file (CAP-126): pull-request.yml on each pull request, after its job give-way, and
-# release.yml before a release. The strict status checks of the ruleset hold each merged tree to the tree of its pull
-# request, so a push to main starts no run of this file.
+# Only other workflows start this file (CAP-126): pull-request.yml on each pull request, and release.yml before a release.
+# A draft starts only the job checks: the input draft turns the other jobs off. The run of the ready pull request has them.
+# The strict status checks of the ruleset hold each merged tree to the tree of its pull request, so a push to main starts
+# no run of this file.
 on:
   workflow_call:
+    inputs:
+      draft:
+        description: With true, only the job checks starts. A ready pull request and a release start each job.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,20 +34,26 @@ defaults:
 jobs:
   ci:
     uses: mark1russell7/template/.github/workflows/reusable-ci.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+    with:
+      changesets: ${{ !inputs.draft }}
+      release-check: ${{ !inputs.draft }}
+      release-window: ${{ !inputs.draft }}
 
   # The site of .github/site.json: the build, the site check and the probe, with no deploy (CI.md, "The site config").
   # pages.yml deploys the same site from main. The site starts after ci, so a run holds at most the jobs of ci (CAP-126).
   site:
     needs: ci
+    if: ${{ !inputs.draft }}
     uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
     permissions:
       contents: read
 
   # The summary of this file (CI.md, "The check of the ruleset"). It passes only when each job of needs passed, or was
-  # skipped by its own if and ALLOW_SKIP names it. The check of the ruleset is CI OK of pull-request.yml.
+  # skipped by its own if and ALLOW_SKIP names it. The check of the ruleset is CI OK of pull-request.yml. That job reads
+  # the result of this file, so a pull request does not start the summary two times.
   ci-ok:
     name: CI OK
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     needs: [ci, site]
     runs-on: ubuntu-latest
     timeout-minutes: 10
