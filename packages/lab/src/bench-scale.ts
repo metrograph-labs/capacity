@@ -236,6 +236,12 @@ export const BENCH_SLOTS = 2;
 export const BENCH_ROUNDS: number = GATE_LOOKS[0] ?? 12;
 
 /**
+ * This count is the most tries of a case. Each try takes a case with no read to its next look, thus the tries are as many as
+ * the looks of the gate. With fewer tries, a case stops before the last look.
+ */
+export const BENCH_TRIES: number = GATE_LOOKS.length;
+
+/**
  * The read of one case: the median time of each arm, the reads of its jobs and the look that decides it.
  * It also has the A/A noise, the outcome, and if the results are equal.
  */
@@ -280,9 +286,9 @@ export interface BenchRead {
 
 /** One bench job of one case: the slot of the job in its case, its try, the children of its arms and its A/A rounds. */
 export interface BenchJob {
-  /** This number is the slot of the job in its case, from 1 to `BENCH_SLOTS`. A job of the second try continues the rounds of its slot. */
+  /** This number is the slot of the job in its case, from 1 to `BENCH_SLOTS`. A job of a later try continues the rounds of its slot. */
   readonly slot: number;
-  /** This number is the try of the job: 1 for the first try and 2 for the second try. */
+  /** This number is the try of the job, from 1 to `BENCH_TRIES`. */
   readonly try: number;
   readonly processes: readonly ArmProcess[];
   readonly aa: readonly PairedTime[];
@@ -463,7 +469,7 @@ export interface BenchRecord {
   readonly hashes: { readonly base: string; readonly head: string };
   /** This number is the slot of the job in its case, from 1 to `BENCH_SLOTS`. A record with no slot is in slot 1. */
   readonly slot?: number;
-  /** This number is the try of the job: 1 or 2. A record with no try is of the first try. */
+  /** This number is the try of the job, from 1 to `BENCH_TRIES`. A record with no try is of the first try. */
   readonly try?: number;
 }
 
@@ -588,7 +594,7 @@ export const benchGate = (records: readonly BenchRecord[], cases: readonly strin
   };
 };
 
-/** One job of the second try: the case, the index of the job, its slot, its try and its rounds. */
+/** One job of a later try: the case, the index of the job, its slot, its try and its rounds. */
 export interface BenchAgainJob {
   readonly case: string;
   readonly index: number;
@@ -598,14 +604,16 @@ export interface BenchAgainJob {
 }
 
 /**
- * This function gives the jobs of the second try, in the order of `ids`. Each job has its own index, so each job has its own artifact.
+ * This function gives the jobs of the try `tried`, in the order of `ids`. Each job has its own index, so each job has its own artifact.
  *
  * - A case with no outcome gets one fresh job for each slot with fewer rounds than the next look of the case. The job measures the rounds that the slot lacks.
+ * - The last try, `BENCH_TRIES`, takes such a case to the last look. Thus a case with a lost job does not stop before that look.
+ * - A case with no read at the last look gets no job. No look comes after it, and the gate does not pass.
  * - A case with no record gets `BENCH_SLOTS` jobs of `BENCH_ROUNDS` rounds.
  * - The function gives no job when the gate passes or when a case is beyond the limit or above the noise cap.
  * - It gives no job when a change of value has no reason. A new job cannot change those verdicts.
  */
-export const benchAgainOf = (gate: BenchGate, ids: readonly string[]): readonly BenchAgainJob[] => {
+export const benchAgainOf = (gate: BenchGate, ids: readonly string[], tried = 2): readonly BenchAgainJob[] => {
   if (gate.read.gate.outcome === "pass" && gate.missing.length === 0) return [];
   if (gate.unexplained.length > 0 || gate.read.cases.some((each) => each.outcome === "beyond" || each.capped)) return [];
   const lacking = (id: string): readonly number[] => {
@@ -613,11 +621,12 @@ export const benchAgainOf = (gate: BenchGate, ids: readonly string[]): readonly 
     const more = gate.read.more.find((each) => each.case === id);
     if (more === undefined) return [];
     const slots = gate.read.cases.find((each) => each.case === id)?.slots ?? [];
-    return Array.from({ length: BENCH_SLOTS }, (_, index) => more.rounds - (slots[index] ?? 0));
+    const target = tried >= BENCH_TRIES ? Math.max(more.rounds, ...gate.read.looks) : more.rounds;
+    return Array.from({ length: BENCH_SLOTS }, (_, index) => target - (slots[index] ?? 0));
   };
   const jobs: BenchAgainJob[] = [];
   for (const id of ids) {
-    for (const [index, rounds] of lacking(id).entries()) if (rounds > 0) jobs.push({ case: id, index: jobs.length, slot: index + 1, try: 2, rounds });
+    for (const [index, rounds] of lacking(id).entries()) if (rounds > 0) jobs.push({ case: id, index: jobs.length, slot: index + 1, try: tried, rounds });
   }
   return jobs;
 };

@@ -27,6 +27,8 @@
  *   file of the outputs of the job. Its fresh jobs take each slot of these cases to their next look.
  *   A case beyond the limit is not measured again.
  * - With `--again`, the gate adds the records of that folder to the rounds of their slots.
+ * - With `--again` and `--again-out`, the gate is the gate of the second try. Its matrix `again` is the last try, `BENCH_TRIES`,
+ *   and it takes each case with no read to the last look. The gate after the last try has no `--again-out`, thus it decides.
  * - With `--latest`, the gate reads only the latest try of each artifact folder `<name>-<attempt>` (`latestAttempts`).
  *   This gate decides.
  * - The noise cap of the gate comes from `packages/lab/bench-limits.json`. The option `--noise-cap` replaces it.
@@ -48,6 +50,7 @@ import {
   BENCH_RECORD,
   BENCH_ROUNDS,
   BENCH_SLOTS,
+  BENCH_TRIES,
   benchCases,
   benchAgainOf,
   benchGate,
@@ -136,9 +139,9 @@ const gate = (args: readonly string[]): void => {
   const changes = readBenchChanges(values.changes ?? join(ROOT, "packages", "lab", BENCH_CHANGES));
   const result = benchGate(records, ids, { limit, changes, ...(noiseCap === undefined ? {} : { noiseCap }) });
   const againOut = values["again-out"];
-  const again = againOut === undefined ? [] : benchAgainOf(result, ids);
+  const again = againOut === undefined ? [] : benchAgainOf(result, ids, values.again === undefined ? 2 : BENCH_TRIES);
   const againCases = [...new Set(again.map((each) => each.case))];
-  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs take their slots to the next look: ${againCases.join(", ")}.`, ""];
+  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} take their slots to a later look: ${againCases.join(", ")}.`, ""];
   const text = [benchSummaryOf(result.read, result.commits), benchNotesOf(result), ...againNote].join("\n");
   process.stdout.write(text);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
@@ -146,7 +149,7 @@ const gate = (args: readonly string[]): void => {
   if (againOut !== undefined) {
     appendFileSync(againOut, `again=${JSON.stringify(again)}\n`);
   }
-  // The second try decides, so the first try writes no gate line and does not fail.
+  // A later try decides, so this gate writes no gate line and does not fail.
   if (again.length > 0) return;
   const line = gateLine(result.read.cases, {
     title: "The bench of the scale query",

@@ -22,17 +22,21 @@ export interface JobEnd {
  */
 export const LAB_TITLE = "Lab";
 
+/** The jobs of `lab.yml` that read the records of the bench, in the order of the tries. */
+const GATES: readonly string[] = ["bench-gate", "bench-again-gate", "bench-final"];
+
 /**
  * This function gives the verdict of the bench from the jobs of one run. The job `bench-final` decides when it started. If it did
- * not start, `bench-gate` decides. A cancelled job decides nothing. A called workflow writes the name of its caller before
+ * not start, `bench-again-gate` decides, the gate of the second try. If that one did not start, `bench-gate` decides. A run
+ * can have no job `bench-again-gate`, and then its second try is its last try. A cancelled job decides nothing. A called workflow writes the name of its caller before
  * the name of the job, thus the function reads the last part of the name.
  */
 export const benchVerdictOf = (jobs: readonly JobEnd[]): BenchVerdict | undefined => {
   const endOf = (id: string): string | undefined => jobs.find((job) => job.name.split(" / ").at(-1) === id)?.conclusion;
   const isRed = (end: string | undefined): boolean => end === "failure" || end === "timed_out";
-  const [gate, final] = [endOf("bench-gate"), endOf("bench-final")];
-  if (isRed(gate) || isRed(final)) return "red";
-  if (gate !== "success") return undefined;
+  const [gate, again, final] = GATES.map(endOf);
+  if ([gate, again, final].some(isRed)) return "red";
+  if (gate !== "success" || again === "cancelled") return undefined;
   return final === "success" || final === "skipped" ? "green" : undefined;
 };
 
@@ -48,7 +52,7 @@ export interface LabRun {
 
 /** This function gives the jobs of the context `needs` as the jobs of a run. */
 export const jobsOfNeeds = (needs: unknown): readonly JobEnd[] =>
-  ["bench-gate", "bench-final"].map((name) => ({ name, conclusion: textOf(recordOf(needs, name), "result") }));
+  GATES.map((name) => ({ name, conclusion: textOf(recordOf(needs, name), "result") }));
 
 /** This function tells why the bench jobs of the current run were skipped. It gives undefined when the bench started. */
 export const benchSkipReason = ({ event, start, needs }: LabRun): string | undefined => {

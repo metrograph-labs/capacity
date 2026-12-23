@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { benchHistory, benchSkipReason, benchVerdictOf, earlierRuns, lastVerdict, type ApiPages, type JobEnd, type PullFacts } from "./bench-history.ts";
+import { benchHistory, benchSkipReason, benchVerdictOf, earlierRuns, jobsOfNeeds, lastVerdict, type ApiPages, type JobEnd, type PullFacts } from "./bench-history.ts";
 
 const PULL: PullFacts = { repo: "o/r", branch: "fix/a b", headRepo: "o/r", created: Date.parse("2026-12-20T00:00:00Z"), run: 100 };
 
@@ -66,6 +66,21 @@ describe("the verdict of the bench of a run", () => {
   ])("%s", (_, gate, final, verdict) => {
     // A called workflow writes its caller before the name of the job, and a dispatch does not.
     for (const prefix of ["Lab / ", ""]) expect(benchVerdictOf([{ name: `${prefix}bench-gate`, conclusion: gate }, { name: `${prefix}bench-final`, conclusion: final }])).toBe(verdict);
+  });
+
+  it.each<[string, string | undefined, string | undefined, "green" | "red" | undefined]>([
+    ["a second try that passed", "success", "skipped", "green"],
+    ["a second try beyond the limit", "failure", "skipped", "red"],
+    ["a last try that passed", "success", "success", "green"],
+    ["a last try with no read", "success", "failure", "red"],
+    ["a last try in progress", "success", undefined, undefined],
+    ["a cancelled gate of the second try", "cancelled", "skipped", undefined],
+    ["a cancelled last try", "success", "cancelled", undefined],
+  ])("with a gate after the second try: %s", (_, again, final, verdict) => {
+    const jobs = [{ name: "Lab / bench-gate", conclusion: "success" }, { name: "Lab / bench-again-gate", conclusion: again }, { name: "Lab / bench-final", conclusion: final }];
+    expect(benchVerdictOf(jobs)).toBe(verdict);
+    const needs = Object.fromEntries(jobs.map((job) => [job.name.replace("Lab / ", ""), { result: job.conclusion }]));
+    expect(benchVerdictOf(jobsOfNeeds(needs))).toBe(verdict);
   });
 
   it("is undefined for a run with no Lab jobs", () => {
