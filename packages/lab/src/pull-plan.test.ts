@@ -7,6 +7,7 @@ import { parseWorkflow } from "@mark1russell7/conventions";
 import { describe, expect, it } from "vitest";
 import { readPlans, selectPlans } from "./plan.ts";
 import { LAB_TITLE } from "./bench-history.ts";
+import { BENCH_TRIES } from "./bench-scale.ts";
 import { DATA, KNOWN, labInputs, LAB_FILE, LAB_MANIFEST, LOCK, locks, PLAN_FILES, PROGRAMS, pullPlanOf, RIGS_FILES, ROOT, type Change, type Inputs, type LabStart } from "./pull-plan.ts";
 
 /** The time budget of a test that starts Node, in ms. */
@@ -306,6 +307,27 @@ describe("the workflow of pull requests", () => {
     expect(save).toBeGreaterThan(ok.indexOf("/.github/actions/gate-summary@"));
     // A smoke run starts one job of one plan, so it is not a pass of the plans.
     expect(ok).toContain("- if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''\n");
+  });
+
+  it("lab.yml has a try of the bench for each look of the gate, so a case with no read at 24 rounds gets the look of 48", () => {
+    const lab = workflowOf("lab.yml");
+    const jobsWith = (command: string): readonly (readonly [string, string])[] =>
+      lab.jobs.flatMap((job) => job.steps.filter((step) => step.run.includes(`bench-scale.main.ts ${command} `)).map((step) => [job.id, step.run] as const));
+    const [tries, gates] = [jobsWith("measure"), jobsWith("gate")];
+    expect([tries.length, gates.length]).toEqual([BENCH_TRIES, BENCH_TRIES]);
+    for (const [index, [gate, run]] of gates.entries()) {
+      expect(jobOf(gate, lab).needs).toContain(tries[index]?.[0]);
+      // Each gate before the last one hands its cases with no read to the next try. The last gate decides.
+      expect([gate, run.includes("--again-out")]).toEqual([gate, index < BENCH_TRIES - 1]);
+      const next = tries[index + 1];
+      if (next === undefined) continue;
+      const job = jobOf(next[0], lab);
+      expect(job.needs).toContain(gate);
+      expect(job.if).toContain(`needs.${gate}.outputs.again != '[]'`);
+      expect(next[1]).toContain(`--try ${index === 0 ? "2" : '"$TRY"'} `);
+      expect(next[1]).toContain('--rounds "$ROUNDS"');
+    }
+    expect(jobOf("lab-ok", lab).needs).toEqual(expect.arrayContaining([...tries, ...gates].map(([id]) => id)));
   });
 
   it("lab.yml reads the bench of the earlier heads in each run, before it keeps the stamp", () => {

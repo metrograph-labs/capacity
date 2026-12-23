@@ -493,7 +493,7 @@ jobs:
 
   # The gate of the bench (CAP-89): each case must be not slower than the A/A arm by more than 1.1 times. The sign test of
   # each job reads the rounds at the looks 12, 24 and 48, and the case needs a read in its two jobs. A case with no read yet,
-  # or with no record, is not a pass: the job bench-again takes its slots to the next look, and the job bench-final decides.
+  # or with no record, is not a pass: the job bench-again takes its slots to the next look, and the job bench-again-gate reads them.
   # A case beyond the limit, a case above the noise cap or a change of value with no reason fails this job.
   bench-gate:
     needs: [plan, bench]
@@ -568,10 +568,93 @@ jobs:
           path: ${{ runner.temp }}/bench-records
           if-no-files-found: warn
 
-  # The gate after the second try: each slot of a case joins the rounds of its two tries. This gate decides.
-  bench-final:
+  # The gate after the second try: each slot of a case joins the rounds of its two tries. A case with no read yet is not a pass:
+  # the job bench-last takes its slots to the last look, and the job bench-final decides. Any other result decides here.
+  bench-again-gate:
     needs: [plan, bench-gate, bench-again]
     if: ${{ !cancelled() && needs.bench-gate.result == 'success' && needs.bench-gate.outputs.again != '' && needs.bench-gate.outputs.again != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      again: ${{ steps.gate.outputs.again }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - name: The records of the first try
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-[0-9]*
+          path: ${{ runner.temp }}/bench-records
+      - name: The records of the second try
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-again-*
+          path: ${{ runner.temp }}/bench-again
+      - name: The gate of the bench after the second try
+        id: gate
+        env:
+          RECORDS: ${{ runner.temp }}/bench-records
+          AGAIN: ${{ runner.temp }}/bench-again
+        run: node packages/lab/src/bench-scale.main.ts gate --records "$RECORDS" --again "$AGAIN" --again-out "$GITHUB_OUTPUT" --latest
+
+  # The last try of the cases with no read. A fresh runner measures the rounds that each slot of the case lacks for the last look.
+  # A third try costs less machine time than a second try up to the last look: most cases have a read at the second look.
+  bench-last:
+    needs: [plan, bench-again-gate]
+    if: ${{ !cancelled() && needs.bench-again-gate.result == 'success' && needs.bench-again-gate.outputs.again != '' && needs.bench-again-gate.outputs.again != '[]' }}
+    strategy:
+      fail-fast: false
+      # the convention of the shared runners: at most 3 jobs of a matrix at once
+      max-parallel: 3
+      matrix:
+        include: ${{ fromJSON(needs.bench-again-gate.outputs.again) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      # the worktree of the base commit needs the history
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      # the base of a pull request is the first parent of its merge commit
+      - id: parents
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - name: The bench of the case
+        env:
+          CASE: ${{ matrix.case }}
+          SLOT: ${{ matrix.slot }}
+          TRY: ${{ matrix.try }}
+          ROUNDS: ${{ matrix.rounds }}
+          BASE: ${{ steps.parents.outputs.base || inputs.base || 'origin/main' }}
+          OUT: ${{ runner.temp }}/bench-records
+        run: node packages/lab/src/bench-scale.main.ts measure --case "$CASE" --slot "$SLOT" --try "$TRY" --base "$BASE" --out "$OUT" --rounds "$ROUNDS"
+      - name: The record of the case
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bench-last-${{ matrix.index }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/bench-records
+          if-no-files-found: warn
+
+  # The gate after the last try: each slot of a case joins the rounds of its three tries. This gate decides, and a case with no
+  # read at the last look fails it.
+  bench-final:
+    needs: [plan, bench-again-gate, bench-last]
+    if: ${{ !cancelled() && needs.bench-again-gate.result == 'success' && needs.bench-again-gate.outputs.again != '' && needs.bench-again-gate.outputs.again != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -594,7 +677,12 @@ jobs:
         with:
           pattern: bench-again-*
           path: ${{ runner.temp }}/bench-again
-      - name: The gate of the bench after the second try
+      - name: The records of the last try
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bench-last-*
+          path: ${{ runner.temp }}/bench-again
+      - name: The gate of the bench after the last try
         env:
           RECORDS: ${{ runner.temp }}/bench-records
           AGAIN: ${{ runner.temp }}/bench-again
@@ -603,7 +691,7 @@ jobs:
   lab-ok:
     name: Lab OK
     if: ${{ !cancelled() }}
-    needs: [changes, plan, lab, gate, lab-again, gate-final, bench, bench-gate, bench-again, bench-final]
+    needs: [changes, plan, lab, gate, lab-again, gate-final, bench, bench-gate, bench-again, bench-again-gate, bench-last, bench-final]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -628,7 +716,7 @@ jobs:
           # bench skips a schedule, a dispatch with no bench, the smoke run and a pull request with two equal arms. The job lab also
           # skips a pull request whose change reaches no plan. Any other pull request with no plan or no bench fails the job plan.
           # The jobs lab-again and gate-final start only for a gate with no read.
-          allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
+          allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-again-gate bench-last bench-final
       # The bench over the heads of the pull request (bench-history.ts). The summary tells why the bench jobs were skipped. The
       # step fails when the last bench of an earlier head is red. It is before the stamp: such a run keeps no stamp.
       - id: history
