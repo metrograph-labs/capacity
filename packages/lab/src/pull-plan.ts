@@ -40,8 +40,11 @@ export const DATA: Readonly<Record<"gates" | "plans", readonly string[]>> = {
   plans: ["packages/capacity/laws/", "packages/capacity/compositions/", "packages/lab/bench-changes.json", "packages/lab/bench-limits.json"],
 };
 
-/** The files that decide the plan. A change of one of them starts each gate. */
-export const PLAN_FILES: readonly string[] = ["packages/lab/src/pull-plan.ts", "packages/lab/src/pull-plan.main.ts"];
+/**
+ * The files that decide the plan. A change of one of them starts each gate. The input `global` of the step `selection` of
+ * `lab.yml` has the same list, thus the choice of the plans leaves out no plan of such a change.
+ */
+export const PLAN_FILES: readonly string[] = ["pull-plan.ts", "pull-plan.main.ts", "plan-inputs.ts", "plan-inputs.main.ts"].map((name) => `packages/lab/src/${name}`);
 
 /** The files of the check of the rig records. */
 export const RIGS_FILES: readonly string[] = ["docs/rigs.json", ".github/workflows/rigs.yml"];

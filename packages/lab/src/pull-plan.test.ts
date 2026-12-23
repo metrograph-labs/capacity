@@ -61,12 +61,23 @@ for (const name of ["readFileSync", "readdirSync", "createReadStream"]) {
 syncBuiltinESMExports();
 `;
 
+/** This pattern finds the input `global` of the step `selection` of `lab.yml`. */
+const GLOBAL = /^ {10}global: \|\n((?: {12}\S+\n)+)/m;
+
 describe("the inputs of the Lab", () => {
   it("have each program that lab.yml starts", () => {
-    const code = readFileSync(join(ROOT, LAB_FILE), "utf8").replaceAll(/^\s*#.*$/gm, "");
+    // The list of the files that decide the plan starts no program. The next test holds it.
+    const code = readFileSync(join(ROOT, LAB_FILE), "utf8").replaceAll(/^\s*#.*$/gm, "").replace(GLOBAL, "");
     const named = [...new Set([...code.matchAll(/packages\/lab\/src\/([\w.-]+\.main\.ts)/g)].map((match) => match[1]))];
-    const programs = [...PROGRAMS.gates, ...PROGRAMS.plans].filter((name) => name.endsWith(".main.ts"));
+    // The command of the job rules decides the plan, and it makes no record of a part.
+    const programs = [...PROGRAMS.gates, ...PROGRAMS.plans, "plan-inputs.main.ts"].filter((name) => name.endsWith(".main.ts"));
     expect(programs.sort()).toEqual(named.sort());
+    expect(PLAN_FILES).toContain("packages/lab/src/plan-inputs.main.ts");
+  });
+
+  it("give the choice of the plans the files that decide the plan, so a change of one starts each plan", () => {
+    const list = GLOBAL.exec(readFileSync(join(ROOT, LAB_FILE), "utf8"))?.[1] ?? "";
+    expect(list.trim().split(/\s+/)).toEqual(PLAN_FILES);
   });
 
   it("have each file of the repository that the programs read", { timeout: COMMAND_TIME }, () => {
@@ -126,6 +137,7 @@ describe("the plan of a change", () => {
     ["the plan of the noise floor", "packages/lab/plans/floor.json"],
     ["a law", "packages/capacity/laws/new-law.json"],
     ["the plan itself", "packages/lab/src/pull-plan.ts"],
+    ["the job rules of the plans", "packages/lab/src/plan-inputs.ts"],
   ])("starts each gate for a change of %s", (_part, path) => {
     expect(labOf(["docs/ROADMAP.md", path])).toBe("gates");
   });
