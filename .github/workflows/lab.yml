@@ -5,8 +5,8 @@
 # - Each night, the schedule starts each plan with the trigger "schedule" on main. A push to main starts no run: the night
 #   measures each merge of the day in one run, and a red run on main tells the owner.
 # - A pull request starts what its change can reach. The job give-way of pull-request.yml computes it from the imports of
-#   the programs of this file (packages/lab/src/pull-plan.ts), and gives it in the input start. A draft and a change that
-#   reaches no program do not call this file. An unknown path starts each plan. Then the job plan leaves out each plan that
+#   the programs of this file (packages/lab/src/pull-plan.ts), and gives it in the input start. A draft does not
+#   call this file. A change that reaches no program starts only the job Lab OK. An unknown path starts each plan. Then the job plan leaves out each plan that
 #   the change cannot reach (its step selection, the lab README, "The inputs of a plan").
 # - A change of only this file, or of only the lockfile entry of a package that the programs load, starts the smoke run: one
 #   job of the plan control, with no bench and no gate. The smoke run finds a break of the runner, the image or the harness
@@ -45,6 +45,9 @@
 # For example, one run of the bench only:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f bench=only
 name: Lab
+# The title of a dispatch names its base. The job lab-ok counts only a dispatch with no named base as a bench of the change
+# (LAB_TITLE of packages/lab/src/bench-history.ts).
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.base != '' && format('Lab, the bench against {0}', inputs.base) || 'Lab' }}
 
 on:
   workflow_dispatch:
@@ -82,7 +85,7 @@ on:
   workflow_call:
     inputs:
       start:
-        description: The work that the change needs. "gates" starts each plan and the bench, "plans" starts them with no gate plan, and "smoke" starts one job of the plan control.
+        description: The work that the change needs. "gates" starts each plan and the bench, "plans" starts them with no gate plan, and "smoke" starts one job of the plan control. "none" starts only the job Lab OK, which reads the bench of the earlier heads.
         type: string
         required: true
       every:
@@ -160,6 +163,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       gates: ${{ steps.plan.outputs.gates }}
       bench: ${{ steps.plan.outputs.bench }}
+      equal: ${{ steps.arms.outputs.equal }}
     steps:
       # the merge commit and its first parent: the steps arms and selection compare the two
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -602,8 +606,20 @@ jobs:
     needs: [changes, plan, lab, gate, lab-again, gate-final, bench, bench-gate, bench-again, bench-final]
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: {}
+    permissions:
+      contents: read
+      # the step history reads the earlier runs of the pull request and their jobs
+      actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: mark1russell7/template/.github/actions/gate-summary@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           needs: ${{ toJSON(needs) }}
@@ -613,6 +629,16 @@ jobs:
           # skips a pull request whose change reaches no plan. Any other pull request with no plan or no bench fails the job plan.
           # The jobs lab-again and gate-final start only for a gate with no read.
           allow-skip: gate lab lab-again gate-final bench bench-gate bench-again bench-final
+      # The bench over the heads of the pull request (bench-history.ts). The summary tells why the bench jobs were skipped. The
+      # step fails when the last bench of an earlier head is red. It is before the stamp: such a run keeps no stamp.
+      - id: history
+        name: The bench of the earlier heads
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          START: ${{ inputs.start }}
+        run: node packages/lab/src/bench-history.main.ts
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.
       - if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''

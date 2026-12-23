@@ -596,7 +596,7 @@ The job `give-way` of `pull-request.yml` computes the gates that a change needs,
 | `gates` | An input of the gate plans, or an unknown path | Each plan with the trigger `pull_request`, and the bench |
 | `plans` | An input of only the bench or the plan `control` | The bench and the plans with no gate |
 | `smoke` | `lab.yml`, or the lockfile entry of a package that the programs load | One job of the plan `control` |
-| `none` | No input | Nothing |
+| `none` | No input | Only the job `Lab OK`, for the bench of the earlier heads |
 
 - **The modules.** `esbuild` gives each module and each package that the programs of `lab.yml` load. The programs of the subjects come from the plan files. An import of only a type is not an input.
 - **The data.** `DATA` of `pull-plan.ts` names the data that the programs read. A test starts the programs, records each file that they read, and fails when an input is missing.

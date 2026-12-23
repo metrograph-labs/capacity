@@ -7,7 +7,8 @@
 #             15 minutes. A waiting run holds one runner.
 #   ci        ci.yml: the shared CI of the template, then the site check. release.yml also calls ci.yml.
 #   security  security.yml: dependency review, osv-scanner and CodeQL, in one job.
-#   lab       lab.yml: the plans of the laws, their gates and the bench. It starts only when the change reaches them.
+#   lab       lab.yml: the plans of the laws, their gates and the bench. They start only when the change reaches them.
+#             Its job Lab OK starts for each change: it fails for a red bench of an earlier head with no green bench after it.
 #   rigs      rigs.yml: the check of the rig records. It starts only when the records change.
 #   ci-ok     The one check of the ruleset of main. It passes only when each job that the change needs passed.
 #
@@ -96,7 +97,7 @@ jobs:
   lab:
     name: Lab
     needs: [give-way, ci]
-    if: ${{ !github.event.pull_request.draft && needs.give-way.outputs.lab != 'none' }}
+    if: ${{ !github.event.pull_request.draft }}
     uses: ./.github/workflows/lab.yml
     with:
       start: ${{ needs.give-way.outputs.lab }}
