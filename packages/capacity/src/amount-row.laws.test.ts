@@ -3,7 +3,7 @@ import { space } from "@mark1russell7/vex";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { amountRowOf, amountTest, rowOf, searchGrid, type Curve } from "./knee.ts";
-import { listSpace } from "./program.ts";
+import { KEY_LISTS, listSpace } from "./program.ts";
 
 // The scale search reads one row with `amountRowOf`, and the knee search reads it with `rowOf`. The two give the same first
 // load of a break. The tests also hold the count of the reads of a row, because that count is the cost of a scale query.
@@ -104,6 +104,22 @@ describe("listSpace", () => {
         expect(own.coords?.(key)).toEqual(vex.coords?.(key));
       }
       for (const at of [[0], [2], [5], [-1], [0, 0], []]) expect(own.keyAt?.(at)).toEqual(vex.keyAt?.(at));
+    }
+  });
+
+  // A fit reads lists of its count of points many times. A copy of the keys at each read made it 10 % slower after a law with a longer list.
+  it("shares the keys of each count, also after a longer list", () => {
+    const keysAt = (count: number): readonly string[] => listSpace(Array.from({ length: count }, (_, x) => ({ x }))).keys;
+    const [short, held] = [keysAt(16), keysAt(14)];
+    keysAt(1000);
+    expect(keysAt(16)).toBe(short);
+    expect(keysAt(14)).toBe(held);
+  });
+
+  it("gives the correct keys after more counts than it keeps", () => {
+    for (let count = 0; count <= 3 * KEY_LISTS; count += 1) {
+      const records = Array.from({ length: count }, (_, x) => ({ x }));
+      expect(listSpace(records).keys).toEqual(space.array(records).keys);
     }
   });
 });
