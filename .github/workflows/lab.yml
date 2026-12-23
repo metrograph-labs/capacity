@@ -112,7 +112,7 @@ jobs:
           fetch-depth: 2
       - id: pass
         if: github.event_name != 'workflow_dispatch'
-        uses: mark1russell7/template/.github/actions/pass-stamp@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/pass-stamp@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           mode: check
           name: lab
@@ -152,7 +152,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -164,20 +164,20 @@ jobs:
       - id: way
         name: Give way to the earlier Lab runs
         if: github.event_name != 'schedule'
-        uses: mark1russell7/template/.github/actions/give-way@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/give-way@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           workflow: lab.yml
           events: workflow_dispatch
           slots: "2"
           earlier: true
           wait-minutes: "60"
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # The content of the two arms of the bench (bench-arms.ts): the hash of each file that the bench loads on the base and on
       # the head. Two equal arms are the same program, thus the plan starts no bench. One changed byte starts it, and so does an
       # error of this step. A dispatch does not compare the arms: it always starts its bench.
       - id: parents
         if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
-        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - id: arms
         name: The arms of the bench
         if: ${{ github.event_name == 'pull_request' && needs.changes.outputs.match == 'true' }}
@@ -252,12 +252,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # Some runners have no swap. The check child of a start case refuses a host with less swap than its target (matrix.swap).
       - name: The swap of the targets of the plan
         if: ${{ matrix.swap > 0 }}
@@ -306,12 +306,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # each artifact of a job of a gate plan, in its own folder: the id of a gate plan starts with gate- (GATE_PREFIX)
       - name: The records of the gate plans
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -343,12 +343,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The swap of the targets of the plan
         if: ${{ matrix.swap > 0 }}
         env:
@@ -379,12 +379,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The records of the first look
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -423,16 +423,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # the base of a pull request is the first parent of its merge commit
       - id: parents
         if: ${{ github.event_name == 'pull_request' }}
-        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The bench of the case
         env:
           CASE: ${{ matrix.case }}
@@ -463,12 +463,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The records of the bench
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -499,16 +499,16 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       # the base of a pull request is the first parent of its merge commit
       - id: parents
         if: ${{ github.event_name == 'pull_request' }}
-        uses: mark1russell7/template/.github/actions/merge-parents@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/merge-parents@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The bench of the case
         env:
           CASE: ${{ matrix.case }}
@@ -535,12 +535,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@e925b4eafad204447aa33c6073a737e81e16be57 # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
       - name: The records of the first try
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -565,7 +565,7 @@ jobs:
     timeout-minutes: 10
     permissions: {}
     steps:
-      - uses: mark1russell7/template/.github/actions/gate-summary@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+      - uses: mark1russell7/template/.github/actions/gate-summary@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           needs: ${{ toJSON(needs) }}
           gate: speed
@@ -576,7 +576,7 @@ jobs:
       # The stamp of a run that started its plans and passed. A later schedule or pull request with the same inputs
       # starts no plan. The smoke run keeps no stamp.
       - if: needs.changes.outputs.match == 'true' && needs.changes.outputs.stamp != ''
-        uses: mark1russell7/template/.github/actions/pass-stamp@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
+        uses: mark1russell7/template/.github/actions/pass-stamp@88d867839b2a903ee8c988bdb51044a843fb070b # main
         with:
           mode: save
           name: lab
