@@ -1,5 +1,16 @@
 # @mark1russell7/capacity
 
+## 0.2.12
+
+### Patch Changes
+
+- 6aa73c7: feat: a class of HTTP in the contract of an app can have a `content`, the format of its body as data. `bodyMaker` makes the body of each request at an exact count of bytes, `smallestBody` gives the bytes of a body with one item, and `contentFaults` gives what is not correct. The id of a live series can have the attributes of its metric, for example `app.requests{app.class="read"}`.
+- 6aa73c7: `requestCost` gives the cost of one request in money from the laws and the price of an instance. `instanceCosts` ranks the instance types of a price list by this cost. `readPrices` of the entry `/schema` reads a price list (`capacity-prices/1`).
+- 6aa73c7: fix: a fit does not copy the keys of its list of points at each read. Before, a fit was approximately 11 % slower in a process that had read a law with a longer list.
+- 6aa73c7: `retryFactor` gives the factor of the load of a client that retries. `lawChange` gives the change of a law between two load points, with the interval of its replicates.
+- 6aa73c7: feat: the file `limits/alerts-fold.reach.json` asks for the events of the log where a full fold of alerts passes 60 minutes, the memory of the machine and the heap limit. Its answers come from the laws of the plan `alerts-fold`, and the list is empty until the plan has laws.
+- 6aa73c7: `heldOutCheck` compares a composition with points that move all the load variables together. `pairLaw` gives the term of the two variables that the composition misses. `variableRanking` tells which variables matter, and `ladderComposition` makes the composition of some ladders.
+
 ## 0.2.11
 
 ### Patch Changes
