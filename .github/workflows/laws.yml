@@ -129,17 +129,20 @@ jobs:
           FIT: ${{ needs.laws.result }}
         run: |
           mkdir -p "$LAWS"
-          find "$LAWS" -name '*.law.json' -type f -printf '%P\n' | sort > "$RUNNER_TEMP/names"
+          find "$LAWS" \( -name '*.law.json' -o -name '*.composition.json' \) -type f -printf '%P\n' | sort > "$RUNNER_TEMP/names"
           if [ ! -s "$RUNNER_TEMP/names" ]; then
             echo "The fit gave no law. Thus this run opens no pull request." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "open=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          # The compositions of the plan together have their own folder in the package.
+          (cd "$LAWS" && find . -name '*.composition.json' -type f -exec cp --parents -t "$GITHUB_WORKSPACE/packages/capacity/compositions" {} +)
+          find "$LAWS" -name '*.composition.json' -type f -delete
           cp -R "$LAWS/." packages/capacity/laws/
           {
             echo "## The laws of the Lab runs $RUNS"
             echo
-            echo "The CI run $GITHUB_RUN_ID fitted $(wc -l < "$RUNNER_TEMP/names") laws. Its summary has each form, each interval and each knee."
+            echo "The CI run $GITHUB_RUN_ID gave $(wc -l < "$RUNNER_TEMP/names") files of laws and compositions. Its summary has each form, each interval and each knee."
             echo
             if [ "$FIT" != success ]; then
               echo "**The job of the fit is red.** Its summary tells each problem. Examine them before you make this pull request ready."

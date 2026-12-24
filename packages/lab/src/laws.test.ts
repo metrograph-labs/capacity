@@ -628,6 +628,9 @@ describe("the command of the laws", () => {
       expect(result.stdout).toContain(escapeMarkdown("(known until CAP-57)"));
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("### The laws of the plan rate");
+      // the summary checks each new law against a held-out job, and the 5 jobs of this test are too few for a read
+      const heldOut = result.stdout.split("### The laws against a job that they did not see")[1] ?? "";
+      expect(heldOut.match(/^\| node.*no read/gm)).toHaveLength(RATE.laws!.measures.filter((measure) => measure.known === undefined).length);
       const files = readdirSync(join(out, "node-http", "rate", "epyc-7763")).sort();
       expect(RATE.laws!.measures.filter((measure) => measure.known !== undefined).map((measure) => measure.id)).toEqual(["latency.p50"]);
       expect(files).toEqual(RATE.laws!.measures.filter((measure) => measure.known === undefined).map((measure) => `${measure.id}.law.json`).sort());

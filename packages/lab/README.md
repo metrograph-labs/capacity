@@ -318,7 +318,7 @@ The workflow `laws.yml` does the check when its runs have jobs of the plan `toge
 3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
 4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
 
-The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
 
 The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
 
@@ -909,6 +909,7 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - Each law keeps its history: the constants of each run. The runs of the law file in the package capacity stay in the history. The option `--before` gives another folder of older law files.
 - `node src/laws.main.ts history --laws <folder>` adds the history to each law file that has the points of its fit and no history. It fits no new law.
 - `node src/laws.main.ts refit --law <id> --laws <folder>` fits a law again from the points in its file, with the forms of its plan. Use it after a change of a rule of the fit. It keeps the points, the conditions, the evidence and the noise. A law with no points needs a Lab run.
+- `node src/laws.main.ts held-out --law <id>` reads each job of a law against a fit of the other jobs. The law holds when the points of the jobs that a fit did not use are in the range of one more measured value. The summary of `laws.yml` has this check for each new law. A law needs 6 jobs or more for the check.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
 - The workflow uploads the files as the artifact `laws-<run>`. Then its job `pull` opens a draft pull request with them. For laws of alerts, it also starts the four commands of "The files that new laws change". A person examines the laws and makes the pull request ready.
