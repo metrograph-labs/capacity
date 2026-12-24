@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { parseWorkflow } from "@mark1russell7/conventions";
 import { describe, expect, it } from "vitest";
 import {
@@ -142,12 +142,32 @@ describe("sharePeak", () => {
   const manifest = (share: number, runs?: readonly string[]) => ({ conventions: { rules: { "runner-peak": { share, burst: 5, ...(runs ? { runs } : {}) } } } });
 
   it("counts the largest class other one time with no measured runs", () => {
-    expect(sharePeak(workflows, manifest(4))).toEqual({ peak: 3, share: 4, fits: true });
+    expect(sharePeak(workflows, manifest(4))).toEqual({ peak: 3, parts: [{ key: "a.yml@other", jobs: 3 }], share: 4, fits: true });
   });
 
   it("adds up the measured classes other, so the same workflows can pass the share", () => {
-    expect(sharePeak(workflows, manifest(4, ["a.yml@other=1", "b.yml@other=1"]))).toEqual({ peak: 5, share: 4, fits: false });
+    expect(sharePeak(workflows, manifest(4, ["a.yml@other=1", "b.yml@other=1"]))).toEqual({
+      peak: 5,
+      parts: [
+        { key: "a.yml@other", jobs: 3, runs: 1 },
+        { key: "b.yml@other", jobs: 2, runs: 1 },
+      ],
+      share: 4,
+      fits: false,
+    });
     expect(sharePeak(workflows, manifest(5, ["a.yml@other=1", "b.yml@other=1"])).fits).toBe(true);
+  });
+
+  it("gives parts whose sum is the peak, for the workflows of this repository", () => {
+    const folder = new URL("../../../.github/workflows/", import.meta.url);
+    const files = readdirSync(folder).filter((name) => name.endsWith(".yml"));
+    const own = files.map((name) => parseWorkflow(name, readFileSync(new URL(name, folder), "utf8")));
+    const option = ["lab.yml@other=2", "pages.yml@push=1", "pull-request.yml@pull=9", "start-limits.yml@other=2"];
+    for (const runs of [[], option]) {
+      const { peak, parts } = sharePeak(own, manifest(36, runs));
+      expect(parts.reduce((sum, part) => sum + part.jobs, 0)).toBe(peak);
+      expect(parts.map((part) => part.jobs)).toEqual(parts.map((part) => part.jobs).sort((a, b) => b - a));
+    }
   });
 
   it("throws for a rule with no share", () => {

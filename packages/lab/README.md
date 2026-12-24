@@ -728,7 +728,7 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
 - **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
 - **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
-- **The peak.** The command also tells the peak of the rule with the new values and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
+- **The peak.** The command also tells the peak of the rule with the new values, its parts and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
 
 ##### The first refresh
 
@@ -743,6 +743,22 @@ The first refresh read the 252 runs of 15 to 22 December 2026. The rule then cou
 - **The cause.** The rule adds up each measured class `other`: `lab.yml`, `start-limits.yml`, `pages.yml` and `security.yml` give 8 jobs. Without the measured runs, the rule counts only the largest class.
 - **The true peak.** In the same 7 days, these four classes held at most 6 jobs at one time. The sum of 8 is thus a bound that the records did not reach.
 - **The parts of 40.** The one pull workflow gives 14 jobs, and the classes `push` with `queue.yml@pull` give 11. The measured classes `other` give 8. A dispatch of `release.yml` gives 7, because the shared CI in it has 7 jobs.
+
+##### The second refresh
+
+The second refresh read the runs of 17 to 24 December 2026. The rule then counts 47 jobs, and the share is still 36. Thus `package.json` does not hold these values.
+
+| Class | The first refresh | The second refresh |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 14 jobs, 8 measured runs | 15 jobs, 9 measured runs |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 11 jobs |
+| The measured classes `other` | 8 jobs | 14 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The cause.** `lab.yml` and `start-limits.yml` each had 2 runs at one time, and a run holds 3 jobs. Each of the two classes thus counts 6 jobs.
+- **The true peak.** In these 7 days, at most 2 runs of all classes `other` were in progress at one time. They held at most 6 jobs, and the rule counts 21 jobs for these classes.
+- **The bound of the pull runs.** At most 7 runs of `pull-request.yml` were in progress at one time. The model `inService` gives a bound of 9, which is also the burst.
+- **The values move.** The peak went from 40 to 47 in two days. A share from one refresh can thus fail the check of the next refresh.
 - **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
 ### The folder of a run
