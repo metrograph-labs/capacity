@@ -805,10 +805,10 @@ if (app.tag === "ok") {
 
 - The count of a class is the increase of its counter (`counterIncrease`). A value below the value before it is a new start of the process, thus the increase adds the whole value.
 - The mean of a request variable is the increase of its total, divided by the count of its class.
-- A level is the mean of the readings of its gauge, with the same weight for each reading. Item CAP-63 adds a weight for the time of each reading.
+- A level is the mean over time of the readings of its gauge (`timeWeightedMean` of `@mark1russell7/rigor-statistics`). The weight of a reading is the time around it, thus a missed reading does not move the mean of a steady level.
 - The option `without` names the classes that are not part of the load, for example a class that only the lab drives. Such a class needs no counter.
 
-`liveMeasures(app, window, readings)` gives the live value of each measure, from the series with the target `{ measure }`. A gauge gives its mean, or its largest reading for a measure in `options.peak`. A counter gives its increase in each second, and a counter of processor seconds gives busy cores.
+`liveMeasures(app, window, readings)` gives the live value of each measure, from the series with the target `{ measure }`. A gauge gives its mean over time, or its largest reading for a measure in `options.peak`. A counter gives its increase in each second, and a counter of processor seconds gives busy cores.
 
 `ratesAsLevels(demand)` gives the rate of each class as a level, for a law that reads the rate as a level.
 

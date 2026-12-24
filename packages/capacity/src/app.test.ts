@@ -318,7 +318,7 @@ describe("the observation of the live metrics", () => {
     ];
     expect(liveMeasures(more, WINDOW, readings)).toEqual({
       tag: "ok",
-      value: { cpu: { value: 0.5, unit: "{core}" }, memory: { value: 200, unit: "B" }, "network.tx": { value: 100, unit: "B/s" } },
+      value: { cpu: { value: 0.5, unit: "{core}" }, memory: { value: 250, unit: "B" }, "network.tx": { value: 100, unit: "B/s" } },
     });
     expect(liveMeasures(more, WINDOW, readings, { peak: ["memory"] })).toMatchObject({ value: { memory: { value: 400, unit: "B" } } });
     expect(liveMeasures(more, WINDOW, [], { peak: ["cpu"] })).toMatchObject({
@@ -326,6 +326,29 @@ describe("the observation of the live metrics", () => {
       error: [{ path: "peak" }, { path: "readings.process_cpu_seconds_total" }, { path: "readings.process_resident_memory_bytes" }, { path: "readings.process_network_bytes_total" }],
     });
     expect(liveMeasures(app, { ...WINDOW, to: WINDOW.from }, readings)).toMatchObject({ tag: "err", error: [{ path: "window" }] });
+  });
+
+  it("gives each reading of a gauge the weight of the time around it, for a level and for a live measure", () => {
+    const app: AppContract = { ...sampleApp(), metrics: [...sampleApp().metrics, { id: "process_resident_memory_bytes", kind: "gauge", unit: "B", of: { measure: "memory" } }] };
+    const at = (second: number): string => new Date(Date.parse(WINDOW.from) + second * 1000).toISOString();
+    /** This function gives the mean level and the mean live memory of one gauge that has these readings, each a second and a value. */
+    const means = (read: readonly (readonly [second: number, value: number])[]): readonly (number | undefined)[] => {
+      const gauge = (id: string): readonly SeriesReading[] => read.map(([second, value]) => ({ series: id, at: at(second), value }));
+      const others = READINGS.filter((reading) => reading.series !== "shop_connections");
+      const observation = observationOf(app, WINDOW, [...others, ...gauge("shop_connections")]);
+      const live = liveMeasures(app, WINDOW, [...series("process_cpu_seconds_total", [0, 1, 2]), ...gauge("process_resident_memory_bytes")]);
+      return [observation.tag === "ok" ? observation.value.levels["connections"]?.value : undefined, live.tag === "ok" ? live.value["memory"]?.value : undefined];
+    };
+    // the level goes from 0 to 60 on a straight line, thus its mean is 30
+    const steady = [0, 10, 20, 30, 40, 50, 60].map((second) => [second, second] as const);
+    expect(means(steady)).toEqual([30, 30]);
+    // a missed reading and an extra burst of readings do not move the mean: the plain means are 31.7 and 36.6
+    expect(means(steady.filter(([second]) => second !== 20))).toEqual([30, 30]);
+    const burst = means([...steady, [51, 51], [52, 52], [53, 53]]);
+    for (const mean of burst) expect(mean).toBeCloseTo(30, 9);
+    // the order of the readings has no effect, and one reading gives its value
+    expect(means([...steady].reverse())).toEqual([30, 30]);
+    expect(means([[30, 7]])).toEqual([7, 7]);
   });
 
   it("gives the rate of each class as a level, for a law that reads it as one", () => {
