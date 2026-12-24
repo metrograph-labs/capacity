@@ -636,6 +636,18 @@ The gate of the bench reads each case at 12, 24 and 48 rounds in each of its two
   - A third try costs 283 s for each case with no read at 24 rounds, and one more gate of 24 s.
   - Thus the third try costs less when fewer than 3 of 4 cases reach it. In the two runs with short cases in the second try, 1 of 5 cases had no read at 24 rounds.
 
+### The noise cap of the bench
+
+The file `bench-limits.json` holds the noise cap of the bench gate. The workflow `bench-limits.yml` gives it again from 5 or more Lab runs on `main` with a bench:
+
+```sh
+gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> <Lab run> <Lab run> <Lab run> <Lab run>'
+```
+
+- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow.
+- **The rounds.** A job of fewer rounds than 12 is an error, because a job of the gate has 12 rounds or more.
+- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it.
+
 ### The bench of the earlier heads
 
 A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it.

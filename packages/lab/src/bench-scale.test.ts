@@ -430,9 +430,15 @@ describe("benchLimitsOf", () => {
     expect(limits.format).toBe(BENCH_LIMITS_FORMAT);
     expect(limits.runs).toHaveLength(BENCH_LIMIT_RUNS);
     expect(limits.jobs).toBe(2 * BENCH_LIMIT_RUNS);
+    expect(limits.rounds).toBe(BENCH_ROUNDS);
     expect(limits.noiseCap.limit).toBeGreaterThanOrEqual(limits.noiseCap.worst);
     runs.delete("run-0");
     expect(() => benchLimitsOf(runs)).toThrow(/5 or more CI runs/);
+  });
+
+  it("refuses a record of fewer rounds than a job of the gate", () => {
+    const runs = new Map(Array.from({ length: BENCH_LIMIT_RUNS }, (_, run) => [`run-${run}`, [{ ...recordOf("x", 1), rounds: run === 3 ? 6 : BENCH_ROUNDS }]] as const));
+    expect(() => benchLimitsOf(runs)).toThrow(`The case x of the run run-3 has 6 rounds, and a job of the gate has ${BENCH_ROUNDS} or more.`);
   });
 
   it("reads the limits of a file, gives undefined for no file, and refuses a file of another format", () => {

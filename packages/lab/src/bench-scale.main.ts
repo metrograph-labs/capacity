@@ -32,7 +32,7 @@
  * - With `--latest`, the gate reads only the latest try of each artifact folder `<name>-<attempt>` (`latestAttempts`).
  *   This gate decides.
  * - The noise cap of the gate comes from `packages/lab/bench-limits.json`. The option `--noise-cap` replaces it.
- * - `limits` reads the records of each subfolder of `--runs`. Each subfolder holds the records of one CI run, from
+ * - `limits` reads the records of each subfolder of `--runs`. The workflow `bench-limits.yml` starts it in CI. Each subfolder holds the records of one CI run, from
  *   `gh run download <run> -p "bench-*"`. The command writes the limits of 5 or more runs into the file `--out`.
  */
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -175,10 +175,12 @@ const limits = (args: readonly string[]): void => {
   );
   const found = benchLimitsOf(runs);
   const out = values.out ?? join(ROOT, "packages", "lab", BENCH_LIMITS);
+  const before = readBenchLimits(out);
   writeFileSync(out, `${JSON.stringify(found, null, 2)}\n`);
   process.stdout.write(
-    `The noise cap is ${found.noiseCap.limit}: the worst A/A spread ${found.noiseCap.worst.toFixed(4)} plus the spread ${found.noiseCap.spread.toFixed(4)}, from ${found.jobs} jobs of ${found.runs.length} runs.\n`,
+    `The noise cap is ${found.noiseCap.limit}: the worst A/A spread ${found.noiseCap.worst.toFixed(4)} plus the spread ${found.noiseCap.spread.toFixed(4)}, from ${found.jobs} jobs of ${found.rounds} rounds or more in ${found.runs.length} runs.\n`,
   );
+  if (before !== undefined) process.stdout.write(`The noise cap before is ${before.noiseCap.limit}, from ${before.jobs} jobs of ${before.runs.length} runs.\n`);
 };
 
 const main = async (): Promise<void> => {
