@@ -1,7 +1,7 @@
 // The scripts of the workflows that open a pull request with no person (start-pin.yml). Each test runs the script of a step
 // as the runner does: with bash, the environment of the step and the files of this repository.
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseWorkflow } from "@mark1russell7/conventions";
@@ -100,5 +100,33 @@ describe("the workflow of the pin (start-pin.yml)", () => {
     expect(ran.status).toBe(1);
     expect(ran.text).toContain(`::error::The pin ${pin} is not a commit before ${head}.`);
     expect(readFileSync(path, "utf8")).toContain(pin);
+  });
+});
+
+describe("the records of the gates (the action gate-record)", () => {
+  const ACTION = "mark1russell7/template/.github/actions/gate-record";
+  /** Each command of a gate that writes a record into GATE_RECORD_DIR (keepRecord). */
+  const GATE = /node packages\/lab\/src\/(?:gate\.main\.ts|start-law-gate\.main\.ts|bench-scale\.main\.ts gate) /;
+  const files = readdirSync(join(ROOT, ".github", "workflows")).filter((name) => name.endsWith(".yml"));
+  const jobs = files.flatMap((file) =>
+    parseWorkflow(file, readFileSync(join(ROOT, ".github", "workflows", file), "utf8"))
+      .jobs.filter((job) => job.steps.some((step) => GATE.test(step.run)))
+      .map((job) => ({ file, job })),
+  );
+
+  it("each job with a gate starts the record before the gate, and keeps it after the gate, also when the gate blocks", () => {
+    const names = jobs.map(({ file, job }) => `${file} ${job.id}`).sort();
+    expect(names).toEqual(["lab.yml bench-again-gate", "lab.yml bench-final", "lab.yml bench-gate", "lab.yml gate", "lab.yml gate-final", "start-law-gate.yml gate"]);
+    for (const { file, job } of jobs) {
+      const at = (mode: string): number => job.steps.findIndex((step) => step.uses.startsWith(ACTION) && step.with["mode"] === mode);
+      const gate = job.steps.findIndex((step) => GATE.test(step.run));
+      expect([file, job.id, at("start") >= 0 && at("start") < gate, at("upload") > gate, job.steps[at("upload")]?.if]).toEqual([file, job.id, true, true, "always()"]);
+    }
+  });
+
+  it("no job downloads its records into the folder gate-records, because the action empties that folder", () => {
+    const paths = jobs.flatMap(({ job }) => job.steps.map((step) => step.with["path"] ?? "")).filter((each) => each !== "");
+    expect(paths.length).toBeGreaterThanOrEqual(jobs.length);
+    expect(paths.filter((each) => each.endsWith("/gate-records"))).toEqual([]);
   });
 });
