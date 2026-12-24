@@ -1,10 +1,10 @@
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { GATE_LOOKS, type PairedTime } from "@mark1russell7/rigor-bench";
+import { GATE_LOOKS, readGateRecord, type PairedTime } from "@mark1russell7/rigor-bench";
 import type { ArmProcess } from "@mark1russell7/rigor-bench/fresh";
 import {
   AA_ARM,
@@ -336,7 +336,7 @@ describe("the command gate of bench-scale.main.ts", () => {
     return join(folder, name);
   };
   const start = (args: readonly string[]): SpawnSyncReturns<string> =>
-    spawnSync(process.execPath, [fileURLToPath(new URL("./bench-scale.main.ts", import.meta.url)), "gate", ...args], { encoding: "utf8", env: { PATH: process.env["PATH"] ?? "" } });
+    spawnSync(process.execPath, [fileURLToPath(new URL("./bench-scale.main.ts", import.meta.url)), "gate", ...args], { encoding: "utf8", env: { PATH: process.env["PATH"] ?? "", GATE_RECORD_DIR: join(folder, "records") } });
 
   it("the gate of the second try hands a case with no read to the last try, and the gate with no --again-out fails", { timeout: 60_000 }, () => {
     folder = mkdtempSync(join(tmpdir(), "bench-tries-"));
@@ -347,9 +347,13 @@ describe("the command gate of bench-scale.main.ts", () => {
     const handed = start(["--records", records, "--again", again, "--again-out", out, "--latest"]);
     expect([handed.status, handed.stderr]).toEqual([0, ""]);
     expect(JSON.parse(readFileSync(out, "utf8").replace("again=", ""))).toEqual([1, 2].map((slot, index) => ({ case: id, index, slot, try: 3, rounds: 24 })));
+    expect(existsSync(join(folder, "records"))).toBe(false);
     const last = start(["--records", records, "--again", again, "--latest"]);
     expect(last.status).toBe(1);
     expect(last.stdout).toContain("no read");
+    const record = readGateRecord(JSON.parse(readFileSync(join(folder, "records", "bench-scale.json"), "utf8")));
+    expect([record.outcome, record.enforced, record.cases.length]).toEqual(["no read", true, ids.length]);
+    expect(record.cases.filter((each) => each.outcome !== "within").map((each) => each.case)).toEqual([id]);
   });
 });
 

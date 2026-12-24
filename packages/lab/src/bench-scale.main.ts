@@ -42,6 +42,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { gateLine, jobModels, writeGateLine } from "@mark1russell7/rigor-bench";
 import { errorMessage } from "@mark1russell7/text";
+import { benchRecordCases, keepRecord } from "./gate-records.ts";
 import { measureBench } from "./bench-run.ts";
 import {
   BENCH_CHANGES,
@@ -149,14 +150,16 @@ const gate = (args: readonly string[]): void => {
   if (againOut !== undefined) {
     appendFileSync(againOut, `again=${JSON.stringify(again)}\n`);
   }
-  // A later try decides, so this gate writes no gate line and does not fail.
+  // A later try decides, so this gate writes no gate line and no record, and it does not fail.
   if (again.length > 0) return;
+  const title = "The bench of the scale query";
   const line = gateLine(result.read.cases, {
-    title: "The bench of the scale query",
+    title,
     enforced: true,
     models: jobModels(records.map((each) => ({ cpu: each.env.cpu }))),
   });
   writeGateLine(line, { summary: undefined });
+  keepRecord({ gate: "bench-scale", title, enforced: true, cases: benchRecordCases(result) });
   if (result.read.gate.outcome !== "pass" || result.missing.length > 0 || result.unexplained.length > 0) process.exitCode = 1;
 };
 

@@ -168,6 +168,23 @@ const moved = moveLaw(otherLawOnEpyc, factor.value, "node-http/reply/xeon-8370c/
 - **The moved law.** The factor is a constant of the law, with its replicates. Thus the interval of a value holds the uncertainty of the law and of the factor.
 - **No run measured a moved law.** Its condition `cpu.measured` tells the CPU model of its runs. A law net of an idle base does not move.
 
+## The start of a page
+
+A law of this package comes from runs. The start of a web page has a law by calculation, with no fit. `pageStart` gives its round trips, its network time and its CPU time on a device. `pageStartKnees` tells which part to change first.
+
+```ts
+import { pageStart, pageStartKnees } from "@mark1russell7/capacity";
+
+const page = { bytes: 100_000, files: 7, levels: 2, textBytes: 204_800 };
+const phone = { rttMs: 500, bytesPerMs: 200, connections: 6, textMsPerKib: 1 };
+pageStart(page, phone); // { trips: 3, networkMs: 2000, cpuMs: 200 }
+pageStartKnees(page, phone); // { files: 12, bytes: 300000 }
+```
+
+- **The round trips.** The HTML takes one. The files then take one for each level after it, or one for each group of `connections` files, if that is more.
+- **The knee of the files.** Up to this count, one more file adds no round trip.
+- **The knee of the bytes.** Above it, the bytes take more time than the round trips.
+
 ## The knee of a law
 
 The knee is the first load where the cost of a request starts to grow fast. The edge is the first load where the law has no finite value, for example the capacity of a queue.
