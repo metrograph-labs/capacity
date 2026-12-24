@@ -107,6 +107,7 @@ describe("the draft pull request of new laws (laws.yml)", () => {
   const script = scriptOf("laws.yml", "pull", "The files of the new laws");
   const START = "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/heap.law.json";
   const RATE = "node-http-service/rate/xeon-6975p-c/latency.p50.law.json";
+  const TOGETHER = "node-http/xeon-6975p-c/cpu.composition.json";
   const COMMANDS = [
     "packages/lab/src/compose.main.ts",
     "packages/lab/src/start-line.main.ts line packages/capacity/limits/alerts-scale.line.json",
@@ -124,14 +125,15 @@ describe("the draft pull request of new laws (laws.yml)", () => {
       writeFileSync(path, text);
     };
     write(join(folder, "packages/capacity/laws", RATE), "old");
+    write(join(folder, "packages/capacity/compositions", TOGETHER), "old");
     git(folder, "init", "-q");
     git(folder, "add", ".");
     git(folder, "commit", "-q", "-m", "one");
     for (const [name, text] of Object.entries(laws)) write(join(temp, "laws", name), text);
     writeFileSync(join(bin, "node"), `#!/bin/sh\necho "$*" >> "${temp}/calls"\ncase "$*" in *"${fails}"*) echo "The base point is out of the range."; exit 1 ;; esac\n`, { mode: 0o755 });
-    const ran = runScript(script, folder, { LAWS: join(temp, "laws"), RUNS: "1 2", FIT: fit, GITHUB_RUN_ID: "77", RUNNER_TEMP: temp, PATH: `${bin}:${process.env["PATH"] ?? ""}` });
+    const ran = runScript(script, folder, { LAWS: join(temp, "laws"), RUNS: "1 2", FIT: fit, GITHUB_RUN_ID: "77", GITHUB_WORKSPACE: folder, RUNNER_TEMP: temp, PATH: `${bin}:${process.env["PATH"] ?? ""}` });
     const read = (name: string): string => (existsSync(join(temp, name)) ? readFileSync(join(temp, name), "utf8") : "");
-    return { ...ran, body: read("body.md"), calls: read("calls").split("\n").filter(Boolean), law: readFileSync(join(folder, "packages/capacity/laws", RATE), "utf8") };
+    return { ...ran, body: read("body.md"), calls: read("calls").split("\n").filter(Boolean), law: readFileSync(join(folder, "packages/capacity/laws", RATE), "utf8"), folder };
   };
 
   it("opens no pull request for a fit with no law, and for laws that the repository has", () => {
@@ -144,6 +146,14 @@ describe("the draft pull request of new laws (laws.yml)", () => {
     expect(ran).toMatchObject({ status: 0, output: "open=true\n", law: "new", calls: [] });
     expect(ran.body).toContain(`- \`${RATE}\`\n`);
     expect(ran.body).not.toContain("red");
+  });
+
+  it("puts a composition in the folder of the compositions, also with no new law", () => {
+    const ran = runPull({ [TOGETHER]: "new" });
+    expect(ran).toMatchObject({ status: 0, output: "open=true\n", law: "old", calls: [] });
+    expect(readFileSync(join(ran.folder, "packages/capacity/compositions", TOGETHER), "utf8")).toBe("new");
+    expect(existsSync(join(ran.folder, "packages/capacity/laws", TOGETHER))).toBe(false);
+    expect(ran.body).toContain(`- \`${TOGETHER}\`\n`);
   });
 
   it("starts the commands of the README in their order for a law of alerts", () => {

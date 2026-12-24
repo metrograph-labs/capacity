@@ -6,6 +6,7 @@
  * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
  * node src/laws.main.ts history --laws <folder>
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
+ * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
  * ```
  *
@@ -26,6 +27,8 @@
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - `refit` fits each law `--law` again from the points of its own file (`refitLaw`), and writes the file. It needs no Lab run.
  *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
+ * - `held-out` reads each job of a law `--law` against a fit of the other jobs (`heldOutJobs`). It needs no Lab run and writes no file.
+ *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
@@ -41,12 +44,13 @@ import { withHistory, type Composition, type Law } from "@mark1russell7/capacity
 import { readText, recordOf } from "@mark1russell7/optional/read";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { borderPathOf, borderSummaryOf, borderWeightsOf } from "./border.ts";
+import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
 import { LAW_CPU, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
-import { lawFormsOf, refitLaw } from "./refit.ts";
+import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
@@ -64,6 +68,7 @@ const USAGE =
   "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
   "node src/laws.main.ts history --laws <folder>\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
+  "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
 
 /** This function writes a law into its file, then it reads the file again. */
@@ -129,6 +134,8 @@ const fit = (args: readonly string[]): void => {
     failed ||= result.problems.length > 0;
     summaries.push(lawsSummaryOf(plan.id, result));
   }
+  const seen = fresh.filter((law) => law.points !== undefined);
+  if (seen.length > 0) summaries.push(heldOutSummaryOf(seen, seed === undefined ? {} : { seed }));
   const parts = partCostsOf(fresh);
   if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
   failed ||= parts.problems.length > 0;
@@ -180,7 +187,8 @@ const history = (args: readonly string[]): void => {
   process.stdout.write(`${count} law files got their history.\n`);
 };
 
-const refit = (args: readonly string[]): void => {
+/** This function reads the options of a command on named laws: the file and the law of each `--law`, and the options of the fit. */
+const namedLaws = (args: readonly string[]): { readonly named: readonly { readonly file: string; readonly law: Law }[]; readonly options: RefitOptions } => {
   const { values } = parseArgs({
     args: [...args],
     options: { law: { type: "string", multiple: true }, laws: { type: "string", default: LAWS }, runs: { type: "string" }, seed: { type: "string" } },
@@ -188,14 +196,27 @@ const refit = (args: readonly string[]): void => {
   if (values.law === undefined) throw new Error(`The command needs --law.\n${USAGE}`);
   const runs = wholeOf("runs", values.runs);
   const seed = wholeOf("seed", values.seed);
-  const plans = plansOf();
-  for (const id of values.law) {
+  const named = values.law.map((id) => {
     const file = join(values.laws, `${id}${LAW_SUFFIX}`);
     if (!existsSync(file)) throw new Error(`The folder has no law ${id}.`);
-    const law = readLawFile(file);
+    return { file, law: readLawFile(file) };
+  });
+  return { named, options: { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) } };
+};
+
+const heldOut = (args: readonly string[]): void => {
+  const { named, options } = namedLaws(args);
+  process.stdout.write(heldOutSummaryOf(named.map((each) => each.law), options));
+};
+
+const refit = (args: readonly string[]): void => {
+  const { named, options } = namedLaws(args);
+  const plans = plansOf();
+  for (const { file, law } of named) {
+    const { id } = law;
     const forms = lawFormsOf(law, plans);
     if (forms === undefined) throw new Error(`No plan has the measure of the law ${id}.`);
-    const next = refitLaw(law, forms, { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) });
+    const next = refitLaw(law, forms, options);
     if (next.tag === "err") throw new Error(next.error);
     writeLaw(file, next.value.law);
     process.stdout.write(`${id}: the form ${law.form.id} before, and the form ${next.value.law.form.id} now.\n`);
@@ -218,8 +239,9 @@ const main = (): void => {
   if (command === "fit") return fit(rest);
   if (command === "history") return history(rest);
   if (command === "refit") return refit(rest);
+  if (command === "held-out") return heldOut(rest);
   if (command === "waiting") return waiting(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit, history, refit or waiting.\n${USAGE}`);
+  throw new Error(`The command "${command ?? ""}" is not fit, history, refit, held-out or waiting.\n${USAGE}`);
 };
 
 try {
