@@ -1,4 +1,4 @@
-// The scripts of the workflows that open a pull request with no person (start-pin.yml, runner-load.yml). Each test runs the script of a step
+// The scripts of the workflows that open a pull request with no person (start-pin.yml, runner-load.yml, laws.yml). Each test runs the script of a step
 // as the runner does: with bash, the environment of the step and the files of this repository.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -100,6 +100,71 @@ describe("the workflow of the pin (start-pin.yml)", () => {
     expect(ran.status).toBe(1);
     expect(ran.text).toContain(`::error::The pin ${pin} is not a commit before ${head}.`);
     expect(readFileSync(path, "utf8")).toContain(pin);
+  });
+});
+
+describe("the draft pull request of new laws (laws.yml)", () => {
+  const script = scriptOf("laws.yml", "pull", "The files of the new laws");
+  const START = "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/heap.law.json";
+  const RATE = "node-http-service/rate/xeon-6975p-c/latency.p50.law.json";
+  const COMMANDS = [
+    "packages/lab/src/compose.main.ts",
+    "packages/lab/src/start-line.main.ts line packages/capacity/limits/alerts-scale.line.json",
+    "packages/lab/src/start-line.main.ts policy packages/capacity/limits/alerts.scale.json",
+    "packages/lab/src/start-line.main.ts reach packages/capacity/limits/alerts-fold.reach.json",
+  ];
+
+  /** This function runs the step in a repository with one law, for the files of a fit. A false `node` writes its arguments, and it fails for the word `fails`. */
+  const runPull = (laws: Readonly<Record<string, string>>, { fit = "success", fails = "no word" } = {}) => {
+    const folder = makeFolder();
+    const temp = makeFolder();
+    const bin = makeFolder();
+    const write = (path: string, text: string): void => {
+      mkdirSync(join(path, ".."), { recursive: true });
+      writeFileSync(path, text);
+    };
+    write(join(folder, "packages/capacity/laws", RATE), "old");
+    git(folder, "init", "-q");
+    git(folder, "add", ".");
+    git(folder, "commit", "-q", "-m", "one");
+    for (const [name, text] of Object.entries(laws)) write(join(temp, "laws", name), text);
+    writeFileSync(join(bin, "node"), `#!/bin/sh\necho "$*" >> "${temp}/calls"\ncase "$*" in *"${fails}"*) echo "The base point is out of the range."; exit 1 ;; esac\n`, { mode: 0o755 });
+    const ran = runScript(script, folder, { LAWS: join(temp, "laws"), RUNS: "1 2", FIT: fit, GITHUB_RUN_ID: "77", RUNNER_TEMP: temp, PATH: `${bin}:${process.env["PATH"] ?? ""}` });
+    const read = (name: string): string => (existsSync(join(temp, name)) ? readFileSync(join(temp, name), "utf8") : "");
+    return { ...ran, body: read("body.md"), calls: read("calls").split("\n").filter(Boolean), law: readFileSync(join(folder, "packages/capacity/laws", RATE), "utf8") };
+  };
+
+  it("opens no pull request for a fit with no law, and for laws that the repository has", () => {
+    expect(runPull({})).toMatchObject({ status: 0, output: "open=false\n", body: "" });
+    expect(runPull({ [RATE]: "old" })).toMatchObject({ status: 0, output: "open=false\n", calls: [] });
+  });
+
+  it("puts a new law in the package and names it in the text, and starts no command of alerts for another service", () => {
+    const ran = runPull({ [RATE]: "new" });
+    expect(ran).toMatchObject({ status: 0, output: "open=true\n", law: "new", calls: [] });
+    expect(ran.body).toContain(`- \`${RATE}\`\n`);
+    expect(ran.body).not.toContain("red");
+  });
+
+  it("starts the commands of the README in their order for a law of alerts", () => {
+    const ran = runPull({ [START]: "new" });
+    expect(ran).toMatchObject({ status: 0, output: "open=true\n", calls: COMMANDS });
+    const shown = readFileSync(join(ROOT, "packages/lab/README.md"), "utf8").split("### The files that new laws change")[1]?.split("```")[1] ?? "";
+    expect(shown.match(/^node .*$/gm)?.map((line) => line.replace("node src/", "packages/lab/src/").replace("../capacity/", "packages/capacity/"))).toEqual(COMMANDS);
+  });
+
+  it("opens the draft also for a red fit and for a command with an error, and its text tells each of them", () => {
+    const ran = runPull({ [START]: "new" }, { fit: "failure", fails: "policy" });
+    expect(ran).toMatchObject({ status: 0, output: "open=true\n", calls: COMMANDS });
+    expect(ran.body).toContain("**The job of the fit is red.**");
+    expect(ran.body).toContain(`- \`${COMMANDS[2]}\`: **an error**. The base point is out of the range.`);
+    expect(ran.text).toContain("::warning title=laws::");
+  });
+
+  it("makes a draft against the branch of the dispatch, and never merges it", () => {
+    const open = scriptOf("laws.yml", "pull", "The draft pull request");
+    expect(open).toContain('gh pr create --draft -R "$GITHUB_REPOSITORY" --base "$GITHUB_REF_NAME"');
+    expect(open).not.toContain("gh pr merge");
   });
 });
 

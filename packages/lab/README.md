@@ -899,7 +899,7 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - `node src/laws.main.ts refit --law <id> --laws <folder>` fits a law again from the points in its file, with the forms of its plan. Use it after a change of a rule of the fit. It keeps the points, the conditions, the evidence and the noise. A law with no points needs a Lab run.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
-- The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
+- The workflow uploads the files as the artifact `laws-<run>`. Then its job `pull` opens a draft pull request with them. For laws of alerts, it also starts the four commands of "The files that new laws change". A person examines the laws and makes the pull request ready.
 
 ### New laws for a newer harness
 
@@ -908,13 +908,12 @@ Each law has the version of `@mark1russell7/harness` as a condition. Thus one pu
 1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
 2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench.
 3. Start `laws.yml` on the same branch, with the id of the Lab run.
-4. Download the artifact `laws-<run>` into `packages/capacity/laws`. Examine each law that moved, then commit the files.
-5. Push the files. The gate plans of the pull request then compare new records with the new laws.
+4. Examine each law that moved in the draft pull request of the workflow. Its base is the same branch.
+5. Merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
 
 ```sh
 gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f bench=none -f runs="[$(seq -s, 24)]"
 gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
-gh run download <laws run> -R metrograph-labs/capacity -n laws-<laws run> -D packages/capacity/laws
 ```
 
 - **The count of the runs.** A law needs 5 jobs on its CPU model, and 5 of 12 jobs get the model of the laws. `gateJobsFor(LAW_CPU_SHARE, GATE_MISS, 5)` gives 24 jobs. A plan with 5 jobs gets the 5 only 1 time in 80.

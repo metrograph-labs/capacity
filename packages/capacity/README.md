@@ -372,12 +372,11 @@ The folder `laws` holds the law files that the lab gives, one file for each law:
 
 ```sh
 gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan rate> <run of the plan floor>'
-gh run download <laws run> -R metrograph-labs/capacity -n laws-<laws run> -D packages/capacity/laws
 ```
 
-A pull request puts the files into the folder. A test reads each file with `readLaw`. The id of each law is its path, and each run of its evidence and its noise is a run of CI. A folder with no law file fails the test.
+The workflow opens a draft pull request that puts the files into the folder. A test reads each file with `readLaw`. The id of each law is its path, and each run of its evidence and its noise is a run of CI. A folder with no law file fails the test.
 
-Each file that the workflow gives keeps the points of its fit in the field `points`. The site draws them on the curve of the law. The files of this folder come from fits before the field, thus they have no points yet. The next fit of `laws.yml` gives them.
+Each file that the workflow gives keeps the points of its fit in the field `points`. The site draws them on the curve of the law. A file from a fit before the field has no points. The next fit of `laws.yml` gives them.
 
 ### The laws of the request rate
 
@@ -397,7 +396,7 @@ The Laws run 44987398580 gives the laws of the plan `rate` on the Intel Xeon 697
 - **The memory** increases by approximately 80 B for each request each second, up to the constant `knee` of the hinge. After it, the memory stays approximately flat.
 - **The range of the latency laws.** A latency law keeps the points where the subject served 0.97 of the offered rate or more. Thus its range ends at 33000. The tail count cuts the rates 100 and 300 from the law of the 99th percentile.
 - **The knee of a latency** is the first rate after its floor where the latency is more than two times that floor (the rule `floor` of the plan, with the share 1). The 90th percentile has its knee at 3289, and the 99th percentile at 6840.
-- **The median has no law.** In each replicate, the exponent of its best form is at the end of its search. `fitLaw` refuses that form now, and the next form wins. The next fit of the plan gives the law, and the plan has the mark `known` until then (CAP-57). The file of CAP-17 is removed. Its fit kept the points past the limit of the core, and it has no served share.
+- **The median has no law.** In each replicate, the exponent of its best form is at the end of its search. `fitLaw` refuses that form, and the next form wins. The next fit of the plan gives the law, and the plan has the mark `known` until then (CAP-57). The file of CAP-17 is removed. Its fit kept the points past the limit of the core, and it has no served share.
 - **The Intel Xeon Platinum 8573C and the AMD EPYC 9V45 have no law.** Each had one job of 25 points. The bootstrap draws whole jobs, thus a law needs 5 jobs (CAP-58).
 
 A test of the lab reads these files with the plan `rate`. Each measure of the plan has a law on each CPU model of the folder, except a measure with a known mark. Each law has the served share and the tail count of its measure. Each law also has a finite value at each end of its range and a held-out error below 1. Each knee and its interval are in the range.
