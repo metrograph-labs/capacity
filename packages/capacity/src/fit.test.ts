@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { checkLaw } from "./check.ts";
 import { fitLaw, type LawFit, type LawFitOptions } from "./fit.ts";
@@ -27,6 +28,26 @@ describe("a shape at an end of its search", () => {
       tag: "err",
       error: expect.stringContaining("Each form with a fit has a shape at an end of its search."),
     });
+  });
+
+  it("does not give the recorded median of the overhead an exponent at an end, and the hinge wins", () => {
+    // The points are 77 pairs of 10 CI jobs on the Intel Xeon 6975P-C. Before the rule, `power` won with the exponent 4 in each replicate.
+    const file = new URL("../laws/node-http-service/overhead/xeon-6975p-c/latency.p50.overhead.law.json", import.meta.url);
+    const law = JSON.parse(readFileSync(file, "utf8")) as Law;
+    const recorded = law.points ?? [];
+    const fit = fitLaw(
+      { x: recorded.map((point) => point.load["rate"] ?? Number.NaN), y: recorded.map((point) => point.value) },
+      { forms: ["linear", "power", "fall-power", "hinge"].map(form), bootstrapGroups: recorded.map((point) => `${point.run}/${point.job}`), runs: 60 },
+    );
+    if (fit.tag === "err") throw new Error(fit.error);
+    const { ranks } = fit.value;
+    const power = ranks.find((rank) => rank.form === "power");
+    expect(power?.reason).toMatch(/^The shape "exponent" of the form "power" is 3\.99\d+, the high end of its search\.$/);
+    expect(ranks.find((rank) => rank.form === "fall-power")?.reason).toContain("the high end of its search.");
+    // The held-out error of the form at the end is smaller, thus only the rule stops it.
+    expect(power?.error.rmse).toBeLessThan(ranks[0]?.error.rmse ?? 0);
+    expect(fit.value.form.id).toBe("hinge");
+    expect(fit.value.constants.find((constant) => constant.id === "knee")?.value).toBeCloseTo(5675.7, 0);
   });
 
   it("gives an error when the interval cannot leave out each replicate at an end", () => {

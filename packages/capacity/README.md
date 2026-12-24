@@ -397,7 +397,7 @@ The Laws run 44987398580 gives the laws of the plan `rate` on the Intel Xeon 697
 - **The memory** increases by approximately 80 B for each request each second, up to the constant `knee` of the hinge. After it, the memory stays approximately flat.
 - **The range of the latency laws.** A latency law keeps the points where the subject served 0.97 of the offered rate or more. Thus its range ends at 33000. The tail count cuts the rates 100 and 300 from the law of the 99th percentile.
 - **The knee of a latency** is the first rate after its floor where the latency is more than two times that floor (the rule `floor` of the plan, with the share 1). The 90th percentile has its knee at 3289, and the 99th percentile at 6840.
-- **The median has no law.** In each replicate, the exponent of its best form is at the end of its search, and `checkLaw` refuses the flat column. The plan marks this problem as known until CAP-57. The file of CAP-17 is removed. Its fit kept the points past the limit of the core, and it has no served share.
+- **The median has no law.** In each replicate, the exponent of its best form is at the end of its search. `fitLaw` refuses that form now, and the next form wins. The next fit of the plan gives the law, and the plan has the mark `known` until then (CAP-57). The file of CAP-17 is removed. Its fit kept the points past the limit of the core, and it has no served share.
 - **The Intel Xeon Platinum 8573C and the AMD EPYC 9V45 have no law.** Each had one job of 25 points. The bootstrap draws whole jobs, thus a law needs 5 jobs (CAP-58).
 
 A test of the lab reads these files with the plan `rate`. Each measure of the plan has a law on each CPU model of the folder, except a measure with a known mark. Each law has the served share and the tail count of its measure. Each law also has a finite value at each end of its range and a held-out error below 1. Each knee and its interval are in the range.
@@ -411,7 +411,7 @@ The Laws run 45069050798 gives the laws of the plan `overhead` on the Intel Xeon
 | `cpu.request.overhead` | logarithm | 0.232 [0.215, 0.248] {core}·ms | 0.064 [0.060, 0.069] {core}·ms | 0.019 {core}·ms |
 | `memory.overhead` | power | 1.25 [1.14, 1.36] MB | 9.94 [9.68, 10.3] MB | 1.39 MB |
 | `memory.high.overhead` | fall-power | 1.12 [0.79, 1.49] MB | 9.97 [9.64, 10.4] MB | 2.13 MB |
-| `latency.p50.overhead` | no law | | | |
+| `latency.p50.overhead` | hinge | 0.093 [0.088, 0.098] ms | 1.36 [1.19, 1.52] ms | 0.37 ms |
 | `latency.p90.overhead` | queue | −0.039 [−0.202, 0.134] ms | 10.4 [9.39, 11.5] ms | 1.81 ms |
 | `latency.p99.overhead` | logarithm | 1.04 [0.56, 1.47] ms at 1000 | 13.7 [12.8, 14.4] ms | 3.52 ms |
 
@@ -419,7 +419,8 @@ The Laws run 45069050798 gives the laws of the plan `overhead` on the Intel Xeon
 - **The CPU time of the runner** is 0.232 {core}·ms for each request at 100 requests each second, and 0.064 at 8000. At 8000, the bare subject uses 0.035.
 - **The memory of the runner** is approximately 1.2 MB at 100 requests each second, and approximately 10 MB from 1000 requests each second.
 - **The latency of the runner** has no interval that holds 0, except the 90th percentile at 100 requests each second.
-- **The median has no law.** In each replicate, the exponent of its best form is at the end of its search, as in the plan `rate`. The plan marks this problem as known until CAP-57.
+- **The median has the knee 5676**, with the interval 5435 to 5822 requests each second. Before the knee, the runner adds approximately 0.1 ms to the median.
+- **The points of the median** are 77 pairs of the Lab runs 45473196105 and 45562005022. The command `refit` of the lab fitted the law again from these points. The form `power` had an exponent at the end of its search.
 - **The 99th percentile starts at 1000 requests each second.** The tail count cuts the pairs at 100 and 500 requests each second. Thus its law has 53 points.
 - **The AMD EPYC 7763, 9V45 and 9V74 and the Intel Xeon Platinum 8370C have no law.** Their jobs gave 24, 16, 16 and 8 points.
 

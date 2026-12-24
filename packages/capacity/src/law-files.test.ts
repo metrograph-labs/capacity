@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { evaluate, space, type Expr } from "@mark1russell7/vex";
 import { tiered } from "@mark1russell7/vex-compiler";
+import { fitSeparable } from "@mark1russell7/rigor-statistics";
+import { catalogForm, separableOf } from "./forms.ts";
 import { LAW_DOMAINS, recordOf, valuesAt } from "./program.ts";
 import { readLaw } from "./schema.ts";
 
@@ -42,6 +44,31 @@ describe("the law files", () => {
     expect(law.id).toBe(name.slice(0, -SUFFIX.length));
     expect(law.evidence.runs.length).toBeGreaterThan(0);
     for (const run of [...law.evidence.runs, ...law.noise.runs]) expect(run.url).toMatch(CI_RUN);
+  });
+});
+
+describe("the shapes of the law files", () => {
+  const laws = files.flatMap((name) => {
+    const result = readLaw(JSON.parse(readFileSync(join(LAWS, name), "utf8")));
+    return result.tag === "ok" && result.value.points !== undefined && result.value.variables.length === 1 ? [result.value] : [];
+  });
+
+  it("no law with points has a shape at an end of its search, because that shape is a limit of the search", () => {
+    expect(laws.length).toBeGreaterThan(0);
+    const atEnd = laws.filter((law) => {
+      const form = catalogForm(law.form.id);
+      const id = law.variables[0]?.id ?? "";
+      const points = [...(law.points ?? []), ...(law.bounds ?? [])];
+      if (form === undefined) throw new Error(`The form ${law.form.id} of ${law.id} is not in the catalog.`);
+      const x = points.map((point) => point.load[id] ?? Number.NaN);
+      const y = points.map((point) => point.value);
+      const fit = fitSeparable(separableOf(form, x), x, y, {
+        ...(law.fit.residual === "relative" ? { weights: y.map((value) => 1 / (value * value)) } : {}),
+        ...(law.bounds === undefined ? {} : { atLeast: points.map((_, index) => index >= (law.points?.length ?? 0)) }),
+      });
+      return fit?.edges.some((edge) => edge !== null) === true;
+    });
+    expect(atEnd.map((law) => law.id)).toEqual([]);
   });
 });
 
