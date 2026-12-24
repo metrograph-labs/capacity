@@ -1,4 +1,4 @@
-// The scripts of the workflows that open a pull request with no person (start-pin.yml). Each test runs the script of a step
+// The scripts of the workflows that open a pull request with no person (start-pin.yml, runner-load.yml). Each test runs the script of a step
 // as the runner does: with bash, the environment of the step and the files of this repository.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -128,5 +128,42 @@ describe("the records of the gates (the action gate-record)", () => {
     const paths = jobs.flatMap(({ job }) => job.steps.map((step) => step.with["path"] ?? "")).filter((each) => each !== "");
     expect(paths.length).toBeGreaterThanOrEqual(jobs.length);
     expect(paths.filter((each) => each.endsWith("/gate-records"))).toEqual([]);
+  });
+});
+
+describe("the weekly refresh of the measured runs (runner-load.yml)", () => {
+  const script = scriptOf("runner-load.yml", "refresh", "The change of the option");
+
+  /** This function runs the script of the change in a repository with one package.json. The program `gh` of the test tells the count of open pull requests. */
+  const change = (options: { readonly fits: string; readonly changed: boolean; readonly open?: number }): Ran => {
+    const folder = makeFolder();
+    writeFileSync(join(folder, "package.json"), "{}\n");
+    git(folder, "init", "-q");
+    git(folder, "add", ".");
+    git(folder, "commit", "-q", "-m", "one");
+    if (options.changed) writeFileSync(join(folder, "package.json"), '{ "runs": [] }\n');
+    const bin = makeFolder();
+    writeFileSync(join(bin, "gh"), `#!/bin/sh\necho ${String(options.open ?? 0)}\n`, { mode: 0o755 });
+    return runScript(script, folder, { FITS: options.fits, GITHUB_REPOSITORY: "owner/name", PATH: `${bin}:${process.env["PATH"] ?? ""}` });
+  };
+
+  it("opens a pull request for new values that are within the share", { timeout: COMMAND_TIME }, () => {
+    const ran = change({ fits: "true", changed: true });
+    expect([ran.status, ran.output]).toEqual([0, "open=true\n"]);
+  });
+
+  it.each(["false", ""])("opens no pull request and gives a warning when the output fits is \"%s\"", { timeout: COMMAND_TIME }, (fits) => {
+    const ran = change({ fits, changed: true });
+    expect([ran.status, ran.output]).toEqual([0, "open=false\n"]);
+    expect(ran.text).toContain("::warning title=runner-load::");
+  });
+
+  it("opens no pull request for the same values, and none while a refresh is open", { timeout: COMMAND_TIME }, () => {
+    const same = change({ fits: "true", changed: false });
+    const second = change({ fits: "true", changed: true, open: 1 });
+    for (const ran of [same, second]) {
+      expect([ran.status, ran.output]).toEqual([0, "open=false\n"]);
+      expect(ran.text).not.toContain("::warning");
+    }
   });
 });
