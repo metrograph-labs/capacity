@@ -213,8 +213,8 @@ importers:
         specifier: ^0.1.9
         version: 0.1.18
       '@mark1russell7/text':
-        specifier: ^0.0.48
-        version: 0.0.48
+        specifier: ^0.0.49
+        version: 0.0.49
       '@swc/core':
         specifier: ^1.15.0
         version: 1.16.32
@@ -362,8 +362,8 @@ importers:
         specifier: ^0.11.8
         version: 0.11.9(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/text':
-        specifier: ^0.0.48
-        version: 0.0.48
+        specifier: ^0.0.49
+        version: 0.0.49
       '@mark1russell7/workflow-runner':
         specifier: 0.5.9
         version: 0.5.9(@grpc/grpc-js@1.14.7)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/api@1.10.0)(page-lifecycle-tracker@0.1.3)(ws@8.23.4)(zod@4.6.7)
@@ -1153,10 +1153,6 @@ packages:
 
   '@mark1russell7/text@0.0.40':
     resolution: {integrity: sha512-YwqEX0rKmUx0FZxwn3iXZ1N9VLdpnnix8VTYAaRowHGalpP39bYttUARkUDxWepuI3tN6kmUa2IUwLfz5lXO2g==}
-    engines: {node: '>=22.12'}
-
-  '@mark1russell7/text@0.0.48':
-    resolution: {integrity: sha512-8A2/FNmIfL2QEYJOAiwbJMM/TOG45ZLBfMzY9qD2vrAar1BYfxu2AEYtKyIWllHiYP/VLG2FzZwPWJCzVK49Pw==}
     engines: {node: '>=22.12'}
 
   '@mark1russell7/text@0.0.49':
@@ -3638,8 +3634,6 @@ snapshots:
   '@mark1russell7/text@0.0.30': {}
 
   '@mark1russell7/text@0.0.40': {}
-
-  '@mark1russell7/text@0.0.48': {}
 
   '@mark1russell7/text@0.0.49': {}
 
