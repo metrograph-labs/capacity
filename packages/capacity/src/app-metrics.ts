@@ -1,6 +1,6 @@
 import { err, ok, type Result } from "@mark1russell7/optional";
 import { kindOf, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
-import { mean } from "@mark1russell7/rigor-statistics";
+import { timeWeightedMean } from "@mark1russell7/rigor-statistics";
 import { metricsGaps } from "./app-check.ts";
 import type { AppContract, AppProblem, AppSeries } from "./app.ts";
 import { isUtc } from "./names.ts";
@@ -36,16 +36,35 @@ export const counterIncrease = (values: readonly number[]): number =>
 /** This function makes a problem of the readings of an app. */
 const readingProblem = (path: string, message: string): AppProblem => ({ code: "series", path, message });
 
-/** This function gives the values of a series in a window, in the order of their times. The ends of the window are in the window. */
-const valuesIn = (series: AppSeries, { from, to }: MetricsWindow, readings: readonly SeriesReading[]): readonly number[] => {
+/** A timed value is the value of a reading, with its time in ms since the epoch. */
+interface TimedValue {
+  readonly time: number;
+  readonly value: number;
+}
+
+/** This function gives the timed values of a series in a window, in the order of their times. The ends of the window are in the window. */
+const timedIn = (series: AppSeries, { from, to }: MetricsWindow, readings: readonly SeriesReading[]): readonly TimedValue[] => {
   const start = Date.parse(from);
   const end = Date.parse(to);
   return readings
-    .filter((reading) => reading.series === series.id && isUtc(reading.at) && Date.parse(reading.at) >= start && Date.parse(reading.at) <= end)
-    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    .map((reading) => reading.value)
-    .filter((value) => Number.isFinite(value));
+    .filter((reading) => reading.series === series.id && isUtc(reading.at) && Number.isFinite(reading.value))
+    .map((reading) => ({ time: Date.parse(reading.at), value: reading.value }))
+    .filter(({ time }) => time >= start && time <= end)
+    .sort((a, b) => a.time - b.time);
 };
+
+/** This function gives the values of a series in a window, in the order of their times (`timedIn`). */
+const valuesIn = (series: AppSeries, window: MetricsWindow, readings: readonly SeriesReading[]): readonly number[] => timedIn(series, window, readings).map(({ value }) => value);
+
+/**
+ * This function gives the mean over time of the readings of a gauge (`timeWeightedMean`). Each reading has the weight of the time
+ * around it. Thus a missed reading does not move the mean of a steady level, and a burst of readings does not pull it.
+ */
+const gaugeMean = (read: readonly TimedValue[]): number =>
+  timeWeightedMean(
+    read.map(({ time }) => time),
+    read.map(({ value }) => value),
+  );
 
 /** This function gives the problem of a window that does not go from a UTC time to a later UTC time, or undefined. */
 const windowProblem = ({ from, to }: MetricsWindow): AppProblem | undefined =>
@@ -69,7 +88,7 @@ export interface ObservationOptions {
  *
  * - The count of a class is the increase of its counter. A class with no request in the window is not in the observation.
  * - The mean of a request variable is the increase of the counter of its total, over the count of its class.
- * - A level is the mean of the readings of its gauge, with the same weight for each reading. Item CAP-63 adds a weight for the time of each reading.
+ * - A level is the mean over time of the readings of its gauge. The weight of a reading is the time around it.
  *
  * It gives a problem for each gap of the metrics of the app (`metricsGaps`). It also gives a problem for a
  * counter with fewer than 2 readings, and for a gauge with no reading. `observedWorkload` gives the workload
@@ -125,12 +144,12 @@ export const observationOf = (
     if (variable.kind !== "level") continue;
     const gauge = app.metrics.find((series) => "level" in series.of && series.of.level === variable.id);
     if (gauge === undefined) continue;
-    const values = valuesOf(gauge);
-    if (values.length === 0) {
+    const read = timedIn(gauge, window, readings);
+    if (read.length === 0) {
       problems.push(silentGauge(gauge));
       continue;
     }
-    levels[variable.id] = quantity(valueIn(quantity(mean(values), gauge.unit), variable.unit), variable.unit);
+    levels[variable.id] = quantity(valueIn(quantity(gaugeMean(read), gauge.unit), variable.unit), variable.unit);
   }
   return problems.length > 0 ? err(problems) : ok({ origin, from, to, classes, levels });
 };
@@ -144,7 +163,7 @@ export interface LiveMeasureOptions {
  * This function gives the live value of each measure of an app in a window, by the id of the measure. It reads the series of the contract
  * with the target `{ measure }`. The readings are the readings of one instance.
  *
- * - A gauge gives the mean of its readings, or the largest reading for a measure in `options.peak`.
+ * - A gauge gives the mean over time of its readings, or the largest reading for a measure in `options.peak`.
  * - A counter gives its increase over the seconds of the window. A counter of seconds of a processor gives busy cores: 30 s in one minute is `0.5 {core}`.
  *
  * It gives a problem for a counter with fewer than 2 readings and for a gauge with no reading. It gives a problem for a name in `peak` that is not the measure of a gauge.
@@ -166,10 +185,11 @@ export const liveMeasures = (
   for (const series of app.metrics) {
     if (!("measure" in series.of)) continue;
     const { measure } = series.of;
-    const values = valuesIn(series, window, readings);
+    const read = timedIn(series, window, readings);
+    const values = read.map(({ value }) => value);
     if (series.kind === "gauge") {
       if (values.length === 0) problems.push(silentGauge(series));
-      else found[measure] = quantity(peak.includes(measure) ? values.reduce((most, value) => Math.max(most, value)) : mean(values), series.unit);
+      else found[measure] = quantity(peak.includes(measure) ? values.reduce((most, value) => Math.max(most, value)) : gaugeMean(read), series.unit);
       continue;
     }
     if (values.length < 2) {
