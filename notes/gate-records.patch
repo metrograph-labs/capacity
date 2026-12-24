@@ -1,0 +1,129 @@
+diff --git a/.github/workflows/lab.yml b/.github/workflows/lab.yml
+index d8b7268..c5c66ba 100644
+--- a/.github/workflows/lab.yml
++++ b/.github/workflows/lab.yml
+@@ -361,12 +361,20 @@ jobs:
+         with:
+           pattern: lab-gate-*
+           path: ${{ runner.temp }}/gate-records
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       # a gate with no read and no block writes the new jobs of its plan into the output again (CAP-122)
+       - name: The gate of the laws
+         id: gate
+         env:
+           RECORDS: ${{ runner.temp }}/gate-records
+         run: node packages/lab/src/gate.main.ts --records "$RECORDS" --latest --again-out "$GITHUB_OUTPUT"
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+ 
+   # The second look of a gate with no read (CAP-122). Each new job measures its plan only on a runner of a CPU model with
+   # laws that need more jobs. On a runner of another model, it measures nothing and ends early.
+@@ -438,11 +446,19 @@ jobs:
+         with:
+           pattern: lab-again-*
+           path: ${{ runner.temp }}/gate-again
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the laws after the second look
+         env:
+           RECORDS: ${{ runner.temp }}/gate-records
+           AGAIN: ${{ runner.temp }}/gate-again
+         run: node packages/lab/src/gate.main.ts --records "$RECORDS" --again "$AGAIN" --latest
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+ 
+   # The bench of the scale query (bench-scale.main.ts): two jobs for each case, the slots 1 and 2, of 12 rounds each. Each
+   # round starts a fresh child for the base commit, the head and a second base child, the A/A pair. The job uploads its
+@@ -517,11 +533,19 @@ jobs:
+         with:
+           pattern: bench-[0-9]*
+           path: ${{ runner.temp }}/bench-records
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the bench
+         id: gate
+         env:
+           RECORDS: ${{ runner.temp }}/bench-records
+         run: node packages/lab/src/bench-scale.main.ts gate --records "$RECORDS" --again-out "$GITHUB_OUTPUT" --latest
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+ 
+   # The second try of the cases with no read (CAP-89). A fresh runner measures the rounds that each slot of the case lacks
+   # for its next look. The gate adds the rounds of each job to its slot, so the case keeps its two jobs.
+@@ -597,12 +621,20 @@ jobs:
+         with:
+           pattern: bench-again-*
+           path: ${{ runner.temp }}/bench-again
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the bench after the second try
+         id: gate
+         env:
+           RECORDS: ${{ runner.temp }}/bench-records
+           AGAIN: ${{ runner.temp }}/bench-again
+         run: node packages/lab/src/bench-scale.main.ts gate --records "$RECORDS" --again "$AGAIN" --again-out "$GITHUB_OUTPUT" --latest
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+ 
+   # The last try of the cases with no read. A fresh runner measures the rounds that each slot of the case lacks for the last look.
+   # A third try costs less machine time than a second try up to the last look: most cases have a read at the second look.
+@@ -682,11 +714,19 @@ jobs:
+         with:
+           pattern: bench-last-*
+           path: ${{ runner.temp }}/bench-again
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the bench after the last try
+         env:
+           RECORDS: ${{ runner.temp }}/bench-records
+           AGAIN: ${{ runner.temp }}/bench-again
+         run: node packages/lab/src/bench-scale.main.ts gate --records "$RECORDS" --again "$AGAIN" --latest
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
+ 
+   lab-ok:
+     name: Lab OK
+diff --git a/.github/workflows/start-law-gate.yml b/.github/workflows/start-law-gate.yml
+index 28b2ed4..b9689d8 100644
+--- a/.github/workflows/start-law-gate.yml
++++ b/.github/workflows/start-law-gate.yml
+@@ -127,6 +127,9 @@ jobs:
+         with:
+           pattern: lab-alerts-start-*
+           path: ${{ runner.temp }}/start-records
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        with:
++          mode: start
+       - name: The gate of the start laws
+         env:
+           COMMIT: ${{ needs.plan.outputs.commit }}
+@@ -135,3 +138,8 @@ jobs:
+           plans=()
+           for plan in ${PLANS//,/ }; do plans+=(--plan "$plan"); done
+           node packages/lab/src/start-law-gate.main.ts "${plans[@]}" --runs "$RECORDS" --commit "$COMMIT"
++      # A gate that blocks also keeps its record.
++      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
++        if: always()
++        with:
++          mode: upload
