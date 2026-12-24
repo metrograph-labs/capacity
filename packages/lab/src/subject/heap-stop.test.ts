@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PHASE_LINES, heapStopIn, heapStopOf, heapStopText } from "./heap-stop.ts";
+import { PHASE_LINES, heapStopIn, heapStopOf, heapStopText, openLine, openedOf } from "./heap-stop.ts";
 
 const MIB = 2 ** 20;
 
@@ -28,6 +28,12 @@ describe("the heap stop of a child", () => {
 
   it("gives no heap stop for an output with no garbage collection, thus no bound that nobody measured", () => {
     expect(heapStopOf({ stdout: `${PHASE_LINES.watch}\n`, stderr: FATAL })).toBeUndefined();
+  });
+
+  it("gives the start of the app of a child that was not ready, and no start for a child that was ready or did not start its app", () => {
+    expect(openedOf(`a line of the app\n${openLine(1234.2)}\nmore\n`)).toBe(1235);
+    for (const line of Object.values(PHASE_LINES)) expect(openedOf(`${openLine(1234.2)}\n${line}\n`)).toBeUndefined();
+    expect(openedOf("a line of the app\n")).toBeUndefined();
   });
 
   it("reads its own text at the end of a reason, and nothing from another reason", () => {

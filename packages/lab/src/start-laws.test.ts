@@ -9,7 +9,7 @@ import { CPU_IDS, lawsSummaryOf } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import { START_CONDITIONS, startLawSetProblems, startLawsOf, type StartLawSet } from "./start-laws.ts";
 import { START_RECORD_FORMAT, type StartReading, type StartRecord } from "./start-measure.ts";
-import type { StartCase } from "./start.ts";
+import { childLimitOf, type StartCase } from "./start.ts";
 import type { LawJob } from "./manifest.ts";
 import type { HeapPhase } from "./subject/heap-stop.ts";
 
@@ -209,6 +209,57 @@ describe("the starts that V8 stopped at its heap limit", () => {
     const spread = startLawsOf(plan, jobsOf(8, EPYC, routed(1)), OPTIONS);
     expect(spread.laws.every(({ law }) => law.bounds === undefined)).toBe(true);
     expect(spread.skipped.some((each) => each.message.includes('has no amount of the variable "routes"'))).toBe(true);
+  });
+});
+
+describe("the starts over their time limit", () => {
+  // The time to ready is 100 ms and 3 ms for each MiB of the log, with a seeded normal noise of 60 ms. The limit is 800 ms.
+  const LIMIT = 800;
+  const CONTAINER = 300;
+  const CASE_LIMIT: StartCase = { ...CASE, limit: { value: LIMIT / 1000, unit: "s" } };
+  const LINE_PLAN = { id: PLAN.id, startLaws: { ...SET, measures: [{ ...SET.measures[0]!, forms: ["linear"] }] } };
+  const mibOf = (id: string): number => (CASE.points.find((point) => point.id === id)?.at["log"]?.value ?? 0) / 2 ** 20;
+  const trueReady = (mib: number): number => 100 + 3 * mib;
+  const lawOf = (opened?: number, seed = 0): Law => {
+    const timed = (record: StartRecord, job: number): StartRecord => {
+      const needOf = ({ arm, point, round }: StartReading): number => trueReady(mibOf(point)) + random(`time-stop/${seed}/${job}/${arm}/${point}/${round}`).normal(0, 60);
+      const readings = record.readings.filter((each) => needOf(each) < LIMIT).map((each) => ({ ...each, measures: { ...each.measures, ready: { value: needOf(each), unit: "ms" } } }));
+      const failures = record.readings
+        .filter((each) => needOf(each) >= LIMIT)
+        .map(({ arm, point, round }) => ({ arm, case: point, round, reason: "took more than 61500 ms", kind: "time" as const, ...(opened === undefined ? {} : { opened: { value: opened, unit: "ms" } }) }));
+      return { ...record, case: CASE_LIMIT, check: { start: { value: CONTAINER, unit: "ms" } } as StartRecord["check"], readings, failures };
+    };
+    const result = startLawsOf(LINE_PLAN, jobsOf(8, EPYC, timed), OPTIONS);
+    expect(result.problems).toEqual([]);
+    return result.laws.find(({ law }) => law.id.includes("/cloud/"))!.law;
+  };
+  /** This function gives the error of a law at the last rung of the log, in milliseconds. */
+  const errorOf = (law: Law): number => {
+    const last = law.variables[0]!.max;
+    const value = lawValue(law, { log: last });
+    if (value.tag === "err") throw new Error(value.error.message);
+    return value.value.value - trueReady(last);
+  };
+
+  it("give the limit of the case as a lower bound of the time to ready, and the laws are not too low", () => {
+    const law = lawOf(200);
+    const without = lawOf();
+    expect(law.bounds?.length).toBeGreaterThan(5);
+    expect(law.bounds?.every((bound) => bound.value === LIMIT)).toBe(true);
+    expect(without.bounds).toBeUndefined();
+    // One law has an error of about 14 ms from its noise. The mean over the seeds shows the bias.
+    const seeds = Array.from({ length: 12 }, (_, seed) => seed);
+    const biasOf = (opened?: number): number => seeds.reduce((sum, seed) => sum + errorOf(lawOf(opened, seed)), 0) / seeds.length;
+    const [bias, biasWithout] = [biasOf(200), biasOf()];
+    expect(biasWithout).toBeLessThan(-15);
+    expect(Math.abs(bias)).toBeLessThan(Math.abs(biasWithout) / 2);
+  });
+
+  it("give a lower bound below the limit of the case when the time before the app was longer than the margin of the child", () => {
+    // The child has the limit, the watch and the margin. A long copy takes all but 700 ms of them.
+    const child = valueIn(childLimitOf(CASE_LIMIT), "ms");
+    expect(new Set(lawOf(child - CONTAINER - 700).bounds?.map((bound) => Math.round(bound.value)))).toEqual(new Set([700]));
+    expect(lawOf(child).bounds).toBeUndefined();
   });
 });
 

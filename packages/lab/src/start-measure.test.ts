@@ -6,14 +6,13 @@ import type { AppContract } from "@mark1russell7/capacity";
 import type { ChildExit, ContainerOptions, FreshSkip, StartChild } from "@mark1russell7/rigor-bench/fresh";
 import { afterEach, describe, expect, it } from "vitest";
 import { APP_CASE, FIXTURE } from "./app-fixtures.ts";
-import type { StartCase } from "./start.ts";
+import { childLimitOf, type StartCase } from "./start.ts";
 import { APP_PORT, APP_START_PROGRAM, DRIVER_PORT, RUN_SLOTS, type AppRunFile } from "./start-app.ts";
 import {
   CHECK_PROGRAM,
   START_RECORD_FORMAT,
   amountsOf,
   ballastsOf,
-  childLimitOf,
   loopMeasures,
   measureStart,
   loadReadsOf,
@@ -32,7 +31,7 @@ import {
   type StartReading,
   type StartRecord,
 } from "./start-measure.ts";
-import { PHASE_LINES } from "./subject/heap-stop.ts";
+import { PHASE_LINES, openLine } from "./subject/heap-stop.ts";
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
@@ -328,6 +327,22 @@ describe("measureStart", () => {
     const record = await recorded({ ...CASE, rounds: 1 }, over);
     expect(record.failures).toHaveLength(1);
     expect(record.failures[0]).toMatchObject({ arm: "new", case: "large", kind: "heap", heap: { phase: "watch", used: { value: Math.floor(2047.45 * 2 ** 20), unit: "B" } } });
+    expect(startRecordProblems(record)).toEqual([]);
+  });
+
+  it("keeps the start of the app of a child that was not ready at the end of its time limit, and a child that was ready has no such time", async () => {
+    const over = (argv: readonly string[]): ChildExit | undefined => {
+      if (!argv.includes(APP_START) || armOf(argv) !== "new") return undefined;
+      const lines = flagOf(argv, "case") === "large" ? [openLine(1234.2)] : [openLine(900), PHASE_LINES.ready];
+      return { stdout: `${lines.join("\n")}\n`, stderr: "", code: null, timedOut: true };
+    };
+    const record = await recorded(CASE, over);
+    expect(record.failures.map((each) => [each.case, each.kind, each.opened?.value]).sort()).toEqual([
+      ["large", "time", 1235],
+      ["large", "time", 1235],
+      ["small", "time", undefined],
+      ["small", "time", undefined],
+    ]);
     expect(startRecordProblems(record)).toEqual([]);
   });
 

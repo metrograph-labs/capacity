@@ -32,7 +32,7 @@ import {
 import type { StartReading, StartRecord } from "./start-measure.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure } from "./start-record.ts";
 import type { HeapPhase } from "./subject/heap-stop.ts";
-import { isStartCase, type StartArm, type StartCase } from "./start.ts";
+import { childLimitOf, isStartCase, type StartArm, type StartCase } from "./start.ts";
 import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
 /** A start law measure is one measure of the start readings that gets a law. The A/A pair of the base gives its noise. */
@@ -169,7 +169,7 @@ export interface StartLawPoint {
   readonly timed: Timed;
 }
 
-/** A start law bound is a start that V8 stopped at its heap limit. The measure of its phase was `value` or more, in the unit of `START_MEASURES`. */
+/** A start law bound is a start that passed its heap limit or its time limit. The measure was `value` or more, in the unit of `START_MEASURES`. */
 export interface StartLawBound {
   readonly measure: StartMeasure;
   readonly value: number;
@@ -182,6 +182,22 @@ export interface StartLawBound {
  * the two phases, or at its close. No measure reads the heap at these times.
  */
 const PHASE_MEASURES: Readonly<Record<HeapPhase, StartMeasure | undefined>> = { start: "heapPeak", ready: undefined, watch: "watchHeapPeak", close: undefined };
+
+/**
+ * This function gives the measure of a failure and the amount that the measure passed. It gives undefined for a failure that tells no amount.
+ *
+ * The time limit of a child starts before its container. Thus the time to ready was more than the time limit without the start of the
+ * container and without the time before the app. The bound is not above the limit of the case, because one check gives the start of the container.
+ */
+const stopOf = (record: StartRecord, { heap, opened }: StartRecord["failures"][number]): { readonly measure: StartMeasure; readonly value: number } | undefined => {
+  if (opened !== undefined) {
+    const unit = START_MEASURES.ready;
+    const value = Math.min(valueIn(record.case.limit, unit), valueIn(childLimitOf(record.case), unit) - valueIn(record.check.start, unit) - valueIn(opened, unit));
+    return value > 0 ? { measure: "ready", value } : undefined;
+  }
+  const measure = heap === undefined ? undefined : PHASE_MEASURES[heap.phase];
+  return heap === undefined || measure === undefined ? undefined : { measure, value: valueIn(heap.used, START_MEASURES[measure]) };
+};
 
 /** A start group holds the points of one arm and one kind of start on one CPU model. It also has the lower bounds of its failures, and the facts that they share. */
 export interface StartGroup {
@@ -312,10 +328,10 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
   const boundText = (record: StartRecord, failure: StartRecord["failures"][number], start: StartKind, timed: Timed): string => {
     const none = "A failure has no reading.";
     const arm = record.case.arms.find((each) => each.id === failure.arm);
-    const measure = failure.heap === undefined ? undefined : PHASE_MEASURES[failure.heap.phase];
     // The A/A copy gives only the noise. A failure of the copy has no pair, thus the laws read nothing from it.
-    if (failure.heap === undefined || measure === undefined || arm === undefined) return none;
-    const value = valueIn(failure.heap.used, START_MEASURES[measure]);
+    const stop = arm === undefined ? undefined : stopOf(record, failure);
+    if (stop === undefined || arm === undefined) return none;
+    const { measure, value } = stop;
     const x = set.from === "run" ? runAmountOf(arm.id, failure.case) : seededAmountOf(record, failure.case);
     if (x === undefined) return `${none} Its lower bound of ${measure} has no amount of the variable "${set.variable.id}".`;
     const group = groupOf(record, arm, start, jobName(timed));
@@ -350,6 +366,7 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
  *   V8 stops a start at its heap limit. The used heap at that stop is a lower bound of the heap peak of its phase. The start
  *   has the measure `heapPeak`, and the watch has `watchHeapPeak`. The fit reads the bound at the amount of the point. Without it, the law
  *   reads only the starts that fit in the limit, and its values near the limit are too low. A bound does not count as a point.
+ *   A start over its time limit gives a lower bound of `ready` in the same way, when the app was not ready.
  * - **The fit and the knee:** the same as for the laws of load (`fitLawFrom`, `kneeOf`).
  */
 export const startLawsOf = (plan: { readonly id: string; readonly startLaws?: StartLawSet }, jobs: readonly LawJob[], options: LawsOptions = {}): Laws => {

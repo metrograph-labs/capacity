@@ -8,7 +8,7 @@ import type { AppRun } from "@mark1russell7/capacity";
 import { afterAll, describe, expect, it } from "vitest";
 import { FIXTURE } from "../app-fixtures.ts";
 import { APP_START_PROGRAM, FAKES_PROGRAM, appRunOf, readTreeApp, type AppFakesFile, type AppLoad, type AppRunFile, type TreeApp } from "../start-app.ts";
-import { heapStopOf } from "./heap-stop.ts";
+import { heapStopOf, openedOf } from "./heap-stop.ts";
 import { lineRecorder, runLineFields } from "./ready.ts";
 
 const PROGRAM = fileURLToPath(new URL(`./${APP_START_PROGRAM}`, import.meta.url));
@@ -65,6 +65,12 @@ describe("the program app-start", () => {
     expect(end.line?.["copyMs"]).toBeGreaterThan(0);
     expect(end.line?.["limit"]).toBeGreaterThan(0);
     expect(end.line?.["startCpu"]).toBeGreaterThan(0);
+    // The program tells the start of the app before the import: the time of the process before the time to ready.
+    const [ms, readiness, copyMs] = ["ms", "readiness", "copyMs"].map((key) => Number(end.line?.[key])) as [number, number, number];
+    const [open = ""] = end.stdout.split("\n");
+    expect(openedOf(end.stdout)).toBeUndefined();
+    expect(openedOf(open)).toBeGreaterThanOrEqual(copyMs);
+    expect(openedOf(open)).toBeLessThanOrEqual(Math.ceil(readiness + copyMs - ms));
     for (const span of ["startLoop", "watchLoop"]) expect(end.line?.[span]).toMatchObject({ longestMs: expect.any(Number), blockCount: expect.any(Number) });
   });
 

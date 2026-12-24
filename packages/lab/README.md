@@ -1694,6 +1694,7 @@ A start case can also model the disk, the page cache and the other processes of 
 
 - **A start that does not fit.** A child that passes a limit of the target is a failure of its arm on its point, with a kind. The kind `time` is the time limit of the child. The kind `memory` is the memory limit of the container. The kind `heap` is the heap limit of V8. A failure has no reading, and the other arms still start.
 - **The used heap at a stop.** V8 prints its last garbage collections before it stops a child at its heap limit. The failure keeps the used heap before the last one in `heap.used`, and the phase of the child in `heap.phase`. The heap limit itself is no such value: V8 with a limit of 144 MiB stopped a child at 46 MiB of used heap.
+- **The start of the app at a time stop.** The program prints the time of the process before it starts the app. A child that was not ready at the end of its time limit keeps that time in `opened`. A child that was ready before the stop has no such time.
 - **The ready windows.** `windowReads` gives the read of each child in each window. A child with a reading is `ready` when its readiness and one probe interval are in the window. Else it is `late`.
 - **A failure in a window.** A child over the time limit is `late` in a window when the window and its late margin are in the limit of the child. The late margin is the start of the container, the longest copy of the point and the longest time of a child after its open. Each other failure has `no read`.
 - **The observations.** `observationReads` compares each fact of the target machine with the reads of the children of its arm and its A/A copy. A disagreement is a problem: the lab does not model the time of the machine. A fact with a child of `no read` is a problem too.
@@ -1858,8 +1859,9 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - The A/A pairs of the base on the CPU model and the kind of start give the noise floor of each measure.
 - A start that passed a limit of the target has no reading. The result tells it in `skipped`.
 - A start that V8 stopped at its heap limit gives a lower bound of the heap peak of its phase: `heapPeak` or `watchHeapPeak`. The fit reads the bound with `atLeast`, and the law keeps it in `bounds`. A bound does not count as one of the 40 points.
+- A start that was not ready at the end of its time limit gives a lower bound of `ready`. The bound is the time limit of the child, less the start of the container and the time before the app. It is not above the limit of the case.
 - With a variable from the run, a failed start gives no amount. It takes the amount of the finished starts of its arm on its point, when each point of the arm has only one amount.
-- A record from before the field `heap` gives no bound.
+- A record from before the fields `heap` and `opened` gives no bound.
 - A plan has a law set or a start law set, not the two. A plan with a start law set has only start cases.
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 

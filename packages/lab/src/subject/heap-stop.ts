@@ -37,6 +37,9 @@ const COLLECTION = / ms: (?:Mark-Compact|Scavenge)[^\n]*? (\d+\.\d) \(\d+\.\d\) 
 
 const MIB = 2 ** 20;
 
+/** This function gives the last phase that a child started, from its `stdout`. An output with no line of a phase is in the phase `start`. */
+const phaseOf = (stdout: string): HeapPhase => (["close", "watch", "ready"] as const).find((each) => stdout.includes(PHASE_LINES[each])) ?? "start";
+
 /**
  * This function gives the heap stop of a child from its output, or undefined for an output with no garbage collection of V8.
  *
@@ -46,8 +49,21 @@ const MIB = 2 ** 20;
 export const heapStopOf = ({ stdout, stderr }: ChildOutput): HeapStop | undefined => {
   const last = [...`${stdout}\n${stderr}`.matchAll(COLLECTION)].at(-1);
   if (last === undefined) return undefined;
-  const phase = (["close", "watch", "ready"] as const).find((each) => stdout.includes(PHASE_LINES[each])) ?? "start";
-  return { phase, used: Math.floor((Number(last[1]) - 0.05) * MIB) };
+  return { phase: phaseOf(stdout), used: Math.floor((Number(last[1]) - 0.05) * MIB) };
+};
+
+const OPEN_LINE = /^app-start: the app starts at (\d+) ms$/m;
+
+/**
+ * This function gives the line that the program `app-start` prints immediately before the import of the app. The time is the time of the
+ * process in milliseconds. It holds the copy of the store and the ballasts, and the time to ready starts at it.
+ */
+export const openLine = (ms: number): string => `app-start: the app starts at ${Math.ceil(ms)} ms`;
+
+/** This function gives the time of `openLine` for a child that was not ready, or undefined. A child with no such line did not start its app. */
+export const openedOf = (stdout: string): number | undefined => {
+  const found = OPEN_LINE.exec(stdout);
+  return found === null || phaseOf(stdout) !== "start" ? undefined : Number(found[1]);
 };
 
 const STOP_TEXT = /The heap stop was in the phase (start|ready|watch|close), at (\d+) B of used heap\.$/;

@@ -67,7 +67,7 @@ import { heapAfterGc, processIo, processMemory, startBallast, watchHeap, watchIo
 import { watchEventLoop, type LoopSpan } from "@mark1russell7/lag/node";
 import { errorMessage } from "@mark1russell7/text";
 import type { AppRunFile } from "../start-app.ts";
-import { PHASE_LINES } from "./heap-stop.ts";
+import { PHASE_LINES, openLine } from "./heap-stop.ts";
 import { READY_POLL_MS, httpProbe, lineRecorder, runLineFields, textWatch, type LineRecorder } from "./ready.ts";
 /** This time is the longest close, in milliseconds. It is in the margin of the time limit of a child. */
 const CLOSE_GRACE_MS = 10_000;
@@ -214,6 +214,8 @@ if (profiler !== undefined) {
 const startHeap = watchHeap();
 // The watch of the loop starts before the import, thus its first span has each block of the start of the app.
 const loop = watchEventLoop({ limitMs: LOOP_BLOCK_MS });
+// A child over its time limit prints no JSON line. This line tells the lab when the app started (`openedOf`).
+writeSync(1, `${openLine(performance.now())}\n`);
 const cpuOfImport = process.cpuUsage();
 const started = performance.now();
 void import(pathToFileURL(run.script).href).catch((error: unknown) => {
