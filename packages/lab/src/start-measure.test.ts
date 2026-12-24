@@ -32,6 +32,7 @@ import {
   type StartReading,
   type StartRecord,
 } from "./start-measure.ts";
+import { PHASE_LINES } from "./subject/heap-stop.ts";
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
@@ -317,6 +318,16 @@ describe("measureStart", () => {
     expect(record.failures.find((each) => each.kind === "memory")?.reason).toBe("passed the memory limit of its container");
     expect(record.skipped).toEqual([]);
     expect(record.readings.map((reading) => `${reading.arm.replace("~aa", "")} ${reading.point}`).sort()).toEqual(["base large", "base large", "base small"]);
+    expect(startRecordProblems(record)).toEqual([]);
+  });
+
+  it("keeps the phase and the used heap of a child that V8 stopped, and the reading of the used heap is not the heap limit", async () => {
+    const collection = "[1:0x1]  900 ms: Mark-Compact (reduce) 2047.5 (2080.1) -> 2047.4 (2080.1) MB, pooled: 0 MB, 9.1 / 0.0 ms  last resort; \n";
+    const over = (argv: readonly string[]): ChildExit | undefined =>
+      argv.includes(APP_START) && armOf(argv) === "new" && flagOf(argv, "case") === "large" ? { stdout: `${PHASE_LINES.ready}\n${PHASE_LINES.watch}\n${collection}`, stderr: `${"#".repeat(900)}\n${OOM}`, code: 134 } : undefined;
+    const record = await recorded({ ...CASE, rounds: 1 }, over);
+    expect(record.failures).toHaveLength(1);
+    expect(record.failures[0]).toMatchObject({ arm: "new", case: "large", kind: "heap", heap: { phase: "watch", used: { value: Math.floor(2047.45 * 2 ** 20), unit: "B" } } });
     expect(startRecordProblems(record)).toEqual([]);
   });
 

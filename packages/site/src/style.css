@@ -526,6 +526,12 @@ select {
 }
 
 /* A hit target of 12 px for each point. It has no color, but it gets the pointer. */
+.curve-bound {
+  fill: var(--page);
+  stroke: var(--chart-2);
+  stroke-width: 1.5;
+}
+
 .curve-run-hit {
   fill: transparent;
   cursor: crosshair;
@@ -551,6 +557,13 @@ select {
 
 .curve-swatch.band {
   background: color-mix(in srgb, var(--chart-1) 18%, var(--page));
+}
+
+.curve-swatch.bounds {
+  width: 0.6rem;
+  height: 0.55rem;
+  background: var(--chart-2);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .curve-swatch.runs {

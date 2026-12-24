@@ -1,14 +1,17 @@
 import { fileURLToPath } from "node:url";
+import { lawValue, type Law } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
 import { valueIn } from "@mark1russell7/quantity";
+import { random } from "@mark1russell7/rigor-generators";
 import { describe, expect, it } from "vitest";
 import { EPYC, runOf, timedOf, wave } from "./law-fixtures.ts";
-import { CPU_IDS } from "./laws.ts";
+import { CPU_IDS, lawsSummaryOf } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import { START_CONDITIONS, startLawSetProblems, startLawsOf, type StartLawSet } from "./start-laws.ts";
 import { START_RECORD_FORMAT, type StartReading, type StartRecord } from "./start-measure.ts";
 import type { StartCase } from "./start.ts";
 import type { LawJob } from "./manifest.ts";
+import type { HeapPhase } from "./subject/heap-stop.ts";
 
 // The start records of the tests. Each job starts each arm of the case of the log at each of its 9
 // points, in 2 rounds. The time to ready is 100 ms + about 3 ms for each MiB of the log. The slope of each
@@ -135,6 +138,77 @@ describe("the laws of the start records", () => {
     const problems = startLawsOf(PLAN, moved, OPTIONS).problems;
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.every((each) => each.code === "case" && each.message.includes("seeder"))).toBe(true);
+  });
+});
+
+describe("the starts that V8 stopped at its heap limit", () => {
+  // The heap peak of the watch is 40 MiB + 0.5 MiB for each MiB of the log, with a seeded normal noise of 15 MiB in each
+  // start. V8 stops a start at 165 MiB. Thus on the log of 256 MiB only the starts with a small need give a reading.
+  const HEAP_SET: StartLawSet = { ...SET, measures: [{ id: "watchHeapPeak", law: "watch-heap-peak", title: "The heap peak of the watch", residual: "absolute", forms: ["linear"] }] };
+  const HEAP_PLAN = { id: PLAN.id, startLaws: HEAP_SET };
+  const STOP = 165;
+  const MIB = 2 ** 20;
+  const mibOf = (id: string): number => (CASE.points.find((point) => point.id === id)?.at["log"]?.value ?? 0) / MIB;
+  const trueHeap = (mib: number): number => 40 + 0.5 * mib;
+  const needOf = ({ arm, point, round }: StartReading, job: number): number => trueHeap(mibOf(point)) + random(`heap-stop/${job}/${arm}/${point}/${round}`).normal(0, 15);
+
+  /** This function gives the record of a job where V8 stops each start that needs more than the limit. With `told`, its failure has the used heap. */
+  const stoppedAt = (told: boolean, phase: HeapPhase = "watch") => (record: StartRecord, job: number): StartRecord => {
+    const fits = record.readings.filter((reading) => needOf(reading, job) < STOP);
+    const failures = record.readings
+      .filter((reading) => needOf(reading, job) >= STOP)
+      .map(({ arm, point, round }) => ({ arm, case: point, round, reason: "reached the heap limit of V8.", kind: "heap" as const, ...(told ? { heap: { phase, used: { value: STOP * MIB, unit: "B" } } } : {}) }));
+    const readings = fits.map((reading) => ({ ...reading, measures: { ...reading.measures, watchHeapPeak: { value: needOf(reading, job) * MIB, unit: "B" } } }));
+    return { ...record, readings, failures };
+  };
+  const cloudOf = (told: boolean, phase?: HeapPhase) => {
+    const result = startLawsOf(HEAP_PLAN, jobsOf(8, EPYC, stoppedAt(told, phase)), OPTIONS);
+    expect(result.problems).toEqual([]);
+    return { result, law: result.laws.find(({ law }) => law.id.includes("/cloud/"))!.law };
+  };
+  const heapAt = (law: Law, mib: number): { readonly value: number; readonly low: number; readonly high: number } => {
+    const value = lawValue(law, { log: mib });
+    if (value.tag === "err") throw new Error(value.error.message);
+    return { value: value.value.value / MIB, low: value.value.interval.low / MIB, high: value.value.interval.high / MIB };
+  };
+
+  it("reads each failure of the arm as a lower bound, and the law holds the true heap at the limit. Without the bounds the law is too low", () => {
+    const { law, result } = cloudOf(true);
+    const without = cloudOf(false).law;
+    const last = law.variables[0]!.max;
+    expect(law.bounds?.length).toBeGreaterThan(5);
+    expect(law.bounds?.every((bound) => bound.value === STOP * MIB && bound.run >= 0)).toBe(true);
+    expect(law.points).toHaveLength(law.fit.residuals.length);
+    expect(without.bounds).toBeUndefined();
+    expect(heapAt(law, last).low).toBeLessThanOrEqual(trueHeap(last));
+    expect(heapAt(law, last).high).toBeGreaterThanOrEqual(trueHeap(last));
+    expect(heapAt(without, last).high).toBeLessThan(trueHeap(last));
+    expect(Math.abs(heapAt(law, last).value - trueHeap(last))).toBeLessThan(Math.abs(heapAt(without, last).value - trueHeap(last)) / 2);
+    // The result still tells each failure, and the summary tells the count of the bounds.
+    expect(result.skipped.some((each) => each.message.includes(`It gives the lower bound ${STOP * MIB} B of watchHeapPeak.`))).toBe(true);
+    expect(lawsSummaryOf(PLAN.id, result)).toContain(`${law.fit.residuals.length} and ${law.bounds!.length} lower bounds`);
+  });
+
+  it("reads no bound for a measure of another phase, and none from the A/A copy", () => {
+    for (const phase of ["start", "ready", "close"] as const) expect(cloudOf(true, phase).law.bounds).toBeUndefined();
+    const copies = jobsOf(8, EPYC, (record, job) => {
+      const stopped = stoppedAt(true)(record, job);
+      return { ...stopped, failures: stopped.failures.filter((each) => each.arm === "cloud~aa") };
+    });
+    for (const { law } of startLawsOf(HEAP_PLAN, copies, OPTIONS).laws) expect(law.bounds).toBeUndefined();
+  });
+
+  it("reads the amount of a variable from the run from the finished starts of the point, only when they agree", () => {
+    const plan = { id: PLAN.id, startLaws: { ...HEAP_SET, variable: { id: "routes", unit: "{route}", scale: "log" as const }, from: "run" as const } };
+    const routed = (spread: number) => (record: StartRecord, job: number): StartRecord => {
+      const stopped = stoppedAt(true)(record, job);
+      return { ...stopped, readings: stopped.readings.map((reading) => ({ ...reading, amounts: { routes: { value: Math.round(1001 * mibOf(reading.point)) + spread * job, unit: "{route}" } } })) };
+    };
+    const same = startLawsOf(plan, jobsOf(8, EPYC, routed(0)), OPTIONS);
+    expect(same.laws.some(({ law }) => (law.bounds?.length ?? 0) > 0)).toBe(true);
+    const spread = startLawsOf(plan, jobsOf(8, EPYC, routed(1)), OPTIONS);
+    expect(spread.laws.every(({ law }) => law.bounds === undefined)).toBe(true);
+    expect(spread.skipped.some((each) => each.message.includes('has no amount of the variable "routes"'))).toBe(true);
   });
 });
 

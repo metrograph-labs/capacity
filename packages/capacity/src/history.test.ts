@@ -61,6 +61,21 @@ describe("the fits of the runs of a law", () => {
     expect(runFits(lineLaw([FIRST, SECOND], [...lineOf(0, 1, 0.001), ...flat])).map((each) => each.run)).toEqual([FIRST]);
   });
 
+  it("reads the lower bounds of the run of each fit", () => {
+    // The line is 1 + 0.001 · rate. The limit is 1.6: each value above it is a bound at the limit, and the noise is 0.2 or less.
+    const starts = lineOf(0, 1, 0.001, 200).map((point, row) => ({ ...point, value: 1 + 0.001 * point.load["rate"]! + 0.2 * wave(row, 5) }));
+    const bounds = starts.filter((point) => point.value > 1.6).map((point) => ({ ...point, value: 1.6 }));
+    const points = starts.filter((point) => point.value <= 1.6);
+    const other = lineOf(1, 1, 0.001);
+    const slopeOf = (law: Law): number => runFits(law)[0]!.constants[1]!.value;
+    const law = lineLaw([FIRST, SECOND], [...points, ...other]);
+    expect(slopeOf(law)).toBeLessThan(0.000_9);
+    expect(Math.abs(slopeOf({ ...law, bounds }) - 0.001)).toBeLessThan(0.000_07);
+    // the bounds of the first run do not move the fit of the second run, and the count is the measured points and the bounds
+    expect(runFits({ ...law, bounds })[1]).toEqual(runFits(law)[1]);
+    expect(runFits({ ...law, bounds })[0]!.points).toBe(200);
+  });
+
   it("gives an empty list for a law with no points, with a form that is not in the catalog, or with two variables", () => {
     const { points: _, ...bare } = NODE_24;
     expect(runFits(bare)).toEqual([]);

@@ -9,6 +9,7 @@ import {
   diskOf,
   dropPageCache,
   freshRun,
+  limitStopOf,
   startProcess,
   type ChildTurn,
   type DiskLimit,
@@ -29,6 +30,7 @@ import { cpuSetsOf } from "./cell.ts";
 import type { Host, Measures } from "./record.ts";
 import { LAG_LIMIT } from "./reads.ts";
 import type { LoadRead } from "./subject/drive.ts";
+import { heapStopIn, heapStopOf, heapStopText, type HeapPhase } from "./subject/heap-stop.ts";
 import { lineReadings, type LineCollection } from "./subject/ready.ts";
 import {
   CHILD_MARGIN,
@@ -194,6 +196,30 @@ export interface FirstStart {
 }
 
 /**
+ * A start failure is a child that passed a limit of the target. The field `heap` is for a child that V8 stopped at its heap
+ * limit. It has the used heap and the phase of the child at that time. The heap that the child needs is that value or more. Thus the
+ * laws read it as a lower bound. A failure of an earlier record, or with no garbage collection in its output, has no `heap`.
+ */
+export interface StartFailure extends FreshSkip {
+  readonly heap?: { readonly phase: HeapPhase; readonly used: Quantity };
+}
+
+/** This function gives a start that adds the heap stop of a child to the end of its `stderr`. A failure of `freshRun` keeps that end as its reason. */
+const withHeapStop =
+  (start: StartChild): StartChild =>
+  async (argv, options) => {
+    const exit = await start(argv, options);
+    const stop = limitStopOf(exit) === "heap" ? heapStopOf(exit) : undefined;
+    return stop === undefined ? exit : { ...exit, stderr: `${exit.stderr.trimEnd()}\n${heapStopText(stop)}\n` };
+  };
+
+/** This function gives the failure of a record from a skip of `freshRun`: with its heap stop when the reason has one. */
+const failureOf = (skip: FreshSkip): StartFailure => {
+  const stop = skip.kind === "heap" ? heapStopIn(skip.reason) : undefined;
+  return stop === undefined ? skip : { ...skip, heap: { phase: stop.phase, used: quantity(stop.used, "B") } };
+};
+
+/**
  * The record of a start case is the reading of each child of one job. It also has the image, the target check,
  * the trees and the stores of the job. It has the order of the children, each failure and each skip.
  *
@@ -220,7 +246,7 @@ export interface StartRecord {
   readonly readings: readonly StartReading[];
   readonly orders: readonly CaseOrder[];
   /** These children passed a limit of the target. Each one has the kind `time`, `memory` or `heap`. */
-  readonly failures: readonly FreshSkip[];
+  readonly failures: readonly StartFailure[];
   /** These children printed a skip line. */
   readonly skipped: readonly FreshSkip[];
 }
@@ -867,7 +893,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     skipScope: "child",
     job: String(run),
     env: { ...benchEnv(), ...host },
-    start: armsStart(true),
+    start: withHeapStop(armsStart(true)),
     ...(placed ? { before } : {}),
   });
 
@@ -915,7 +941,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     disks,
     readings,
     orders: fresh.orders ?? [],
-    failures: fresh.skipped.filter((skip) => skip.kind !== "line"),
+    failures: fresh.skipped.filter((skip) => skip.kind !== "line").map(failureOf),
     skipped: fresh.skipped.filter((skip) => skip.kind === "line"),
   };
   if (value.profile === true && options.profiles !== undefined) cpSync(join(options.work, "profiles"), options.profiles, { recursive: true });

@@ -4,7 +4,7 @@ import { fitLaw, type LawFit, type LawFitOptions } from "./fit.ts";
 import { FORMS, catalogForm, formOf, gridOf, type CatalogForm, type Points } from "./forms.ts";
 import { bootstrapDraws, leastGroups, type Law } from "./law.ts";
 import { sampleLaw, wave } from "./sample.fixture.ts";
-import { constantIntervals } from "./value.ts";
+import { constantIntervals, lawValue } from "./value.ts";
 
 const form = (id: string): CatalogForm => {
   const found = catalogForm(id);
@@ -35,6 +35,57 @@ const fitted = (points: Points, options: LawFitOptions = {}): LawFit => {
 
 /** This function puts the parts of a fit into the sample law. Its variable is the rate. */
 const lawOf = (fit: LawFit): Law => ({ ...sampleLaw(), form: fit.form, constants: fit.constants, replicates: fit.replicates, fit: fit.fit });
+
+describe("the starts that failed at a limit", () => {
+  // Eight jobs start at 11 loads, 2 times each. The heap is 100 MiB + 4 MiB for each unit of the load, with a noise of 40 MiB or less.
+  // The limit is 500 MiB: a start whose heap passes it fails, and its heap has no reading. The true heap reaches the limit at the load 100.
+  const LIMIT = 500;
+  const heapOf = (load: number): number => 100 + 4 * load;
+  const starts = Array.from({ length: 11 }, (_, at) => 10 + 10 * at).flatMap((load) =>
+    Array.from({ length: 16 }, (_, start) => ({ load, job: start % 8, heap: heapOf(load) + 40 * wave(load, start + 1) })),
+  );
+  const failed = starts.map((start) => start.heap >= LIMIT);
+  const forms = [form("constant"), form("linear")];
+  const all: LawFitOptions = { forms, bootstrapGroups: starts.map((start) => start.job), binding: { variable: "rate" }, runs: 200 };
+  const points: Points = { x: starts.map((start) => start.load), y: starts.map((start) => Math.min(LIMIT, start.heap)) };
+  const intervalAt = (fit: LawFit, rate: number): { readonly low: number; readonly high: number } => {
+    const law = lawOf(fit);
+    const read = lawValue({ ...law, variables: [{ ...law.variables[0]!, min: 10, max: 110 }] }, { rate });
+    if (read.tag === "err") throw new Error(read.error.message);
+    return read.value.interval;
+  };
+
+  it("holds the true heap near the limit when each failed start is a lower bound, and is too low without them", () => {
+    expect(failed.filter(Boolean).length).toBeGreaterThan(15);
+    const fit = fitted(points, { ...all, atLeast: failed });
+    expect(fit.form.id).toBe("linear");
+    for (const load of [90, 100, 110]) {
+      const { low, high } = intervalAt(fit, load);
+      expect(low).toBeLessThanOrEqual(heapOf(load));
+      expect(high).toBeGreaterThanOrEqual(heapOf(load));
+    }
+    // the fit of the readings only: each heap past the limit is not in it, thus the law is too low at the limit
+    const kept = starts.filter((_, index) => !failed[index]);
+    const low = fitted({ x: kept.map((start) => start.load), y: kept.map((start) => start.heap) }, { ...all, bootstrapGroups: kept.map((start) => start.job) });
+    expect(intervalAt(low, 100).high).toBeLessThan(heapOf(100));
+    // the fit that takes a bound as a measured value is also too low
+    expect(intervalAt(fitted(points, all), 110).high).toBeLessThan(heapOf(110));
+  });
+
+  it("keeps the residuals of the measured points only, and its method tells the count of the bounds", () => {
+    const fit = fitted(points, { ...all, atLeast: failed });
+    const bounds = failed.filter(Boolean).length;
+    expect(fit.fit.residuals).toHaveLength(starts.length - bounds);
+    expect(fit.fit.method).toContain(`maximum likelihood with ${bounds} lower bounds in ${starts.length} points`);
+  });
+
+  it("gives the fit with no bound for marks that are all false, and an error for wrong marks", () => {
+    const measured = pointsOf((x) => 0.3 + 0.0002 * x, 0.01);
+    expect(fitted(measured, { forms, atLeast: X.map(() => false) })).toEqual(fitted(measured, { forms }));
+    expect(fitLaw(measured, { forms, atLeast: [true] })).toEqual({ tag: "err", error: "The fit has 1 marks of a lower bound for 48 points." });
+    expect(fitLaw(measured, { forms, atLeast: X.map(() => true) })).toEqual({ tag: "err", error: "Each point is a lower bound. A fit needs measured points." });
+  });
+});
 
 describe("fitLaw", () => {
   it("fits a hinge, ranks each form of the catalog, and the interval of the knee holds the knee", () => {

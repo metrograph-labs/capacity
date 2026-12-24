@@ -269,10 +269,10 @@ const valueTable = (heads: readonly string[], count: number, cells: (index: numb
   return details;
 };
 
-/** This function gives the legend of a curve with run points: the law, its interval and the runs. */
-const curveLegend = (level: string): HTMLElement => {
+/** This function gives the legend of a curve with run points: the law, its interval and the runs. With `failed`, it also names the lower bounds. */
+const curveLegend = (level: string, failed: boolean): HTMLElement => {
   const legend = html("ul", "curve-legend");
-  for (const [key, name] of [["law", "law"], ["band", level], ["runs", "runs"]] as const) {
+  for (const [key, name] of [["law", "law"], ["band", level], ["runs", "runs"], ...(failed ? [["bounds", "failed starts: this value or more"] as const] : [])] as const) {
     const item = html("li");
     item.append(html("span", `curve-swatch ${key}`), name);
     legend.append(item);
@@ -282,16 +282,18 @@ const curveLegend = (level: string): HTMLElement => {
 
 /**
  * This function makes the chart of a curve, its sentence of the knee and a table of its values. A curve with run points
- * also draws each point as a dot, with a hit target of 12 px and a tip, and a legend.
+ * also draws each point as a dot, with a hit target of 12 px and a tip, and a legend. A lower bound of the fit is a triangle
+ * that points up, because the true value is there or above it.
  */
 export const curveChart = (curve: Curve, title: string): HTMLElement => {
-  const { points, runs, variable, unit } = curve;
+  const { points, runs, bounds, variable, unit } = curve;
   const xs = points.map((each) => each.x);
   const log = variable.scale === "log" && variable.min > 0;
   const level = `${Math.round(curve.level * 100)} % interval`;
   // A point outside the steps of the curve stays out of the chart. The slack keeps a point at an end of the range.
   const slack = (xs.at(-1)! - xs[0]!) * 1e-9;
-  const shown = runs.filter((each) => each.x >= xs[0]! - slack && each.x <= xs.at(-1)! + slack);
+  const inside = (each: { readonly x: number }): boolean => each.x >= xs[0]! - slack && each.x <= xs.at(-1)! + slack;
+  const shown = [...runs.filter(inside).map((each) => ({ ...each, bound: false })), ...bounds.filter(inside).map((each) => ({ ...each, bound: true }))];
   const box = html("figure", "curve");
   const plot = plotBox((width, tip) => {
     const frame = frameOf(width, {
@@ -321,7 +323,10 @@ export const curveChart = (curve: Curve, title: string): HTMLElement => {
     chart.append(svg("path", { d: areaPath(frame, xs, (index) => points[index]!.high, (index) => points[index]!.low), class: "curve-band" }));
     // The dots of the runs go under the line, thus the line of the law stays clear. Their hit targets go over the line.
     const at = (index: number): { readonly x: number; readonly y: number } => ({ x: xOf(shown[index]!.x), y: frame.yOf(shown[index]!.value) });
-    const marks = shown.map((_, index) => svg("circle", { cx: at(index).x, cy: at(index).y, r: 3, class: "curve-run" }));
+    const marks = shown.map(({ bound }, index) => {
+      const { x, y } = at(index);
+      return bound ? svg("path", { d: `M${x - 4} ${y + 3}L${x} ${y - 4}L${x + 4} ${y + 3}Z`, class: "curve-bound" }) : svg("circle", { cx: x, cy: y, r: 3, class: "curve-run" });
+    });
     chart.append(...marks);
     chart.append(svg("path", { d: linePath(frame, xs, (index) => points[index]!.value), class: "curve-line" }));
     const targets = shown.map((_, index) => svg("circle", { cx: at(index).x, cy: at(index).y, r: 6, class: "curve-run-hit", "data-mark": index }));
@@ -342,9 +347,9 @@ export const curveChart = (curve: Curve, title: string): HTMLElement => {
         rows: (index) => {
           const run = shown[index]!;
           return [
-            html("strong", "", amountText(run.value, unit)),
+            html("strong", "", run.bound ? `${amountText(run.value, unit)} or more` : amountText(run.value, unit)),
             html("span", "", `at ${amountText(run.x, variable.unit)}`),
-            html("span", "", run.date === undefined ? "a run point" : `the run of ${run.date.slice(0, 10)}`),
+            html("span", "", `${run.bound ? "a failed start" : run.date === undefined ? "a run point" : "the run"}${run.date === undefined ? "" : ` of ${run.date.slice(0, 10)}`}`),
           ];
         },
       },
@@ -353,7 +358,7 @@ export const curveChart = (curve: Curve, title: string): HTMLElement => {
   });
   const caption = `${kneeSentence(curve)} ${runsSentence(curve)}`.trim();
   box.append(
-    ...(shown.length > 0 ? [curveLegend(level)] : []),
+    ...(shown.length > 0 ? [curveLegend(level, shown.some((each) => each.bound))] : []),
     plot,
     html("figcaption", "curve-caption", caption),
     valueTable([variable.id, "value", level], points.length, (index) => {

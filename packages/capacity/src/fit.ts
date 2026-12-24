@@ -34,6 +34,14 @@ export interface LawFitOptions {
    * the wrong model for it.
    */
   readonly bootstrapGroups?: readonly SeparableGroup[];
+  /**
+   * The value `true` tells that the value of a point is a lower bound: the true value is at this value or above it. An example
+   * is the heap of a start that V8 stopped at its heap limit. The default is a measured value at each point.
+   *
+   * With a bound, each fit is the maximum likelihood of normal errors. Thus a bound is not a measured value of the fit. The
+   * held-out residual of a bound is 0 when the prediction is at the bound or above it.
+   */
+  readonly atLeast?: readonly boolean[];
   /** This number is the number of runs of the bootstrap. The default is `SEPARABLE_BOOTSTRAP_RUNS` of rigor-statistics. */
   readonly runs?: number;
   /** This seed starts the draws of the bootstrap. The default is 1. */
@@ -68,6 +76,9 @@ export interface LawFit extends Pick<Law, "form" | "constants" | "replicates" | 
  * the other groups. The replicates of the winner come from a bootstrap of the whole groups of `bootstrapGroups`. The losers of the record are
  * the other forms with a held-out prediction at each point.
  *
+ * The option `atLeast` marks the points that are lower bounds. Each fit, each held-out fit and each bootstrap run reads
+ * them as bounds. The residuals of the record are the residuals of the measured points only, in their order.
+ *
  * The function gives an error for points that a fit cannot use, and when no form has a held-out prediction at each point.
  * It gives an error for fewer groups of the bootstrap than `leastGroups` of the level 0.95, because their draws are too few for an interval.
  */
@@ -95,7 +106,11 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
         `${bootstrapDraws(bootstrapCount)}. The level ${DEFAULT_LEVEL} needs ${leastCount(DEFAULT_LEVEL)}, thus ${leastBootstrap} groups or more.`,
     );
   }
-  const weighted = residual === "relative" ? { weights: points.y.map((y) => 1 / (y * y)) } : {};
+  const { atLeast } = options;
+  if (atLeast !== undefined && atLeast.length !== n) return err(`The fit has ${atLeast.length} marks of a lower bound for ${n} points.`);
+  const bounds = atLeast?.filter(Boolean).length ?? 0;
+  if (bounds === n) return err("Each point is a lower bound. A fit needs measured points.");
+  const read = { ...(residual === "relative" ? { weights: points.y.map((y) => 1 / (y * y)) } : {}), ...(atLeast === undefined || bounds === 0 ? {} : { atLeast }) };
 
   const models: Record<string, SeparableModel<number>> = {};
   const skipped: FormRank[] = [];
@@ -105,7 +120,7 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
     if (reason === undefined) models[form.id] = model;
     else skipped.push({ form: form.id, error: { mae: Number.NaN, rmse: Number.NaN }, missing: n, reason });
   }
-  const ranked = rankSeparable(models, points.x, points.y, { groups, residual, ...weighted });
+  const ranked = rankSeparable(models, points.x, points.y, { groups, residual, ...read });
   const ranks: FormRank[] = [
     ...ranked.map((rank): FormRank => ({
       form: rank.id,
@@ -121,10 +136,10 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
   }
   const winner = forms.find((form) => form.id === best.id) as CatalogForm;
   const model = models[best.id] as SeparableModel<number>;
-  const held = heldOutSeparable(model, points.x, points.y, { groups, residual, ...weighted });
+  const held = heldOutSeparable(model, points.x, points.y, { groups, residual, ...read });
   const boot = bootstrapSeparable(model, points.x, points.y, {
     groups: bootstrapGroups,
-    ...weighted,
+    ...read,
     runs: options.runs ?? SEPARABLE_BOOTSTRAP_RUNS,
     seed: options.seed ?? 1,
   });
@@ -141,13 +156,13 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
     .filter((rank) => rank.missing === 0 && rank.reason === undefined)
     .map((rank) => ({ form: rank.form, error: rank.error }));
   const method =
-    `separable least squares: ${Object.keys(models).length} forms ranked by the rmse of the held-out residuals of ${groupCount} groups, ` +
+    `${bounds === 0 ? "separable least squares" : `separable maximum likelihood with ${bounds} ${bounds === 1 ? "lower bound" : "lower bounds"} in ${n} points`}: ${Object.keys(models).length} forms ranked by the rmse of the held-out residuals of ${groupCount} groups, ` +
     `${boot.replicates.length} fits in ${boot.runs} bootstrap runs of ${bootstrapCount} whole groups (seed ${boot.seed})`;
   return ok({
     form: formOf(winner, binding),
     constants,
     replicates: boot.replicates,
-    fit: { method, residual, residuals: held.residuals, losers },
+    fit: { method, residual, residuals: held.residuals.filter((_, index) => atLeast?.[index] !== true), losers },
     ranks,
   });
 };

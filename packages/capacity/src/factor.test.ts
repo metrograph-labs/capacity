@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { checkLaw } from "./check.ts";
 import { MEASURED_CPU, cpuFactor, moveLaw } from "./factor.ts";
 import type { Law, LawProblem } from "./law.ts";
-import { sampleLaw, wave } from "./sample.fixture.ts";
+import { sampleLaw, samplePoints, wave } from "./sample.fixture.ts";
 import { lawValue } from "./value.ts";
 
 const must = <T>(result: Result<T, LawProblem>): T => {
@@ -76,10 +76,12 @@ describe("a moved law", () => {
   const factor = must(cpuFactor(sampleLaw(), onSlow(1.6)));
 
   it("has the value of the other machine at each load, and passes the check of a law", () => {
-    const moved = must(moveLaw(sampleLaw(), factor, "node-http/reply/xeon-8370c/cpu"));
+    const measured = { ...sampleLaw(), points: samplePoints(), bounds: samplePoints().slice(0, 1) };
+    const moved = must(moveLaw(measured, factor, "node-http/reply/xeon-8370c/cpu"));
     expect(checkLaw(moved)).toEqual([]);
     expect(moved.conditions).toMatchObject({ "cpu.model": SLOW, [MEASURED_CPU]: "AMD EPYC 7763" });
     expect(moved.points).toBeUndefined();
+    expect(moved.bounds).toBeUndefined();
     for (const rate of [100, 700, 2500, 4000]) expect(valueAt(moved, rate).value).toBeCloseTo(valueAt(onSlow(1.6), rate).value, 10);
   });
 

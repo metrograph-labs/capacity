@@ -810,7 +810,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 - **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
-- **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve.
+- **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve. The lower bounds of a fit are in `bounds`, and the site draws them as triangles.
 - **The bootstrap draws jobs.** The plan fixes its rates, thus a rate is not a random unit. The independent unit is the job: one runner machine that measures each rate. Each run of the bootstrap draws whole jobs (`bootstrapGroups`). Thus each replicate has each rate, and its interval has the variation between the machines. The held-out fit holds out whole rates, because it ranks the shape of each form.
 - **The served share.** A measure with the field `served` keeps only the points where the subject keeps up with the offered rate. The range of the law is the range of these points, and the law has the condition `served`.
 - **The tail count.** A quantile measure with the field `tail` keeps only the points with enough arrivals for its quantile. The law has the condition `tail`.
@@ -1677,6 +1677,7 @@ A start case can also model the disk, the page cache and the other processes of 
 | `writeStore`, `writeRows`, `writeWall`, `writeCpu` | The longest time of one write: the store, the build of the rows, the wall time and the CPU time. |
 
 - **A start that does not fit.** A child that passes a limit of the target is a failure of its arm on its point, with a kind. The kind `time` is the time limit of the child. The kind `memory` is the memory limit of the container. The kind `heap` is the heap limit of V8. A failure has no reading, and the other arms still start.
+- **The used heap at a stop.** V8 prints its last garbage collections before it stops a child at its heap limit. The failure keeps the used heap before the last one in `heap.used`, and the phase of the child in `heap.phase`. The heap limit itself is no such value: V8 with a limit of 144 MiB stopped a child at 46 MiB of used heap.
 - **The ready windows.** `windowReads` gives the read of each child in each window. A child with a reading is `ready` when its readiness and one probe interval are in the window. Else it is `late`.
 - **A failure in a window.** A child over the time limit is `late` in a window when the window and its late margin are in the limit of the child. The late margin is the start of the container, the longest copy of the point and the longest time of a child after its open. Each other failure has `no read`.
 - **The observations.** `observationReads` compares each fact of the target machine with the reads of the children of its arm and its A/A copy. A disagreement is a problem: the lab does not model the time of the machine. A fact with a child of `no read` is a problem too.
@@ -1839,6 +1840,9 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - The conditions hold the image, the seeder, the commit and a hash of the arm and of the target. Thus a law of one build does not mix with a law of another build.
 - The A/A pairs of the base on the CPU model and the kind of start give the noise floor of each measure.
 - A start that passed a limit of the target has no reading. The result tells it in `skipped`.
+- A start that V8 stopped at its heap limit gives a lower bound of the heap peak of its phase: `heapPeak` or `watchHeapPeak`. The fit reads the bound with `atLeast`, and the law keeps it in `bounds`. A bound does not count as one of the 40 points.
+- With a variable from the run, a failed start gives no amount. It takes the amount of the finished starts of its arm on its point, when each point of the arm has only one amount.
+- A record from before the field `heap` gives no bound.
 - A plan has a law set or a start law set, not the two. A plan with a start law set has only start cases.
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 

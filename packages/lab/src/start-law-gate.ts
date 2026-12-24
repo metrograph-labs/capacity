@@ -119,7 +119,7 @@ export const startLawGateOf = (plan: Plan, jobs: readonly LawJob[], laws: readon
       const read: GateJob =
         measure === undefined
           ? { job, reads: [], noRead: `The start law set of the plan has no measure "${place.law}".` }
-          : group === undefined || record === undefined
+          : group === undefined || group.points.length === 0 || record === undefined
             ? { job, reads: [], noRead: `The job has no reading of the arm "${place.arm}" at the ${place.start} start. ${failed[0] ?? ""}`.trim() }
             : jobReadsOf(law, measure, set, timed, group, record, failed);
       byLaw.set(law.id, [...(byLaw.get(law.id) ?? []), read]);

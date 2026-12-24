@@ -67,6 +67,7 @@ import { heapAfterGc, processIo, processMemory, startBallast, watchHeap, watchIo
 import { watchEventLoop, type LoopSpan } from "@mark1russell7/lag/node";
 import { errorMessage } from "@mark1russell7/text";
 import type { AppRunFile } from "../start-app.ts";
+import { PHASE_LINES } from "./heap-stop.ts";
 import { READY_POLL_MS, httpProbe, lineRecorder, runLineFields, textWatch, type LineRecorder } from "./ready.ts";
 /** This time is the longest close, in milliseconds. It is in the margin of the time limit of a child. */
 const CLOSE_GRACE_MS = 10_000;
@@ -234,6 +235,8 @@ const startCpu = (cpuToReady.user + cpuToReady.system) / 1000;
 const ms = at - started;
 const readiness = at - copyMs - ballastMs;
 const heapOfStart = startHeap.stop();
+// A child that V8 stops at its heap limit prints no JSON line. The line of each phase tells the lab where V8 stopped it (`heapStopOf`).
+writeSync(1, `${PHASE_LINES.ready}\n`);
 const io = processIo();
 const memory = processMemory();
 const live = heapAfterGc();
@@ -272,6 +275,7 @@ const driver = load === undefined ? undefined : await driverOf(load.control);
 loop.span();
 const watch = watchMemory();
 const heapOfWatch = watchHeap();
+writeSync(1, `${PHASE_LINES.watch}\n`);
 const cpuOfReady = process.cpuUsage();
 const watchStarted = performance.now();
 driver?.socket.write(`${watchMs}\n`);
@@ -286,6 +290,7 @@ const recorded = runLineFields(kinds, recorders.flatMap((each) => each.lines()),
 const watched = watch.peak();
 watch.stop();
 const watchedHeap = heapOfWatch.stop();
+writeSync(1, `${PHASE_LINES.close}\n`);
 
 // The driver answers after the last reply. The app is still open, thus it can give the replies of the end of the watch.
 let loadReads: unknown = null;

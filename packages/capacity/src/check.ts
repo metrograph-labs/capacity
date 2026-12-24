@@ -204,15 +204,22 @@ export const checkLaw = (law: Law): readonly LawProblem[] => {
     if (law.points.length !== law.fit.residuals.length) {
       add("point", "points", `The law has ${law.points.length} points and ${law.fit.residuals.length} residuals. Each point has one residual.`);
     }
-    law.points.forEach((point, index) => {
-      const path = `points[${index}]`;
+  }
+  // The bounds of the fit: each from a run of the evidence. A bound has no residual. A load where each start failed is past the range of the measured points.
+  if (law.bounds !== undefined) {
+    if (law.points === undefined) add("point", "bounds", "The law has bounds and no points. The bounds are a part of the points of the fit.");
+    if (law.bounds.length === 0) add("point", "bounds", "The list of the bounds is empty. A law with no bound has no list.");
+  }
+  for (const [list, measured] of [["points", true], ["bounds", false]] as const) {
+    law[list]?.forEach((point, index) => {
+      const path = `${list}[${index}]`;
       const names = Object.keys(point.load);
       const other = names.find((name) => !variables.includes(name));
       if (other !== undefined) add("point", `${path}.load.${other}`, `The law has no variable "${other}".`);
       for (const variable of law.variables) {
         const load = point.load[variable.id];
         if (load === undefined || !finite(load)) add("point", `${path}.load.${variable.id}`, `The point gives no finite value for the variable "${variable.id}".`);
-        else if (load < variable.min || load > variable.max) add("point", `${path}.load.${variable.id}`, `The value ${load} is outside the range of "${variable.id}".`);
+        else if (measured && (load < variable.min || load > variable.max)) add("point", `${path}.load.${variable.id}`, `The value ${load} is outside the range of "${variable.id}".`);
       }
       if (!finite(point.value)) add("point", `${path}.value`, "The value is not a finite number.");
       if (!Number.isInteger(point.run) || point.run < 0 || point.run >= law.evidence.runs.length) {

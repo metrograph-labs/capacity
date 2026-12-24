@@ -31,6 +31,7 @@ import {
 } from "./laws.ts";
 import type { StartReading, StartRecord } from "./start-measure.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure } from "./start-record.ts";
+import type { HeapPhase } from "./subject/heap-stop.ts";
 import { isStartCase, type StartArm, type StartCase } from "./start.ts";
 import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
 
@@ -168,13 +169,28 @@ export interface StartLawPoint {
   readonly timed: Timed;
 }
 
-/** A start group holds the points of one arm and one kind of start on one CPU model, and the facts that they share. */
+/** A start law bound is a start that V8 stopped at its heap limit. The measure of its phase was `value` or more, in the unit of `START_MEASURES`. */
+export interface StartLawBound {
+  readonly measure: StartMeasure;
+  readonly value: number;
+  readonly x: number;
+  readonly timed: Timed;
+}
+
+/**
+ * This table gives the measure of the heap in each phase of a child. V8 can stop a child at the work of the program between
+ * the two phases, or at its close. No measure reads the heap at these times.
+ */
+const PHASE_MEASURES: Readonly<Record<HeapPhase, StartMeasure | undefined>> = { start: "heapPeak", ready: undefined, watch: "watchHeapPeak", close: undefined };
+
+/** A start group holds the points of one arm and one kind of start on one CPU model. It also has the lower bounds of its failures, and the facts that they share. */
 export interface StartGroup {
   readonly arm: string;
   readonly start: StartKind;
   readonly facts: Facts;
   readonly first: string;
   readonly points: StartLawPoint[];
+  readonly bounds: StartLawBound[];
 }
 
 /** An A/A pair is the reading of the base and the reading of its A/A copy, on one point in one round of one job. */
@@ -225,6 +241,24 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
   const failures: LawsProblem[] = [];
   const groups = new Map<string, StartGroup>();
   const pairs = new Map<StartKind, AaPair[]>();
+  /** This function gives the amount of the variable in the seeded store of a point. */
+  const seededSize = (record: StartRecord, id: string) => {
+    const after = record.case.points.find((point) => point.id === id)?.after;
+    return (record.points.find((point) => point.id === id) ?? record.points.find((point) => point.id === after))?.sizes[set.variable.id];
+  };
+  /** This function gives the group of an arm and a kind of start, or undefined. A record with other facts than the group is a problem. */
+  const groupOf = (record: StartRecord, arm: StartArm, start: StartKind, job: string): StartGroup | undefined => {
+    const key = `${arm.id}/${start}`;
+    const facts: Facts = { subject: record.case.subject, conditions: startConditionsOf(record, arm, start, set) };
+    const group = groups.get(key) ?? { arm: arm.id, start, facts, first: job, points: [], bounds: [] };
+    groups.set(key, group);
+    const changed = differences(group.facts, facts);
+    if (changed.length === 0) return group;
+    problems.push({ code: "case", path: `${base}/${key}`, message: `The record of ${job} differs from the record of ${group.first} in ${changed.join(", ")}.` });
+    return undefined;
+  };
+  // A failed start gives no amount of a variable from the run. The amounts of the finished starts stand for it, by arm and point.
+  const runAmounts = new Map<string, Map<string, Set<number>>>();
   for (const { timed, starts } of jobs) {
     const job = jobName(timed);
     for (const record of starts) {
@@ -241,32 +275,60 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
           if (reading.arm !== `${baseArm}~aa`) problems.push({ code: "read", path: base, message: `The reading of the point "${reading.point}" in ${job} has the arm "${reading.arm}". The case has no such arm.` });
           continue;
         }
-        const key = `${arm.id}/${start}`;
-        const facts: Facts = { subject: record.case.subject, conditions: startConditionsOf(record, arm, start, set) };
-        const group = groups.get(key) ?? { arm: arm.id, start, facts, first: job, points: [] };
-        groups.set(key, group);
-        const changed = differences(group.facts, facts);
-        if (changed.length > 0) {
-          problems.push({ code: "case", path: `${base}/${key}`, message: `The record of ${job} differs from the record of ${group.first} in ${changed.join(", ")}.` });
-          continue;
-        }
-        const casePoint = record.case.points.find((point) => point.id === reading.point);
-        const seeded = record.points.find((point) => point.id === reading.point) ?? record.points.find((point) => point.id === casePoint?.after);
-        const size = set.from === "run" ? reading.amounts?.[set.variable.id] : seeded?.sizes[set.variable.id];
+        const group = groupOf(record, arm, start, job);
+        if (group === undefined) continue;
+        const size = set.from === "run" ? reading.amounts?.[set.variable.id] : seededSize(record, reading.point);
         if (size === undefined) {
           const where = set.from === "run" ? `The run of the arm "${reading.arm}" on the point "${reading.point}" in ${job} gave no amount` : `The store of the point "${reading.point}" in ${job} has no size`;
-          problems.push({ code: "read", path: `${base}/${key}`, message: `${where} of the variable "${set.variable.id}".` });
+          problems.push({ code: "read", path: `${base}/${arm.id}/${start}`, message: `${where} of the variable "${set.variable.id}".` });
           continue;
         }
-        group.points.push({ reading, x: valueIn(size, set.variable.unit), timed });
+        const x = valueIn(size, set.variable.unit);
+        group.points.push({ reading, x, timed });
+        const ofArm = runAmounts.get(arm.id) ?? new Map<string, Set<number>>();
+        runAmounts.set(arm.id, ofArm.set(reading.point, (ofArm.get(reading.point) ?? new Set<number>()).add(x)));
         if (arm.id === baseArm) {
           const aa = record.readings.find((each) => each.arm === `${baseArm}~aa` && each.point === reading.point && each.round === reading.round);
           if (aa !== undefined) pairs.set(start, [...(pairs.get(start) ?? []), { base: reading, aa, timed }]);
         }
       }
+    }
+  }
+  /** This function gives the amount of the variable in the seeded store of a point, in the unit of the set. */
+  const seededAmountOf = (record: StartRecord, point: string): number | undefined => {
+    const size = seededSize(record, point);
+    return size === undefined ? undefined : valueIn(size, set.variable.unit);
+  };
+  /**
+   * This function gives the amount of the finished starts of an arm on a point. It gives none when a point of the arm has two
+   * amounts or more. The amount then moves from start to start, thus nobody knows the amount of the failed start.
+   */
+  const runAmountOf = (arm: string, point: string): number | undefined => {
+    const ofArm = runAmounts.get(arm);
+    if (ofArm === undefined || [...ofArm.values()].some((amounts) => amounts.size > 1)) return undefined;
+    return [...(ofArm.get(point) ?? [])][0];
+  };
+  /** This function puts the lower bound of a failure in its group. It gives the text of what the laws read from the failure. */
+  const boundText = (record: StartRecord, failure: StartRecord["failures"][number], start: StartKind, timed: Timed): string => {
+    const none = "A failure has no reading.";
+    const arm = record.case.arms.find((each) => each.id === failure.arm);
+    const measure = failure.heap === undefined ? undefined : PHASE_MEASURES[failure.heap.phase];
+    // The A/A copy gives only the noise. A failure of the copy has no pair, thus the laws read nothing from it.
+    if (failure.heap === undefined || measure === undefined || arm === undefined) return none;
+    const value = valueIn(failure.heap.used, START_MEASURES[measure]);
+    const x = set.from === "run" ? runAmountOf(arm.id, failure.case) : seededAmountOf(record, failure.case);
+    if (x === undefined) return `${none} Its lower bound of ${measure} has no amount of the variable "${set.variable.id}".`;
+    const group = groupOf(record, arm, start, jobName(timed));
+    if (group === undefined) return none;
+    group.bounds.push({ measure, value, x, timed });
+    return `${none} It gives the lower bound ${value} ${START_MEASURES[measure]} of ${measure}.`;
+  };
+  for (const { timed, starts } of jobs) {
+    for (const record of starts) {
       for (const failure of record.failures) {
-        const start = kinds.get(failure.case) ?? "first";
-        failures.push({ code: "case", path: `${base}/${failure.arm}/${start}`, message: `The start on the point "${failure.case}" in round ${failure.round} of ${job} failed with the kind ${failure.kind}: ${failure.reason} A failure has no reading.` });
+        const start = record.case.points.find((point) => point.id === failure.case)?.after === undefined ? "first" : "second";
+        const text = boundText(record, failure, start, timed);
+        failures.push({ code: "case", path: `${base}/${failure.arm}/${start}`, message: `The start on the point "${failure.case}" in round ${failure.round} of ${jobName(timed)} failed with the kind ${failure.kind}: ${failure.reason} ${text}` });
       }
     }
   }
@@ -285,6 +347,9 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
  *   5 jobs or more (`leastCount` and `leastGroups` of the level 0.95), because the bootstrap draws whole jobs.
  * - **The noise:** the A/A pairs of the base on the CPU model and the kind of start give the noise floor of each measure.
  * - **The failures:** a start that passed a limit of the target has no reading. The result tells it in `skipped`.
+ *   V8 stops a start at its heap limit. The used heap at that stop is a lower bound of the heap peak of its phase. The start
+ *   has the measure `heapPeak`, and the watch has `watchHeapPeak`. The fit reads the bound at the amount of the point. Without it, the law
+ *   reads only the starts that fit in the limit, and its values near the limit are too low. A bound does not count as a point.
  * - **The fit and the knee:** the same as for the laws of load (`fitLawFrom`, `kneeOf`).
  */
 export const startLawsOf = (plan: { readonly id: string; readonly startLaws?: StartLawSet }, jobs: readonly LawJob[], options: LawsOptions = {}): Laws => {
@@ -350,7 +415,8 @@ export const startLawsOf = (plan: { readonly id: string; readonly startLaws?: St
           problems.push({ code: "read", path: id, message: `${missing.length} readings have no value of ${measure.id}.` });
           continue;
         }
-        const runs = uniqueRuns(each.points.flatMap((point) => (point.timed.run === null ? [] : [point.timed.run])));
+        const bounds = each.bounds.filter((bound) => bound.measure === measure.id);
+        const runs = uniqueRuns([...each.points, ...bounds].flatMap((point) => (point.timed.run === null ? [] : [point.timed.run])));
         const result = fitLawFrom(
           {
             id,
@@ -363,6 +429,7 @@ export const startLawsOf = (plan: { readonly id: string; readonly startLaws?: St
             x: each.points.map((point) => point.x),
             y,
             jobs: each.points.map((point) => point.timed),
+            bounds: { x: bounds.map((bound) => bound.x), y: bounds.map((bound) => bound.value), jobs: bounds.map((bound) => bound.timed) },
             conditions: each.facts.conditions,
             runs,
             noise,

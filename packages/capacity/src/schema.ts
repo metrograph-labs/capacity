@@ -52,6 +52,8 @@ const conditionsSchema = z.record(
   z.union([z.string(), z.number(), z.boolean(), z.strictObject({ value: z.number(), unit: z.string() })]),
 );
 
+const runPointsSchema = z.array(z.strictObject({ load: z.record(z.string(), z.number()), value: z.number(), run: z.number(), job: z.string() }));
+
 const constantsSchema = z.array(z.strictObject({ id: z.string(), value: z.number() }));
 
 /**
@@ -77,7 +79,8 @@ export const lawSchema: z.ZodType<Law> = z.strictObject({
     residuals: z.array(z.number()),
     losers: z.array(z.strictObject({ form: z.string(), error: fitErrorSchema })),
   }),
-  points: z.array(z.strictObject({ load: z.record(z.string(), z.number()), value: z.number(), run: z.number(), job: z.string() })).exactOptional(),
+  points: runPointsSchema.exactOptional(),
+  bounds: runPointsSchema.exactOptional(),
   history: z
     .array(z.strictObject({ run: runSchema, form: z.string(), points: z.number(), constants: constantsSchema, conditions: conditionsSchema.exactOptional() }))
     .exactOptional(),

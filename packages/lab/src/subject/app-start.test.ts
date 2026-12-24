@@ -8,6 +8,7 @@ import type { AppRun } from "@mark1russell7/capacity";
 import { afterAll, describe, expect, it } from "vitest";
 import { FIXTURE } from "../app-fixtures.ts";
 import { APP_START_PROGRAM, FAKES_PROGRAM, appRunOf, readTreeApp, type AppFakesFile, type AppLoad, type AppRunFile, type TreeApp } from "../start-app.ts";
+import { heapStopOf } from "./heap-stop.ts";
 import { lineRecorder, runLineFields } from "./ready.ts";
 
 const PROGRAM = fileURLToPath(new URL(`./${APP_START_PROGRAM}`, import.meta.url));
@@ -34,9 +35,9 @@ interface End {
 /**
  * This function writes the run file of a tree and a store of one file, and it starts the program as the lab does. With
  * `home`, the app opens the store in place. Else the program copies the store first. `watch` is the time of the watch in milliseconds.
- * The flags `extra` come after the flags of the lab. `load` is the load of HTTP of the run file.
+ * The flags `extra` come after the flags of the lab. `load` is the load of HTTP of the run file. The flags `node` are flags of Node.
  */
-const launch = (tree: TreeApp, home = false, watch = 100, extra: readonly string[] = [], load?: AppRunFile["load"]): End => {
+const launch = (tree: TreeApp, home = false, watch = 100, extra: readonly string[] = [], load?: AppRunFile["load"], node: readonly string[] = []): End => {
   const work = mkdtempSync(join(tmpdir(), "capacity-app-start-"));
   folders.push(work);
   const store = join(work, "store");
@@ -45,7 +46,7 @@ const launch = (tree: TreeApp, home = false, watch = 100, extra: readonly string
   const { file, options } = appRunOf(tree, FIXTURE);
   const run = join(work, "run.json");
   writeFileSync(run, JSON.stringify({ ...file, load }));
-  const args = ["--expose-gc", ...options, PROGRAM, "--run", run, "--case", "small", home ? "--home" : "--seeded", store, "--watch", String(watch), ...extra];
+  const args = ["--expose-gc", ...node, ...options, PROGRAM, "--run", run, "--case", "small", home ? "--home" : "--seeded", store, "--watch", String(watch), ...extra];
   const child = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 60_000 });
   const last = child.stdout.trim().split("\n").at(-1) ?? "";
   return { code: child.status, stdout: child.stdout, stderr: child.stderr, line: last.startsWith("{") ? (JSON.parse(last) as Record<string, unknown>) : undefined };
@@ -65,6 +66,17 @@ describe("the program app-start", () => {
     expect(end.line?.["limit"]).toBeGreaterThan(0);
     expect(end.line?.["startCpu"]).toBeGreaterThan(0);
     for (const span of ["startLoop", "watchLoop"]) expect(end.line?.[span]).toMatchObject({ longestMs: expect.any(Number), blockCount: expect.any(Number) });
+  });
+
+  it.each([["fill-start", "start"], ["fill-watch", "watch"]] as const)("tells the phase and the used heap of an app that V8 stops at its heap limit, in the mode %s", (mode, phase) => {
+    const end = launch(treeWith({ env: { FIXTURE_STORE: "{store}", FIXTURE_MODE: mode } }), false, 20_000, [], undefined, ["--max-old-space-size=48"]);
+    expect(end.code).not.toBe(0);
+    expect(end.line).toBeUndefined();
+    const stop = heapStopOf(end);
+    expect(stop?.phase).toBe(phase);
+    // V8 stops at about 46 MiB of used heap. The heap size limit of the process is much higher, because it also has the space of the new objects.
+    expect(stop?.used).toBeGreaterThan(30 * 2 ** 20);
+    expect(stop?.used).toBeLessThan(64 * 2 ** 20);
   });
 
   it("keeps a CPU profile from the import of the app to ready with --profile, with the frames of the script of the run (CAP-115)", () => {

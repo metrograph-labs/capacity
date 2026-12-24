@@ -81,6 +81,17 @@ describe("the run points of a curve", () => {
     expect(runsOf({ ...law, points: [{ ...points[0]!, run: 99 }] }, "rate")).toEqual([{ x: 100, value: 0.02, run: 99, date: undefined }]);
   });
 
+  it("keeps the lower bounds of the fit apart from its points, and tells their count", () => {
+    const law = lawFile(entry("node-http", "cpu.request").path);
+    const points = [{ load: { rate: 100 }, value: 0.02, run: 0, job: "2026-11-20T06:00:00.000Z" }];
+    const bounds = [{ load: { rate: 1000 }, value: 0.05, run: 0, job: "2026-11-20T06:00:00.000Z" }];
+    const result = curveOf({ ...law, points, bounds }, undefined);
+    if (typeof result === "string") throw new Error(result);
+    expect(result.runs.map((each) => each.x)).toEqual([100]);
+    expect(result.bounds).toEqual([{ x: 1000, value: 0.05, run: 0, date: law.evidence.runs[0]!.date }]);
+    expect(runsSentence(result)).toBe("The dots are the 1 points of the fit, from 1 run. The fit also reads 1 start that failed at a limit as a lower bound.");
+  });
+
   it("gives a law file with no points a curve with no run points and no sentence of them", () => {
     const { points: _points, ...old } = lawFile(entry("node-http", "cpu.request").path);
     const result = curveOf(old, undefined);
