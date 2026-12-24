@@ -726,8 +726,9 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The window.** The option `--refresh` reads the runs of the 7 days before the read (`REFRESH_DAYS`).
 - **The wait.** The runs before the merge of the one workflow of pull requests are of other workflows (`ONE_PULL_SINCE`, CAP-126). Thus the refresh writes no values until its 7 days start after that merge. That is the case from 9 December 2026.
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
-- **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
-- **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+- **The workflow.** `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change and the peak is within the share, it opens a pull request with the token of the App.
+- **The gate.** The check of the conventions in the CI of that pull request reads the new values. The pull request merges by itself when its checks pass.
+- **A peak above the share.** The refresh then opens no pull request, because the check refuses its values. The run gives a warning, and its summary has the peak and its parts. A person decides about the share.
 - **The peak.** The command also tells the peak of the rule with the new values, its parts and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
 
 ##### The first refresh
