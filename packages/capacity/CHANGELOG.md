@@ -1,5 +1,11 @@
 # @mark1russell7/capacity
 
+## 0.2.14
+
+### Patch Changes
+
+- a47ac7b: The package has the law of a page start: `pageStart` gives the round trips, the network time and the CPU time of a page on a device, and `pageStartKnees` gives the count of files and the bytes where a different part sets the cost.
+
 ## 0.2.13
 
 ### Patch Changes
