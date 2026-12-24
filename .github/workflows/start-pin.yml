@@ -1,0 +1,120 @@
+# The pin of this repository in each app with a start gate. An app calls start-gate.yml at a commit of this repository, and the
+# gate reads the limits files at that commit. Thus new limits act in the app only after its pin moves.
+#
+# - A push to main that changes a limits file starts this workflow. A person can also start it by hand.
+# - For each app of the limits files, the job reads the pin in the workflow start-gate.yml of the app. It compares the limits
+#   files at the pin with those of main (start-pin.main.ts). When a file of the app differs, it moves each pin.
+# - The change goes to the branch capacity-pin of the app as one pull request. A later change of the limits moves the same
+#   pull request. It merges when its checks pass: the start gate of the app then runs with the new limits.
+# - The App needs the access "contents", "pull requests" and "workflows" to the repository of the app.
+name: Start pin
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - packages/capacity/limits/*.limits.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The latest commit of main has all the limits. Thus a newer run waits for the run before it, and then moves the pin again.
+concurrency:
+  group: start-pin
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  apps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      apps: ${{ steps.apps.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: apps
+        name: The apps of the limits files
+        run: |
+          apps=$(jq -cs --arg owner "$GITHUB_REPOSITORY_OWNER" '[.[] | select(.format == "capacity-start-limits/1" and .app != null) | .app]
+            | unique | map({url: ., repo: (sub("^https://github.com/"; "") | sub("\\.git$"; ""))}) | map(select(.repo | startswith($owner + "/")))
+            | map(. + {name: (.repo | split("/")[1])})' packages/capacity/limits/*.limits.json)
+          echo "The apps: $apps" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "apps=$apps" >> "$GITHUB_OUTPUT"
+
+  move:
+    needs: apps
+    if: ${{ needs.apps.outputs.apps != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        app: ${{ fromJSON(needs.apps.outputs.apps) }}
+    steps:
+      # The history gives the limits files at the pin of the app.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - name: Make the token of the App
+        id: app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ vars.VERSION_PR_APP_ID }}
+          private-key: ${{ secrets.VERSION_PR_APP_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ${{ matrix.app.name }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ matrix.app.repo }}
+          path: app
+          persist-credentials: false
+      - id: move
+        name: The move of the pins
+        env:
+          APP: ${{ matrix.app.url }}
+        run: |
+          workflow=app/.github/workflows/start-gate.yml
+          pin=$(node packages/lab/src/start-pin.main.ts commit "$workflow")
+          # A pin that is not on main comes from a trial of a branch. This workflow does not move it back.
+          git merge-base --is-ancestor "$pin" "$GITHUB_SHA" || { echo "::error::The pin $pin is not a commit before $GITHUB_SHA."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/earlier"
+          git archive "$pin" packages/capacity/limits | tar -x -C "$RUNNER_TEMP/earlier" --strip-components=3
+          node packages/lab/src/start-pin.main.ts move --app "$APP" --to "$GITHUB_SHA" --earlier "$RUNNER_TEMP/earlier" \
+            --limits packages/capacity/limits --body "$RUNNER_TEMP/body.md" "$workflow"
+      - name: The pull request of the app
+        if: ${{ steps.move.outputs.changed != '[]' }}
+        working-directory: app
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          REPO: ${{ matrix.app.repo }}
+        run: |
+          branch=capacity-pin
+          title="ci: move the start gate to the limits of capacity ${GITHUB_SHA:0:7}"
+          base=$(git rev-parse --abbrev-ref HEAD)
+          git config user.name "start-pin[bot]"
+          git config user.email "start-pin@users.noreply.github.com"
+          git checkout -q -b "$branch"
+          git commit -q -a -m "$title"
+          git push -q --force "https://x-access-token:$GH_TOKEN@github.com/$REPO.git" "HEAD:refs/heads/$branch"
+          url=$(gh pr list -R "$REPO" --state open --head "$branch" --json url --jq '.[0].url // ""')
+          if [ -n "$url" ]; then
+            gh pr edit "$url" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          else
+            url=$(gh pr create -R "$REPO" --base "$base" --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
+          fi
+          echo "The pull request: $url" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh pr merge "$url" --auto --merge

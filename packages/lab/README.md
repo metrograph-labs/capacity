@@ -1509,7 +1509,7 @@ gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f deriv
 
 ##### The pin of the app
 
-An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file waits in `notes/start-pin.patch`. Until its apply, a person starts the two commands at the end of this section.
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The test `workflow-scripts.test.ts` runs the scripts of the workflow on the limits files of this repository.
 
 - **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
 - **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
