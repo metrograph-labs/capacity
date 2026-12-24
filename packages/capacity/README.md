@@ -31,6 +31,7 @@ A law is plain data, thus a law file is JSON. Its format is `capacity-law/1`.
 | `replicates` | More fits of the constants, from resamples of the points. Each row has one number for each constant. |
 | `fit` | The method, the residuals of the law, and each form that lost with its error. |
 | `points` | Optional. Each point that the fit used, in the order of the residuals: its load, its value, the index of its run in `evidence.runs` and the start time of its job. |
+| `bounds` | Optional. Each run that gave only a lower bound of the measure, for example a start that failed at its heap limit. A bound has the fields of a point, and its value is the largest value that the run is sure to have. |
 | `history` | Optional. The constants of the form for each run, in the order of the dates: the run, the form, the count of points, the constants and each condition with a different value in the law. |
 | `evidence` | The CI runs that measured the points: an address, a commit and a time for each. |
 | `noise` | The noise floor of the measure on one CPU model, the CPU model, and the CI runs that measured the floor. |
@@ -74,6 +75,14 @@ Each query evaluates the program with each row and reads its interval from the v
 ### The residuals are out of sample
 
 Each residual of `fit.residuals` compares one measured point with a fit that did not use that point. An absolute residual is the difference. A relative residual is the ratio less 1.
+
+### A run that failed at a limit is a lower bound
+
+A run that fails at a limit gives no value of its measure. But it tells that the measure was at the limit or above it. A fit of only the runs that finished is too low near the limit. The option `atLeast` of `fitLaw` marks each point that is a lower bound. The fit then takes the largest likelihood of the values and the bounds together.
+
+- The points with a value alone fix the constants, thus a fit of only bounds is an error.
+- A bound has no residual, and `fit.residuals` has one residual for each point with a value.
+- The bootstrap draws the bounds with the group of their job.
 
 ## The value of a law
 
@@ -247,7 +256,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - The law has a finite value at each corner and at the middle of its ranges.
 - The law has 40 replicates and 40 residuals or more. Each replicate has one finite number for each constant.
 - Each constant is in the range of its replicates.
-- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this.
+- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this. `fitLaw` gives a different form or an error for such a shape.
 - Each form that lost has an error, and the form of the law is not in that list.
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
@@ -407,7 +416,7 @@ The Laws run 45865927867 gives the laws of six plans of alerts on the Intel Xeon
 - Each law is of the arm `main` at the first start. Its folder is `laws/alerts-runtime/<plan>/xeon-6975p-c/main/first`.
 - A law needs 40 points or more on one CPU model. The jobs on the AMD EPYC models and the Xeon 6973P-C gave fewer points, thus no law.
 - The routes laws of the AMD EPYC 9V74 came from an earlier build. Thus this change removes them.
-- A start that reaches the heap limit of V8 gives no reading. Thus a law sees only the starts that fit. CAP-103 adds the failed starts to the fit.
+- A start that reaches the heap limit of V8 gives no reading. Thus a law sees only the starts that fit. The fit takes such a start as a lower bound, but the records of these runs do not have its used heap. The next Lab run of the plan gives it.
 - The compositions of alerts add these laws as terms, in [The compositions of alerts](#the-compositions-of-alerts).
 
 ### The laws of the events of alerts
@@ -1240,7 +1249,7 @@ The test `src/scale-files.test.ts` reads the laws, the compositions, the instanc
 - On the small cloud machine, the memory binds first, at less than half of the rate where the heap binds.
 - On the lab target with the limits file, the heap binds first in 84 % of the replicates, and the memory in 16 %.
 - The laws of the events end at 70 events each second. Thus each reach past 70 is an extrapolation.
-- The lab target with no headroom is not correct past 70. 5 starts reached the heap limit of V8 at the rungs 60 and 70, but a failed start gives no reading. Thus the heap laws see only the starts that fit. CAP-103 adds the failed starts to the fit.
+- The lab target with no headroom is not correct past 70. 5 starts reached the heap limit of V8 at the rungs 60 and 70, but a failed start gives no reading. Thus the heap laws see only the starts that fit. The next Lab run of the events gives these starts as lower bounds (CAP-103).
 - Each law is of the Intel Xeon 6975P-C. The CPU of the cloud machine is a different model, thus its CPU reach is a forecast.
 - Each law is at the base point of the ladder: 16 MiB of log, 10 feeds, 10 persons and 10 incidents.
 
@@ -1416,7 +1425,7 @@ The plan `alerts-start-config` measures the start of alerts at the live log, at 
 The rule does not tell these parts yet:
 
 - The incidents law up to 3000 open incidents, for the live copy with no extrapolation. The plan `alerts-start-incidents-3000` gives it after its runs (CAP-135).
-- The failed starts in the fit of the laws (CAP-103).
+- New laws of the events with the failed starts as lower bounds (CAP-103). The fit, the records and the laws take the bounds. A Lab run is left.
 - The logs past 382 MiB. The plan `alerts-start-log-1gb` gives their laws after its runs, and the log terms then read them.
 - The memory of a short burst of events. The plan `alerts-start-burst` gives its laws after its runs. Then the memory and the used heap get a term of the level `burst`.
 - The time of a full fold. The file `limits/alerts-fold.reach.json` asks for the events of the log where a fold passes 60 minutes. Its list `answers` is empty until the plan `alerts-fold` has laws.

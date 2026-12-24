@@ -61,7 +61,7 @@ export const ALERTS_COMPOSITIONS: CompositionSpec = {
     { title: "the persons", plans: ["alerts-start-persons"], base: { persons: { value: 10, unit: "{person}" } } },
     { title: "the feeds", plans: ["alerts-start-feeds"], base: { feeds: { value: 10, unit: "{feed}" } } },
     { title: "the log", plans: ["alerts-start-log-1gb", "alerts-start-log"], base: { log: { value: 16, unit: "MiB" } } },
-    { title: "the open incidents", plans: ["alerts-start-incidents"], base: { incidents: { value: 10, unit: "{incident}" } } },
+    { title: "the open incidents", plans: ["alerts-start-incidents-3000", "alerts-start-incidents"], base: { incidents: { value: 10, unit: "{incident}" } } },
     {
       title: "a short burst of events",
       plans: ["alerts-start-burst"],

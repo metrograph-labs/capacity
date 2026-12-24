@@ -728,7 +728,7 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
 - **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
 - **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
-- **The peak.** The command also tells the peak of the rule with the new values and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
+- **The peak.** The command also tells the peak of the rule with the new values, its parts and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
 
 ##### The first refresh
 
@@ -743,6 +743,22 @@ The first refresh read the 252 runs of 15 to 22 December 2026. The rule then cou
 - **The cause.** The rule adds up each measured class `other`: `lab.yml`, `start-limits.yml`, `pages.yml` and `security.yml` give 8 jobs. Without the measured runs, the rule counts only the largest class.
 - **The true peak.** In the same 7 days, these four classes held at most 6 jobs at one time. The sum of 8 is thus a bound that the records did not reach.
 - **The parts of 40.** The one pull workflow gives 14 jobs, and the classes `push` with `queue.yml@pull` give 11. The measured classes `other` give 8. A dispatch of `release.yml` gives 7, because the shared CI in it has 7 jobs.
+
+##### The second refresh
+
+The second refresh read the runs of 17 to 24 December 2026. The rule then counts 47 jobs, and the share is still 36. Thus `package.json` does not hold these values.
+
+| Class | The first refresh | The second refresh |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 14 jobs, 8 measured runs | 15 jobs, 9 measured runs |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 11 jobs |
+| The measured classes `other` | 8 jobs | 14 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The cause.** `lab.yml` and `start-limits.yml` each had 2 runs at one time, and a run holds 3 jobs. Each of the two classes thus counts 6 jobs.
+- **The true peak.** In these 7 days, at most 2 runs of all classes `other` were in progress at one time. They held at most 6 jobs, and the rule counts 21 jobs for these classes.
+- **The bound of the pull runs.** At most 7 runs of `pull-request.yml` were in progress at one time. The model `inService` gives a bound of 9, which is also the burst.
+- **The values move.** The peak went from 40 to 47 in two days. A share from one refresh can thus fail the check of the next refresh.
 - **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
 ### The folder of a run
@@ -810,7 +826,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 - **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
-- **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve.
+- **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve. The lower bounds of a fit are in `bounds`, and the site draws them as triangles.
 - **The bootstrap draws jobs.** The plan fixes its rates, thus a rate is not a random unit. The independent unit is the job: one runner machine that measures each rate. Each run of the bootstrap draws whole jobs (`bootstrapGroups`). Thus each replicate has each rate, and its interval has the variation between the machines. The held-out fit holds out whole rates, because it ranks the shape of each form.
 - **The served share.** A measure with the field `served` keeps only the points where the subject keeps up with the offered rate. The range of the law is the range of these points, and the law has the condition `served`.
 - **The tail count.** A quantile measure with the field `tail` keeps only the points with enough arrivals for its quantile. The law has the condition `tail`.
@@ -852,7 +868,7 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 - **The 99th percentile does not fall.** It goes up from 1.11 ms at 100. The tail count cuts the rates 100 and 300, thus its law starts at 1000.
 - **Why the tail leaves first.** On the Intel Xeon 6975P-C, the 90th and the 99th percentiles are two times their floor between 3000 and 4000. The median is two times its floor near 16000. A delay that stops a share of the requests can cause this, for example a stop of the event loop. A quantile `p` leaves its floor when that share is more than `1 - p`. The records have no measure of garbage collection, thus this cause is not certain.
 - **Each replicate has each rate.** The fall of the 90th percentile rests on the two lowest rates, 100 and 300. A bootstrap of whole rates left out the rate 100 in approximately one third of its replicates. These replicates extrapolated the fall, and 11 of 200 had a value of 0 or less at a low rate. The bootstrap draws whole jobs, thus each replicate has each rate. On the Intel Xeon 6975P-C, no replicate of the three laws has a floor of 0 or less.
-- **No law of the median.** The forms `power` and `fall-power` fit the median best. In each replicate, their exponent is 4: the end of the search of a grid that ends at 3. Thus the interval of the exponent has a width of 0, and `checkLaw` refuses the law with the code `flat`. CAP-57 gives a problem for a shape at the edge of its search. Then the next form wins.
+- **No law of the median.** The forms `power` and `fall-power` fit the median best. In each replicate, their exponent is 4: the end of the search of a grid that ends at 3. Thus the interval of the exponent has a width of 0, and `checkLaw` refuses the law with the code `flat`. `fitLaw` gives a reason for a form with a shape at the end of its search, and the next form wins. The next fit of the plan gives the law of the median, and it removes the mark of CAP-57.
 
 ### A known problem
 
@@ -1677,6 +1693,8 @@ A start case can also model the disk, the page cache and the other processes of 
 | `writeStore`, `writeRows`, `writeWall`, `writeCpu` | The longest time of one write: the store, the build of the rows, the wall time and the CPU time. |
 
 - **A start that does not fit.** A child that passes a limit of the target is a failure of its arm on its point, with a kind. The kind `time` is the time limit of the child. The kind `memory` is the memory limit of the container. The kind `heap` is the heap limit of V8. A failure has no reading, and the other arms still start.
+- **The used heap at a stop.** V8 prints its last garbage collections before it stops a child at its heap limit. The failure keeps the used heap before the last one in `heap.used`, and the phase of the child in `heap.phase`. The heap limit itself is no such value: V8 with a limit of 144 MiB stopped a child at 46 MiB of used heap.
+- **The start of the app at a time stop.** The program prints the time of the process before it starts the app. A child that was not ready at the end of its time limit keeps that time in `opened`. A child that was ready before the stop has no such time.
 - **The ready windows.** `windowReads` gives the read of each child in each window. A child with a reading is `ready` when its readiness and one probe interval are in the window. Else it is `late`.
 - **A failure in a window.** A child over the time limit is `late` in a window when the window and its late margin are in the limit of the child. The late margin is the start of the container, the longest copy of the point and the longest time of a child after its open. Each other failure has `no read`.
 - **The observations.** `observationReads` compares each fact of the target machine with the reads of the children of its arm and its A/A copy. A disagreement is a problem: the lab does not model the time of the machine. A fact with a child of `no read` is a problem too.
@@ -1796,6 +1814,7 @@ The plan `alerts-start-incidents-3000` moves the end of the incidents ladder fro
 - The contract of an older build refuses a count above 1000. Thus the seeder and the arm are one newer commit: <https://github.com/metrograph-labs/alerts/pull/947>.
 - At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
 - The plan has no run yet, thus the catalog has no law from it.
+- After its laws are in the catalog, `compose.main.ts` gives the incidents terms from them. A test with made laws holds this: the scale rule at 2000 incidents is then no extrapolation.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
@@ -1839,6 +1858,10 @@ The field `startLaws` of a plan tells the laws that its start records give. `sta
 - The conditions hold the image, the seeder, the commit and a hash of the arm and of the target. Thus a law of one build does not mix with a law of another build.
 - The A/A pairs of the base on the CPU model and the kind of start give the noise floor of each measure.
 - A start that passed a limit of the target has no reading. The result tells it in `skipped`.
+- A start that V8 stopped at its heap limit gives a lower bound of the heap peak of its phase: `heapPeak` or `watchHeapPeak`. The fit reads the bound with `atLeast`, and the law keeps it in `bounds`. A bound does not count as one of the 40 points.
+- A start that was not ready at the end of its time limit gives a lower bound of `ready`. The bound is the time limit of the child, less the start of the container and the time before the app. It is not above the limit of the case.
+- With a variable from the run, a failed start gives no amount. It takes the amount of the finished starts of its arm on its point, when each point of the arm has only one amount.
+- A record from before the fields `heap` and `opened` gives no bound.
 - A plan has a law set or a start law set, not the two. A plan with a start law set has only start cases.
 - A variable from the run is a `run` variable of the contract, for example the routes of alerts. No point sets it. The other variables of the points make it move.
 
@@ -1856,7 +1879,7 @@ node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
 node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
 ```
 
-- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come.
+- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.

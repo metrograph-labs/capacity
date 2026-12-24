@@ -530,6 +530,7 @@ interface LawFitOptions {
   readonly residual?: ResidualKind;
   readonly groups?: readonly SeparableGroup[];
   readonly bootstrapGroups?: readonly SeparableGroup[];
+  readonly atLeast?: readonly boolean[];
   readonly runs?: number;
   readonly seed?: number;
 }
@@ -1330,6 +1331,7 @@ export interface Law {
   readonly replicates: readonly (readonly number[])[];
   readonly fit: Fit;
   readonly points?: readonly RunPoint[];
+  readonly bounds?: readonly RunPoint[];
   readonly history?: readonly LawRunFit[];
   readonly evidence: Evidence;
   readonly noise: Noise;

@@ -52,6 +52,8 @@
     <div class="scale-controls">
       <label>Service <select id="scale-subject"></select></label>
       <label id="scale-level-box" hidden>Level <select id="scale-level"></select></label>
+      <label id="scale-log-box" hidden>Log of each instance <select id="scale-log"></select></label>
+      <label id="scale-incidents-box" hidden>Open incidents <select id="scale-incidents"></select></label>
       <label>Cores <select id="scale-cores"></select></label>
       <label>Memory <select id="scale-memory"></select></label>
       <label>Headroom <select id="scale-headroom"></select></label>
@@ -60,6 +62,12 @@
     <input id="scale-rate" class="scale-slider" type="range" min="0" max="1000" step="1" value="425" aria-describedby="scale-sentences">
     <div class="scale-ends quiet" aria-hidden="true"><span id="scale-low">100 requests/s</span><span id="scale-high">1 million requests/s</span></div>
     <div id="scale" class="scale"><p class="quiet">The law files of the slider load.</p></div>
+  </section>
+
+  <section aria-labelledby="reach-title">
+    <h2 id="reach-title">Where a law passes a limit</h2>
+    <p class="note">Each row asks at which amount of its variable a law passes a limit of the machine. The answer has an interval. A forecast is past the end of the runs.</p>
+    <div id="reaches"></div>
   </section>
 
   <section aria-labelledby="matrix-title">

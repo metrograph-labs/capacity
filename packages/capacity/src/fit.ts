@@ -6,6 +6,7 @@ import {
   SEPARABLE_BOOTSTRAP_RUNS,
   type SeparableGroup,
   type SeparableModel,
+  type SeparableRank,
 } from "@mark1russell7/rigor-statistics";
 import { FORM_VARIABLE, FORMS, constantIdsOf, formOf, modelProblem, pointsProblem, separableOf } from "./forms.ts";
 import type { Binding, CatalogForm, Points } from "./forms.ts";
@@ -34,6 +35,14 @@ export interface LawFitOptions {
    * the wrong model for it.
    */
   readonly bootstrapGroups?: readonly SeparableGroup[];
+  /**
+   * The value `true` tells that the value of a point is a lower bound: the true value is at this value or above it. An example
+   * is the heap of a start that V8 stopped at its heap limit. The default is a measured value at each point.
+   *
+   * With a bound, each fit is the maximum likelihood of normal errors. Thus a bound is not a measured value of the fit. The
+   * held-out residual of a bound is 0 when the prediction is at the bound or above it.
+   */
+  readonly atLeast?: readonly boolean[];
   /** This number is the number of runs of the bootstrap. The default is `SEPARABLE_BOOTSTRAP_RUNS` of rigor-statistics. */
   readonly runs?: number;
   /** This seed starts the draws of the bootstrap. The default is 1. */
@@ -59,6 +68,13 @@ export interface LawFit extends Pick<Law, "form" | "constants" | "replicates" | 
   readonly ranks: readonly FormRank[];
 }
 
+/** This function gives the reason that a form with a shape at an end of its search has no law. A form with each shape inside gives undefined. */
+const edgeReason = (rank: SeparableRank, model: SeparableModel<number>): string | undefined => {
+  const index = rank.fit?.edges.findIndex((edge) => edge !== null) ?? -1;
+  if (index < 0) return undefined;
+  return `The shape "${model.shapes[index]?.id ?? ""}" of the form "${rank.id}" is ${rank.fit?.shapes[index]}, the ${rank.fit?.edges[index]} end of its search.`;
+};
+
 /**
  * This function fits a law of one variable to its points. Each form competes, and the form with the smallest root mean
  * square of its held-out residuals wins. A form with a point that has no held-out prediction ranks after each form with
@@ -67,6 +83,13 @@ export interface LawFit extends Pick<Law, "form" | "constants" | "replicates" | 
  * The fit of each form is `fitSeparable` of `@mark1russell7/rigor-statistics`. Each held-out residual comes from a fit of
  * the other groups. The replicates of the winner come from a bootstrap of the whole groups of `bootstrapGroups`. The losers of the record are
  * the other forms with a held-out prediction at each point.
+ *
+ * The option `atLeast` marks the points that are lower bounds. Each fit, each held-out fit and each bootstrap run reads
+ * them as bounds. The residuals of the record are the residuals of the measured points only, in their order.
+ *
+ * A form with a shape at an end of its search in the estimate cannot win. That shape is a limit of the search, not a measured value.
+ * The next form wins, and the rank of the form tells the reason. The function gives an error when the interval of the level 0.95 of
+ * the winner cannot leave out each replicate at an end.
  *
  * The function gives an error for points that a fit cannot use, and when no form has a held-out prediction at each point.
  * It gives an error for fewer groups of the bootstrap than `leastGroups` of the level 0.95, because their draws are too few for an interval.
@@ -95,7 +118,11 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
         `${bootstrapDraws(bootstrapCount)}. The level ${DEFAULT_LEVEL} needs ${leastCount(DEFAULT_LEVEL)}, thus ${leastBootstrap} groups or more.`,
     );
   }
-  const weighted = residual === "relative" ? { weights: points.y.map((y) => 1 / (y * y)) } : {};
+  const { atLeast } = options;
+  if (atLeast !== undefined && atLeast.length !== n) return err(`The fit has ${atLeast.length} marks of a lower bound for ${n} points.`);
+  const bounds = atLeast?.filter(Boolean).length ?? 0;
+  if (bounds === n) return err("Each point is a lower bound. A fit needs measured points.");
+  const read = { ...(residual === "relative" ? { weights: points.y.map((y) => 1 / (y * y)) } : {}), ...(atLeast === undefined || bounds === 0 ? {} : { atLeast }) };
 
   const models: Record<string, SeparableModel<number>> = {};
   const skipped: FormRank[] = [];
@@ -105,26 +132,27 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
     if (reason === undefined) models[form.id] = model;
     else skipped.push({ form: form.id, error: { mae: Number.NaN, rmse: Number.NaN }, missing: n, reason });
   }
-  const ranked = rankSeparable(models, points.x, points.y, { groups, residual, ...weighted });
-  const ranks: FormRank[] = [
-    ...ranked.map((rank): FormRank => ({
-      form: rank.id,
-      error: { mae: rank.error.mae, rmse: rank.error.rmse },
-      missing: rank.error.missing,
-      ...(rank.fit === null ? { reason: `The form "${rank.id}" has no least-squares fit to ${n} points.` } : {}),
-    })),
-    ...skipped,
-  ];
-  const best = ranked[0];
+  const ranked = rankSeparable(models, points.x, points.y, { groups, residual, ...read });
+  const rankOf = (rank: SeparableRank): FormRank => {
+    const reason = rank.fit === null ? `The form "${rank.id}" has no least-squares fit to ${n} points.` : edgeReason(rank, models[rank.id] as SeparableModel<number>);
+    return { form: rank.id, error: { mae: rank.error.mae, rmse: rank.error.rmse }, missing: rank.error.missing, ...(reason === undefined ? {} : { reason }) };
+  };
+  const atEdge = (rank: SeparableRank): boolean => rank.fit?.edges.some((edge) => edge !== null) === true;
+  // a form with a missing prediction ranks after a form at an edge, as before
+  const usable = ranked.filter((rank) => !atEdge(rank) && rank.fit !== null && rank.error.missing === 0);
+  const order = [...usable, ...ranked.filter((rank) => !usable.includes(rank))];
+  const ranks: FormRank[] = [...order.map(rankOf), ...skipped];
+  const best = order[0];
+  if (best !== undefined && atEdge(best)) return err(`Each form with a fit has a shape at an end of its search. ${ranks[0]?.reason ?? ""}`);
   if (best === undefined || best.fit === null || best.error.missing > 0) {
     return err(`No form of ${forms.length} has a held-out prediction at each of the ${n} points.`);
   }
   const winner = forms.find((form) => form.id === best.id) as CatalogForm;
   const model = models[best.id] as SeparableModel<number>;
-  const held = heldOutSeparable(model, points.x, points.y, { groups, residual, ...weighted });
+  const held = heldOutSeparable(model, points.x, points.y, { groups, residual, ...read });
   const boot = bootstrapSeparable(model, points.x, points.y, {
     groups: bootstrapGroups,
-    ...weighted,
+    ...read,
     runs: options.runs ?? SEPARABLE_BOOTSTRAP_RUNS,
     seed: options.seed ?? 1,
   });
@@ -132,6 +160,14 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
   const least = leastCount(DEFAULT_LEVEL);
   if (boot.replicates.length < least) {
     return err(`The bootstrap gave ${boot.replicates.length} fits in ${boot.runs} runs. The level ${DEFAULT_LEVEL} needs ${least}.`);
+  }
+  const atEnd = boot.edges.filter((row) => row.some((edge) => edge !== null)).length;
+  const cut = Math.floor((boot.replicates.length * (1 - DEFAULT_LEVEL)) / 2 + 1e-9);
+  if (atEnd > cut) {
+    return err(
+      `The form "${winner.id}" has a shape at an end of its search in ${atEnd} of ${boot.replicates.length} replicates. ` +
+        `The interval of the level ${DEFAULT_LEVEL} leaves out ${cut} at each end, thus its end is a limit of the search.`,
+    );
   }
   const binding = options.binding ?? { variable: FORM_VARIABLE };
   const values = [...best.fit.coefficients, ...best.fit.shapes];
@@ -141,13 +177,13 @@ export const fitLaw = (points: Points, options: LawFitOptions = {}): Result<LawF
     .filter((rank) => rank.missing === 0 && rank.reason === undefined)
     .map((rank) => ({ form: rank.form, error: rank.error }));
   const method =
-    `separable least squares: ${Object.keys(models).length} forms ranked by the rmse of the held-out residuals of ${groupCount} groups, ` +
+    `${bounds === 0 ? "separable least squares" : `separable maximum likelihood with ${bounds} ${bounds === 1 ? "lower bound" : "lower bounds"} in ${n} points`}: ${Object.keys(models).length} forms ranked by the rmse of the held-out residuals of ${groupCount} groups, ` +
     `${boot.replicates.length} fits in ${boot.runs} bootstrap runs of ${bootstrapCount} whole groups (seed ${boot.seed})`;
   return ok({
     form: formOf(winner, binding),
     constants,
     replicates: boot.replicates,
-    fit: { method, residual, residuals: held.residuals, losers },
+    fit: { method, residual, residuals: held.residuals.filter((_, index) => atLeast?.[index] !== true), losers },
     ranks,
   });
 };

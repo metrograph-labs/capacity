@@ -791,6 +791,8 @@ export interface LawInput {
   readonly x: readonly number[];
   readonly y: readonly number[];
   readonly jobs: readonly Timed[];
+  /** These points give only a lower bound of the measure, for example the used heap of a start that failed at its heap limit. */
+  readonly bounds?: { readonly x: readonly number[]; readonly y: readonly number[]; readonly jobs: readonly Timed[] };
   readonly conditions: Readonly<Record<string, ConditionValue>>;
   readonly runs: readonly Run[];
   readonly noise: Noise;
@@ -813,15 +815,21 @@ export const runPointsOf = (input: Pick<LawInput, "variable" | "x" | "y" | "jobs
  * This function gives the law of one input with `fitLaw` of `@mark1russell7/capacity`, and the rank of each form that competed.
  * The law keeps each form that lost, and each point of the fit (`runPointsOf`). `checkLaw` examines the law, and each problem
  * that it finds is a problem with the code `law`.
+ *
+ * The fit reads each point of `bounds` as a lower bound (`atLeast`), and the law keeps these points in its own field `bounds`.
+ * The range of the variable is the range of the measured points, because a bound does not tell the value at its load.
  */
 export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readonly law: Law; readonly ranks: readonly FormRank[] } | readonly LawsProblem[] => {
   const forms = input.forms === undefined ? undefined : FORMS.filter((form) => input.forms?.includes(form.id));
+  const bounds = input.bounds === undefined || input.bounds.x.length === 0 ? undefined : input.bounds;
+  const jobs = [...input.jobs, ...(bounds?.jobs ?? [])];
   const fitted = fitLaw(
-    { x: input.x, y: input.y },
+    { x: [...input.x, ...(bounds?.x ?? [])], y: [...input.y, ...(bounds?.y ?? [])] },
     {
       binding: { variable: input.variable.id },
       residual: input.residual,
-      bootstrapGroups: input.jobs.map(jobName),
+      bootstrapGroups: jobs.map(jobName),
+      ...(bounds === undefined ? {} : { atLeast: jobs.map((_, index) => index >= input.jobs.length) }),
       ...(forms === undefined ? {} : { forms }),
       ...(options.runs === undefined ? {} : { runs: options.runs }),
       ...(options.seed === undefined ? {} : { seed: options.seed }),
@@ -842,6 +850,7 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
     replicates,
     fit,
     points: runPointsOf(input),
+    ...(bounds === undefined ? {} : { bounds: runPointsOf({ variable: input.variable, runs: input.runs, ...bounds }) }),
     evidence: { runs: input.runs },
     noise: input.noise,
     ...(input.idle === undefined ? {} : { idle: input.idle }),
@@ -1136,6 +1145,12 @@ const driftCells = (law: Law): readonly [string, string] => {
   return [verdict, `${short(rate)} [${short(interval.low)}, ${short(interval.high)}] ${unit}`];
 };
 
+/** This function gives the count of the points of a law, with the count of its lower bounds when it has some. */
+const pointsText = (law: Law): string => {
+  const bounds = law.bounds?.length ?? 0;
+  return `${law.fit.residuals.length}${bounds === 0 ? "" : ` and ${bounds} lower ${bounds === 1 ? "bound" : "bounds"}`}`;
+};
+
 /**
  * This function gives the summary of the laws of a plan as Markdown. It gives a table of the laws, with
  * the interval of each constant. A second table gives the range of each law, the values at its ends
@@ -1150,7 +1165,7 @@ export const lawsSummaryOf = (plan: string, laws: Laws): string => {
     lines.push("| Law | Form | Constants | Held-out error | Points | Noise floor |", "| --- | --- | --- | --- | --- | --- |");
     for (const { law, ranks } of laws.laws) {
       const error = ranks[0] === undefined ? "" : `rmse ${short(ranks[0].error.rmse)}`;
-      row([law.id, law.form.id, constantsText(law), error, String(law.fit.residuals.length), `${short(law.noise.floor)} ${law.measure.unit}`]);
+      row([law.id, law.form.id, constantsText(law), error, pointsText(law), `${short(law.noise.floor)} ${law.measure.unit}`]);
     }
     lines.push("", "| Law | Range | Value at the start | Value at the end | Knee |", "| --- | --- | --- | --- | --- |");
     for (const { law, knee } of laws.laws) {

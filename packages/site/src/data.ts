@@ -1,5 +1,6 @@
 import type { Composition, KneeRule, Law } from "@mark1russell7/capacity";
 import type { LawEntry, PlanEntry } from "./coverage.ts";
+import type { ReachFile } from "./reach.ts";
 
 // Each glob imports one field of each law file. The build keeps only these fields in the page, and not the replicates.
 const lawIds = import.meta.glob<string>("../../capacity/laws/**/*.law.json", { eager: true, import: "id" });
@@ -69,6 +70,14 @@ const compositionFiles = import.meta.glob<Composition>("../../capacity/compositi
 export const COMPOSITIONS: readonly Composition[] = Object.keys(compositionFiles)
   .sort()
   .map((path) => compositionFiles[path]!);
+
+// A reach file is small: some questions and one answer for each CPU model.
+const reachFiles = import.meta.glob<ReachFile>("../../capacity/limits/*.reach.json", { eager: true, import: "default" });
+
+/** These files are the reach files of the package capacity, in the order of their paths. */
+export const REACHES: readonly ReachFile[] = Object.keys(reachFiles)
+  .sort()
+  .map((path) => reachFiles[path]!);
 
 /** This function loads the whole law files with the ids, with their replicates. An id with no law file gives an error. */
 export const loadLaws = async (ids: readonly string[]): Promise<readonly Law[]> =>

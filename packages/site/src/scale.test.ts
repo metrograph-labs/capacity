@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { compositionValue, limitUse, scaleDemand, scaleRule, type Composition, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { COMPOSITIONS, LAWS } from "./data.ts";
-import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, countText, loadOf, pointSentences, positionOf, stateSentence, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
+import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, STATE_CHOICES, countText, loadOf, pointSentences, positionOf, stateSentence, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
 
 const lawFile = (path: string): Law => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Law;
 const CATALOG = { laws: LAWS.map((each) => lawFile(each.path)), compositions: COMPOSITIONS };
@@ -96,6 +96,62 @@ describe("the slider on the real compositions", () => {
     }
     expect(pointAt(slider, 40_000).count.value!).toBeGreaterThan(pointAt(slider, 10).count.value!);
   }, 120_000);
+
+  it("offers the log and the open incidents of alerts as the state of each instance, and no state for the rate", () => {
+    expect(SUBJECTS.map((each) => each.states)).toEqual([[], [], ["log", "incidents"]]);
+    const bases = sliderFor(SUBJECTS[2]!.compositions, settingOf("alerts-runtime")).state;
+    // The first choice of a state is the base of the ladders, thus the page starts with no amount of its own.
+    for (const [id, { unit, values }] of Object.entries(STATE_CHOICES)) expect(bases[id]).toEqual({ value: values[0], unit });
+  }, 120_000);
+
+  it.each(["event", "persons"])("holds the state that the reader sets when the slider moves the %s", (level) => {
+    const alerts = SUBJECTS[2]!.compositions;
+    const setting = settingOf("alerts-runtime");
+    const held = { log: { value: 256, unit: "MiB" }, incidents: { value: 1000, unit: "{incident}" } };
+    const sliders = [undefined, held].map((state) => sliderOf(alerts, setting, CATALOG, level, state));
+    const [base, more] = sliders.map((slider) => {
+      if (typeof slider === "string") throw new Error(slider);
+      return slider!;
+    });
+    expect(more!.state).toMatchObject(held);
+    expect(more!.past).toEqual([]);
+    const value = level === "event" ? 2 : 100;
+    const use = (slider: Slider): number => pointAt(slider, value).fills.find((each) => each.limit === "memory")!.use!;
+    expect(use(more!) * (pointAt(more!, value).count.value ?? 0)).toBeGreaterThan(use(base!) * (pointAt(base!, value).count.value ?? 0));
+    expect(pointAt(more!, value).extrapolated).toBe(false);
+  }, 120_000);
+
+  it.each([
+    ["log", 800, "MiB", "No run measured more than a log of 38"],
+    ["incidents", 2000, "{incident}", "No run measured more than 1000 incidents, thus the count at 2000 incidents is a forecast."],
+  ] as const)("tells that a %s past its ladder is a forecast, and not when the ladder is longer", (id, value, unit, text) => {
+    const alerts = SUBJECTS[2]!.compositions;
+    const held = { [id]: { value, unit } };
+    const sentencesOf = (laws: readonly Law[]): { readonly texts: readonly string[]; readonly extrapolated: boolean } => {
+      const slider = sliderOf(alerts, settingOf("alerts-runtime"), { ...CATALOG, laws }, "event", held);
+      if (typeof slider === "string") throw new Error(slider);
+      const point = pointAt(slider, 2);
+      return { texts: pointSentences(point, slider, slider.ladder.most), extrapolated: point.extrapolated };
+    };
+    // The test sets the end of each ladder, thus it does not change when the catalog gets longer ladders.
+    const today = CATALOG.laws.map((law) => (law.variables[0]!.id === id ? { ...law, variables: law.variables.map((each) => ({ ...each, max: Math.min(each.max, id === "log" ? 382 : 1000) })) } : law));
+    const longer = today.map((law) => (law.variables[0]!.id === id ? { ...law, variables: law.variables.map((each) => ({ ...each, max: 3000 })) } : law));
+    const before = sentencesOf(today);
+    expect(before.extrapolated).toBe(true);
+    expect(before.texts.some((each) => each.startsWith(text))).toBe(true);
+    // The load of the slider is in its measures, thus the page does not tell that the load is past them.
+    expect(before.texts.join(" ")).not.toContain("No run measured a load past");
+    const after = sentencesOf(longer);
+    expect(after.extrapolated).toBe(false);
+    expect(after.texts.join(" ")).not.toMatch(/forecast|No run measured/);
+  }, 120_000);
+
+  it("refuses a state that is the level of the slider, or that no law has", () => {
+    const alerts = SUBJECTS[2]!.compositions;
+    const persons = { persons: { value: 100, unit: "{person}" } };
+    expect(sliderOf(alerts, DEFAULT_SETTING, CATALOG, "persons", persons)).toMatch(/persons is not a state/);
+    expect(sliderOf(alerts, DEFAULT_SETTING, CATALOG, "event", { routes: { value: 1, unit: "{route}" } })).toMatch(/routes is not a state/);
+  });
 
   it("gives the same slider for the first level and for no level, and a text for a level with no law", () => {
     const alerts = SUBJECTS.find((each) => each.subject === "alerts-runtime")!.compositions;

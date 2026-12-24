@@ -12,7 +12,7 @@ const sameCondition = (a: ConditionValue | undefined, b: ConditionValue | undefi
  *
  * A run gives no fit when its points are not more than the constants. It also gives none when its points have fewer
  * loads than constants, and when the least-squares fit has no value. A law with no points, with more than one variable or with a form that is not
- * in the catalog gives an empty list.
+ * in the catalog gives an empty list. The fit of a run also reads the lower bounds of the run (`Law.bounds`).
  */
 export const runFits = (law: Law): readonly LawRunFit[] => {
   const form = catalogForm(law.form.id);
@@ -21,15 +21,21 @@ export const runFits = (law: Law): readonly LawRunFit[] => {
   const count = law.constants.length;
   const byRun = new Map<number, RunPoint[]>();
   for (const point of law.points) byRun.set(point.run, [...(byRun.get(point.run) ?? []), point]);
-  const fits = [...byRun].flatMap(([index, points]): LawRunFit[] => {
+  const bounds = law.bounds ?? [];
+  const fits = [...byRun].flatMap(([index, measured]): LawRunFit[] => {
     const run = law.evidence.runs[index];
+    const points = [...measured, ...bounds.filter((bound) => bound.run === index)];
+    const atLeast = points.map((_, at) => at >= measured.length);
     const x = points.map((point) => point.load[variable.id] ?? Number.NaN);
     const y = points.map((point) => point.value);
-    if (run === undefined || !x.every(Number.isFinite) || points.length <= count || new Set(x).size < count) return [];
+    if (run === undefined || !x.every(Number.isFinite) || measured.length <= count || new Set(x.slice(0, measured.length)).size < count) return [];
     const model = separableOf(form, x);
     if (modelProblem(form, model) !== undefined) return [];
     if (law.fit.residual === "relative" && y.some((value) => value === 0)) return [];
-    const fit = fitSeparable(model, x, y, law.fit.residual === "relative" ? { weights: y.map((value) => 1 / (value * value)) } : {});
+    const fit = fitSeparable(model, x, y, {
+      ...(law.fit.residual === "relative" ? { weights: y.map((value) => 1 / (value * value)) } : {}),
+      ...(points.length > measured.length ? { atLeast } : {}),
+    });
     if (fit === null) return [];
     const values = [...fit.coefficients, ...fit.shapes];
     if (values.length !== count || !values.every(Number.isFinite)) return [];

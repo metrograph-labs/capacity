@@ -196,6 +196,10 @@ const cases: readonly (readonly [name: string, change: Change, code: string, pat
   ["an entry of the history with the form of the law and other constants", withEntry({ constants: [{ id: "base", value: 1 }] }), "history", "history[0].constants"],
   ["a run two times in the history", (law) => ({ ...law, history: [ENTRY, ENTRY] }), "history", "history"],
   ["a history that is not in the order of the dates", (law) => ({ ...law, history: [{ ...ENTRY, run: { ...ENTRY.run, url: `${ENTRY.run.url}2`, date: "2026-12-18T14:00:00Z" } }, ENTRY] }), "history", "history[1]"],
+  ["bounds and no points", (law) => ({ ...law, bounds: samplePoints().slice(0, 1) }), "point", "bounds"],
+  ["an empty list of bounds", (law) => ({ ...law, points: samplePoints(), bounds: [] }), "point", "bounds"],
+  ["a bound with no value of the variable", (law) => ({ ...law, points: samplePoints(), bounds: [{ ...samplePoints()[0]!, load: {} }] }), "point", "bounds[0].load.rate"],
+  ["a bound with no run of the evidence", (law) => ({ ...law, points: samplePoints(), bounds: [{ ...samplePoints()[0]!, run: 1 }] }), "point", "bounds[0].run"],
   ["a point with a job that is not a time", withPoint((point) => ({ ...point, job: "the second job" })), "point", "points[3].job"],
 ];
 
@@ -206,6 +210,8 @@ describe("checkLaw", () => {
 
   it("finds no problem in the sample law with the points of its fit", () => {
     expect(checkLaw({ ...sampleLaw(), points: samplePoints() })).toEqual([]);
+    // a bound has no residual, and its load can be past the range of the measured points
+    expect(checkLaw({ ...sampleLaw(), points: samplePoints(), bounds: [{ ...samplePoints()[0]!, load: { rate: 5000 } }] })).toEqual([]);
   });
 
   it("finds no problem in a law with a history", () => {

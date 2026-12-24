@@ -11,6 +11,11 @@ describe("readLaw", () => {
     expect(readLaw(fileData())).toEqual({ tag: "ok", value: sampleLaw() });
   });
 
+  it("reads the lower bounds of the fit of a law", () => {
+    const law = { ...sampleLaw(), points: samplePoints(), bounds: samplePoints().slice(0, 2) };
+    expect(readLaw(JSON.parse(JSON.stringify(law)))).toEqual({ tag: "ok", value: law });
+  });
+
   it("reads a law with the points of its fit, and a law file with no points", () => {
     const law = { ...sampleLaw(), points: samplePoints() };
     expect(readLaw(JSON.parse(JSON.stringify(law)))).toEqual({ tag: "ok", value: law });

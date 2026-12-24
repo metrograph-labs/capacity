@@ -4,7 +4,7 @@
  * as its option `runs`.
  */
 import { type InService, type InServiceOptions, inService, type Stay } from "@mark1russell7/capacity";
-import { calledJobs, eventClass, type ParsedWorkflow, repositoryPeak, TEMPLATE_CALLED, workflowPeaks } from "@mark1russell7/conventions";
+import { calledJobs, eventClass, type ParsedWorkflow, repositoryPeak, TEMPLATE_CALLED, type WorkflowPeak, workflowPeaks } from "@mark1russell7/conventions";
 import { arrayOf, isRecord, numberOf, readText, recordOf } from "@mark1russell7/optional/read";
 
 /** The folder of the workflow files of a repository. A run of another path (a dynamic workflow) has no workflow file. */
@@ -131,9 +131,36 @@ export function withRunsOption(manifest: unknown, runs: readonly string[]): Reco
   return { ...manifest, conventions: { ...conventions, rules: { ...rules, [RULE]: { ...rule, runs: sorted } } } };
 }
 
+/** One part of the peak of the rule: a workflow and a class of its events, as `<file>@<class>`, and the jobs that it adds. */
+export interface PeakPart {
+  readonly key: string;
+  readonly jobs: number;
+  /** The measured runs at one time that gave the jobs. It is undefined when the rule took its burst or one run. */
+  readonly runs?: number;
+}
+
+/**
+ * This function gives the parts of the peak of a repository, the largest part first. Their sum is `repositoryPeak` of
+ * conventions: each class `push` and `pull`, each measured class `other`, and the largest class `other` with no measured runs.
+ */
+export function peakParts(peaks: readonly WorkflowPeak[]): PeakPart[] {
+  const all = peaks.flatMap((workflow) =>
+    Object.entries(workflow.classes).map(([kind, value]) => ({
+      kind,
+      part: { key: `${workflow.file}@${kind}`, jobs: value.peak, ...(value.measured === undefined ? {} : { runs: value.measured }) } satisfies PeakPart,
+    })),
+  );
+  const order = (a: PeakPart, b: PeakPart): number => b.jobs - a.jobs || (a.key < b.key ? -1 : 1);
+  const single = ({ kind, part }: (typeof all)[number]): boolean => kind === "other" && part.runs === undefined;
+  const largest = all.filter(single).map(({ part }) => part).sort(order).slice(0, 1);
+  return [...all.filter((item) => !single(item)).map(({ part }) => part), ...largest].filter((part) => part.jobs > 0).sort(order);
+}
+
 /** The jobs that the rule counts at one time with the values of a manifest, and the share that it lets the repository take. */
 export interface SharePeak {
   readonly peak: number;
+  /** The parts of the peak, the largest first. A person reads here which class passes the share. */
+  readonly parts: readonly PeakPart[];
   readonly share: number;
   /** The value is true when the peak is not above the share. Then the check of the conventions passes. */
   readonly fits: boolean;
@@ -151,10 +178,9 @@ export function sharePeak(workflows: readonly ParsedWorkflow[], manifest: Record
   if (share === undefined || burst === undefined) throw new Error(`The rule ${RULE} has no share or no burst.`);
   const runs = arrayOf(rule, "runs", readText) ?? [];
   const pushBurst = numberOf(rule, "pushBurst");
-  const peak = repositoryPeak(
-    workflowPeaks(workflows, { burst, ...(pushBurst === undefined ? {} : { pushBurst }), called: calledJobs(TEMPLATE_CALLED), runs: calledJobs(runs) }),
-  );
-  return { peak, share, fits: peak <= share };
+  const peaks = workflowPeaks(workflows, { burst, ...(pushBurst === undefined ? {} : { pushBurst }), called: calledJobs(TEMPLATE_CALLED), runs: calledJobs(runs) });
+  const peak = repositoryPeak(peaks);
+  return { peak, parts: peakParts(peaks), share, fits: peak <= share };
 }
 
 /**

@@ -168,6 +168,10 @@ export interface LawRunFit {
  * The list `points` keeps each point that the fit used, in the order of `fit.residuals`. A law file from before the
  * points has no list.
  *
+ * The list `bounds` keeps each point of the fit that is only a lower bound: the measure was at this value or above it. An
+ * example is the heap of a start that V8 stopped at its heap limit. A bound has no residual, and its load can be past
+ * the range of the variable. A law with no bound has no list.
+ *
  * The list `history` keeps the constants of each run, in the order of the dates. It has the runs of the evidence and the
  * runs of the older fits of the law.
  *
@@ -186,6 +190,7 @@ export interface Law {
   readonly replicates: readonly (readonly number[])[];
   readonly fit: Fit;
   readonly points?: readonly RunPoint[];
+  readonly bounds?: readonly RunPoint[];
   readonly history?: readonly LawRunFit[];
   readonly evidence: Evidence;
   readonly noise: Noise;

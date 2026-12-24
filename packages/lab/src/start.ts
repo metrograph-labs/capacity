@@ -519,15 +519,18 @@ export const childrenOf = (value: StartCase): number => value.points.length * va
 /** This function gives the count of the first starts of a start case. Each arm starts one time on the earlier point of each point with the field `after`. */
 export const firstStartsOf = (value: StartCase): number => value.points.filter((point) => point.after !== undefined).length * value.arms.length;
 
+/** This function gives the time limit of one child of a start case: the limit, the watch and `CHILD_MARGIN`. */
+export const childLimitOf = (value: StartCase): Quantity => quantity(valueIn(value.limit, "ms") + valueIn(value.watch, "ms") + valueIn(CHILD_MARGIN, "ms"), "ms");
+
 /**
  * This function gives the longest time of one job of a start case. It is the margin of each step of the image and of each tree.
  * It also has the time of the seeds at `SEED_RATE`, and the longest time of each child and of each first start.
- * The longest child is the limit, the watch and `CHILD_MARGIN`. A job in this time cannot stop a child. A point with the field `after` has no seed.
+ * The longest child has the time of `childLimitOf`. A job in this time cannot stop a child. A point with the field `after` has no seed.
  */
 export const startWindowOf = (value: StartCase): Quantity => {
   const subject = startVariablesOf(value);
   const bytes = value.points.filter((point) => point.after === undefined).reduce((sum, point) => sum + pointBytes(subject, point), 0);
-  const child = valueIn(value.limit, "s") + valueIn(value.watch, "s") + valueIn(CHILD_MARGIN, "s");
+  const child = valueIn(childLimitOf(value), "s");
   const steps = IMAGE_STEPS * valueIn(IMAGE_MARGIN, "s") + treesOf(value) * valueIn(TREE_MARGIN, "s");
   return quantity(steps + bytes / SEED_RATE + (childrenOf(value) + firstStartsOf(value)) * child, "s");
 };

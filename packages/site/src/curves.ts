@@ -108,7 +108,8 @@ export interface CurveRun {
 
 /**
  * A curve is the points of a law over its variable, its knee or the reason for no knee, and the level of its intervals.
- * The list `runs` has the points of the fit of the law. A law file with no points gives an empty list.
+ * The list `runs` has the points of the fit of the law. A law file with no points gives an empty list. The list `bounds` has
+ * the lower bounds of the fit. Each one is a run that failed at a limit: its measure was at the value or above it.
  */
 export interface Curve {
   readonly variable: Law["variables"][number];
@@ -116,6 +117,7 @@ export interface Curve {
   readonly level: number;
   readonly points: readonly CurvePoint[];
   readonly runs: readonly CurveRun[];
+  readonly bounds: readonly CurveRun[];
   readonly knee: CurveKnee | undefined;
   /** This text tells why the curve has no knee: no rule for the measure, or a problem of the rule. */
   readonly noKnee: string | undefined;
@@ -134,9 +136,9 @@ export const stepsOf = (min: number, max: number, scale: "log" | "linear", steps
   });
 };
 
-/** This function gives the points of the fit of a law at its variable `variable`, with the date of the run of each point. */
-export const runsOf = (law: Law, variable: string): readonly CurveRun[] =>
-  (law.points ?? []).flatMap((point) => {
+/** This function gives the points of the fit of a law at its variable `variable`, with the date of the run of each point. The list `bounds` gives the lower bounds. */
+export const runsOf = (law: Law, variable: string, list: "points" | "bounds" = "points"): readonly CurveRun[] =>
+  (law[list] ?? []).flatMap((point) => {
     const x = point.load[variable];
     if (x === undefined || !Number.isFinite(x) || !Number.isFinite(point.value)) return [];
     return [{ x, value: point.value, run: point.run, date: law.evidence.runs[point.run]?.date }];
@@ -147,7 +149,9 @@ export const runsSentence = (curve: Curve): string => {
   const count = curve.runs.length;
   if (count === 0) return "";
   const runs = new Set(curve.runs.map((each) => each.run)).size;
-  return `The dots are the ${count} points of the fit, from ${runs} ${runs === 1 ? "run" : "runs"}.`;
+  const failed = curve.bounds.length;
+  const bounds = failed === 0 ? "" : ` The fit also reads ${failed} ${failed === 1 ? "start that failed at a limit as a lower bound" : "starts that failed at a limit as lower bounds"}.`;
+  return `The dots are the ${count} points of the fit, from ${runs} ${runs === 1 ? "run" : "runs"}.${bounds}`;
 };
 
 /**
@@ -170,11 +174,12 @@ export const curveOf = (law: Law, rule: KneeRule | undefined, steps = CURVE_STEP
   }
   if (points.length === 0) return "The law has no value in the range of its variable.";
   const runs = runsOf(law, variable.id);
-  if (rule === undefined) return { variable, unit: law.measure.unit, level, points, runs, knee: undefined, noKnee: "The lab gives no knee rule for this measure." };
+  const bounds = runsOf(law, variable.id, "bounds");
+  if (rule === undefined) return { variable, unit: law.measure.unit, level, points, runs, bounds, knee: undefined, noKnee: "The lab gives no knee rule for this measure." };
   const knee = lawKnee(law, variable.id, rule);
-  if (knee.tag !== "ok") return { variable, unit: law.measure.unit, level, points, runs, knee: undefined, noKnee: knee.error.message };
+  if (knee.tag !== "ok") return { variable, unit: law.measure.unit, level, points, runs, bounds, knee: undefined, noKnee: knee.error.message };
   const found = knee.value.knee;
-  return { variable, unit: law.measure.unit, level, points, runs, knee: { rule, value: found.value, low: found.interval.low, high: found.interval.high }, noKnee: undefined };
+  return { variable, unit: law.measure.unit, level, points, runs, bounds, knee: { rule, value: found.value, low: found.interval.low, high: found.interval.high }, noKnee: undefined };
 };
 
 /** This function tells a knee rule in words, with the words of `lawKnee` of capacity. */

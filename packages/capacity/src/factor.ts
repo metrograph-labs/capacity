@@ -125,7 +125,7 @@ export const moveLaw = (law: Law, factor: CpuFactor, id: string): Result<Law, La
   }
   if (law.idle !== undefined) return err(problem("idle", "idle", "The law is net of an idle base of its machine. A factor does not move that base."));
   if (factor.replicates.length === 0) return err(problem("replicates", "factor.replicates", "The factor has no replicates."));
-  const { points: _points, ...rest } = law;
+  const { points: _points, bounds: _bounds, ...rest } = law;
   return ok({
     ...rest,
     id,

@@ -11,6 +11,8 @@
  *   Its line `fixture-readings` has one reading and one item that is not a reading.
  * - `block`: the app blocks its event loop for 150 milliseconds at its import. It writes its ready line, and 300
  *   milliseconds later it blocks its event loop for 300 milliseconds.
+ * - `fill-start`: the app keeps new arrays at its import, until V8 stops it at its heap limit.
+ * - `fill-watch`: the app writes its ready line, and 300 milliseconds later it keeps new arrays until V8 stops it.
  * - With no mode, the app writes its ready line, and it has no listener of `SIGTERM`.
  */
 import { readdirSync } from "node:fs";
@@ -23,6 +25,12 @@ if (store === undefined || store !== process.env["FIXTURE_STORE"]) throw new Err
 const files = readdirSync(store).length;
 const mode = process.env["FIXTURE_MODE"] ?? "";
 if (mode === "fail") throw new Error("The fixture fails at its import.");
+/** This function keeps new arrays until V8 stops the process at its heap limit. */
+const fill = (): never => {
+  const kept: number[][] = [];
+  for (;;) kept.push(Array.from({ length: 1000 }, (_, index) => index + kept.length));
+};
+if (mode === "fill-start") fill();
 if (mode === "server") {
   const server = createServer((request, response) => {
     let bytes = 0;
@@ -63,5 +71,6 @@ if (mode === "server") {
 } else {
   console.log(`fixture ready with ${files} files`);
   if (mode === "exit") setTimeout(() => process.exit(3), 10);
+  else if (mode === "fill-watch") setTimeout(fill, 300);
   else setInterval(() => undefined, 1000);
 }

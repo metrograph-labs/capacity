@@ -103,7 +103,7 @@ describe("NODE_HTTP", () => {
     expect(runs).toEqual(["node-http-runs.main.ts", "runs.ts"]);
     const protocols = [...new Set([NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET].flatMap((subject) => subject.files))].filter((name) => !NODE_HTTP.files.includes(name));
     expect([...protocols].sort()).toEqual(["node-http2.main.ts", "node-http2.ts", "node-tls.main.ts", "node-tls.ts", "node-websocket.main.ts", "node-websocket.ts", "protocol.ts"]);
-    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...runs, ...protocols, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "ready.ts"].sort()).toEqual(programs.sort());
+    expect([...NODE_HTTP.files, ...gc, ...service, ...parts, ...runs, ...protocols, ...documents, APP_START_PROGRAM, FAKES_PROGRAM, "drive.ts", "heap-stop.ts", "ready.ts"].sort()).toEqual(programs.sort());
     expect(NODE_HTTP.files).toContain(NODE_HTTP.program);
     expect(NODE_HTTP.image).toMatch(/^node:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   });

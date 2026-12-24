@@ -1,14 +1,16 @@
-import { constantIntervals, type Law } from "@mark1russell7/capacity";
+import { constantIntervals, type Amounts, type Law } from "@mark1russell7/capacity";
 import { byId, copyText, followHash, setupTheme } from "@mark1russell7/site-pages/chrome";
 import { curveChart, historyChart, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { coverage, cpuModels, cpuName, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
-import { COMPOSITIONS, LAWS, PLANS, loadLaw, loadLaws } from "./data.ts";
+import { COMPOSITIONS, LAWS, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
 import { historyOf } from "./history.ts";
+import { reachRows } from "./reach.ts";
 import {
   DEFAULT_SETTING,
   LIMIT_NAMES,
   SETTING_CHOICES,
+  STATE_CHOICES,
   SUBJECT_NAMES,
   RATE_LOAD,
   pointSentences,
@@ -321,6 +323,20 @@ for (const key of ["cores", "memory", "headroom"] as const) {
   for (const value of SETTING_CHOICES[key]) SETTING_SELECTS[key].append(new Option(SETTING_TEXT[key](value), String(value), false, value === DEFAULT_SETTING[key]));
 }
 
+// The states of an instance: the levels that the slider does not divide. A subject with no law of a state hides its choice.
+const STATE_SELECTS = { log: byId<HTMLSelectElement>("scale-log"), incidents: byId<HTMLSelectElement>("scale-incidents") } as const;
+const STATE_BOXES = { log: byId<HTMLLabelElement>("scale-log-box"), incidents: byId<HTMLLabelElement>("scale-incidents-box") } as const;
+const STATE_IDS = ["log", "incidents"] as const;
+for (const id of STATE_IDS) {
+  const { unit, values } = STATE_CHOICES[id]!;
+  for (const value of values) STATE_SELECTS[id].append(new Option(amountText(value, unit), String(value)));
+}
+/** This function gives the state that the reader set, for the states of a subject. The base of the ladders gives no amount. */
+const heldOf = (states: readonly string[]): Amounts =>
+  Object.fromEntries(
+    STATE_IDS.filter((id) => states.includes(id) && STATE_SELECTS[id].selectedIndex > 0).map((id) => [id, { value: Number(STATE_SELECTS[id].value), unit: STATE_CHOICES[id]!.unit }]),
+  );
+
 // The slider moves the load of the shown subject: requests each second for Node, and the selected level for alerts.
 let sliderLoad: Load = RATE_LOAD;
 /** This function puts the slider at the start of a load. */
@@ -421,8 +437,10 @@ const showScale = async (cpu: string): Promise<void> => {
   showChoices(scaleLevel, subject.levels, LEVEL_NAMES, subject.levels[0]!);
   scaleLevelBox.hidden = subject.levels.length < 2;
   const level = scaleLevel.value;
+  for (const id of STATE_IDS) STATE_BOXES[id].hidden = !subject.states.includes(id);
   const setting = settingOf();
-  const key = JSON.stringify([cpu, subject.subject, level, setting]);
+  const held = heldOf(subject.states);
+  const key = JSON.stringify([cpu, subject.subject, level, setting, held]);
   let entry = sliders.get(key);
   if (entry === undefined) {
     const laws = await loadLaws(subject.laws);
@@ -430,12 +448,12 @@ const showScale = async (cpu: string): Promise<void> => {
     // The page paints its old state before the search, thus the controls do not freeze with no sign.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const catalog = { laws, compositions: COMPOSITIONS };
-    const load = sliderLoadOf(subject.compositions, setting, catalog, level);
-    entry = { slider: sliderOf(subject.compositions, setting, catalog, level), load: typeof load === "string" ? undefined : load };
+    const load = sliderLoadOf(subject.compositions, setting, catalog, level, held);
+    entry = { slider: sliderOf(subject.compositions, setting, catalog, level, held), load: typeof load === "string" ? undefined : load };
     sliders.set(key, entry);
     scaleBox.removeAttribute("aria-busy");
   }
-  if (key !== JSON.stringify([select.value, scaleSubject.value, scaleLevel.value, settingOf()])) return;
+  if (key !== JSON.stringify([select.value, scaleSubject.value, scaleLevel.value, settingOf(), heldOf(subject.states)])) return;
   const { slider, load } = entry;
   if (load !== undefined && load.id !== sliderLoad.id) startSlider(load);
   if (typeof slider === "string") {
@@ -466,14 +484,47 @@ whenNear(scaleBox, () => {
   loadScale();
 });
 scaleRate.addEventListener("input", showPoint);
-for (const control of [scaleSubject, scaleLevel, ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
+for (const control of [scaleSubject, scaleLevel, ...Object.values(STATE_SELECTS), ...Object.values(SETTING_SELECTS)]) control.addEventListener("change", loadScale);
 showPoint();
+
+const REACH_TEXT = { measured: "In the range of the runs", forecast: "A forecast" } as const;
+
+/** This function shows the reach files on a CPU model: a table for each file, and a row for each question. */
+const showReaches = (cpu: string): void => {
+  byId("reaches").replaceChildren(
+    ...REACHES.map((file) => {
+      const scroll = make("div", "scroll");
+      const table = make("table", "constants reach");
+      table.append(make("caption", "", file.title));
+      const head = make("tr");
+      for (const title of ["Question", "Limit", "Answer"]) {
+        const cell = make("th", "", title);
+        cell.scope = "col";
+        head.append(cell);
+      }
+      table.append(head);
+      for (const each of reachRows(file, cpu)) {
+        const row = make("tr");
+        const question = make("th", "", each.title);
+        question.scope = "row";
+        const answer = make("td", `reach-${each.state}`);
+        answer.append(make("strong", "", each.reach));
+        if (each.state !== "none") answer.append(make("span", "reach-state", REACH_TEXT[each.state]), make("span", "quiet", each.note));
+        row.append(question, make("td", "", each.limit), answer);
+        table.append(row);
+      }
+      scroll.append(table);
+      return scroll;
+    }),
+  );
+};
 
 /** This function shows the page for the selected CPU model. */
 const render = (): void => {
   const matrices = coverage(LAWS, PLANS, select.value);
   showDone(matrices);
   showMatrices(matrices);
+  showReaches(select.value);
   loadStacks();
   loadScale();
 };

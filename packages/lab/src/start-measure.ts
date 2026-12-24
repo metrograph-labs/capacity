@@ -9,6 +9,7 @@ import {
   diskOf,
   dropPageCache,
   freshRun,
+  limitStopOf,
   startProcess,
   type ChildTurn,
   type DiskLimit,
@@ -29,9 +30,11 @@ import { cpuSetsOf } from "./cell.ts";
 import type { Host, Measures } from "./record.ts";
 import { LAG_LIMIT } from "./reads.ts";
 import type { LoadRead } from "./subject/drive.ts";
+import { heapStopIn, heapStopOf, heapStopText, openedOf, type HeapPhase } from "./subject/heap-stop.ts";
 import { lineReadings, type LineCollection } from "./subject/ready.ts";
 import {
   CHILD_MARGIN,
+  childLimitOf,
   DISK_UNITS,
   IMAGE_MARGIN,
   SEED_RATE,
@@ -194,6 +197,49 @@ export interface FirstStart {
 }
 
 /**
+ * A start failure is a child that passed a limit of the target. The field `heap` is for a child that V8 stopped at its heap
+ * limit. It has the used heap and the phase of the child at that time. The heap that the child needs is that value or more. Thus the
+ * laws read it as a lower bound. A failure of an earlier record, or with no garbage collection in its output, has no `heap`.
+ */
+export interface StartFailure extends FreshSkip {
+  readonly heap?: { readonly phase: HeapPhase; readonly used: Quantity };
+  /**
+   * This time is the time of the process at the start of the app. Only a child that was not ready at the end of its time limit has it.
+   * The laws read a lower bound of the time to ready from it. An earlier record has none.
+   */
+  readonly opened?: Quantity;
+}
+
+/**
+ * This function gives a start that adds the heap stop of a child to the end of its `stderr`. A failure of `freshRun` keeps
+ * that end as its reason. A failure over the time limit keeps no output. Thus the function puts the start of the app of each such child in `late`.
+ */
+const withStops =
+  (start: StartChild, late: (number | undefined)[]): StartChild =>
+  async (argv, options) => {
+    const exit = await start(argv, options);
+    if (limitStopOf(exit) === "time") late.push(openedOf(exit.stdout));
+    const stop = limitStopOf(exit) === "heap" ? heapStopOf(exit) : undefined;
+    return stop === undefined ? exit : { ...exit, stderr: `${exit.stderr.trimEnd()}\n${heapStopText(stop)}\n` };
+  };
+
+/**
+ * This function gives the failures of a record from the skips of `freshRun`. A failure has its heap stop when the reason has
+ * one. `freshRun` starts one child at a time, thus the order of `late` is the order of the failures over the time limit.
+ */
+const failuresOf = (skips: readonly FreshSkip[], late: readonly (number | undefined)[]): readonly StartFailure[] => {
+  const times = [...late];
+  return skips.map((skip): StartFailure => {
+    if (skip.kind === "time") {
+      const opened = times.shift();
+      return opened === undefined ? skip : { ...skip, opened: quantity(opened, "ms") };
+    }
+    const stop = skip.kind === "heap" ? heapStopIn(skip.reason) : undefined;
+    return stop === undefined ? skip : { ...skip, heap: { phase: stop.phase, used: quantity(stop.used, "B") } };
+  });
+};
+
+/**
  * The record of a start case is the reading of each child of one job. It also has the image, the target check,
  * the trees and the stores of the job. It has the order of the children, each failure and each skip.
  *
@@ -220,7 +266,7 @@ export interface StartRecord {
   readonly readings: readonly StartReading[];
   readonly orders: readonly CaseOrder[];
   /** These children passed a limit of the target. Each one has the kind `time`, `memory` or `heap`. */
-  readonly failures: readonly FreshSkip[];
+  readonly failures: readonly StartFailure[];
   /** These children printed a skip line. */
   readonly skipped: readonly FreshSkip[];
 }
@@ -635,9 +681,6 @@ const openOf = (fields: ChildFields): readonly string[] => {
 /** This function gives the path of a program of the lab, in the folder `src/subject` of this package. */
 const programOf = (name: string): string => fileURLToPath(new URL(`./subject/${name}`, import.meta.url));
 
-/** This function gives the time limit of one child of a start case: the limit, the watch and `CHILD_MARGIN`. */
-export const childLimitOf = (value: StartCase): Quantity => quantity(valueIn(value.limit, "ms") + valueIn(value.watch, "ms") + valueIn(CHILD_MARGIN, "ms"), "ms");
-
 /**
  * This function measures a start case on this machine. It throws a `RangeError` for a case with a problem.
  *
@@ -853,6 +896,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     cpSync(storeFor(point, turn.arm), childHome, { recursive: true });
     if (cold) await disk.drop();
   };
+  const late: (number | undefined)[] = [];
   const fresh = await freshRun({
     base: armOf(base),
     candidates: candidates.map(armOf),
@@ -867,7 +911,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     skipScope: "child",
     job: String(run),
     env: { ...benchEnv(), ...host },
-    start: armsStart(true),
+    start: withStops(armsStart(true), late),
     ...(placed ? { before } : {}),
   });
 
@@ -915,7 +959,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     disks,
     readings,
     orders: fresh.orders ?? [],
-    failures: fresh.skipped.filter((skip) => skip.kind !== "line"),
+    failures: failuresOf(fresh.skipped.filter((skip) => skip.kind !== "line"), late),
     skipped: fresh.skipped.filter((skip) => skip.kind === "line"),
   };
   if (value.profile === true && options.profiles !== undefined) cpSync(join(options.work, "profiles"), options.profiles, { recursive: true });
