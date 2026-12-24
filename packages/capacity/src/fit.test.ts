@@ -12,6 +12,30 @@ const form = (id: string): CatalogForm => {
   return found;
 };
 
+describe("a shape at an end of its search", () => {
+  const x = [100, 200, 400, 700, 1000, 1400, 1800, 2200, 2600, 3000, 3500, 4000].flatMap((rate) => Array.from({ length: 8 }, () => rate));
+  const jobs = x.map((_, index) => index % 8);
+  const points = (exponent: number): Points => ({ x, y: x.map((rate, index) => 1 + 0.5 * (rate / 1000) ** exponent * (1 + 0.1 * wave(index, 3))) });
+
+  it("gives a reason, not a law, for the form, and the next form wins", () => {
+    const fit = fitLaw(points(6), { forms: [form("linear"), form("power")], bootstrapGroups: jobs, runs: 60 });
+    if (fit.tag === "err") throw new Error(fit.error);
+    expect(fit.value.form.id).toBe("linear");
+    expect(fit.value.ranks[1]).toMatchObject({ form: "power", reason: expect.stringMatching(/^The shape "exponent" of the form "power" is .+, the high end of its search\.$/) });
+    expect(fit.value.fit.losers).toEqual([]);
+    expect(fitLaw(points(6), { forms: [form("power")], bootstrapGroups: jobs, runs: 60 })).toMatchObject({
+      tag: "err",
+      error: expect.stringContaining("Each form with a fit has a shape at an end of its search."),
+    });
+  });
+
+  it("gives an error when the interval cannot leave out each replicate at an end", () => {
+    // the noise moves the exponent of the estimate to 3.96, near the end 4 of the search
+    const fit = fitLaw(points(4.2), { forms: [form("power")], bootstrapGroups: jobs, runs: 100 });
+    expect(fit).toMatchObject({ tag: "err", error: expect.stringMatching(/in \d+ of 100 replicates\. The interval of the level 0\.95 leaves out 2 at each end/) });
+  });
+});
+
 /** The loads of the points: 12 rates in the range of the sample law, each with 4 runs. */
 const RATES = [100, 200, 400, 700, 1000, 1400, 1800, 2200, 2600, 3000, 3500, 4000];
 const RUNS = 4;

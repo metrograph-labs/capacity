@@ -256,7 +256,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - The law has a finite value at each corner and at the middle of its ranges.
 - The law has 40 replicates and 40 residuals or more. Each replicate has one finite number for each constant.
 - Each constant is in the range of its replicates.
-- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this.
+- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this. `fitLaw` gives a different form or an error for such a shape.
 - Each form that lost has an error, and the form of the law is not in that list.
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
