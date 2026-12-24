@@ -1,5 +1,12 @@
 # @mark1russell7/capacity
 
+## 0.2.13
+
+### Patch Changes
+
+- 04f0276: feat: `fitLaw` takes the option `atLeast`. It marks each point that is only a lower bound of the measure, for example a start that failed at its heap limit. A fit of only the starts that finished is too low near the limit, and a fit with the bounds is not. A law keeps its lower bounds in the new optional field `bounds`, and `checkLaw`, `readLaw` and `runFits` read them. PATCH: a new optional option and a new optional field before 1.0.0.
+- 04f0276: fix: a form with a shape at an end of its search does not win the fit of a law. That shape is a limit of the search, not a measured value. The next form wins, and the rank of the form tells the reason. `fitLaw` gives an error when the interval of the winner cannot leave out each replicate at an end.
+
 ## 0.2.12
 
 ### Patch Changes
