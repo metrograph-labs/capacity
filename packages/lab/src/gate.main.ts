@@ -25,6 +25,7 @@ import { parseArgs } from "node:util";
 import { gateLine, jobModels, writeGateLine } from "@mark1russell7/rigor-bench";
 import { errorMessage } from "@mark1russell7/text";
 import { gateAgainOf } from "./gate-again.ts";
+import { keepRecord, lawRecordCases } from "./gate-records.ts";
 import { gateSummaryOf, planGate, type PlanGate } from "./gate.ts";
 import { idleBasesOf } from "./idle.ts";
 import { readAgainJobs, readJobs, readLaws } from "./jobs.ts";
@@ -74,13 +75,16 @@ const main = (): void => {
     const result = second.length === 0 ? first : planGate(plan, lawPlan, all, laws, { idle: idleBasesOf(all).bases, ...decided });
     results.push(result);
     write(gateSummaryOf(result));
+    const title = `The gate of the plan ${plan.id} (it must ${result.expected})`;
+    const enforced = result.expected === "pass" && !(values["again-out"] !== undefined && result.gate.outcome === "no read");
     const line = gateLine(result.gate.cases, {
-      title: `The gate of the plan ${plan.id} (it must ${result.expected})`,
-      enforced: result.expected === "pass" && !(values["again-out"] !== undefined && result.gate.outcome === "no read"),
+      title,
+      enforced,
       ...(result.gate.cases.length === 0 && result.unread.length > 0 ? { reason: result.unread[0]!.reason } : {}),
       models: jobModels(result.cpus.map((cpu) => ({ cpu }))),
     });
     writeGateLine(line, { summary: undefined });
+    keepRecord({ gate: `lab-${plan.id}`, title, enforced, cases: lawRecordCases(result.gate.cases) });
     if (result.gate.outcome !== result.expected && values["again-out"] === undefined) {
       process.stderr.write(`The gate of the plan ${plan.id} gives "${result.gate.outcome}". The plan expects "${result.expected}".\n`);
       process.exitCode = 1;

@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Law } from "@mark1russell7/capacity";
 import { quantity } from "@mark1russell7/quantity";
+import { readGateRecord } from "@mark1russell7/rigor-bench";
 import { describe, expect, it } from "vitest";
 import { readLaws } from "./jobs.ts";
 import { EPYC, OTHER, runOf, timedOf } from "./law-fixtures.ts";
@@ -163,9 +164,12 @@ describe("the command of the gate of the start laws", () => {
         writeFileSync(join(name, "start.record.json"), JSON.stringify(job.starts![0]));
         writeFileSync(join(name, "timed.json"), JSON.stringify({ ...job.timed, files: [{ case: job.starts![0]!.case.id, record: "start.record.json", result: "none.json" }] }));
       });
-      const env = { ...process.env };
+      const records = join(folder, "records");
+      const env: NodeJS.ProcessEnv = { ...process.env, GATE_RECORD_DIR: records };
       delete env["GITHUB_STEP_SUMMARY"];
-      return spawnSync(process.execPath, [COMMAND, "--runs", folder, ...args], { encoding: "utf8", env });
+      const result = spawnSync(process.execPath, [COMMAND, "--runs", folder, ...args], { encoding: "utf8", env });
+      const outcomes = existsSync(records) ? readdirSync(records).map((name) => readGateRecord(JSON.parse(readFileSync(join(records, name), "utf8")))).map((record) => [record.gate, record.outcome]) : [];
+      return { ...result, outcomes: Object.fromEntries(outcomes) as Record<string, string> };
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
@@ -180,15 +184,18 @@ describe("the command of the gate of the start laws", () => {
     expect(pass.stderr).toBe("");
     expect(pass.status).toBe(0);
     expect(pass.stdout).toContain("The gate gives **pass**.");
+    expect(pass.outcomes).toEqual(Object.fromEntries(IDS.map((id) => [`start-law-${id}`, "pass"])));
     const block = run(
       IDS.flatMap((id) => jobsOf(id, (value) => (id === IDS[1] ? value * 1.2 : value))),
       [...plans, "--commit", HEAD],
     );
     expect(block.status).toBe(1);
     expect(block.stdout).toContain("The gate gives **block**");
+    expect(block.outcomes[`start-law-${IDS[1]}`]).toBe("block");
     const none = run(jobsOf(IDS[0]), [...plans, "--commit", HEAD]);
     expect(none.status).toBe(1);
     expect(none.stdout).toContain("The gate gives **no read**");
+    expect(none.outcomes[`start-law-${IDS[1]}`]).toBe("no read");
     expect(run([], ["--commit", HEAD]).stderr).toContain("needs --plan");
   });
 });
