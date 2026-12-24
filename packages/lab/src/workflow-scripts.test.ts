@@ -1,4 +1,4 @@
-// The scripts of the workflows that open a pull request with no person (start-pin.yml, runner-load.yml, laws.yml). Each test runs the script of a step
+// The scripts of the workflows that open a pull request with no person (start-pin.yml, runner-load.yml, laws.yml, bench-limits.yml). Each test runs the script of a step
 // as the runner does: with bash, the environment of the step and the files of this repository.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -164,6 +164,39 @@ describe("the draft pull request of new laws (laws.yml)", () => {
   it("makes a draft against the branch of the dispatch, and never merges it", () => {
     const open = scriptOf("laws.yml", "pull", "The draft pull request");
     expect(open).toContain('gh pr create --draft -R "$GITHUB_REPOSITORY" --base "$GITHUB_REF_NAME"');
+    expect(open).not.toContain("gh pr merge");
+  });
+});
+
+describe("the noise cap of the bench (bench-limits.yml)", () => {
+  const script = scriptOf("bench-limits.yml", "limits", "The bench records of the Lab runs");
+  const RUNS = ["101", "102"];
+
+  /** This function runs the download with a false `gh`, which gives `from` for each run and writes each call. */
+  const runDownload = (runs: string, from: string) => {
+    const temp = makeFolder();
+    const bin = makeFolder();
+    writeFileSync(join(bin, "gh"), `#!/bin/sh\nif [ "$1" = api ]; then echo "${from}"; else echo "$*" >> "${temp}/calls"; fi\n`, { mode: 0o755 });
+    const ran = runScript(script, temp, { RUNS: runs, RECORDS: "records", GITHUB_REPOSITORY: "o/r", PATH: `${bin}:${process.env["PATH"] ?? ""}` });
+    return { ...ran, calls: existsSync(join(temp, "calls")) ? readFileSync(join(temp, "calls"), "utf8").trim().split("\n") : [] };
+  };
+
+  it("downloads the bench records of each run into a folder with the id of the run", () => {
+    const ran = runDownload(RUNS.join(" "), ".github/workflows/lab.yml main");
+    expect([ran.status, ran.calls]).toEqual([0, RUNS.map((run) => `run download ${run} -R o/r -p bench-* -D records/${run}`)]);
+  });
+
+  it("refuses a run of another branch or workflow, and an id that is not a number", () => {
+    expect(runDownload("101", ".github/workflows/lab.yml feat/x")).toMatchObject({ status: 1, calls: [], text: expect.stringContaining("is not a run of the Lab on main") });
+    expect(runDownload("101", ".github/workflows/laws.yml main")).toMatchObject({ status: 1, calls: [] });
+    expect(runDownload("10a", ".github/workflows/lab.yml main")).toMatchObject({ status: 1, calls: [], text: expect.stringContaining('The run id "10a" is not a number.') });
+  });
+
+  it("fails its step when the command gives an error, and makes only a draft", () => {
+    const failed = runScript(scriptOf("bench-limits.yml", "limits", "The new noise cap"), ROOT, { RUNS: "101", RECORDS: makeFolder() });
+    expect([failed.status, failed.text]).toEqual([1, expect.stringContaining("The limits need the records of 5 or more CI runs, and 0 runs have records.")]);
+    const open = scriptOf("bench-limits.yml", "limits", "The draft pull request");
+    expect(open).toContain("gh pr create --draft");
     expect(open).not.toContain("gh pr merge");
   });
 });

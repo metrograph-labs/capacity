@@ -41,7 +41,7 @@
 # job, when a case cannot decide, or when a case has no record. A head can change the value of a case on purpose.
 # Then packages/lab/bench-changes.json names the case with the hashes of its two values and the reason. The gate does not
 # time that case, and a change of value with no entry fails the job. The noise cap of the gate is in
-# packages/lab/bench-limits.json, from the A/A pairs of 5 or more runs (bench-scale.main.ts limits).
+# packages/lab/bench-limits.json, from the A/A pairs of 5 or more runs (bench-limits.yml).
 # For example, one run of the bench only:
 #     gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f bench=only
 name: Lab
