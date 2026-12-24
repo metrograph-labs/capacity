@@ -19,6 +19,10 @@ describe("the home page", () => {
     expect(page).toContain('href="https://github.com/metrograph-labs/capacity"');
   });
 
+  it("has the reach of the laws, and the state of an instance in the scale rule", () => {
+    for (const id of ["reaches", "scale-log", "scale-log-box", "scale-incidents", "scale-incidents-box"]) expect(page).toContain(`id="${id}"`);
+  });
+
   it("has the parts of the coverage view: the percent, the CPU model, the bars, the legend and the matrices", () => {
     for (const id of ["percent", "done-text", "cpu", "bars", "matrices"]) expect(page).toContain(`id="${id}"`);
     expect(page).toContain("How much of the goal is done");

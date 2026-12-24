@@ -887,3 +887,31 @@ select {
     transition: none;
   }
 }
+
+/* The reach of the laws: the answer, its state and its interval, one below the other. */
+.reach {
+  width: 100%;
+}
+
+.reach th,
+.reach td {
+  vertical-align: top;
+  padding-block: 0.4rem;
+}
+
+.reach td > * {
+  display: block;
+}
+
+.reach-state {
+  font-size: 0.85rem;
+}
+
+.reach-forecast .reach-state {
+  color: var(--measured);
+}
+
+.reach-none strong {
+  color: var(--quiet);
+  font-weight: normal;
+}
