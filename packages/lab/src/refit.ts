@@ -35,7 +35,7 @@ export interface Refit {
  * This function fits a law again from its own points, with the forms `forms`. The bootstrap draws whole jobs, as the first fit does.
  * Thus a law that no rule changes gets the same constants and the same replicates. The history of the law has the new form for its runs.
  *
- * The function gives an error for a law with no points, for a law of two variables or more, and for a fit that gives no correct law.
+ * The function gives an error for a law with no points and for a law of two variables or more. A fit that gives no correct law is also an error.
  */
 export const refitLaw = (law: Law, forms: readonly string[], options: RefitOptions = {}): Result<Refit, string> => {
   const [variable, ...others] = law.variables;
