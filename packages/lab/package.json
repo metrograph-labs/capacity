@@ -13,7 +13,7 @@
     "timed": "node src/timed.main.ts"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^2.0.0",
+    "@mark1russell7/cue": "^5.0.0",
     "@types/node": "^26.6.5",
     "@types/semver": "^7.8.0",
     "@types/ws": "^8.18.2",
