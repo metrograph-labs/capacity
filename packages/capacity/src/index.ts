@@ -65,6 +65,8 @@ export { lawDrift } from "./drift.ts";
 export type { LawChange } from "./change.ts";
 export { lawChange } from "./change.ts";
 export { retryFactor } from "./retry.ts";
+export type { PageDevice, PageLoad, PageStartCost, PageStartKnees } from "./page-start.ts";
+export { pageStart, pageStartKnees } from "./page-start.ts";
 export type { CpuFactor } from "./factor.ts";
 export { MEASURED_CPU, cpuFactor, moveLaw } from "./factor.ts";
 export type { Crossing, Floor, Knee, KneeOptions, KneeRule, OpenRange, OpenValue, Reach } from "./knee.ts";

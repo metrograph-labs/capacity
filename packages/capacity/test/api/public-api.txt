@@ -146,6 +146,10 @@ type OpenRange: build/scale-policy.chunk.d.ts#OpenRange
 type OpenValue: build/scale-policy.chunk.d.ts#OpenValue
 type Over: build/scale-policy.chunk.d.ts#Over
 PRICES_FORMAT: build/scale-policy.chunk.d.ts#PRICES_FORMAT
+type PageDevice: build/index.d.ts#PageDevice
+type PageLoad: build/index.d.ts#PageLoad
+type PageStartCost: build/index.d.ts#PageStartCost
+type PageStartKnees: build/index.d.ts#PageStartKnees
 type PairFit: build/index.d.ts#PairFit
 type PairOptions: build/index.d.ts#PairOptions
 type PairRank: build/index.d.ts#PairRank
@@ -273,6 +277,8 @@ metricsGaps: build/index.d.ts#metricsGaps
 moveLaw: build/index.d.ts#moveLaw
 observationOf: build/index.d.ts#observationOf
 observedWorkload: build/index.d.ts#observedWorkload
+pageStart: build/index.d.ts#pageStart
+pageStartKnees: build/index.d.ts#pageStartKnees
 pairLaw: build/index.d.ts#pairLaw
 placeholdersOf: build/index.d.ts#placeholdersOf
 programOf: build/index.d.ts#programOf
@@ -685,6 +691,35 @@ interface ObservedClass {
   readonly request: Amounts;
 }
 
+### build/index.d.ts#PageDevice
+interface PageDevice {
+  readonly rttMs: number;
+  readonly bytesPerMs: number;
+  readonly connections: number;
+  readonly textMsPerKib: number;
+}
+
+### build/index.d.ts#PageLoad
+interface PageLoad {
+  readonly bytes: number;
+  readonly files: number;
+  readonly levels: number;
+  readonly textBytes: number;
+}
+
+### build/index.d.ts#PageStartCost
+interface PageStartCost {
+  readonly trips: number;
+  readonly networkMs: number;
+  readonly cpuMs: number;
+}
+
+### build/index.d.ts#PageStartKnees
+interface PageStartKnees {
+  readonly files: number;
+  readonly bytes: number;
+}
+
 ### build/index.d.ts#PairFit
 interface PairFit {
   readonly before: FitError;
@@ -924,6 +959,12 @@ export declare const observationOf: (app: AppContract, window: MetricsWindow, re
 
 ### build/index.d.ts#observedWorkload
 export declare const observedWorkload: (observation: Observation, name: WorkloadName) => Result<Workload, readonly WorkloadProblem[]>;
+
+### build/index.d.ts#pageStart
+export declare const pageStart: (load: PageLoad, device: PageDevice) => PageStartCost;
+
+### build/index.d.ts#pageStartKnees
+export declare const pageStartKnees: (load: PageLoad, device: PageDevice) => PageStartKnees;
 
 ### build/index.d.ts#pairLaw
 export declare const pairLaw: (check: HeldOutCheck, points: readonly HeldOutPoint[], options: PairOptions) => Result<PairFit, TogetherProblem>;
