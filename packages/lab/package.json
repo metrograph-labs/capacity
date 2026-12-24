@@ -34,7 +34,7 @@
     "@mark1russell7/rigor-generators": "^0.2.1",
     "@mark1russell7/rigor-statistics": "^0.2.42",
     "@mark1russell7/service": "^0.11.8",
-    "@mark1russell7/text": "^0.0.46",
+    "@mark1russell7/text": "^0.0.48",
     "@mark1russell7/workflow-runner": "0.5.9",
     "esbuild": "^0.28.2",
     "semver": "^7.8.6",
