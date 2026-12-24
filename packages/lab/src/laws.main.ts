@@ -5,6 +5,7 @@
  * ```text
  * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
  * node src/laws.main.ts history --laws <folder>
+ * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
  * ```
  *
@@ -23,6 +24,8 @@
  *   It also has the CPU time of one run, one step and one read of an open run of a workflow runner.
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
+ * - `refit` fits each law `--law` again from the points of its own file (`refitLaw`), and writes the file. It needs no Lab run.
+ *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
@@ -43,6 +46,7 @@ import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile
 import { LAW_CPU, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
+import { lawFormsOf, refitLaw } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
@@ -59,6 +63,7 @@ const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
 const USAGE =
   "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
   "node src/laws.main.ts history --laws <folder>\n" +
+  "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
 
 /** This function writes a law into its file, then it reads the file again. */
@@ -175,6 +180,29 @@ const history = (args: readonly string[]): void => {
   process.stdout.write(`${count} law files got their history.\n`);
 };
 
+const refit = (args: readonly string[]): void => {
+  const { values } = parseArgs({
+    args: [...args],
+    options: { law: { type: "string", multiple: true }, laws: { type: "string", default: LAWS }, runs: { type: "string" }, seed: { type: "string" } },
+  });
+  if (values.law === undefined) throw new Error(`The command needs --law.\n${USAGE}`);
+  const runs = wholeOf("runs", values.runs);
+  const seed = wholeOf("seed", values.seed);
+  const plans = plansOf();
+  for (const id of values.law) {
+    const file = join(values.laws, `${id}${LAW_SUFFIX}`);
+    if (!existsSync(file)) throw new Error(`The folder has no law ${id}.`);
+    const law = readLawFile(file);
+    const forms = lawFormsOf(law, plans);
+    if (forms === undefined) throw new Error(`No plan has the measure of the law ${id}.`);
+    const next = refitLaw(law, forms, { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) });
+    if (next.tag === "err") throw new Error(next.error);
+    writeLaw(file, next.value.law);
+    process.stdout.write(`${id}: the form ${law.form.id} before, and the form ${next.value.law.form.id} now.\n`);
+    for (const rank of next.value.ranks) process.stdout.write(`- ${rank.form}: ${rank.reason ?? `held-out rmse ${rank.error.rmse.toPrecision(4)}`}\n`);
+  }
+};
+
 const waiting = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS } } });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
@@ -189,8 +217,9 @@ const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "fit") return fit(rest);
   if (command === "history") return history(rest);
+  if (command === "refit") return refit(rest);
   if (command === "waiting") return waiting(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit, history or waiting.\n${USAGE}`);
+  throw new Error(`The command "${command ?? ""}" is not fit, history, refit or waiting.\n${USAGE}`);
 };
 
 try {
