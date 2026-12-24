@@ -1813,6 +1813,7 @@ The plan `alerts-start-incidents-3000` moves the end of the incidents ladder fro
 - The contract of an older build refuses a count above 1000. Thus the seeder and the arm are one newer commit: <https://github.com/metrograph-labs/alerts/pull/947>.
 - At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
 - The plan has no run yet, thus the catalog has no law from it.
+- After its laws are in the catalog, `compose.main.ts` gives the incidents terms from them. A test with made laws holds this: the scale rule at 2000 incidents is then no extrapolation.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
@@ -1876,7 +1877,7 @@ node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
 node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
 ```
 
-- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come.
+- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.

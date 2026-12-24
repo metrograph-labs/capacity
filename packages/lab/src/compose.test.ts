@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LAW_FORMAT, catalogForm, compositionValue, formOf, isLawTerm, type Amounts, type Composition, type Law } from "@mark1russell7/capacity";
+import { LAW_FORMAT, catalogForm, compositionValue, formOf, isLawTerm, scaleRule, type Amounts, type Composition, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { ALERTS_COMPOSITIONS, composedOf, type CompositionSpec } from "./compose.ts";
 import { readCompositions, readLaws } from "./jobs.ts";
@@ -19,6 +19,8 @@ const LAWS = readLaws(join(CAPACITY, "laws"));
 type Variable = Law["variables"][number];
 const BURST: Variable = { id: "burst", unit: "{event}/s", min: 0, max: 80, scale: "linear" };
 const LOG: Variable = { id: "log", unit: "MiB", min: 4, max: 953, scale: "log" };
+
+const INCIDENTS: Variable = { id: "incidents", unit: "{incident}", min: 0, max: 3000, scale: "linear" };
 
 /** This function gives a law `base + slope * variable` with an id. The rows of the law change the slope by 4 % or less. */
 const lawOf = (id: string, unit: string, variable: Variable, base: number, slope: number): Law => ({
@@ -96,6 +98,36 @@ describe("the compositions of alerts from its laws", () => {
     }
     const part = [...LAWS, ...planLaws("alerts-start-log-1gb", LOG, 50_000, ["watch-peak"])];
     expect(composedOf(ALERTS_COMPOSITIONS, part)).toEqual(composedOf(ALERTS_COMPOSITIONS, LAWS));
+  });
+
+  it("read the incidents laws up to 3000 when they are there, and the shorter ladder when one measure is not there", () => {
+    const longer = [...LAWS, ...planLaws("alerts-start-incidents-3000", INCIDENTS, 20_000)];
+    for (const composition of composedOf(ALERTS_COMPOSITIONS, longer)) {
+      expect(plansOf(composition)).toContain("alerts-start-incidents-3000");
+      expect(plansOf(composition)).not.toContain("alerts-start-incidents");
+    }
+    const part = [...LAWS, ...planLaws("alerts-start-incidents-3000", INCIDENTS, 20_000, ["watch-cores", "watch-peak"])];
+    expect(composedOf(ALERTS_COMPOSITIONS, part)).toEqual(composedOf(ALERTS_COMPOSITIONS, LAWS));
+  });
+
+  it.each([
+    { state: "a log of 815.6 MB", given: { log: { value: 815.6, unit: "MB" } }, more: planLaws("alerts-start-log-1gb", LOG, 50_000) },
+    { state: "2000 open incidents", given: { incidents: { value: 2000, unit: "{incident}" } }, more: planLaws("alerts-start-incidents-3000", INCIDENTS, 20_000) },
+  ])("give a scale rule with no extrapolation at $state when the longer ladder has laws", ({ given, more }) => {
+    const extrapolated = (laws: readonly Law[]): boolean => {
+      const compositions = composedOf(ALERTS_COMPOSITIONS, laws);
+      const model = {
+        instance: { resources: { memory: { value: 1024, unit: "MiB" } } },
+        limits: [{ id: "memory", measure: "memory", ceiling: { kind: "resource", resource: "memory" }, headroom: 0.1 }],
+        compositions: [find(compositions, "memory")],
+        catalog: { laws, compositions },
+      } as const;
+      const rule = scaleRule(model, { classes: [], levels: { event: { value: 1, unit: "{event}/s" } } }, { given });
+      if (rule.tag === "err") throw new Error(rule.error.message);
+      return rule.value.extrapolated;
+    };
+    expect(extrapolated(LAWS)).toBe(true);
+    expect(extrapolated([...LAWS, ...more])).toBe(false);
   });
 
   it("give no composition for a CPU model with no law of a part", () => {
