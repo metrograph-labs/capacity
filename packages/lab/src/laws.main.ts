@@ -30,7 +30,7 @@
  * - `held-out` reads each job of a law `--law` against a fit of the other jobs (`heldOutJobs`). It needs no Lab run and writes no file.
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
- *   commands that start their Lab runs. The default CPU id is `LAW_CPU`. It starts no run.
+ *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -60,6 +60,9 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 
 /** This folder holds the law files of the package capacity. The history of a new law starts from its file in this folder. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
+
+/** This folder holds the composition files of the package capacity. */
+const COMPOSITIONS = fileURLToPath(new URL("../../capacity/compositions/", import.meta.url));
 
 /** This file has the version of the harness of the lab. */
 const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
@@ -231,7 +234,7 @@ const waiting = (args: readonly string[]): void => {
   const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
-  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness }), values.cpu));
+  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.cpu));
 };
 
 const main = (): void => {

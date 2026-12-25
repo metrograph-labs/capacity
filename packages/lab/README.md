@@ -573,7 +573,8 @@ node src/laws.main.ts waiting
 ```
 
 - One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
-- The command names only plans with laws. The laws of the collector also need the plan `floor-gc`, and each other law needs the plan `floor`. The variables together need the plan `together`.
+- Each command also starts the plans that give the noise of its laws. The laws of the collector need `floor-gc`, and each other law needs `floor`. A fit with no such job gives no law.
+- The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
 - When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
 The workflow has three steps:
