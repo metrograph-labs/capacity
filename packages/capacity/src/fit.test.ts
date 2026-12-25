@@ -57,8 +57,8 @@ describe("a shape at an end of its search", () => {
     const rates = [100, 200, 300, 400, 550, 750, 1000, 2000, 3000, 4000, 6000, 8000, 10_000, 12_000, 14_000];
     const load = rates.flatMap((rate) => Array.from({ length: 8 }, () => rate));
     const groups = load.map((_, index) => index % 8);
-    const median = (rate: number): number => 0.14 + (0.03 * 15_000) / (15_000 - rate);
-    const seeded: Points = { x: load, y: load.map((rate, index) => median(rate) * (1 + 0.03 * wave(index, 5))) };
+    const latencyAt = (rate: number): number => 0.14 + (0.03 * 15_000) / (15_000 - rate);
+    const seeded: Points = { x: load, y: load.map((rate, index) => latencyAt(rate) * (1 + 0.03 * wave(index, 5))) };
     const forms = ["constant", "linear", "power", "fall-power", "logarithm", "hinge", "queue"].map(form);
     const fit = fitLaw(seeded, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 200 });
     if (fit.tag === "err") throw new Error(fit.error);
