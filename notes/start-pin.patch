@@ -1,6 +1,6 @@
 diff --git a/.github/workflows/start-pin.yml b/.github/workflows/start-pin.yml
 new file mode 100644
-index 0000000..a620b52
+index 0000000..70a09e9
 --- /dev/null
 +++ b/.github/workflows/start-pin.yml
 @@ -0,0 +1,120 @@
@@ -69,15 +69,15 @@ index 0000000..a620b52
 +        with:
 +          fetch-depth: 0
 +          persist-credentials: false
-+      - uses: mark1russell7/template/.github/actions/setup-pnpm@7f9cc26fd0c61c13c0ab4d70aedb963a176d8d41 # main
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
 +      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
 +        with:
 +          node-version: 26
 +          cache: pnpm
-+      - uses: mark1russell7/template/.github/actions/pnpm-install@e7f6cdb4a60cef957d2c78c3476da67251367df7 # main
++      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
 +      - name: Make the token of the App
 +        id: app
-+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
++        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
 +        with:
 +          app-id: ${{ vars.VERSION_PR_APP_ID }}
 +          private-key: ${{ secrets.VERSION_PR_APP_KEY }}

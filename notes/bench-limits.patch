@@ -1,0 +1,111 @@
+diff --git a/.github/workflows/bench-limits.yml b/.github/workflows/bench-limits.yml
+new file mode 100644
+index 0000000..cc15dec
+--- /dev/null
++++ b/.github/workflows/bench-limits.yml
+@@ -0,0 +1,105 @@
++# The noise cap of the bench gate again from the records of named Lab runs. The bench runs in the Lab (lab.yml), and this
++# workflow only reads its artifacts. The command limits of bench-scale.main.ts gives the cap: the worst A/A spread of a job plus
++# the spread of those values. It refuses fewer than 5 runs, and a job of fewer rounds than a job of the gate.
++#
++# A person starts it with the ids of 5 or more Lab runs on main with a bench. Each run needs its artifacts bench-*, and an artifact stays
++# for 90 days. The job opens a draft pull request with the new cap and the cap before. For example:
++#     gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<lab run> <lab run> <lab run> <lab run> <lab run>'
++name: Bench limits
++
++on:
++  workflow_dispatch:
++    inputs:
++      runs:
++        description: The ids of 5 or more Lab runs on main with a bench, separated by spaces.
++        type: string
++        required: true
++
++permissions:
++  contents: read
++
++concurrency:
++  group: bench-limits
++  cancel-in-progress: false
++
++defaults:
++  run:
++    shell: bash
++
++jobs:
++  limits:
++    runs-on: ubuntu-latest
++    timeout-minutes: 15
++    permissions:
++      contents: read
++      # gh run download reads the artifacts of the Lab runs
++      actions: read
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      # The pnpm version comes from "packageManager" in package.json
++      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
++      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
++        with:
++          node-version: 26
++          cache: pnpm
++      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
++      - name: The bench records of the Lab runs
++        env:
++          GH_TOKEN: ${{ github.token }}
++          RUNS: ${{ inputs.runs }}
++          RECORDS: ${{ runner.temp }}/records
++        run: |
++          for run in $RUNS; do
++            if [[ ! "$run" =~ ^[0-9]+$ ]]; then
++              echo "::error::The run id \"$run\" is not a number."
++              exit 1
++            fi
++            # A run of a pull request has the records of another code, thus the limits take only runs of main.
++            from=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '"\(.path) \(.head_branch)"')
++            if [ "$from" != ".github/workflows/lab.yml main" ]; then
++              echo "::error::The run $run is not a run of the Lab on main: $from."
++              exit 1
++            fi
++            gh run download "$run" -R "$GITHUB_REPOSITORY" -p 'bench-*' -D "$RECORDS/$run"
++          done
++      - name: The new noise cap
++        env:
++          RUNS: ${{ inputs.runs }}
++          RECORDS: ${{ runner.temp }}/records
++        run: |
++          {
++            echo "## The noise cap of the bench gate"
++            echo
++            node packages/lab/src/bench-scale.main.ts limits --runs "$RECORDS" | sed 's/^/- /'
++            echo "- The Lab runs: $RUNS."
++          } > "$RUNNER_TEMP/body.md"
++          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
++      # The pull request of the App starts the checks. A pull request of the token of the workflow starts no workflow.
++      - name: Make the token of the App
++        id: app
++        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
++        with:
++          app-id: ${{ vars.VERSION_PR_APP_ID }}
++          private-key: ${{ secrets.VERSION_PR_APP_KEY }}
++          owner: ${{ github.repository_owner }}
++          repositories: ${{ github.event.repository.name }}
++      - name: The draft pull request
++        env:
++          GH_TOKEN: ${{ steps.app.outputs.token }}
++        run: |
++          if git diff --quiet -- packages/lab/bench-limits.json; then
++            echo "The limits are the same. Thus this run opens no pull request." | tee -a "$GITHUB_STEP_SUMMARY"
++            exit 0
++          fi
++          branch="bench-limits/$GITHUB_RUN_ID"
++          title="ci(bench): the noise cap from the records of new Lab runs"
++          git config user.name "bench-limits[bot]"
++          git config user.email "bench-limits@users.noreply.github.com"
++          git checkout -q -b "$branch"
++          git add packages/lab/bench-limits.json
++          git commit -q -m "$title" -m "The CI run $GITHUB_RUN_ID gave the limits."
++          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$branch"
++          url=$(gh pr create --draft -R "$GITHUB_REPOSITORY" --base main --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/body.md")
++          echo "The draft pull request: $url" | tee -a "$GITHUB_STEP_SUMMARY"

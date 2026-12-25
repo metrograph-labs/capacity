@@ -188,7 +188,7 @@ The plan `floor` has 5 A/A pairs. The two cases of a pair are equal: each one is
 
 - Each run must answer each planned request, with no failure and no unfinished request. The driver of each run must have a lag of `LAG_LIMIT` or less.
 - Each floor must be `FLOOR_LIMITS` or less. A larger floor tells that the runners became noisier.
-- The loop measures of the subject (`loop.lag.mean`, `loop.lag.max` and `loop.busy`) get their limits from the 5 runs of the Lab run 45467258929. A record of a lab before CAP-68 has no loop measures, thus they get no floor.
+- The loop measures `loop.lag.mean` and `loop.lag.max` of the subject get their limits from the 5 runs of the Lab run 45467258929. The limit of `loop.busy` is 2.036 %, from 20 nights of `main` (`test/fixtures/floor-nights.json`). The limit of the 5 runs, 0.801 %, refused 2 of these nights with no change of the code. A record of a lab before CAP-68 has no loop measures, thus they get no floor.
 - The bias is information, not a limit.
 - A law keeps the floor of its measure in its field `noise`, with the CPU model and the runs. A difference below the floor is not a result.
 
@@ -318,7 +318,7 @@ The workflow `laws.yml` does the check when its runs have jobs of the plan `toge
 3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
 4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
 
-The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
 
 The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
 
@@ -636,6 +636,18 @@ The gate of the bench reads each case at 12, 24 and 48 rounds in each of its two
   - A third try costs 283 s for each case with no read at 24 rounds, and one more gate of 24 s.
   - Thus the third try costs less when fewer than 3 of 4 cases reach it. In the two runs with short cases in the second try, 1 of 5 cases had no read at 24 rounds.
 
+### The noise cap of the bench
+
+The file `bench-limits.json` holds the noise cap of the bench gate. The workflow `bench-limits.yml` gives it again from 5 or more Lab runs on `main` with a bench:
+
+```sh
+gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> <Lab run> <Lab run> <Lab run> <Lab run>'
+```
+
+- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow.
+- **The rounds.** A job of fewer rounds than 12 is an error, because a job of the gate has 12 rounds or more.
+- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it.
+
 ### The bench of the earlier heads
 
 A run can skip its bench, and then a red bench of an earlier head has no effect on the check. The command `bench-history.main.ts` reads the earlier runs of the same pull request. The job `Lab OK` starts it.
@@ -726,8 +738,9 @@ node src/runner-load.main.ts runs.jsonl --refresh ../../package.json
 - **The window.** The option `--refresh` reads the runs of the 7 days before the read (`REFRESH_DAYS`).
 - **The wait.** The runs before the merge of the one workflow of pull requests are of other workflows (`ONE_PULL_SINCE`, CAP-126). Thus the refresh writes no values until its 7 days start after that merge. That is the case from 9 December 2026.
 - **The write.** The command writes the values into the option `runs` of the rule `runner-peak` in the root `package.json` (`withRunsOption`).
-- **The workflow.** The workflow file waits in `notes/runner-load.patch`. After its apply, `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change, it opens a pull request with the token of the App.
-- **The gate.** The check of the conventions in the CI of that pull request reads the new values. When the measured runs pass the share of the repository, the pull request does not merge. Else it merges by itself.
+- **The workflow.** `runner-load.yml` starts each Wednesday. It fetches the records of the last 8 days, one query for each day. When the values change and the peak is within the share, it opens a pull request with the token of the App.
+- **The gate.** The check of the conventions in the CI of that pull request reads the new values. The pull request merges by itself when its checks pass.
+- **A peak above the share.** The refresh then opens no pull request, because the check refuses its values. The run gives a warning, and its summary has the peak and its parts. A person decides about the share.
 - **The peak.** The command also tells the peak of the rule with the new values, its parts and the share (`sharePeak`). It writes `fits` into `GITHUB_OUTPUT`. Thus the refresh shows a refused value before the check.
 
 ##### The first refresh
@@ -872,7 +885,7 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 
 ### A known problem
 
-The field `known` of a measure marks a problem that the fit of the measure gives until an item of the roadmap removes it. The plans `rate` and `overhead` give the median the mark `{ "item": "CAP-57", "code": "flat" }`.
+The field `known` of a measure marks a problem that the fit of the measure gives until an item of the roadmap removes it. The plan `rate` gives the median the mark `{ "item": "CAP-57", "code": "flat" }`.
 
 - **The codes.** The code is one of `KNOWN_CODES`, the codes of `checkLaw` that come from the data of a fit. Today the list has only `flat`. Each code of the list refuses the law, thus a measure with a mark has no law file.
 - **A known problem.** The fit puts a problem of the measure with that code into the list `known`, with its item. The summary tells it, and it does not fail the fit.
@@ -895,9 +908,11 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - It writes each law into `<out>/<id>.law.json`, then it reads the file again with `readLaw`.
 - Each law keeps its history: the constants of each run. The runs of the law file in the package capacity stay in the history. The option `--before` gives another folder of older law files.
 - `node src/laws.main.ts history --laws <folder>` adds the history to each law file that has the points of its fit and no history. It fits no new law.
+- `node src/laws.main.ts refit --law <id> --laws <folder>` fits a law again from the points in its file, with the forms of its plan. Use it after a change of a rule of the fit. It keeps the points, the conditions, the evidence and the noise. A law with no points needs a Lab run.
+- `node src/laws.main.ts held-out --law <id>` reads each job of a law against a fit of the other jobs. The law holds when the points of the jobs that a fit did not use are in the range of one more measured value. The summary of `laws.yml` has this check for each new law. A law needs 6 jobs or more for the check.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
-- The workflow uploads the files as the artifact `laws-<run>`. A pull request puts them into the repository.
+- The workflow uploads the files as the artifact `laws-<run>`. Then its job `pull` opens a draft pull request with them. For laws of alerts, it also starts the four commands of "The files that new laws change". A person examines the laws and makes the pull request ready.
 
 ### New laws for a newer harness
 
@@ -906,13 +921,12 @@ Each law has the version of `@mark1russell7/harness` as a condition. Thus one pu
 1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
 2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench.
 3. Start `laws.yml` on the same branch, with the id of the Lab run.
-4. Download the artifact `laws-<run>` into `packages/capacity/laws`. Examine each law that moved, then commit the files.
-5. Push the files. The gate plans of the pull request then compare new records with the new laws.
+4. Examine each law that moved in the draft pull request of the workflow. Its base is the same branch.
+5. Merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
 
 ```sh
 gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f bench=none -f runs="[$(seq -s, 24)]"
 gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
-gh run download <laws run> -R metrograph-labs/capacity -n laws-<laws run> -D packages/capacity/laws
 ```
 
 - **The count of the runs.** A law needs 5 jobs on its CPU model, and 5 of 12 jobs get the model of the laws. `gateJobsFor(LAW_CPU_SHARE, GATE_MISS, 5)` gives 24 jobs. A plan with 5 jobs gets the 5 only 1 time in 80.
@@ -1509,7 +1523,7 @@ gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f deriv
 
 ##### The pin of the app
 
-An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The workflow file waits in `notes/start-pin.patch`. Until its apply, a person starts the two commands at the end of this section.
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The test `workflow-scripts.test.ts` runs the scripts of the workflow on the limits files of this repository.
 
 - **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
 - **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.

@@ -671,6 +671,8 @@ export interface BenchLimits {
   readonly runs: readonly string[];
   /** The count of the bench jobs of the runs. Each job is one case on one runner. */
   readonly jobs: number;
+  /** The fewest rounds of a job of the runs. A file from before this field has records of 6 rounds. */
+  readonly rounds?: number;
   readonly noiseCap: RunLimit;
   /** The jobs that went out of the limits, each as `<run>/<case>`. */
   readonly dropped: readonly string[];
@@ -679,18 +681,25 @@ export interface BenchLimits {
 /**
  * This function gives the limits of the bench gate from the bench records of each CI run, with `aaLimits` of
  * `@mark1russell7/rigor-bench`. It throws an `Error` for fewer than `BENCH_LIMIT_RUNS` runs.
+ * It also throws one for a record of fewer rounds than `BENCH_ROUNDS`. A short job has another spread than a job of the gate.
  */
 export const benchLimitsOf = (runs: ReadonlyMap<string, readonly BenchRecord[]>): BenchLimits => {
   const ids = [...runs.keys()].filter((run) => (runs.get(run) ?? []).length > 0).sort();
   if (ids.length < BENCH_LIMIT_RUNS) {
     throw new Error(`The limits need the records of ${BENCH_LIMIT_RUNS} or more CI runs, and ${ids.length} runs have records.`);
   }
-  const jobs = ids.flatMap((run) => (runs.get(run) ?? []).map((record) => ({ job: `${run}/${record.case}`, cases: aaStats(record.aa) })));
+  const records = ids.flatMap((run) => (runs.get(run) ?? []).map((record) => ({ run, record })));
+  const short = records.find(({ record }) => record.rounds < BENCH_ROUNDS);
+  if (short !== undefined) {
+    throw new Error(`The case ${short.record.case} of the run ${short.run} has ${short.record.rounds} rounds, and a job of the gate has ${BENCH_ROUNDS} or more.`);
+  }
+  const jobs = records.map(({ run, record }) => ({ job: `${run}/${record.case}`, cases: aaStats(record.aa) }));
   const limits = aaLimits(jobs);
   return {
     format: BENCH_LIMITS_FORMAT,
     runs: ids,
     jobs: jobs.length,
+    rounds: Math.min(...records.map(({ record }) => record.rounds)),
     noiseCap: limits.fallback.noiseCap,
     dropped: limits.fallback.dropped.map((each) => each.job),
   };
