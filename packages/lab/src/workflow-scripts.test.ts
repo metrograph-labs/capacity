@@ -3,11 +3,15 @@
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { parseWorkflow } from "@mark1russell7/conventions";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "./pull-plan.ts";
 import { COMMAND_TIME } from "./start-fixtures.ts";
+import { patchedWorkflows, patchesOf } from "./workflow-fixtures.ts";
+
+const workflows = patchedWorkflows();
+afterAll(workflows.remove);
 
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((each) => rmSync(each, { recursive: true, force: true })));
@@ -20,7 +24,7 @@ const makeFolder = (): string => {
 
 /** This function gives the script of one step of a workflow of this repository. */
 const scriptOf = (file: string, job: string, step: string): string => {
-  const workflow = parseWorkflow(file, readFileSync(join(ROOT, ".github", "workflows", file), "utf8"));
+  const workflow = parseWorkflow(file, readFileSync(join(workflows.folder, file), "utf8"));
   const found = workflow.jobs.find((each) => each.id === job)?.steps.find((each) => each.label === step);
   if (found === undefined || found.run === "") throw new Error(`The job ${job} of ${file} has no script "${step}".`);
   return found.run;
@@ -50,6 +54,21 @@ const git = (cwd: string, ...args: readonly string[]): string => {
   if (status !== 0) throw new Error(stderr);
   return stdout.trim();
 };
+
+describe("the patches that wait in the folder notes", () => {
+  it("are each in the table of the folder one time, and the table names no other patch", () => {
+    const names = patchesOf().map((path) => basename(path));
+    if (names.length === 0) return;
+    const rows = [...readFileSync(join(ROOT, "notes", "README.md"), "utf8").matchAll(/^\| `([\w-]+\.patch)` \|/gm)].map((row) => row[1]);
+    expect(rows.sort()).toEqual(names);
+  });
+
+  it("stop the tests when a workflow changed and a patch does not apply", () => {
+    const patch = join(makeFolder(), "old.patch");
+    writeFileSync(patch, "--- a/.github/workflows/lab.yml\n+++ b/.github/workflows/lab.yml\n@@ -1,1 +1,1 @@\n-no such line\n+a line\n");
+    expect(() => patchedWorkflows(ROOT, [patch])).toThrow("does not apply");
+  });
+});
 
 describe("the workflow of the pin (start-pin.yml)", () => {
   const LIMITS = join("packages", "capacity", "limits");
@@ -215,9 +234,9 @@ describe("the records of the gates (the action gate-record)", () => {
   const ACTION = "mark1russell7/template/.github/actions/gate-record";
   /** Each command of a gate that writes a record into GATE_RECORD_DIR (keepRecord). */
   const GATE = /node packages\/lab\/src\/(?:gate\.main\.ts|start-law-gate\.main\.ts|bench-scale\.main\.ts gate) /;
-  const files = readdirSync(join(ROOT, ".github", "workflows")).filter((name) => name.endsWith(".yml"));
+  const files = readdirSync(workflows.folder).filter((name) => name.endsWith(".yml"));
   const jobs = files.flatMap((file) =>
-    parseWorkflow(file, readFileSync(join(ROOT, ".github", "workflows", file), "utf8"))
+    parseWorkflow(file, readFileSync(join(workflows.folder, file), "utf8"))
       .jobs.filter((job) => job.steps.some((step) => GATE.test(step.run)))
       .map((job) => ({ file, job })),
   );
