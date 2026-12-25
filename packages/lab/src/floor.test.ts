@@ -8,6 +8,11 @@ import { LOOP_MEASURES, type CaseRecord, type LoadMeasure, type LoopMeasure, typ
 /** The record of the case control/base of the Lab run 44453927945 on main. Each case of the plan floor has its load. */
 const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;
 
+/** The noise floors of the plan floor in each nightly Lab run on main, from the summary of its job. */
+const { nights: NIGHTS } = JSON.parse(readFileSync(new URL("../test/fixtures/floor-nights.json", import.meta.url), "utf8")) as {
+  readonly nights: readonly { readonly run: number; readonly floors: Readonly<Partial<Record<FloorMeasure, number>>> }[];
+};
+
 /** This function gives a copy of a record with a change to each run. */
 const eachRun = (record: CaseRecord, change: (run: RunRecord) => RunRecord): CaseRecord => ({ ...record, runs: record.runs.map(change) });
 
@@ -127,6 +132,19 @@ describe("the check of the noise floor", () => {
     expect(verdict.check).toBe("floor");
     expect(verdict.problems).toEqual([]);
     expect(verdict.values["cpu.request.floor"]).toBeCloseTo(twoSd(CPU), 9);
+  });
+
+  it("accepts the noise of each night of main, and refuses more noise than the nights plus their spread", () => {
+    for (const { run, floors } of NIGHTS) {
+      const over = Object.entries(floors).filter(([name, floor]) => floor > (floorLimit(name as FloorMeasure) ?? 0));
+      expect({ run, over }).toEqual({ run, over: [] });
+    }
+    // the worst night plus the spread of the nights, rounded outward
+    const busy = NIGHTS.flatMap(({ floors }) => floors["loop.busy"] ?? []);
+    expect(busy).toHaveLength(20);
+    const limit = 2 * Math.max(...busy) - Math.min(...busy);
+    expect(FLOOR_LIMITS["loop.busy"]).toBeGreaterThanOrEqual(limit);
+    expect(FLOOR_LIMITS["loop.busy"]).toBeLessThan(limit + 0.001);
   });
 
   it("fails a floor above its limit", () => {

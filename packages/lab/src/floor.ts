@@ -69,6 +69,9 @@ export const FLOOR_CHECKS: readonly string[] = ["floor", "floor-gc"];
  * come from the 5 runs of the plan `floor` in the Lab run 45467258929 at 581de05. These runs used three CPU models:
  * AMD EPYC 9V74 and 7763, and Intel Xeon 6975P-C in three runs. Each limit is the worst floor plus the spread of the
  * floors (the highest less the lowest), rounded outward.
+ *
+ * The limit of `loop.busy` comes from 20 nights of `main`, 2026-11-25 to 2026-12-24 (`test/fixtures/floor-nights.json`). The
+ * limit of the first 5 runs, 0.801, refused 2 of these nights. Each other limit accepts each night.
  */
 export const FLOOR_LIMITS: Readonly<Record<PlainMeasure, number>> = {
   // the floors 0.011546 to 0.079390 ms, spread 0.067844: 0.147233
@@ -91,8 +94,8 @@ export const FLOOR_LIMITS: Readonly<Record<PlainMeasure, number>> = {
   "loop.lag.mean": 0.399,
   // the floors 0.463467 to 1.782471 ms, spread 1.319003: 3.101474
   "loop.lag.max": 3.102,
-  // the floors 0.120191 to 0.460423 %, spread 0.340232: 0.800655
-  "loop.busy": 0.801,
+  // the floors 0.091365 to 1.063633 %, spread 0.972268: 2.035901
+  "loop.busy": 2.036,
 };
 
 /**
