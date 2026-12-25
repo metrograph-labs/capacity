@@ -3,12 +3,17 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { cpuFactor } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { SUBJECTS, caseProblems, labSubjectOf, type Case } from "./case.ts";
+import { quantity } from "@mark1russell7/quantity";
+import { SUBJECTS, caseProblems, labSubjectOf, subjectNameOf, type Case } from "./case.ts";
 import { cellOf, commandOf, streamsOf, subjectOf } from "./cell.ts";
+import { heapLimitOf } from "./heap-limit.ts";
+import { idleCheck } from "./idle.ts";
 import { conditionsOf, lawsOf } from "./laws.ts";
 import { EPYC, FAST, FAST_PLAN, FLOORS, OPTIONS, XEON, jobsOf, recordOf, runOf } from "./law-fixtures.ts";
 import type { LawJob } from "./manifest.ts";
+import { HOST_SIDES, OVERHEAD_SIDES, hostOverheadCheck, overheadCheck } from "./overhead.ts";
 import { planProblems, readPlans, withNode, type Plan } from "./plan.ts";
+import type { CaseRecord } from "./record.ts";
 import { NODE_IMAGE, nodeSubjectName, nodeVersionOf, subjectDigest } from "./subjects.ts";
 
 const DIGEST = `sha256:${"a".repeat(64)}`;
@@ -81,6 +86,60 @@ describe("a plan on another Node", () => {
     expect(() => withNode(planOf("gate-rate"), NODE_26)).toThrow(/is a gate plan/);
     expect(() => withNode(planOf("alerts-start-log"), NODE_26)).toThrow(/has its own image/);
     expect(() => withNode(RATE, "node:26.3.0-alpine")).toThrow(/is not node:<version>-alpine@sha256:<digest>/);
+  });
+});
+
+/** The record of the case control/base of a Lab run. Each test gives its runs to a case of a plan. */
+const RECORD = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;
+const recordsOf = (plan: Plan): CaseRecord[] => (plan.cases as readonly Case[]).map((value) => ({ ...RECORD, case: value }));
+
+describe("the checks of a plan on another Node", () => {
+  it("know the subject of each case by its name in the lab", () => {
+    expect([subjectNameOf(LOAD), subjectNameOf(MOVED), subjectNameOf({ subject: "other" })]).toEqual(["node-http", "node-http", "other"]);
+  });
+
+  it("read each side of the plans overhead and overhead-host, with the same result as on the Node of the lab", () => {
+    for (const [id, check, sides] of [["overhead", overheadCheck, OVERHEAD_SIDES], ["overhead-host", hostOverheadCheck, HOST_SIDES]] as const) {
+      const plain = check(recordsOf(planOf(id)));
+      const own = check(recordsOf(withNode(planOf(id), NODE_26)));
+      expect(own, id).toEqual(plain);
+      expect(own.problems.filter((each) => each.message.includes("side of a pair has the subject")), id).toEqual([]);
+      // a side with the subject of a different side stays a problem
+      const wrong = recordsOf(withNode(planOf(id), NODE_26)).map((record) => ({ ...record, case: { ...record.case, subject: nodeSubjectName(sides.bare, { major: 26, version: "26.3.0" }) } }));
+      expect(check(wrong).problems.some((each) => each.message.includes("side of a pair has the subject")), id).toBe(true);
+    }
+  });
+
+  it("refuse a pair with its sides on two versions of Node", () => {
+    const own = recordsOf(withNode(planOf("overhead"), NODE_26));
+    const mixed = own.map((record) => (record.case.id.endsWith("/bare") ? record : { ...record, case: { ...record.case, node: `node:26.4.0-alpine@${DIGEST}` } }));
+    expect(overheadCheck(mixed).problems.some((each) => each.message.includes("have different loads"))).toBe(true);
+  });
+
+  it("read the heap limit of V8 of a GC case", () => {
+    const value = withNode(planOf("gc-heap"), NODE_26).cases.at(-1) as Case;
+    const limit = (bytes: number): CaseRecord => ({ ...RECORD, case: value, runs: RECORD.runs.map((run) => ({ ...run, measures: { ...run.measures, "gc.heap.limit": quantity(bytes, "B") } })) });
+    const mib = 1024 * 1024;
+    expect(value.subject).toBe("node-http-gc-node26");
+    expect(heapLimitOf(limit(268 * mib))).toEqual({ limit: 268 * mib, problems: [] });
+    expect(heapLimitOf(limit(4_144 * mib)).problems.map((each) => each.code)).toEqual(["limit"]);
+  });
+
+  it("give the idle overhead of the service side, for two sides on one Node only", () => {
+    const idle = (plan: Plan): CaseRecord[] =>
+      recordsOf(plan).map((record) => ({
+        ...record,
+        runs: record.runs.map((run) => ({
+          ...run,
+          measures: { ...run.measures, elapsed: quantity(60.25, "s"), cpu: quantity(0.1, "{core}·s"), planned: quantity(0, "{request}"), "memory.own": quantity(2e7, "B"), "memory.own.high": quantity(2e7, "B") },
+        })),
+      }));
+    const plain = idleCheck(idle(planOf("idle")));
+    const own = idle(withNode(planOf("idle"), NODE_26));
+    expect(plain.values).toHaveProperty(["idle.cpu.rate.overhead"]);
+    expect(idleCheck(own)).toEqual(plain);
+    const mixed = own.map((record) => (record.case.id.endsWith("/bare") ? record : { ...record, case: { ...record.case, node: `node:26.4.0-alpine@${DIGEST}` } }));
+    expect(idleCheck(mixed).values).not.toHaveProperty(["idle.cpu.rate.overhead"]);
   });
 });
 

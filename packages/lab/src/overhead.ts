@@ -1,5 +1,5 @@
 import { median } from "@mark1russell7/rigor-statistics";
-import { sideOf } from "./case.ts";
+import { sideOf, subjectNameOf } from "./case.ts";
 import { RATE_MEASURES, rateCheck } from "./rate.ts";
 import { caseValue, measured } from "./reads.ts";
 import type { CaseRecord, LoadMeasure, LoopMeasure, RunMeasure } from "./record.ts";
@@ -74,7 +74,7 @@ const sidesCheck = ({ sides, one, all }: SidesOptions): Check => {
         continue;
       }
       const subject = sides[side];
-      if (record.case.subject !== subject) {
+      if (subjectNameOf(record.case) !== subject) {
         problems.push({ code: "record", path: id, message: `The case ${id} has the subject ${record.case.subject}. The ${side} side of a pair has the subject ${subject}.` });
       }
       names.add(pair);

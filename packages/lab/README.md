@@ -597,6 +597,7 @@ gh workflow run lab.yml -R metrograph-labs/capacity -f plans=rate,floor -f runs=
 - **The subject.** Each case gets the image in its field `node`, and its subject gets the major as an end, for example `node-http-node26`. The program, its files and each request stay the same.
 - **The driver.** It keeps the Node of the lab. Thus a change of a law is a change of the subject.
 - **The laws.** They have their own ids, for example `node-http-node26/rate/xeon-6975p-c/cpu.request`, and the condition `node` has the full version. They replace no law of the lab. No gate and no composition reads them.
+- **The checks.** A check that knows a subject by its name reads `subjectNameOf`. Thus the pairs of an overhead and the heap limit of V8 have the same checks on each Node.
 - **One fit for each Node.** A fit refuses the jobs of two versions. Thus give the runs of one version to one start of `laws.yml`.
 - **The noise floor.** The plans `floor` and `floor-gc` stay on the Node of the lab. The floor is the noise of a runner.
 - **The plans.** A gate plan and a plan of start cases refuse the input. An empty list of plans has a gate plan, thus name the plans.

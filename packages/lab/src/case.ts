@@ -26,6 +26,12 @@ export const labSubjectOf = ({ subject, node }: Pick<Case, "subject" | "node">):
 };
 
 /**
+ * This function gives the name of the subject of a case in `SUBJECTS`, on each Node. A case with `Case.node` has a different name in its
+ * field `subject`. Thus a check that knows the subjects by their names reads this function.
+ */
+export const subjectNameOf = (value: Pick<Case, "subject" | "node">): string => labSubjectOf(value)?.name ?? value.subject;
+
+/**
  * These resources are the resources of an instance that the lab limits, with the unit of each. A
  * container has a CPU quota and a memory limit. The lab has no limit for the network.
  */
