@@ -328,7 +328,7 @@ export const ITEMS: Readonly<Record<string, NextItem>> = {
   heap: { id: "CAP-23", title: "Laws of the heap and garbage collection" },
   age: { id: "CAP-24", title: "Laws of the process age" },
   runner: { id: "CAP-29", title: "The overhead of the service runner" },
-  host: { title: "The overhead of the procedures host" },
+  host: { id: "CAP-32", title: "The overhead of the procedures host" },
   lag: { id: "CAP-68", title: "The event-loop lag of a subject" },
   alerts: { id: "CAP-36", title: "The laws of alerts" },
   sink: { id: "CAP-42", title: "The next apps" },
