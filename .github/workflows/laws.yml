@@ -46,12 +46,12 @@ jobs:
         with:
           persist-credentials: false
       # The pnpm version comes from "packageManager" in package.json
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       # Each artifact goes into its own folder: records/<run>/<artifact>/timed.json. The fit reads only the manifests and
       # the records. A job of the plan rate has approximately 3 GB of raw results. Thus the step deletes the results of
       # each artifact before it downloads the next, and the disk holds the results of one job at most.
@@ -108,12 +108,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@88d867839b2a903ee8c988bdb51044a843fb070b # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@de98e2dd929b496b1feee16b4b6af58faf970670 # main
       # A pattern, not a name: a run with no law has no artifact, and that is not an error of this job.
       - name: The law files of this run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
