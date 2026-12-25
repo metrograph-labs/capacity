@@ -18,4 +18,4 @@ git apply --3way notes/*.patch
 
 The test `workflow-scripts.test.ts` of the lab applies the patches to a copy of the workflows. Then it runs the scripts of their steps with false programs. Thus a change of a workflow that breaks a patch fails the test.
 
-Remove a patch from this folder in the change that applies it. The last change removes the folder.
+In the change that applies a patch, remove the patch and its row in the table. If not, that test fails. The last change removes the folder.

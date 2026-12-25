@@ -58,8 +58,8 @@ const git = (cwd: string, ...args: readonly string[]): string => {
 describe("the patches that wait in the folder notes", () => {
   it("are each in the table of the folder one time, and the table names no other patch", () => {
     const names = patchesOf().map((path) => basename(path));
-    if (names.length === 0) return;
-    const rows = [...readFileSync(join(ROOT, "notes", "README.md"), "utf8").matchAll(/^\| `([\w-]+\.patch)` \|/gm)].map((row) => row[1]);
+    const table = join(ROOT, "notes", "README.md");
+    const rows = [...(existsSync(table) ? readFileSync(table, "utf8") : "").matchAll(/^\| `([\w-]+\.patch)` \|/gm)].map((row) => row[1]);
     expect(rows.sort()).toEqual(names);
   });
 
