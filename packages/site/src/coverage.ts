@@ -231,11 +231,36 @@ export interface SubjectMatrix {
   readonly cells: readonly (readonly Cell[])[];
 }
 
-/** This function gives the subject of a subject id of the lab, and throws a `RangeError` for an id of no subject. */
+/** This rule finds the end of a subject id on another Node of the lab, for example `node-http-node26` (`nodeSubjectName` of the lab). */
+const NODE_END = /-node(\d+)$/;
+
+/** This function gives the subject id with no end of another Node. */
+const plainId = (id: string): string => id.replace(NODE_END, "");
+
+/** This function gives the layer `subject` on another Node. Its cells are not a part of the goal. */
+const onNode = (subject: Subject, major: string): Subject => ({
+  id: `${subject.id}-node${major}`,
+  title: `${subject.title}, on Node ${major}`,
+  note: `The laws of this layer on Node ${major}. They are not a part of the goal.`,
+  ids: subject.ids.map((id) => `${id}-node${major}`),
+});
+
+/**
+ * This function gives the subject of a subject id of the lab, and throws a `RangeError` for an id of no subject. An id on another
+ * Node gives its layer on that Node.
+ */
 export const subjectOf = (id: string): Subject => {
-  const found = SUBJECTS.find((each) => each.ids.includes(id));
+  const found = SUBJECTS.find((each) => each.ids.includes(plainId(id)));
   if (found === undefined) throw new RangeError(`The subject id "${id}" is in no subject of the page. Add it to SUBJECTS.`);
-  return found;
+  const major = NODE_END.exec(id)?.[1];
+  return major === undefined ? found : onNode(found, major);
+};
+
+/** This function gives each layer on another Node that has a law on the CPU model. The order is the major, and then the order of `SUBJECTS`. */
+const nodeLayers = (laws: readonly LawEntry[], cpu: string): readonly Subject[] => {
+  const ids = new Set(laws.filter((law) => law.cpu === cpu).map((law) => law.subject));
+  const majors = [...new Set([...ids].flatMap((id) => NODE_END.exec(id)?.[1] ?? []))].sort((a, b) => Number(a) - Number(b));
+  return majors.flatMap((major) => SUBJECTS.map((subject) => onNode(subject, major))).filter((layer) => layer.ids.some((id) => ids.has(id)));
 };
 
 /** This function gives the short name of a CPU model: the model with no trademark signs. */
@@ -255,6 +280,8 @@ export const cpuModels = (laws: readonly LawEntry[]): readonly string[] => {
  * This function gives the matrix of each subject on one CPU model. A cell has the state `law` when a law of its subject,
  * variable and family is on the CPU model. Else it has the state `measured` when a plan of the lab moves its variable
  * for its subject and records its family. Only a plan of `GC_SUBJECT` records the family `gc` of a request. The plans have no CPU model, because each runner of CI has its own.
+ *
+ * A layer with laws on another Node (`nodeLayers`) comes after the layers of the goal. It has only the variables of its laws.
  */
 export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[], cpu: string): readonly SubjectMatrix[] => {
   const start: Readonly<Record<string, string>> = Object.assign({}, ...plans.map((plan) => plan.start));
@@ -265,7 +292,8 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
     if (measures.length > 0) return new Set(measures.map((id) => START_FAMILIES[id] ?? START.id));
     return plan.subjects.includes(GC_SUBJECT) ? recorded : new Set([...recorded].filter((id) => id !== "gc"));
   };
-  return SUBJECTS.map((subject) => {
+  const layers = [...SUBJECTS.map((subject) => ({ subject, inGoal: true })), ...nodeLayers(laws, cpu).map((subject) => ({ subject, inGoal: false }))];
+  return layers.map(({ subject, inGoal }) => {
     const mine = laws.filter((law) => law.cpu === cpu && subject.ids.includes(law.subject));
     const measuring = plans.filter((plan) => plan.variable !== undefined && plan.subjects.some((id) => subject.ids.includes(id)));
     const own = [...new Set([...mine.flatMap((law) => law.variables), ...measuring.map((plan) => plan.variable!)])]
@@ -273,13 +301,13 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
       .map((id) => ({ id, title: PART_TITLES[id] ?? `The ${id} of the app` }));
     const hasStart = measuring.some((plan) => familiesOf(plan).has(START.id)) || mine.some((law) => familyOf(law.measure, start) === START.id);
     const families = hasStart ? [...FAMILIES, START] : FAMILIES;
-    const rows = [...VARIABLES, ...own];
+    const rows = [...VARIABLES, ...own].filter((row) => inGoal || mine.some((law) => law.variables.includes(row.id)));
     const cells = rows.map((row) =>
       families.map((family): Cell => {
         const cellLaws = mine.filter((law) => law.variables.includes(row.id) && familyOf(law.measure, start) === family.id);
         const cellPlans = measuring.filter((plan) => plan.variable === row.id && familiesOf(plan).has(family.id));
         const state: CellState = cellLaws.length > 0 ? "law" : cellPlans.length > 0 ? "measured" : "none";
-        const goal = VARIABLES.some((each) => each.id === row.id) && FAMILIES.some((each) => each.id === family.id);
+        const goal = inGoal && VARIABLES.some((each) => each.id === row.id) && FAMILIES.some((each) => each.id === family.id);
         return { subject: subject.id, row: row.id, family: family.id, state, goal, laws: cellLaws, plans: cellPlans };
       }),
     );
@@ -292,7 +320,7 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
  * It is the rule of the measure of the law in the law set of that plan. A law with no such plan or rule gives undefined.
  */
 export const kneeRuleOf = (law: LawEntry, plans: readonly PlanEntry[]): KneeRule | undefined =>
-  plans.find((plan) => plan.lawClass !== undefined && plan.lawClass === law.lawClass && plan.subjects.includes(law.subject) && law.measure in plan.knees)?.knees[law.measure];
+  plans.find((plan) => plan.lawClass !== undefined && plan.lawClass === law.lawClass && plan.subjects.includes(plainId(law.subject)) && law.measure in plan.knees)?.knees[law.measure];
 
 /** A tally counts the cells of each state. `percent` is the share of the cells with a law, from 0 to 100. */
 export interface Tally {
@@ -332,6 +360,7 @@ export const ITEMS: Readonly<Record<string, NextItem>> = {
   lag: { id: "CAP-68", title: "The event-loop lag of a subject" },
   alerts: { id: "CAP-36", title: "The laws of alerts" },
   sink: { id: "CAP-42", title: "The next apps" },
+  versions: { id: "CAP-27", title: "Node versions and CPU models" },
 };
 
 const ITEM_OF_VARIABLE: Readonly<Record<string, string>> = {
@@ -346,8 +375,9 @@ const ITEM_OF_VARIABLE: Readonly<Record<string, string>> = {
   age: "age",
 };
 
-/** This function gives the item of the roadmap that gives the law of a cell. The procedures host and each app have one item for all their laws. */
+/** This function gives the item of the roadmap that gives the law of a cell. The procedures host, each app and each other Node have one item for all their laws. */
 export const nextItem = (cell: Cell): NextItem => {
+  if (NODE_END.test(cell.subject)) return ITEMS["versions"]!;
   if (cell.subject !== "node" && cell.subject !== "runner") return ITEMS[cell.subject] ?? ITEMS["alerts"]!;
   if (cell.family === "gc") return ITEMS["heap"]!;
   if (cell.family === "lag") return ITEMS["lag"]!;

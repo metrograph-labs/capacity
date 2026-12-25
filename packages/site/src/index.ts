@@ -75,7 +75,7 @@ const showDone = (matrices: readonly SubjectMatrix[]): void => {
     `${all.law} of the ${all.cells} cells of the goal have a law. ${all.measured} have measures with no law, and ${all.none} have no measure.`;
   const bars = byId("bars");
   bars.replaceChildren(
-    ...matrices.map((matrix) => {
+    ...matrices.filter((matrix) => goalCells([matrix]).length > 0).map((matrix) => {
       const counts = tally(goalCells([matrix]));
       const item = make("li");
       const head = make("div", "bar-head");
@@ -119,7 +119,8 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
   void loadLaw(entry).then(
     (law: Law) => {
       const variable = law.variables.map((each) => `${each.id} from ${amount(each.min)} to ${amount(each.max)} ${unitWords(each.unit)}`).join(", ");
-      facts.textContent = `The measure ${law.measure.id}, in ${law.measure.unit}. The form ${law.form.id}, over ${variable}.`;
+      const node = law.conditions["node"];
+      facts.textContent = `The measure ${law.measure.id}, in ${law.measure.unit}. The form ${law.form.id}, over ${variable}.${typeof node === "string" ? ` The Node of the subject is ${node}.` : ""}`;
       const curve = curveOf(law, kneeRuleOf(entry, PLANS));
       box.append(typeof curve === "string" ? make("p", "quiet", curve) : curveChart(curve, entry.title));
       const intervals = constantIntervals(law);
@@ -189,7 +190,7 @@ const showMatrices = (matrices: readonly SubjectMatrix[]): void => {
     ...matrices.map((matrix) => {
       const section = make("section", "subject");
       const counts = tally(goalCells([matrix]));
-      section.append(make("h3", "", matrix.subject.title), make("p", "quiet", `${matrix.subject.note} ${counts.law} of ${counts.cells} cells of the goal have a law.`));
+      section.append(make("h3", "", matrix.subject.title), make("p", "quiet", counts.cells === 0 ? matrix.subject.note : `${matrix.subject.note} ${counts.law} of ${counts.cells} cells of the goal have a law.`));
       const scroll = make("div", "scroll");
       const table = make("table", "matrix");
       const head = make("tr");

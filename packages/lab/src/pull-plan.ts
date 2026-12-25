@@ -12,7 +12,7 @@ import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isRecord, recordOf } from "@mark1russell7/optional/read";
 import { buildSync } from "esbuild";
-import { SUBJECTS } from "./case.ts";
+import { labSubjectOf } from "./case.ts";
 import { FLOOR_PLAN, type Plan } from "./plan.ts";
 import { isStartCase } from "./start.ts";
 
@@ -112,7 +112,7 @@ function ofPlans(plans: readonly Plan[]): { readonly entries: readonly string[];
     for (const id of [plan.id, ...(plan.gate === undefined ? [] : [plan.gate.laws, FLOOR_PLAN])]) files.add(`packages/lab/plans/${id}.json`);
     for (const value of plan.cases) {
       if (isStartCase(value)) throw new Error(`The plan "${plan.id}" has a start case, and this module does not know the files of a start.`);
-      const subject = SUBJECTS[value.subject];
+      const subject = labSubjectOf(value);
       if (subject === undefined) throw new Error(`The lab has no subject "${value.subject}".`);
       entries.add(`./subject/${subject.program}`);
       for (const each of subject.packages ?? []) entries.add(each);

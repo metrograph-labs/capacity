@@ -9,9 +9,10 @@ import { errorMessage } from "@mark1russell7/text";
 import { caseCost, caseProblems, type Case } from "./case.ts";
 import { windowOf } from "./cell.ts";
 import { CHECK_NAMES } from "./verdict.ts";
-import { FLOOR_IDS } from "./floor.ts";
+import { FLOOR_CHECKS, FLOOR_IDS } from "./floor.ts";
 import { lawSetProblems, type LawSet } from "./laws.ts";
 import { startLawSetProblems, type StartLawSet } from "./start-laws.ts";
+import { NODE_IMAGE_TEXT, nodeSubjectName, nodeVersionOf } from "./subjects.ts";
 import { COMMIT, isStartCase, startCaseProblems, startWindowOf, type StartCase } from "./start.ts";
 
 /** This text is the format of a plan file. */
@@ -386,6 +387,28 @@ export const withArmCommit = (plan: Plan, { arm, commit }: ArmCommit): Plan => {
   const has = (value: Case | StartCase): value is StartCase => isStartCase(value) && value.arms.some((each) => each.id === arm);
   if (!plan.cases.some(has)) throw new RangeError(`The plan "${plan.id}" has no start case with the arm "${arm}".`);
   const cases = plan.cases.map((value) => (has(value) ? { ...value, arms: value.arms.map((each) => (each.id === arm ? { ...each, commit } : each)) } : value));
+  return { ...plan, cases };
+};
+
+/**
+ * This function gives the plan with its subjects on another Node. Each case gets the image (`Case.node`) and the name of its
+ * subject on that Node. Thus the laws of the runs do not replace the laws of the Node of the lab.
+ *
+ * A plan of the noise floor (`FLOOR_CHECKS`) stays as it is. The floor is the noise of a runner, and `lawsOf` reads it by the CPU
+ * model only. Thus one dispatch gives the laws of a Node and their floor.
+ *
+ * It throws a `RangeError` for an image that is not correct (`nodeVersionOf`). It also throws for a gate plan, because its laws
+ * are the laws of the Node of the lab. It throws for a plan with a start case, because the target of the case has its own image.
+ */
+export const withNode = (plan: Plan, image: string): Plan => {
+  const version = nodeVersionOf(image);
+  if (version === undefined) throw new RangeError(`The image "${image}" is not ${NODE_IMAGE_TEXT}.`);
+  if (plan.gate !== undefined) throw new RangeError(`The plan "${plan.id}" is a gate plan. A gate compares with the laws of the Node of the lab.`);
+  if (plan.check !== null && FLOOR_CHECKS.includes(plan.check)) return plan;
+  const cases = plan.cases.map((value): Case => {
+    if (isStartCase(value)) throw new RangeError(`The plan "${plan.id}" has the start case "${value.id}". The target of a start case has its own image.`);
+    return { ...value, subject: nodeSubjectName(value.subject, version), node: image };
+  });
   return { ...plan, cases };
 };
 

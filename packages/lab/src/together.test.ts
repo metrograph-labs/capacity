@@ -138,6 +138,15 @@ describe("the check of the composed laws", () => {
     expect(togetherOf(jobsOf(0, OTHER), LAWS, OPTIONS).problems.map((each) => each.code)).toEqual(["cpu"]);
   });
 
+  it("compares the points on another Node only with the laws on that Node", () => {
+    const jobs = jobsOf(0).map((job) => ({ ...job, records: job.records.map((record) => ({ ...record, case: { ...record.case, subject: "node-http-node26", node: `node:26.3.0-alpine@sha256:${"a".repeat(64)}` } })) }));
+    const together = togetherOf([...jobsOf(0), ...jobs], LAWS, OPTIONS);
+    // the points of the lab have their results, and the other points name the laws that are not there
+    expect(together.results.map((each) => each.composition.subject)).toEqual(TOGETHER_MEASURES.map(() => "node-http"));
+    expect(together.problems).toHaveLength(TOGETHER_MEASURES.length);
+    for (const each of together.problems) expect(each.message).toContain(`node-http-node26/base-rate/${MODEL}/`);
+  });
+
   it("leaves the work out of the composition of the memory, because its ladder has no law of the memory", () => {
     expect(togetherComposition("node-http", MODEL, "memory.high").terms).toHaveLength(LADDERS.length);
     expect(togetherComposition("node-http", MODEL, "cpu.request").terms).toHaveLength(LADDERS.length + 1);

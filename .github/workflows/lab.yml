@@ -77,6 +77,10 @@ on:
         description: The CPU ids of the runners that measure, separated by commas, for example xeon-6975p-c. A job on another CPU model measures nothing. Empty measures on each CPU model.
         type: string
         default: ""
+      node:
+        description: The image of Node of the subjects, with its version and its digest (node:<version>-alpine@sha256:<digest>), for laws on another Node. Empty gives the Node of the lab.
+        type: string
+        default: ""
   schedule:
     # each night at 06:37 UTC: the rule runner-budget gives the minute of this repository and file
     - cron: "37 6 * * *"
@@ -231,6 +235,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           PLANS: ${{ inputs.plans }}
           RUNS: ${{ inputs.runs }}
+          NODE_OF_SUBJECT: ${{ inputs.node }}
           BENCH: ${{ inputs.bench }}
           GATES: ${{ needs.changes.outputs.gate }}
           EQUAL: ${{ steps.arms.outputs.equal }}
@@ -249,7 +254,7 @@ jobs:
             matrix='[]'
             gates='[]'
           else
-            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --selection "$SELECTION")
+            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --selection "$SELECTION" --node "$NODE_OF_SUBJECT")
             gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES" --selection "$SELECTION")
           fi
           if [ "$EVENT" = "pull_request" ] && [ "$EQUAL" = "true" ]; then
@@ -328,7 +333,8 @@ jobs:
           OUT: ${{ runner.temp }}/lab-records
           BEFORE: ${{ runner.temp }}/lab-before
           MODELS: ${{ inputs.models }}
-        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE" --models "$MODELS"
+          NODE_OF_SUBJECT: ${{ inputs.node }}
+        run: node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" --before "$BEFORE" --models "$MODELS" --node "$NODE_OF_SUBJECT"
       - name: The records of the run
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

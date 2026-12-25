@@ -14,6 +14,7 @@ import {
   type VariableRanking,
 } from "@mark1russell7/capacity";
 import { cpuEntry } from "@mark1russell7/rigor-bench";
+import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import type { Case } from "./case.ts";
 import { LOAD_UNITS, type GridVariable, type LoadDesign, type LoadVariableId } from "./grid.ts";
@@ -201,28 +202,36 @@ const resultOf = (subject: string, cpu: string, model: string, measure: Together
  * - Where they do not, `pairLaw` gives the term of the two variables that the laws miss.
  * - `variableRanking` tells which variables matter in the ranges of the plan.
  *
+ * The points on another Node (`Case.node`) have their own subject. Thus they compare only with the laws of that subject.
  * A job with no CI run, or with a problem in its verdict, goes into `skipped`. A missing law is a problem that names it.
  */
 export const togetherOf = (jobs: readonly LawJob[], laws: readonly Law[], options: LawsOptions = {}): Together => {
   const skipped: LawsProblem[] = [];
   const problems: LawsProblem[] = [];
   const results: TogetherResult[] = [];
-  const byCpu = new Map<string, LawJob[]>();
+  const groups = new Map<string, { readonly cpu: string; readonly subject: string; readonly jobs: LawJob[] }>();
   for (const { timed, records: all } of jobs) {
     const records = all.filter((record: CaseRecord) => record.format === RECORD_FORMAT);
     const why = jobProblem(TOGETHER_PLAN, timed, records);
     if (why !== null || timed.machine === null) skipped.push({ code: "job", path: jobName(timed), message: why ?? "" });
-    else byCpu.set(timed.machine.cpu, [...(byCpu.get(timed.machine.cpu) ?? []), { timed, records }]);
+    else {
+      const { cpu } = timed.machine;
+      const subject = records[0]?.case.subject ?? TOGETHER_BASE.subject;
+      const key = canonicalJson([cpu, subject]);
+      const group = groups.get(key) ?? { cpu, subject, jobs: [] };
+      group.jobs.push({ timed, records });
+      groups.set(key, group);
+    }
   }
-  if (byCpu.size === 0) problems.push({ code: "job", path: TOGETHER_PLAN, message: `No job of the plan "${TOGETHER_PLAN}" gave points.` });
-  for (const [cpu, group] of byCpu) {
+  if (groups.size === 0) problems.push({ code: "job", path: TOGETHER_PLAN, message: `No job of the plan "${TOGETHER_PLAN}" gave points.` });
+  for (const { cpu, subject, jobs: group } of groups.values()) {
     const model = cpuEntry(CPU_IDS, cpu).value;
     if (model === null) {
       problems.push({ code: "cpu", path: cpu, message: `The lab has no id for the CPU model "${cpu}". Add a part of its name to CPU_IDS.` });
       continue;
     }
     for (const measure of TOGETHER_MEASURES) {
-      const result = resultOf(TOGETHER_BASE.subject, cpu, model, measure, group, laws, options);
+      const result = resultOf(subject, cpu, model, measure, group, laws, options);
       if ("code" in result) problems.push(result);
       else results.push(result);
     }
