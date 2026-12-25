@@ -127,6 +127,9 @@ jobs:
         with:
           pattern: lab-alerts-start-*
           path: ${{ runner.temp }}/start-records
+      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+        with:
+          mode: start
       - name: The gate of the start laws
         env:
           COMMIT: ${{ needs.plan.outputs.commit }}
@@ -135,3 +138,8 @@ jobs:
           plans=()
           for plan in ${PLANS//,/ }; do plans+=(--plan "$plan"); done
           node packages/lab/src/start-law-gate.main.ts "${plans[@]}" --runs "$RECORDS" --commit "$COMMIT"
+      # A gate that blocks also keeps its record.
+      - uses: mark1russell7/template/.github/actions/gate-record@f398e6e8af7ca0ad66dd49bd45f3ec445d5fc5db # main
+        if: always()
+        with:
+          mode: upload
