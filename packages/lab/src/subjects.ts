@@ -54,6 +54,36 @@ export interface LabSubject {
 export const NODE_IMAGE = "node:24.21.0-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1";
 
 /**
+ * This rule is the rule of an image of Node that a dispatch names: the full version, Alpine and the digest. Another base system changes the C library too, thus its laws hold more than the change of Node.
+ */
+const NODE_RULE = /^node:(\d+)\.(\d+)\.(\d+)-alpine[0-9.]*@sha256:[0-9a-f]{64}$/;
+
+/** This version is the oldest Node of a subject: the major and the minor. The service runner needs it, and it starts TypeScript files. */
+export const LEAST_NODE: readonly [major: number, minor: number] = [22, 19];
+
+/** This text tells the correct images of Node, for the message of a problem. */
+export const NODE_IMAGE_TEXT: string = `node:<version>-alpine@sha256:<digest> with Node ${LEAST_NODE.join(".")} or later`;
+
+/** The version of Node of an image: its major, and its full version, for example `26.3.0`. */
+export interface NodeVersion {
+  readonly major: number;
+  readonly version: string;
+}
+
+/** This function gives the version of Node of a pinned image (`NODE_RULE`). Another image, and a Node before `LEAST_NODE`, give undefined. */
+export const nodeVersionOf = (image: string): NodeVersion | undefined => {
+  const [, major, minor, patch] = NODE_RULE.exec(image) ?? [];
+  if (major === undefined || Number(major) < LEAST_NODE[0] || (Number(major) === LEAST_NODE[0] && Number(minor) < LEAST_NODE[1])) return undefined;
+  return { major: Number(major), version: `${major}.${minor}.${patch}` };
+};
+
+/**
+ * This function gives the name of a subject on the Node of an image, for example `node-http-node26`. The laws of each major have
+ * their own subject. Thus they do not replace the laws of `NODE_IMAGE`, and no gate and no composition reads them.
+ */
+export const nodeSubjectName = (name: string, { major }: NodeVersion): string => `${name}-node${major}`;
+
+/**
  * This subject is the bare subject of layer 1: a server of `node:http` on the stock image of Node. Its one package is the
  * watch of its event loop (`loop.ts`).
  */

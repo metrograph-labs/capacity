@@ -30,6 +30,7 @@ The case uses the records of `@mark1russell7/capacity`. Thus a measurement and a
 | Field | What it is |
 | --- | --- |
 | `subject` | The name of a subject of `SUBJECTS`, for example `node-http`. |
+| `node` | Optional. The image of Node of the subject, with its digest. Refer to "The laws on another Node". |
 | `instance` | An instance of `@mark1russell7/capacity`. Its `cpu` and its `memory` are the limits of the container of the subject. |
 | `demand` | A demand of `@mark1russell7/capacity`. Each class is one stream of the driver, at the rate of the class. |
 | `duration` | The time of the schedule of each run, up to 600 s. |
@@ -584,6 +585,27 @@ node src/laws.main.ts waiting
 - The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
 - When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
+### The laws on another Node
+
+The subjects run on the image `NODE_IMAGE`. The input `node` of a dispatch gives another image of Node to the subjects of its plans (`withNode`):
+
+```sh
+gh workflow run lab.yml -R metrograph-labs/capacity -f plans=rate,floor -f runs=24 -f bench=none -f models=xeon-6975p-c -f node='node:<version>-alpine@sha256:<digest>'
+```
+
+- **The image.** It is the full version on Alpine with the digest of its index, for Node 22.19 or later. An index has the images of x64 and arm64. The command `docker buildx imagetools inspect node:<version>-alpine` prints the digest.
+- **The subject.** Each case gets the image in its field `node`, and its subject gets the major as an end, for example `node-http-node26`. The program, its files and each request stay the same.
+- **The driver.** It keeps the Node of the lab. Thus a change of a law is a change of the subject.
+- **The laws.** They have their own ids, for example `node-http-node26/rate/xeon-6975p-c/cpu.request`, and the condition `node` has the full version. They replace no law of the lab. No gate and no composition reads them.
+- **The checks.** A check that knows a subject by its name reads `subjectNameOf`. Thus the pairs of an overhead and the heap limit of V8 have the same checks on each Node.
+- **One fit for each Node.** A fit refuses the jobs of two versions. Thus give the runs of one version to one start of `laws.yml`.
+- **The noise floor.** The plans `floor` and `floor-gc` stay on the Node of the lab. The floor is the noise of a runner.
+- **The plans.** A gate plan and a plan of start cases refuse the input. An empty list of plans has a gate plan, thus name the plans.
+
+The page shows these laws in a layer of their own. They are not a part of the goal.
+
+### The steps of the workflow
+
 The workflow has three steps:
 
 1. The job `plan` reads and examines each plan file. Then `selectPlans` gives the plans of the event, and `matrixOf` gives one job for each run of each plan. A plan with a problem, an unknown id and a selection with no plan stop the workflow.
@@ -844,7 +866,7 @@ A plan with the field `laws` gives laws from its records. The law set tells the 
 - **The arm64 runners.** `CPU_IDS` has the id `neoverse-n2`. Node gives the model `unknown` for a CPU part that it does not know. A later release of `@mark1russell7/rigor-bench` gives the name from the part number. Without that release, an arm64 runner gives no law.
 - **The points.** Each case of each job gives one point: the median of its runs. A law needs 40 points or more (`leastCount` of the level 0.95). It also needs 5 jobs or more on the CPU model (`leastGroups` of the level 0.95), because the bootstrap draws whole jobs. A CPU model with fewer points or jobs gives no law, and the summary tells it. Dispatch the plan with `-f runs='[1,2,3,4,5]'` or more runs.
 - **The jobs.** A job with no CI run, with a problem in its verdict, or with records of two CPU models gives no point. The summary tells each skipped job.
-- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case with other facts gives a problem.
+- **The conditions.** The facts that do not change between the points are the conditions of the law (`conditionsOf`). They are the class, the CPU model, the limits, the duration and the arrivals. The connections and the version of the harness are conditions too. The digest of the files of the subject is the condition `subject.files`. A case on another Node also gives the condition `node`. A case with other facts gives a problem.
 - **The noise.** Each law gets the floor of its measure from the jobs of the check `floor` on the same CPU model. With no floor on that CPU model, the law gets the largest floor of the jobs.
 - **The fit.** `fitLaw` of `@mark1russell7/capacity` fits each form of the measure. The law keeps each form that lost, with its error, in `fit.losers`. `checkLaw` examines each law before the command writes it.
 - **The run points.** The law keeps each point of its fit in `points`, in the order of the residuals (`runPointsOf`). A point has its load, its value, the index of its run in the evidence and the start time of its job. The site draws them on the curve. The lower bounds of a fit are in `bounds`, and the site draws them as triangles.

@@ -5,7 +5,7 @@ import { buildSync, type Metafile } from "esbuild";
 import { APP_START_PROGRAM, FAKES_PROGRAM } from "./start-app.ts";
 import { FLOOR_PLAN, planJob, type Plan } from "./plan.ts";
 import { isStartCase } from "./start.ts";
-import { SUBJECTS } from "./case.ts";
+import { labSubjectOf } from "./case.ts";
 import { DRIVERS } from "./subjects.ts";
 
 /** This folder is the root of the repository. */
@@ -98,7 +98,7 @@ export const planInputs = (plan: Plan, lazy: Readonly<Record<string, "start">> =
   if (starts) for (const name of [...Object.keys(lazy), `subject/${APP_START_PROGRAM}`, `subject/${FAKES_PROGRAM}`, SWAP_PROGRAM]) entries.add(`./${name}`);
   for (const value of plan.cases) {
     if (isStartCase(value)) continue;
-    const subject = SUBJECTS[value.subject];
+    const subject = labSubjectOf(value);
     if (subject === undefined) throw new Error(`The plan "${plan.id}" has the subject "${value.subject}", and the lab has no such subject.`);
     entries.add(`./subject/${subject.program}`);
     for (const name of subject.files) files.add(`packages/lab/src/subject/${name}`);

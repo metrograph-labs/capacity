@@ -4,7 +4,7 @@ import { isRecord } from "@mark1russell7/optional/read";
 import { convertible, isQuantity, kindOf, valueIn, type Quantity } from "@mark1russell7/quantity";
 import type { ScheduleOptions } from "@mark1russell7/rigor-chaos";
 import { FIELDS, LIMITS, UNITS, type Field, type RequestClass } from "./subject/class.ts";
-import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_TLS, NODE_WEBSOCKET, type LabSubject } from "./subjects.ts";
+import { DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_MCP, DOCUMENTS_WEBSOCKET, NODE_HTTP, NODE_HTTP2, NODE_HTTP_GC, NODE_HTTP_PARTS, NODE_HTTP_RUNS, NODE_HTTP_SERVICE, NODE_IMAGE_TEXT, NODE_TLS, NODE_WEBSOCKET, nodeSubjectName, nodeVersionOf, type LabSubject } from "./subjects.ts";
 
 /** This text is the format of a case file. */
 export const CASE_FORMAT = "capacity-case/1";
@@ -13,6 +13,23 @@ export const CASE_FORMAT = "capacity-case/1";
 export const SUBJECTS: Readonly<Record<string, LabSubject>> = Object.fromEntries(
   [NODE_HTTP, NODE_HTTP_GC, NODE_TLS, NODE_HTTP2, NODE_WEBSOCKET, NODE_HTTP_SERVICE, NODE_HTTP_PARTS, NODE_HTTP_RUNS, DOCUMENTS_BARE, DOCUMENTS_HTTP, DOCUMENTS_WEBSOCKET, DOCUMENTS_MCP].map((subject) => [subject.name, subject]),
 );
+
+/**
+ * This function gives the subject of a case, or undefined for a case with no such subject. A case with an image of Node (`Case.node`) has a
+ * subject of `SUBJECTS` on that image. The subject keeps its own name, thus each request has the same bytes on each Node.
+ */
+export const labSubjectOf = ({ subject, node }: Pick<Case, "subject" | "node">): LabSubject | undefined => {
+  if (node === undefined) return Object.hasOwn(SUBJECTS, subject) ? SUBJECTS[subject] : undefined;
+  const version = typeof node === "string" ? nodeVersionOf(node) : undefined;
+  const base = version === undefined ? undefined : Object.values(SUBJECTS).find((each) => nodeSubjectName(each.name, version) === subject);
+  return base === undefined ? undefined : { ...base, image: node };
+};
+
+/**
+ * This function gives the name of the subject of a case in `SUBJECTS`, on each Node. A case with `Case.node` has a different name in its
+ * field `subject`. Thus a check that knows the subjects by their names reads this function.
+ */
+export const subjectNameOf = (value: Pick<Case, "subject" | "node">): string => labSubjectOf(value)?.name ?? value.subject;
 
 /**
  * These resources are the resources of an instance that the lab limits, with the unit of each. A
@@ -64,8 +81,13 @@ export interface Case {
   readonly format: typeof CASE_FORMAT;
   readonly id: string;
   readonly title: string;
-  /** This name is the name of a subject of `SUBJECTS`. */
+  /** This name is the name of a subject of `SUBJECTS`. With the field `node`, it is the name of the subject on that Node (`nodeSubjectName`). */
   readonly subject: string;
+  /**
+   * This image is the image of Node of the subject, with its digest. A dispatch gives it to each case of its plans
+   * (`withNode`). The driver keeps its own Node. With no value, the subject has the image of `SUBJECTS`.
+   */
+  readonly node?: string;
   /** This instance gives the CPU and the memory of the container of the subject. */
   readonly instance: Instance;
   readonly demand: Demand;
@@ -113,6 +135,7 @@ export type CaseProblemCode =
   | "format"
   | "id"
   | "subject"
+  | "node"
   | "instance"
   | "demand"
   | "request"
@@ -233,7 +256,7 @@ const idleProblems = (value: Case): readonly CaseProblem[] => {
  * a body or a reply, and no other work. Its driver has one call in flight on each connection, thus the case needs a pool.
  */
 const wireProblems = (value: Case): readonly CaseProblem[] => {
-  if (SUBJECTS[value.subject]?.wire === undefined) return [];
+  if (labSubjectOf(value)?.wire === undefined) return [];
   const problems = value.demand.classes.flatMap((entry, index) => {
     const at = `demand.classes[${index}].request`;
     const { alloc, work, wait, body, reply } = requestClassOf(entry.request);
@@ -248,7 +271,7 @@ const wireProblems = (value: Case): readonly CaseProblem[] => {
  * request in flight on each connection, thus the case needs a pool or a new connection for each request.
  */
 const protocolProblems = (value: Case): readonly CaseProblem[] =>
-  SUBJECTS[value.subject]?.protocol !== undefined && connectionsOf(value).mode === "pipeline"
+  labSubjectOf(value)?.protocol !== undefined && connectionsOf(value).mode === "pipeline"
     ? [problem("connections", "connections", `The subject "${value.subject}" needs a pool of connections or fresh connections.`)]
     : [];
 
@@ -258,7 +281,7 @@ const protocolProblems = (value: Case): readonly CaseProblem[] =>
  * rounds. A case with runs needs `steps` above 0.
  */
 const levelProblems = (value: Case): readonly CaseProblem[] => {
-  const taken = ["heap", ...(SUBJECTS[value.subject]?.levels ?? [])];
+  const taken = ["heap", ...(labSubjectOf(value)?.levels ?? [])];
   const problems = Object.keys(value.demand.levels)
     .filter((name) => !taken.includes(name))
     .map((name) => problem("level", `demand.levels.${name}`, `The subject "${value.subject}" does not take the level "${name}". It takes ${taken.join(", ")}.`));
@@ -293,8 +316,11 @@ export const caseProblems = (value: Case): readonly CaseProblem[] => {
     problems.push(problem("id", "id", 'The id is not lower-case words joined by ".", "-" or "/".'));
   }
   if (typeof value.title !== "string" || value.title.trim() === "") problems.push(problem("id", "title", "The case has no title."));
-  if (typeof value.subject !== "string" || !Object.hasOwn(SUBJECTS, value.subject)) {
-    problems.push(problem("subject", "subject", `The subject is not one of ${Object.keys(SUBJECTS).join(", ")}.`));
+  if (value.node !== undefined && (typeof value.node !== "string" || nodeVersionOf(value.node) === undefined)) {
+    problems.push(problem("node", "node", `The image is not ${NODE_IMAGE_TEXT}.`));
+  } else if (typeof value.subject !== "string" || labSubjectOf(value) === undefined) {
+    const names = `${Object.keys(SUBJECTS).join(", ")}${value.node === undefined ? "" : `, each with the end -node<major> of its image ${value.node}`}`;
+    problems.push(problem("subject", "subject", `The subject is not one of ${names}.`));
   }
   problems.push(
     ...(isRecord(value.instance) && isRecord(value.instance.resources)

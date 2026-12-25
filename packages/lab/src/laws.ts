@@ -39,6 +39,7 @@ import { FLOOR_CHECKS, LAW_MEASURES, type FloorMeasure } from "./floor.ts";
 import { LOAD_UNITS } from "./grid.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
+import { nodeVersionOf } from "./subjects.ts";
 import { caseValue, runValues } from "./reads.ts";
 import { CPUSET_MEASURES, GC_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
 import { isStartCase, type StartCase } from "./start.ts";
@@ -493,7 +494,7 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
 /**
  * This function gives the conditions of the load of one record. They are the class, the CPU model, the
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
- * and the version of the harness are conditions too. Each amount of the request and each level of the demand, other than
+ * and the version of the harness are conditions too. A case with an image of Node (`Case.node`) also gives the version of Node. Each amount of the request and each level of the demand, other than
  * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
  * The size of the pool is not a condition of a law of `POOL_VARIABLE`.
  * The digest of the files of the subject is not one of them (`conditionsOf`).
@@ -508,6 +509,8 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
   conditions["connections"] = connections.mode;
   if (connections.mode === "pool" && set.variable.id !== POOL_VARIABLE) conditions["connections.size"] = connections.size;
   if (record.machine.harness !== null) conditions["harness"] = record.machine.harness;
+  const node = value.node === undefined ? undefined : nodeVersionOf(value.node);
+  if (node !== undefined) conditions["node"] = node.version;
   const request = value.demand.classes.find((entry) => entry.id === set.class)?.request ?? {};
   for (const [name, amount] of Object.entries(request)) if (name !== set.variable.id) conditions[`request.${name}`] = amount;
   for (const [name, amount] of Object.entries(value.demand.levels)) if (name !== set.variable.id) conditions[`level.${name}`] = amount;

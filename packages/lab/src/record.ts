@@ -12,7 +12,7 @@ import {
 } from "@mark1russell7/harness";
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { latencyQuantile } from "@mark1russell7/rigor-chaos";
-import { SUBJECTS, type Case } from "./case.ts";
+import { labSubjectOf, type Case } from "./case.ts";
 import { subjectDigest } from "./subjects.ts";
 
 /** This text is the format of the record of a case. */
@@ -411,7 +411,7 @@ export const runRecordOf = (run: Run): RunRecord => {
 export const recordOf = (value: Case, result: CellResult, host: Host): CaseRecord => {
   const manifest = result.manifests[0];
   if (manifest === undefined) throw new RangeError(`The result of the cell "${result.cell.name}" has no manifest.`);
-  const subject = SUBJECTS[value.subject];
+  const subject = labSubjectOf(value);
   return {
     format: RECORD_FORMAT,
     case: value,

@@ -2,7 +2,7 @@ import { callOf, type Wire } from "@capacity/documents";
 import type { Cell, ClientImage, LoadStream, Target } from "@mark1russell7/harness";
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { constant, type ScheduleOptions } from "@mark1russell7/rigor-chaos";
-import { CASE_RATE, SUBJECTS, caseCost, caseLevel, caseProblems, isIdleCase, requestClassOf, type Case } from "./case.ts";
+import { CASE_RATE, SUBJECTS, caseCost, caseLevel, caseProblems, isIdleCase, labSubjectOf, requestClassOf, type Case } from "./case.ts";
 import { selfSigned } from "./certificate.ts";
 import { TLS_NAME, type Protocol } from "./protocol-links.ts";
 import { pathOf, requestOf } from "./subject/class.ts";
@@ -56,9 +56,9 @@ export const cpuSetsOf = (cores: number, cpus: number): CpuSets => {
   return { subject: span(0, own - 1), others: span(own, cpus - 1) };
 };
 
-/** This function gives the subject of a case. It throws a `RangeError` for a name that is not in `SUBJECTS`. */
+/** This function gives the subject of a case (`labSubjectOf`). It throws a `RangeError` for a case with no subject of the lab. */
 export const subjectOf = (value: Case): LabSubject => {
-  const subject = Object.hasOwn(SUBJECTS, value.subject) ? SUBJECTS[value.subject] : undefined;
+  const subject = labSubjectOf(value);
   if (subject === undefined) throw new RangeError(`The subject "${value.subject}" is not one of ${Object.keys(SUBJECTS).join(", ")}.`);
   return subject;
 };
@@ -101,7 +101,7 @@ const requestTextOf = (value: Case, request: Case["demand"]["classes"][number]["
   const subject = subjectOf(value);
   const asked = requestClassOf(request);
   if (subject.protocol !== undefined) return pathOf(asked);
-  return subject.wire === undefined ? requestOf(asked, `${value.subject}:${SUBJECT_PORT}`) : JSON.stringify(callOf(asked));
+  return subject.wire === undefined ? requestOf(asked, `${subject.name}:${SUBJECT_PORT}`) : JSON.stringify(callOf(asked));
 };
 
 /**

@@ -13,6 +13,7 @@ import {
   cpuName,
   familyOf,
   goalCells,
+  kneeRuleOf,
   nextItem,
   subjectOf,
   tally,
@@ -69,7 +70,9 @@ describe("the lists of the page and of the lab", () => {
   it("puts each subject of each law and each plan in one subject of the page", () => {
     const ids = [...LAWS.map((each) => each.subject), ...PLANS.flatMap((each) => each.subjects)];
     expect(ids.length).toBeGreaterThan(0);
-    for (const id of ids) expect(SUBJECTS.filter((each) => each.ids.includes(id))).toHaveLength(1);
+    for (const id of ids) expect(subjectOf(id).ids).toContain(id);
+    const all = SUBJECTS.flatMap((each) => each.ids);
+    expect(new Set(all).size).toBe(all.length);
     expect(() => subjectOf("no-such-subject")).toThrow(/Add it to SUBJECTS/);
   });
 
@@ -196,6 +199,31 @@ describe("the coverage query", () => {
     // The Lab run 45616232960 gave laws on an AMD EPYC 9V74. The page still opens on the model with the most laws.
     expect(cpuModels([...laws, law("node-http", "rate", "memory", "CPU B")])).toEqual(["CPU B", "CPU A"]);
     expect(cpuName("Intel(R) Xeon(R) 6975P-C")).toBe("Intel Xeon 6975P-C");
+  });
+
+  it("gives the laws on another Node their own layer, which changes no cell of the goal", () => {
+    const more = [...laws, law("node-http-node26", "rate", "cpu.request"), law("node-http-service-node22", "rate", "memory"), law("node-http-node28", "rate", "memory", "CPU B")];
+    const matrices = coverage(more, plans, "CPU A");
+    expect(matrices.slice(SUBJECTS.length).map((each) => [each.subject.id, each.subject.title])).toEqual([
+      ["runner-node22", "The service runner, on Node 22"],
+      ["node-node26", "Bare Node, on Node 26"],
+    ]);
+    expect(matrices.at(-1)!.rows.map((each) => each.id)).toEqual(["rate"]);
+    const cell = cellOf(matrices, "node-node26", "rate", "cpu");
+    expect(cell).toMatchObject({ state: "law", goal: false });
+    expect(cell.laws.map((each) => each.subject)).toEqual(["node-http-node26"]);
+    expect(nextItem(cell).id).toBe("CAP-27");
+    // the cells of the goal are the cells with no law on another Node
+    expect(goalCells(matrices)).toEqual(goalCells(coverage(laws, plans, "CPU A")));
+    expect(subjectOf("node-http-node26").title).toBe("Bare Node, on Node 26");
+    expect(() => subjectOf("no-such-subject-node26")).toThrow(/Add it to SUBJECTS/);
+  });
+
+  it("gives a law on another Node the knee rule of the plan of its subject", () => {
+    const rule = { kind: "floor", share: 0.5 } as const;
+    const rate: PlanEntry = { ...plans[0]!, lawClass: "bare", knees: { "cpu.request": rule } };
+    expect(kneeRuleOf({ ...law("node-http-node26", "rate", "cpu.request"), lawClass: "bare" }, [rate])).toEqual(rule);
+    expect(kneeRuleOf({ ...law("node-tls-node26", "rate", "cpu.request"), lawClass: "bare" }, [rate])).toBeUndefined();
   });
 
   it("gives the percent 0 for no cell", () => {

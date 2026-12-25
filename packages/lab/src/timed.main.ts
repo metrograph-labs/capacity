@@ -3,9 +3,9 @@
  * it needs Docker and a quiet machine.
  *
  * ```text
- * node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]...
+ * node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]... [--node <image>]
  * node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false] [--selection <file>]
- * node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>]
+ * node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>] [--node <image>]
  * ```
  *
  * - `plan` reads each plan file of `plans` and examines it. It writes the matrix of the workflow as
@@ -32,6 +32,8 @@
  * - `--before` gives the folder of the records of the earlier jobs of the same run. When they are enough for the gate of the
  *   plan (`enoughBefore`), the job measures nothing and ends with the exit code 0. A plan that is not a gate plan and a
  *   missing folder have no effect.
+ * - `--node` gives an image of Node with its digest to the subject of each case (`withNode`), for laws on another Node.
+ *   Give the same image to `plan` and to `measure`. An empty text is no option. A gate plan and a start case refuse it.
  */
 import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -43,7 +45,7 @@ import { errorMessage } from "@mark1russell7/text";
 import { enoughBefore } from "./gate-enough.ts";
 import { CPU_IDS } from "./laws.ts";
 import { choosePlansFrom } from "./plan-choice.ts";
-import { armCommitOf, matrixOf, readPlans, runsOf, selectPlans, withArmCommit, type Plan } from "./plan.ts";
+import { armCommitOf, matrixOf, readPlans, runsOf, selectPlans, withArmCommit, withNode, type Plan } from "./plan.ts";
 import type { StartRecord } from "./start-measure.ts";
 import { START_RECORD_FORMAT } from "./start-record.ts";
 import { summaryOf, timePlan } from "./timed.ts";
@@ -54,12 +56,15 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 /** This folder holds the law files of the package capacity. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
 
-const USAGE = `node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]...
+const USAGE = `node src/timed.main.ts plan --event <event> [--plans <id,id>] [--runs <JSON list or count>] [--gates true|false] [--selection <file>] [--arm <arm>=<commit>]... [--node <image>]
 node src/timed.main.ts gates --event <event> [--plans <id,id>] [--gates true|false] [--selection <file>]
-node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>]`;
+node src/timed.main.ts measure --plan <id> --out <folder> [--run <number>] [--arm <arm>=<commit>]... [--models <id,id>] [--before <folder>] [--node <image>]`;
 
 /** This function gives the plan with the commit of each option `--arm`, or the plan itself with no option. */
 const armed = (plan: Plan, arms: readonly string[] | undefined): Plan => (arms ?? []).reduce((each, arm) => withArmCommit(each, armCommitOf(arm)), plan);
+
+/** This function gives the plan on the image of the option `--node`, or the plan itself with no option and with an empty text. */
+const noded = (plan: Plan, image: string | undefined): Plan => (image === undefined || image.trim() === "" ? plan : withNode(plan, image.trim()));
 
 /** This function gives the plans of the folder, or it throws with each problem of a plan file. */
 const plans = () => {
@@ -96,8 +101,8 @@ const chosenPlans = (values: { readonly event?: string | undefined; readonly pla
 };
 
 const plan = (args: readonly string[]): void => {
-  const { values } = parseArgs({ args: [...args], options: { ...CHOICE, runs: { type: "string", default: "" }, arm: { type: "string", multiple: true } } });
-  const chosen = chosenPlans(values).map((each) => armed(each, values.arm));
+  const { values } = parseArgs({ args: [...args], options: { ...CHOICE, runs: { type: "string", default: "" }, arm: { type: "string", multiple: true }, node: { type: "string" } } });
+  const chosen = chosenPlans(values).map((each) => noded(armed(each, values.arm), values.node));
   // the workflow starts no job for the text [], and a matrix with an empty list `include` is an error of GitHub
   process.stdout.write(`${JSON.stringify(chosen.length === 0 ? [] : matrixOf(chosen, runsOf(values.runs)))}\n`);
 };
@@ -116,7 +121,7 @@ const measureNothing = (text: string): void => {
 };
 
 const measure = async (args: readonly string[]): Promise<void> => {
-  const { values } = parseArgs({ args: [...args], options: { plan: { type: "string" }, out: { type: "string" }, run: { type: "string", default: "1" }, arm: { type: "string", multiple: true }, models: { type: "string" }, before: { type: "string" } } });
+  const { values } = parseArgs({ args: [...args], options: { plan: { type: "string" }, out: { type: "string" }, run: { type: "string", default: "1" }, arm: { type: "string", multiple: true }, models: { type: "string" }, before: { type: "string" }, node: { type: "string" } } });
   const { out } = values;
   if (values.plan === undefined || out === undefined) throw new Error(`The command needs --plan and --out.\n${USAGE}`);
   const run = Number(values.run);
@@ -136,7 +141,7 @@ const measure = async (args: readonly string[]): Promise<void> => {
     measureNothing(enough);
     return;
   }
-  const timed = await timePlan(armed(chosen, values.arm), { out, run });
+  const timed = await timePlan(noded(armed(chosen, values.arm), values.node), { out, run });
   const starts = timed.files
     .map((each) => JSON.parse(readFileSync(join(out, each.record), "utf8")) as { readonly format?: unknown })
     .filter((record): record is StartRecord => record.format === START_RECORD_FORMAT);

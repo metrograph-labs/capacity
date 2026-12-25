@@ -2,7 +2,7 @@ import type { Law } from "@mark1russell7/capacity";
 import { convertible, quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { median } from "@mark1russell7/rigor-statistics";
-import { connectionsOf, isIdleCase, sideOf, type Case } from "./case.ts";
+import { connectionsOf, isIdleCase, sideOf, subjectNameOf, type Case } from "./case.ts";
 import { OVERHEAD_SIDES } from "./overhead.ts";
 import type { CaseRecord, Measures, RunRecord } from "./record.ts";
 import type { Check, CheckProblem } from "./verdict.ts";
@@ -104,14 +104,14 @@ export const idleBaseOf = (record: CaseRecord): IdleBase | readonly CheckProblem
  * This check is the check of the plan `idle`. Each case of the plan is an idle case.
  *
  * - `<case>.<measure>` is the idle base of the case, for each measure of `IDLE_MEASURES`, in the unit of the measure.
- * - A pair is the cases `<pair>/bare` and `<pair>/service`, as in the plan `overhead`. `<pair>.<measure>.overhead` is the
+ * - A pair is the cases `<pair>/bare` and `<pair>/service` on one Node, as in the plan `overhead`. `<pair>.<measure>.overhead` is the
  *   base of the service side less the base of the bare side. A case with no partner gives no overhead.
  * - A record with a problem of `idleProblems` gives its problems and no value.
  */
 export const idleCheck: Check = (records) => {
   const values: Record<string, number> = {};
   const problems: CheckProblem[] = [];
-  const bases = new Map<string, IdleBase>();
+  const bases = new Map<string, { readonly base: IdleBase; readonly of: Case }>();
   for (const record of records) {
     const base = idleBaseOf(record);
     if (Array.isArray(base)) {
@@ -119,15 +119,16 @@ export const idleCheck: Check = (records) => {
       continue;
     }
     const found = base as IdleBase;
-    bases.set(found.case, found);
+    bases.set(found.case, { base: found, of: record.case });
     for (const name of NAMES) values[`${found.case}.${name}`] = found.measures[name].value;
   }
   for (const [id, service] of bases) {
     const { pair, side } = sideOf(id);
     if (pair === "" || side !== "service") continue;
     const bare = bases.get(`${pair}/bare`);
-    if (bare === undefined || bare.subject !== OVERHEAD_SIDES.bare || service.subject !== OVERHEAD_SIDES.service) continue;
-    for (const name of NAMES) values[`${pair}.${name}.overhead`] = service.measures[name].value - bare.measures[name].value;
+    if (bare === undefined || bare.of.node !== service.of.node) continue;
+    if (subjectNameOf(bare.of) !== OVERHEAD_SIDES.bare || subjectNameOf(service.of) !== OVERHEAD_SIDES.service) continue;
+    for (const name of NAMES) values[`${pair}.${name}.overhead`] = service.base.measures[name].value - bare.base.measures[name].value;
   }
   return { values, problems };
 };

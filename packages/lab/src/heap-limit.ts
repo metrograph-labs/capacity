@@ -1,5 +1,5 @@
 import { valueIn } from "@mark1russell7/quantity";
-import { caseLevel } from "./case.ts";
+import { caseLevel, subjectNameOf } from "./case.ts";
 import { caseValue, measured } from "./reads.ts";
 import type { CaseRecord } from "./record.ts";
 import { NODE_HTTP_GC } from "./subjects.ts";
@@ -19,7 +19,7 @@ export interface HeapLimitRead {
 }
 
 /**
- * This function examines the heap limit of V8 in the record of a case. Only the subject `node-http-gc` gives the limit.
+ * This function examines the heap limit of V8 in the record of a case. Only the subject `node-http-gc` gives the limit, on each Node.
  *
  * - The limit must be in `HEAP_LIMIT_SHARES` of the memory of the instance.
  * - The live heap of the case (the level `heap`) must be below the limit. Else the process stops, and the run measures no collector.
@@ -29,7 +29,7 @@ export interface HeapLimitRead {
 export const heapLimitOf = (record: CaseRecord): HeapLimitRead => {
   const { case: value } = record;
   const { memory } = value.instance.resources;
-  if (value.subject !== NODE_HTTP_GC.name || memory === undefined || !measured(record, "gc.heap.limit")) return { limit: undefined, problems: [] };
+  if (subjectNameOf(value) !== NODE_HTTP_GC.name || memory === undefined || !measured(record, "gc.heap.limit")) return { limit: undefined, problems: [] };
   const limit = caseValue(record, "gc.heap.limit");
   if (typeof limit !== "number") return { limit: undefined, problems: [limit] };
   const problems: CheckProblem[] = [];
