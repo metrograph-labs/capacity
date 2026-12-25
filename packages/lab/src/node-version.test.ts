@@ -197,7 +197,7 @@ describe("the option --node of the timed runs", () => {
   it("gets the input node of the workflow in the jobs plan and lab, through the environment", () => {
     const text = readFileSync(new URL("../../../.github/workflows/lab.yml", import.meta.url), "utf8");
     expect(text.match(/NODE_OF_SUBJECT: \$\{\{ inputs\.node \}\}/g)).toHaveLength(2);
-    expect(text).toMatch(/timed\.main\.ts plan --event "\$EVENT" .*--node "\$NODE_OF_SUBJECT"\)/);
+    expect(text).toMatch(/timed\.main\.ts plan --event "\$EVENT" .*--node "\$NODE_OF_SUBJECT" --selection "\$SELECTION"\)/);
     expect(text).toMatch(/timed\.main\.ts measure .*--before "\$BEFORE".*--node "\$NODE_OF_SUBJECT"\n/);
   });
 });

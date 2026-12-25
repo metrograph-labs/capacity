@@ -254,7 +254,7 @@ jobs:
             matrix='[]'
             gates='[]'
           else
-            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --selection "$SELECTION" --node "$NODE_OF_SUBJECT")
+            matrix=$(node packages/lab/src/timed.main.ts plan --event "$EVENT" --plans "$PLANS" --runs "$RUNS" --gates "$GATES" --node "$NODE_OF_SUBJECT" --selection "$SELECTION")
             gates=$(node packages/lab/src/timed.main.ts gates --event "$EVENT" --plans "$PLANS" --gates "$GATES" --selection "$SELECTION")
           fi
           if [ "$EVENT" = "pull_request" ] && [ "$EQUAL" = "true" ]; then
