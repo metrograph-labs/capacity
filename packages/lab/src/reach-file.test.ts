@@ -52,6 +52,9 @@ const SPEC: ReachSpec = {
   ],
 };
 
+/** This need is the memory of the fold at 500000 events: 600 MB. */
+const NEED = { id: "small", title: "The memory at 500000 events", law: "peak", at: { value: 500_000, unit: "{event}" } };
+
 describe("the reach file of a start plan", () => {
   it("gives the amount where each law passes its limit, with its interval and the end of the law", () => {
     const [hour, memory] = reachFileOf(SPEC, LAWS).answers;
@@ -76,6 +79,25 @@ describe("the reach file of a start plan", () => {
     );
   });
 
+  it("gives the amount that a law needs at an amount of the variable, with its interval and the mark of a forecast", () => {
+    const needs = [
+      NEED,
+      { id: "large", title: "The memory at 2000000 events", law: "peak", at: { value: 2_000_000, unit: "{event}" } },
+    ];
+    const [small, large] = reachFileOf({ ...SPEC, needs }, LAWS).amounts!;
+    // 100 MB and 500000 events of 1 kB are 600 MB, inside the law. The law ends at 900000 events, thus the second amount is a forecast.
+    expect(small).toMatchObject({ need: "small", law: "shop/fold/a-cpu/main/first/peak", cpu: "a-cpu", commit: "abc", unit: "B", extrapolated: false });
+    expect(small!.value).toBeCloseTo(600_000_000, 0);
+    expect(small!.low).toBeLessThan(small!.value);
+    expect(small!.high).toBeGreaterThan(small!.value);
+    expect(large).toMatchObject({ need: "large", extrapolated: true });
+    // With no law there is no amount, and that is no read. A file with no needs has no list.
+    expect(reachFileOf({ ...SPEC, needs }, []).amounts).toEqual([]);
+    expect(reachFileOf(SPEC, LAWS)).not.toHaveProperty("amounts");
+    expect(() => reachFileOf({ ...SPEC, needs: [{ ...needs[0]!, law: "none" }] }, LAWS)).toThrow('it has no law "none" for the need "small"');
+    expect(() => reachFileOf({ ...SPEC, needs: [{ ...needs[0]!, at: { value: 1, unit: "MB" } }] }, LAWS)).toThrow('The need "small" is at an amount in "MB"');
+  });
+
   it("gives no answer for a plan with no law, and refuses a plan with laws but no law of a question", () => {
     expect(reachFileOf(SPEC, []).answers).toEqual([]);
     expect(() => reachFileOf(SPEC, [LAWS[0]!])).toThrow('it has no law "peak" for the question "memory"');
@@ -86,8 +108,8 @@ describe("the reach file of a start plan", () => {
 describe("the reach files of the package capacity", () => {
   const files = readdirSync(LIMITS_FOLDER).filter((name) => name.endsWith(REACH_SUFFIX));
 
-  it("has the reach of a full fold of alerts", () => {
-    expect(files).toContain(`alerts-fold${REACH_SUFFIX}`);
+  it("has the reach of a full fold of alerts and of a short burst of its events", () => {
+    expect(files).toEqual(expect.arrayContaining([`alerts-fold${REACH_SUFFIX}`, `alerts-burst${REACH_SUFFIX}`]));
   });
 
   it.each(files)("%s has the answers of its laws", (name) => {
@@ -101,13 +123,21 @@ describe("the reach files of the package capacity", () => {
     const read = readReachFile(join(LIMITS_FOLDER, name));
     const plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => read.plan.endsWith(`/${each.id}`))!;
     expect(plan.startLaws!.variable).toMatchObject(read.variable);
-    expect(plan.startLaws!.measures.map((each) => each.law)).toEqual(expect.arrayContaining(read.questions.map((each) => each.law)));
+    expect(plan.startLaws!.measures.map((each) => each.law)).toEqual(expect.arrayContaining([...read.questions, ...(read.needs ?? [])].map((each) => each.law)));
   });
 
-  it("asks for the memory and the heap limit of the target of the fold", () => {
-    const { questions } = readReachFile(join(LIMITS_FOLDER, `alerts-fold${REACH_SUFFIX}`));
-    const amountOf = (id: string) => questions.find((each) => each.id === id)!.amount;
-    const plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "alerts-fold")!;
+  it("asks for the memory of the highest live minute of alerts, 34.7 events each second, and the laws of the plan hold that burst", () => {
+    const { needs } = readReachFile(join(LIMITS_FOLDER, `alerts-burst${REACH_SUFFIX}`));
+    expect(needs!.map((each) => [each.law, each.at])).toEqual(["watch-peak", "watch-heap-peak"].map((law) => [law, { value: 34.7, unit: "{event}/s" }]));
+    const plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "alerts-start-burst")!;
+    const rungs = (plan.cases as readonly StartCase[]).flatMap((each) => each.points).map((point) => point.at["burst"]!.value);
+    expect(Math.max(...rungs)).toBeGreaterThan(34.7);
+  });
+
+  it.each(["alerts-fold", "alerts-start-burst"])("asks for the memory and the heap limit of the target of the plan %s", (id) => {
+    const { questions } = files.map((name) => readReachFile(join(LIMITS_FOLDER, name))).find((each) => each.plan.endsWith(`/${id}`))!;
+    const amountOf = (question: string) => questions.find((each) => each.id === question)!.amount;
+    const plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === id)!;
     for (const { target } of plan.cases as readonly StartCase[]) expect([amountOf("memory"), amountOf("heap")]).toEqual([target.memory, target.heapLimit]);
   });
 });
@@ -119,13 +149,14 @@ describe("the command reach", () => {
       const file = join(root, "limits", `fold${REACH_SUFFIX}`);
       const laws = join(root, "laws");
       for (const folder of [join(root, "limits"), laws]) mkdirSync(folder);
-      writeFileSync(file, JSON.stringify({ ...SPEC, answers: [] }));
+      writeFileSync(file, JSON.stringify({ ...SPEC, needs: [NEED], answers: [], amounts: [] }));
       const start = () => spawnSync(process.execPath, [COMMAND, "reach", file], { encoding: "utf8" });
       expect(start().stdout).toContain("no law of the plan shop/fold, thus no answer");
       LAWS.forEach((law, index) => writeFileSync(join(laws, `${index}.law.json`), JSON.stringify(law)));
       const done = start();
       expect([done.status, done.stderr]).toEqual([0, ""]);
       expect(done.stdout).toContain("past the end of the law at 900000");
+      expect(done.stdout).toContain("small is 600000000 B (");
       const written = readReachFile(file);
       expect(written).toEqual(reachFileOf(reachSpecOf(written), LAWS));
       expect(readFileSync(file, "utf8").endsWith("}\n")).toBe(true);

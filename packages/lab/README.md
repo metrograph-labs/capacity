@@ -1857,7 +1857,8 @@ The plan `alerts-start-burst` gives the memory of a short burst of events. The h
 - `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
 - `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
 - After its laws are in the catalog, `compose.main.ts` adds the term of the burst to the compositions of the memory and the used heap. The CPU gets no term, because of that mean.
-- The plan has no run yet, thus the catalog has no law from it.
+- The file `limits/alerts-burst.reach.json` asks which burst passes the memory of the machine and the heap limit. It also asks for the two peaks at 34.7 events each second. Its answers hold for the base of the plan: a log of 16 MiB, 10 feeds, 10 persons and 10 open incidents. The compositions give them for a different load.
+- The plan has no run yet, thus the catalog has no law from it, and the reach file has no answer.
 
 A person starts a plan by hand, for example with 5 runs:
 
@@ -1899,7 +1900,7 @@ cd packages/lab
 node src/compose.main.ts
 node src/start-line.main.ts line ../capacity/limits/alerts-scale.line.json
 node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
-node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
+node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json ../capacity/limits/alerts-burst.reach.json
 ```
 
 - **The apps.** `APP_COMPOSITIONS` has one spec for each app with start laws: alerts and the OTLP sink. An app with no law of one of its parts gets no file, and the command names it. The other three commands are for alerts only.
@@ -1907,6 +1908,7 @@ node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The needs.** A question of the list `needs` is the opposite. It tells the value of a law at one amount of the variable, for example the memory of a burst of 34.7 events each second.
 - **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 
 ## The protocols

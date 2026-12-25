@@ -115,8 +115,8 @@ export const borderWeightsOf = (laws: readonly Law[]): BorderResult => {
 };
 
 /**
- * This function gives the laws that the weights and the agreement read: the new laws, and each law of the catalog from the same harness
- * that the new laws do not replace. Thus the ladders of the parts can come from two fits. A law from another harness has a different driver.
+ * This function gives the laws that the weights and the agreement read. These are the new laws, and each law of the catalog that they
+ * do not replace, from the same harness. Thus the ladders of the parts can come from two fits. A law from another harness has a different driver.
  */
 export const borderLawsOf = (fresh: readonly Law[], catalog: readonly Law[]): readonly Law[] => {
   const ids = new Set(fresh.map((law) => law.id));
@@ -124,7 +124,7 @@ export const borderLawsOf = (fresh: readonly Law[], catalog: readonly Law[]): re
   return [...fresh, ...catalog.filter((law) => !ids.has(law.id) && harnesses.has(law.conditions["harness"]))];
 };
 
-/** This number is the rounds of a loop each second in the service subject with no added part: the sweep of its idle connections, each 1 s. */
+/** This number is the rounds of a loop each second in the service subject with no added part. Its one loop is the sweep of its idle connections. */
 const SERVICE_ROUNDS = 1;
 
 /**

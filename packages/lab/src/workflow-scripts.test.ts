@@ -131,7 +131,7 @@ describe("the draft pull request of new laws (laws.yml)", () => {
     "packages/lab/src/compose.main.ts",
     "packages/lab/src/start-line.main.ts line packages/capacity/limits/alerts-scale.line.json",
     "packages/lab/src/start-line.main.ts policy packages/capacity/limits/alerts.scale.json",
-    "packages/lab/src/start-line.main.ts reach packages/capacity/limits/alerts-fold.reach.json",
+    "packages/lab/src/start-line.main.ts reach packages/capacity/limits/alerts-fold.reach.json packages/capacity/limits/alerts-burst.reach.json",
   ];
 
   /** This function runs the step in a repository with one law, for the files of a fit. A false `node` writes its arguments, and it fails for the word `fails`. */
@@ -179,7 +179,7 @@ describe("the draft pull request of new laws (laws.yml)", () => {
     const ran = runPull({ [START]: "new" });
     expect(ran).toMatchObject({ status: 0, output: "open=true\n", calls: COMMANDS });
     const shown = readFileSync(join(ROOT, "packages/lab/README.md"), "utf8").split("### The files that new laws change")[1]?.split("```")[1] ?? "";
-    expect(shown.match(/^node .*$/gm)?.map((line) => line.replace("node src/", "packages/lab/src/").replace("../capacity/", "packages/capacity/"))).toEqual(COMMANDS);
+    expect(shown.match(/^node .*$/gm)?.map((line) => line.replace("node src/", "packages/lab/src/").replaceAll("../capacity/", "packages/capacity/"))).toEqual(COMMANDS);
   });
 
   it("opens the draft also for a red fit and for a command with an error, and its text tells each of them", () => {

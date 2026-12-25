@@ -82,8 +82,8 @@ export const waitingPlans = (plans: readonly Plan[], laws: readonly Law[], { cpu
 };
 
 /**
- * This function puts the plans that wait into groups for one dispatch each. Each group has the floor plans of its laws at its end,
- * because the fit of a group reads only the jobs of its own runs. No group has more than `MAX_JOBS` jobs with its floor plans.
+ * This function puts the plans that wait into groups for one dispatch each. Each group has the floor plans of its laws at its end.
+ * The reason is that the fit of a group reads only the jobs of its own runs. No group has more than `MAX_JOBS` jobs with its floor plans.
  * It throws a `RangeError` for a count of jobs that leaves no place for a plan and its floor plans.
  */
 export const waitingGroups = (waiting: readonly WaitingPlan[], jobs: number = LAW_PLAN_JOBS): readonly (readonly string[])[] => {
