@@ -1159,6 +1159,7 @@ The OTLP sink of [otel-ts](https://github.com/mark1russell7/otel-ts) is the seco
 | `otel-sink-start-traces` | The exports of spans: 0, 1, 3, 10, 20, 40, 60, 80 and 100 each second, of 16 KiB each, with a store of 16 MiB | The CPU, the memory and the heap of the watch over the rate |
 
 - An export of 16 KiB has 39 spans.
+- `OTEL_SINK_COMPOSITIONS` adds the laws of the two plans: the exports, and the change of the store from 16 MiB. Its laws wait for the Lab runs, thus the package `capacity` has no composition of the sink yet.
 - The rate stops at 100 exports each second. A job with a late driver or a failed request gives no point to a law, thus the top rung has a margin.
 - The plans have no trigger: a person starts them. The laws come after 5 jobs or more on one CPU model.
 - The arm and the seeder are one commit of the sink. Its contract has the bodies of the exports and the counters of the receiver.
@@ -1891,7 +1892,7 @@ The command `fit` of `laws.main.ts` fits the start laws of each plan with a star
 
 ### The files that new laws change
 
-Four commands write the files of the package `capacity` that come from the laws of alerts. Start them in this order after new laws are in the folder `packages/capacity/laws`:
+Four commands write the files of the package `capacity` that come from the laws of the apps. Start them in this order after new laws are in the folder `packages/capacity/laws`:
 
 ```sh
 cd packages/lab
@@ -1901,7 +1902,8 @@ node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
 node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
 ```
 
-- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
+- **The apps.** `APP_COMPOSITIONS` has one spec for each app with start laws: alerts and the OTLP sink. An app with no law of one of its parts gets no file, and the command names it. The other three commands are for alerts only.
+- **The compositions.** A spec, for example `ALERTS_COMPOSITIONS`, names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
