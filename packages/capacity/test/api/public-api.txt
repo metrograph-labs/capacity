@@ -322,6 +322,7 @@ workloadSchema: build/schema.d.ts#workloadSchema
 
 ## ./limits/*.json: no declaration pattern for ./limits/*.json
 
+file ./limits/alerts-burst.reach.json: limits/alerts-burst.reach.json
 file ./limits/alerts-fold.reach.json: limits/alerts-fold.reach.json
 file ./limits/alerts-routes.line.json: limits/alerts-routes.line.json
 file ./limits/alerts-scale.limits.json: limits/alerts-scale.limits.json

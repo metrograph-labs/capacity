@@ -110,6 +110,10 @@ const reach = (files: readonly string[]): void => {
       const past = each.extrapolated ? `, past the end of the law at ${each.end}` : "";
       process.stdout.write(`${file}: ${each.question} at ${each.reach ?? "none"} ${value.variable.unit} (${each.low ?? "none"} to ${each.high ?? "none"}) on ${each.cpu}${past}\n`);
     }
+    for (const each of value.amounts ?? []) {
+      const past = each.extrapolated ? ", out of the range of the law" : "";
+      process.stdout.write(`${file}: ${each.need} is ${each.value} ${each.unit} (${each.low} to ${each.high}) on ${each.cpu}${past}\n`);
+    }
   }
 };
 

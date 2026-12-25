@@ -38,7 +38,11 @@
           "power",
           "logarithm",
           "hinge"
-        ]
+        ],
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
       },
       {
         "id": "network.rx.request",
@@ -50,7 +54,11 @@
           "power",
           "logarithm",
           "hinge"
-        ]
+        ],
+        "knee": {
+          "kind": "floor",
+          "share": 1
+        }
       },
       {
         "id": "latency.p50",

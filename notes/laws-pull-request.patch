@@ -105,7 +105,7 @@ index 047cd80..6b37491 100644
 +          packages/lab/src/compose.main.ts
 +          packages/lab/src/start-line.main.ts line $limits/alerts-scale.line.json
 +          packages/lab/src/start-line.main.ts policy $limits/alerts.scale.json
-+          packages/lab/src/start-line.main.ts reach $limits/alerts-fold.reach.json
++          packages/lab/src/start-line.main.ts reach $limits/alerts-fold.reach.json $limits/alerts-burst.reach.json
 +          END
 +          fi
 +          cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"

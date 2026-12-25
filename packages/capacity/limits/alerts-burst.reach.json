@@ -1,0 +1,54 @@
+{
+  "format": "capacity-reach/1",
+  "id": "alerts-burst",
+  "title": "The burst of new events for 60 s that alerts holds on a machine with 1 GB of memory, and the memory of the highest live minute",
+  "plan": "alerts-runtime/alerts-start-burst",
+  "arm": "main",
+  "variable": {
+    "id": "burst",
+    "unit": "{event}/s"
+  },
+  "to": 1000,
+  "questions": [
+    {
+      "id": "memory",
+      "title": "The peak of the resident set passes the memory of the machine",
+      "law": "watch-peak",
+      "amount": {
+        "value": 1011425280,
+        "unit": "B"
+      }
+    },
+    {
+      "id": "heap",
+      "title": "The peak of the used heap passes the heap limit",
+      "law": "watch-heap-peak",
+      "amount": {
+        "value": 556269568,
+        "unit": "B"
+      }
+    }
+  ],
+  "needs": [
+    {
+      "id": "live-memory",
+      "title": "The peak of the resident set in the highest live minute",
+      "law": "watch-peak",
+      "at": {
+        "value": 34.7,
+        "unit": "{event}/s"
+      }
+    },
+    {
+      "id": "live-heap",
+      "title": "The peak of the used heap in the highest live minute",
+      "law": "watch-heap-peak",
+      "at": {
+        "value": 34.7,
+        "unit": "{event}/s"
+      }
+    }
+  ],
+  "answers": [],
+  "amounts": []
+}

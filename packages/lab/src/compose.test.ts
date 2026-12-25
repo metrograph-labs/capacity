@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LAW_FORMAT, catalogForm, compositionValue, formOf, isLawTerm, scaleRule, type Amounts, type Composition, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { ALERTS_COMPOSITIONS, composedOf, type CompositionSpec } from "./compose.ts";
+import { ALERTS_COMPOSITIONS, APP_COMPOSITIONS, OTEL_SINK_COMPOSITIONS, composedOf, type CompositionSpec } from "./compose.ts";
 import { readCompositions, readLaws } from "./jobs.ts";
+import { readPlans } from "./plan.ts";
 
 const CAPACITY = fileURLToPath(new URL("../../capacity/", import.meta.url));
+const PLANS = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans;
 const COMMAND = fileURLToPath(new URL("./compose.main.ts", import.meta.url));
 /** This number is the time budget of a test that starts the command, in ms. */
 const COMMAND_TIME = 60_000;
@@ -63,13 +65,57 @@ const valueAt = (composition: Composition, laws: readonly Law[], levels: Amounts
   return result.value.value;
 };
 
-describe("the compositions of alerts from its laws", () => {
-  it("are the composition files of the package capacity", () => {
+describe("the specs of the apps", () => {
+  it.each(APP_COMPOSITIONS.map((spec) => [spec.subject, spec] as const))("%s: its compositions are the composition files of the package capacity", (subject, spec) => {
     // A difference tells that new laws are in the catalog. Write the files again with `node src/compose.main.ts`.
-    const files = readCompositions(join(CAPACITY, "compositions")).filter((each) => each.subject === ALERTS_COMPOSITIONS.subject);
-    expect(composedOf(ALERTS_COMPOSITIONS, LAWS)).toEqual(files);
+    expect(composedOf(spec, LAWS)).toEqual(readCompositions(join(CAPACITY, "compositions")).filter((each) => each.subject === subject));
   });
 
+  it.each(APP_COMPOSITIONS.map((spec) => [spec.subject, spec] as const))("%s: each plan of a part gives each law that the spec reads, over the variable of the base", (_, spec) => {
+    for (const part of spec.parts) {
+      for (const id of part.plans) {
+        const startLaws = PLANS.find((plan) => plan.id === id)?.startLaws;
+        const laws = startLaws?.measures.map((measure) => measure.law) ?? [];
+        const needed = spec.measures.filter(({ measure }) => part.measures?.includes(measure.id) ?? true).map((measure) => measure.law);
+        expect(laws).toEqual(expect.arrayContaining(needed));
+        if (part.base !== undefined) expect(Object.keys(part.base)).toEqual([startLaws?.variable.id]);
+      }
+    }
+  });
+});
+
+describe("the compositions of the OTLP sink", () => {
+  const sinkLaws = (plan: string, variable: Variable, slope: number): readonly Law[] =>
+    NAMES.map((name) => lawOf(`otel-sink/${plan}/xeon-6975p-c/main/first/${name}`, UNITS[name], variable, name === "watch-cores" ? 0.01 : 80_000_000, name === "watch-cores" ? slope / 100_000_000 : slope));
+  const exportsLaws = sinkLaws("otel-sink-start-traces", { id: "traces", unit: "{request}/s", min: 0, max: 100, scale: "linear" }, 1_000_000);
+  const storeLaws = sinkLaws("otel-sink-start-store", { id: "store", unit: "MiB", min: 2, max: 381, scale: "log" }, 500_000);
+
+  it("come from the laws of its exports and of its store, and wait for both", () => {
+    expect(composedOf(OTEL_SINK_COMPOSITIONS, exportsLaws)).toEqual([]);
+    const compositions = composedOf(OTEL_SINK_COMPOSITIONS, [...exportsLaws, ...storeLaws]);
+    expect(compositions.map((each) => each.id)).toEqual(["cpu", "heap", "memory"].map((id) => `otel-sink/xeon-6975p-c/${id}`));
+    expect(find(compositions, "memory").title).toBe("The highest memory of the OTLP sink under the load of the exports of spans and the store on the Intel Xeon 6975P-C");
+  });
+
+  it("give a scale rule: the exports each second that need one more instance, for a store", () => {
+    const laws = [...exportsLaws, ...storeLaws];
+    const compositions = composedOf(OTEL_SINK_COMPOSITIONS, laws);
+    const model = {
+      instance: { resources: { memory: { value: 256, unit: "MB" } } },
+      limits: [{ id: "memory", measure: "memory", ceiling: { kind: "resource", resource: "memory" }, headroom: 0.1 }],
+      compositions: [find(compositions, "memory")],
+      catalog: { laws, compositions },
+    } as const;
+    const given = { store: { value: 116, unit: "MiB" } };
+    const rule = scaleRule(model, { classes: [], levels: { traces: { value: 1, unit: "{request}/s" } } }, { given });
+    if (rule.tag === "err") throw new Error(rule.error.message);
+    // 230.4 MB less 80 MB of the process and 50 MB of the store above its base leaves 100.4 MB, thus 100.4 exports of 1 MB
+    expect(rule.value).toMatchObject({ count: { value: 1 }, extrapolated: false, next: { count: 1, binding: "memory" } });
+    expect(Math.abs((rule.value.next?.factor.value ?? 0) - 100.4)).toBeLessThan(0.5);
+  });
+});
+
+describe("the compositions of alerts from its laws", () => {
   it("have a term of a short burst in the memory and in the used heap when the burst has laws", () => {
     const compositions = composedOf(ALERTS_COMPOSITIONS, WITH_BURST);
     for (const measure of ["memory", "heap"]) {
@@ -152,6 +198,8 @@ describe("the command of the compositions", () => {
       expect([done.status, done.stderr]).toEqual([0, ""]);
       const name = "alerts-runtime/xeon-6975p-c/memory.composition.json";
       expect(readFileSync(join(out, name), "utf8")).toBe(readFileSync(join(CAPACITY, "compositions", name), "utf8"));
+      // an app that waits for its Lab runs is in the output, and it has no file
+      expect(done.stdout).toContain("otel-sink: no CPU model with a law of each part");
       const empty = join(out, "none");
       const refused = spawnSync(process.execPath, [COMMAND, "--laws", join(out, "alerts-runtime"), "--out", empty], { encoding: "utf8" });
       expect(refused.status).toBe(1);

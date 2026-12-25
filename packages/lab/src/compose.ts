@@ -73,6 +73,27 @@ export const ALERTS_COMPOSITIONS: CompositionSpec = {
   ],
 };
 
+/**
+ * This spec is the spec of the compositions of the OTLP sink. The laws of the exports start the sum, because their points hold the
+ * sink under load. The base of the store is the store of these points: 16 MiB.
+ */
+export const OTEL_SINK_COMPOSITIONS: CompositionSpec = {
+  subject: "otel-sink",
+  arm: "main",
+  measures: [
+    { measure: { id: "cpu", unit: "{core}" }, law: "watch-cores", title: "The CPU of the OTLP sink" },
+    { measure: { id: "heap", unit: "B" }, law: "watch-heap-peak", title: "The highest used heap of the OTLP sink" },
+    { measure: { id: "memory", unit: "B" }, law: "watch-peak", title: "The highest memory of the OTLP sink" },
+  ],
+  parts: [
+    { title: "the exports of spans", plans: ["otel-sink-start-traces"] },
+    { title: "the store", plans: ["otel-sink-start-store"], base: { store: { value: 16, unit: "MiB" } } },
+  ],
+};
+
+/** These specs are the specs of the apps with start laws. The command `compose.main.ts` writes the compositions of each one that has its laws. */
+export const APP_COMPOSITIONS: readonly CompositionSpec[] = [ALERTS_COMPOSITIONS, OTEL_SINK_COMPOSITIONS];
+
 /** This function gives the name of a CPU model for a title: `Intel Xeon 6975P-C` for `Intel(R) Xeon(R) 6975P-C`. */
 const cpuTitle = (law: Law): string => String(law.conditions["cpu.model"] ?? law.noise.cpu).replace(/\((?:R|TM)\)/g, "");
 

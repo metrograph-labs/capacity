@@ -210,7 +210,7 @@ describe("the coverage query", () => {
     expect(nextItem(cellOf(matrices, "node", "age", "cpu")).id).toBe("CAP-24");
     expect(nextItem(cellOf(matrices, "runner", "rate", "cpu")).id).toBe("CAP-29");
     expect(nextItem(cellOf(matrices, "runner", "body", "lag")).id).toBe("CAP-68");
-    expect(nextItem(cellOf(matrices, "host", "rate", "cpu")).title).toBe("The overhead of the procedures host");
+    expect(nextItem(cellOf(matrices, "host", "rate", "cpu"))).toEqual({ id: "CAP-32", title: "The overhead of the procedures host" });
     expect(nextItem(cellOf(matrices, "alerts", "feeds", "start")).id).toBe("CAP-36");
   });
 });

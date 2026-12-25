@@ -44,12 +44,15 @@ describe("the CPU sets of a cell", () => {
 
 describe("the parts of a cell", () => {
   it("gives the command of the subject, with the heap of the demand as its ballast", () => {
+    // test-ports: this argv is data, no program starts and no port is open.
     expect(commandOf(CASE)).toEqual(["node", `/opt/subject/${NODE_HTTP.program}`, "--port", "8080", "--keep-alive-timeout", "0", "--ballast", "67108864"]);
+    // test-ports: this argv is data, no program starts and no port is open.
     expect(commandOf({ ...CASE, demand: { ...CASE.demand, levels: {} } })).toEqual(["node", "/opt/subject/node-http.main.ts", "--port", "8080", "--keep-alive-timeout", "0"]);
   });
 
   it("gives the flag --cost for a case with a cost above 0", () => {
     const plain = { ...CASE, demand: { ...CASE.demand, levels: {} } };
+    // test-ports: this argv is data, no program starts and no port is open.
     expect(commandOf({ ...plain, cost: { value: 10, unit: "us" } })).toEqual(["node", "/opt/subject/node-http.main.ts", "--port", "8080", "--keep-alive-timeout", "0", "--cost", "10"]);
     expect(commandOf({ ...plain, cost: { value: 0, unit: "us" } })).toEqual(commandOf(plain));
   });

@@ -3,13 +3,17 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { readLaws } from "./jobs.ts";
-import { LAW_CPU, dispatchOf, runGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
+import { readCompositions, readLaws } from "./jobs.ts";
+import { ALERTS_COMPOSITIONS } from "./compose.ts";
+import { GC_FLOOR_MEASURES } from "./floor.ts";
+import { GC_FLOOR_PLAN, LAW_CPU, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS } from "./laws.ts";
-import { LAW_PLAN_JOBS, MAX_JOBS, planMinutes, readPlans } from "./plan.ts";
+import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, readPlans } from "./plan.ts";
+import { TOGETHER_PLAN } from "./together.ts";
 
 const PLANS = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans;
 const LAWS = readLaws(fileURLToPath(new URL("../../capacity/laws/", import.meta.url)));
+const COMPOSITIONS = readCompositions(fileURLToPath(new URL("../../capacity/compositions/", import.meta.url)));
 const planOf = (id: string) => PLANS.find((each) => each.id === id)!;
 
 /** This function gives the laws of the plan rate with a version of the harness. */
@@ -22,7 +26,7 @@ describe("waitingPlans", () => {
     const laws = rateLaws("1.0.0");
     expect(laws.length).toBeGreaterThan(0);
     // the plan floor has no law set, thus it does not wait
-    expect(waitingPlans(plans, laws, { harness: "1.0.0" })).toEqual([{ plan: "gc-heap", reason: "none", laws: 0, minutes: planMinutes(planOf("gc-heap")) }]);
+    expect(waitingPlans(plans, laws, { harness: "1.0.0" })).toEqual([{ plan: "gc-heap", reason: "none", laws: 0, minutes: planMinutes(planOf("gc-heap")), floors: ["floor", "floor-gc"] }]);
     expect(waitingPlans(plans, laws, { harness: "1.0.1" }).map((each) => [each.plan, each.reason, each.laws])).toEqual([
       ["rate", "harness", laws.length],
       ["gc-heap", "none", 0],
@@ -36,19 +40,49 @@ describe("waitingPlans", () => {
     expect(waitingPlans([planOf("alerts-start-incidents")], own, { harness: "0.0.0" })).toEqual([]);
   });
 
+  it("gives the plan together at the end, until the CPU model has a composition of its check", () => {
+    const plans = [planOf(TOGETHER_PLAN), planOf("gc-heap")];
+    const [alerts] = COMPOSITIONS;
+    expect(alerts?.subject).toBe(ALERTS_COMPOSITIONS.subject);
+    const waiting = waitingPlans(plans, [], { harness: "1.0.0", compositions: COMPOSITIONS });
+    expect(waiting.map((each) => [each.plan, each.reason])).toEqual([["gc-heap", "none"], [TOGETHER_PLAN, "composition"]]);
+    const checked = { ...alerts!, id: `node-http/${TOGETHER_PLAN}/${LAW_CPU}/cpu.request` };
+    expect(waitingPlans(plans, [], { harness: "1.0.0", compositions: [checked] }).map((each) => each.plan)).toEqual(["gc-heap"]);
+    // another CPU model has no check, and a caller with no compositions gets no answer on the plan
+    expect(waitingPlans(plans, [], { harness: "1.0.0", cpu: "epyc-7763", compositions: [checked] }).map((each) => each.plan)).toContain(TOGETHER_PLAN);
+    expect(waitingPlans(plans, [], { harness: "1.0.0" }).map((each) => each.plan)).toEqual(["gc-heap"]);
+  });
+
   it("knows the CPU model of the laws", () => {
     expect(Object.values(CPU_IDS)).toContain(LAW_CPU);
   });
 });
 
 describe("the dispatches", () => {
-  it("keep each matrix at 256 jobs or fewer, and hold each plan one time", () => {
-    const ids = PLANS.map((each) => each.id);
-    const groups = runGroups(ids);
-    expect(groups.flat()).toEqual(ids);
-    for (const group of groups) expect(group.length * LAW_PLAN_JOBS).toBeLessThanOrEqual(MAX_JOBS);
-    expect(runGroups([])).toEqual([]);
-    for (const jobs of [0, 1.5, MAX_JOBS + 1]) expect(() => runGroups(ids, jobs)).toThrow(RangeError);
+  it("have the floor plans of the laws in each group, with 256 jobs or fewer and each plan one time", () => {
+    const waiting = waitingPlans(PLANS, [], { harness: "1.0.0", compositions: [] });
+    const groups = waitingGroups(waiting);
+    const isFloor = (id: string): boolean => id === FLOOR_PLAN || id === GC_FLOOR_PLAN;
+    expect(groups.flat().filter((id) => !isFloor(id))).toEqual(waiting.map((each) => each.plan));
+    for (const group of groups) {
+      expect(group.length * LAW_PLAN_JOBS).toBeLessThanOrEqual(MAX_JOBS);
+      expect(new Set(group).size).toBe(group.length);
+      // a fit reads the floors of its own runs only: with no floor job, `lawsOf` gives a problem and no law
+      const needed = new Set(group.flatMap((id) => floorPlansOf(planOf(id))));
+      expect(new Set(group.filter(isFloor))).toEqual(needed);
+    }
+    expect(waitingGroups([])).toEqual([]);
+    for (const jobs of [0, 1.5, MAX_JOBS + 1]) expect(() => waitingGroups(waiting, jobs)).toThrow(RangeError);
+    // 100 jobs for each plan leave two places, and gc-heap needs three
+    expect(() => waitingGroups(waitingPlans([planOf("gc-heap")], [], { harness: "1.0.0" }), 100)).toThrow("the plan gc-heap and its floor plans");
+  });
+
+  it("read the floor of each measure from the plan whose check gives it", () => {
+    for (const plan of PLANS) for (const id of floorPlansOf(plan)) expect(planOf(id).check).toBe(id);
+    expect(floorPlansOf(planOf("rate"))).toEqual([FLOOR_PLAN]);
+    expect(floorPlansOf(planOf("alerts-start-event"))).toEqual([]);
+    const gc = planOf("gc-heap").laws!;
+    expect(floorPlansOf({ laws: { ...gc, measures: gc.measures.filter((each) => (GC_FLOOR_MEASURES as readonly string[]).includes(each.id)) } })).toEqual([GC_FLOOR_PLAN]);
   });
 
   it("name only inputs that the workflow of the lab has", () => {
@@ -67,7 +101,7 @@ describe("the dispatches", () => {
     const waiting = waitingPlans([planOf("gc-heap"), planOf("rate")], [], { harness: "1.0.0" });
     const text = waitingSummaryOf(waiting);
     expect(text).toContain("| `gc-heap` | No law | 0 |");
-    expect(text).toContain(dispatchOf(["gc-heap", "rate"]));
+    expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });
 
@@ -76,6 +110,7 @@ describe("the dispatches", () => {
     const result = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763"], { encoding: "utf8" });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("-f models=epyc-7763");
+    expect(result.stdout).toContain("| `together` | No composition | 0 |");
     const unknown = spawnSync(process.execPath, [command, "waiting", "--cpu", "none"], { encoding: "utf8" });
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toContain("The CPU id none is not one of");

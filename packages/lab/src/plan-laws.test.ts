@@ -1,9 +1,10 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { lawKnee, lawValue, type Law } from "@mark1russell7/capacity";
+import { catalogForm, formOf, lawKnee, lawValue, type Law } from "@mark1russell7/capacity";
 import { readLaw } from "@mark1russell7/capacity/schema";
 import { describe, expect, it } from "vitest";
+import { runOf, wave } from "./law-fixtures.ts";
 import { OVERHEAD_SUFFIX } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 
@@ -60,6 +61,47 @@ const planOf = (folder: string): Plan & { readonly laws: NonNullable<Plan["laws"
 
 /** This function gives the id of the measure of a law file of a plan: an overhead law has the suffix of an overhead. */
 const lawMeasureOf = (plan: Plan & { readonly laws: NonNullable<Plan["laws"]> }, id: string): string => (plan.laws.base === undefined ? id : `${id}${OVERHEAD_SUFFIX}`);
+
+/** These plans give the laws of the size of a request and of a reply, for each protocol. */
+const SIZE_PLANS = ["size", "http2", "tls", "websocket"].flatMap((protocol) => [`${protocol}-body`, `${protocol}-reply`]);
+
+describe("the knees of the laws of the size", () => {
+  /** This function gives a law of the wire bytes of a plan: 180 bytes of headers and `slope` bytes for each byte of the variable. */
+  const wireLaw = (plan: Plan, slope: number): Law => {
+    const { id } = plan.laws!.variable;
+    return {
+      format: "capacity-law/1",
+      id: `test/${plan.id}/epyc-7763/network`,
+      title: "A law of a test",
+      subject: "test",
+      measure: { id: "network", unit: "B/{request}" },
+      variables: [{ id, unit: "B", min: 16, max: 4_194_304, scale: "log" }],
+      conditions: {},
+      form: formOf(catalogForm("linear")!, { variable: id }),
+      constants: [{ id: "base", value: 180 }, { id: "slope", value: slope }],
+      replicates: Array.from({ length: 200 }, (_, row) => [180 * (1 + 0.01 * wave(row, 1, 1)), slope]),
+      fit: { method: "a law of a test", residual: "relative", residuals: [], losers: [] },
+      evidence: { runs: [runOf(1)] },
+      noise: { floor: 0.01, cpu: "a CPU", runs: [runOf(1)] },
+    };
+  };
+
+  it.each(SIZE_PLANS)("%s: each measure has a knee rule, thus each law names its knee or tells that its range has none", (id) => {
+    const plan = PLANS.find((each) => each.id === id)!;
+    const { measures, variable } = plan.laws!;
+    expect(measures.map((each) => [each.id, each.knee])).toEqual(measures.map((each) => [each.id, { kind: "floor", share: 1 }]));
+    for (const { id: measure, knee: rule } of measures.filter((each) => each.id.startsWith("network."))) {
+      const knee = lawKnee(wireLaw(plan, 1), variable.id, rule!);
+      if (knee.tag === "err") throw new Error(`${measure}: ${knee.error.message}`);
+      // 180 + x is two times 180 + 16 at 212 bytes: there the body is more than the headers
+      expect(knee.value.knee.value).toBeCloseTo(212, 0);
+      expect(knee.value.knee.interval.low).toBeLessThan(212);
+      expect(knee.value.knee.interval.high).toBeGreaterThan(212);
+      const flat = lawKnee(wireLaw(plan, 0), variable.id, rule!);
+      expect(flat.tag === "ok" && flat.value.knee.value).toBeNull();
+    }
+  });
+});
 
 describe("the law files of the plans", () => {
   it("has the law files of each folder, and each folder has a plan with a law set", () => {

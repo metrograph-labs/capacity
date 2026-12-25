@@ -268,10 +268,11 @@ The two law sets have these measures:
 | Measure | The law |
 | --- | --- |
 | `cpu.request` | The CPU time of one request over the size. Its knee is the first size where the CPU time is two times its floor. |
-| `memory.high` | The highest memory of the subject over the size. |
-| `network.rx.request` or `network.tx.request` | The bytes on the wire for one request over the size. The slope is the bytes on the wire for each byte of the body. |
+| `memory.high` | The highest memory of the subject over the size. Its knee is the first size where the memory is two times its floor. |
+| `network.rx.request` or `network.tx.request` | The bytes on the wire for one request over the size. The slope is the bytes on the wire for each byte of the body. Its knee is the first size where the bytes are two times their floor. From there, the body is more than the headers. |
 | `latency.p50` | The median latency over the size. Its knee is the first size where the latency is two times its floor. |
 
+- Each measure has a knee rule. Thus each law names its knee, or its page tells that the range has none. The plans of the size for HTTP/2, TLS and WebSocket have the same rules.
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
 - The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
 
@@ -358,10 +359,16 @@ A service is stable if its load is below `C / (wL · wC)`. The theorem comes fro
 | `wC` | The loss of capacity, as a factor | The CPU time of one loop round and of one check poll |
 
 - `borderWeightsOf` gives the weights of each CPU model as data, each with its interval and its laws. The format is `capacity-border/1`.
-- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts.
+- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts. The laws can come from two fits with the same harness (`borderLawsOf`).
 - `borderOf` gives the four terms for a service: its loops, checks, decisions, retries and CPU.
 - A loop and a check have two ladders. Their interval holds the two costs, thus it is wide when the costs do not agree.
 - The CPU time of a request comes from `parts-decisions`, less its decisions. It holds the idle work of the runner at 100 requests each second.
+
+The same summary examines the sum of the parts against [the overhead of the runner](#the-overhead-of-the-runner), at 100 requests each second (`overheadAgreementOf`):
+
+- The first cost comes from the parts: the request with no part, less the law of `cpu.request` of the bare server.
+- The second cost comes from the pairs of the plan `overhead`. The two costs agree when their intervals have a value in common.
+- The row also gives the cost of the one loop of the service subject. The path of an admitted request gives the rest of the cost, because this service has no limiter and no retry.
 
 ### The runs of a workflow runner
 
@@ -573,7 +580,8 @@ node src/laws.main.ts waiting
 ```
 
 - One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
-- The command names only plans with laws. The laws of the collector also need the plan `floor-gc`, and each other law needs the plan `floor`. The variables together need the plan `together`.
+- Each command also starts the plans that give the noise of its laws. The laws of the collector need `floor-gc`, and each other law needs `floor`. A fit with no such job gives no law.
+- The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
 - When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
 The workflow has three steps:
@@ -1151,6 +1159,7 @@ The OTLP sink of [otel-ts](https://github.com/mark1russell7/otel-ts) is the seco
 | `otel-sink-start-traces` | The exports of spans: 0, 1, 3, 10, 20, 40, 60, 80 and 100 each second, of 16 KiB each, with a store of 16 MiB | The CPU, the memory and the heap of the watch over the rate |
 
 - An export of 16 KiB has 39 spans.
+- `OTEL_SINK_COMPOSITIONS` adds the laws of the two plans: the exports, and the change of the store from 16 MiB. Its laws wait for the Lab runs, thus the package `capacity` has no composition of the sink yet.
 - The rate stops at 100 exports each second. A job with a late driver or a failed request gives no point to a law, thus the top rung has a margin.
 - The plans have no trigger: a person starts them. The laws come after 5 jobs or more on one CPU model.
 - The arm and the seeder are one commit of the sink. Its contract has the bodies of the exports and the counters of the receiver.
@@ -1848,7 +1857,8 @@ The plan `alerts-start-burst` gives the memory of a short burst of events. The h
 - `watchPeak` and `watchHeapPeak` are the peaks of the memory and of the used heap in the watch, thus they hold the peak of the burst.
 - `watchCores` is a mean over the watch, not the CPU of the minute of the burst.
 - After its laws are in the catalog, `compose.main.ts` adds the term of the burst to the compositions of the memory and the used heap. The CPU gets no term, because of that mean.
-- The plan has no run yet, thus the catalog has no law from it.
+- The file `limits/alerts-burst.reach.json` asks which burst passes the memory of the machine and the heap limit. It also asks for the two peaks at 34.7 events each second. Its answers hold for the base of the plan: a log of 16 MiB, 10 feeds, 10 persons and 10 open incidents. The compositions give them for a different load.
+- The plan has no run yet, thus the catalog has no law from it, and the reach file has no answer.
 
 A person starts a plan by hand, for example with 5 runs:
 
@@ -1883,20 +1893,22 @@ The command `fit` of `laws.main.ts` fits the start laws of each plan with a star
 
 ### The files that new laws change
 
-Four commands write the files of the package `capacity` that come from the laws of alerts. Start them in this order after new laws are in the folder `packages/capacity/laws`:
+Four commands write the files of the package `capacity` that come from the laws of the apps. Start them in this order after new laws are in the folder `packages/capacity/laws`:
 
 ```sh
 cd packages/lab
 node src/compose.main.ts
 node src/start-line.main.ts line ../capacity/limits/alerts-scale.line.json
 node src/start-line.main.ts policy ../capacity/limits/alerts.scale.json
-node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json
+node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json ../capacity/limits/alerts-burst.reach.json
 ```
 
-- **The compositions.** `ALERTS_COMPOSITIONS` names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
+- **The apps.** `APP_COMPOSITIONS` has one spec for each app with start laws: alerts and the OTLP sink. An app with no law of one of its parts gets no file, and the command names it. The other three commands are for alerts only.
+- **The compositions.** A spec, for example `ALERTS_COMPOSITIONS`, names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
 - **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The needs.** A question of the list `needs` is the opposite. It tells the value of a law at one amount of the variable, for example the memory of a burst of 34.7 events each second.
 - **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 
 ## The protocols

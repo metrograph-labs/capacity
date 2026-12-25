@@ -24,13 +24,15 @@
  * - The summary also has the CPU time of one round, one poll, one decision and one retry of the runner (`partCostsOf`).
  *   It also has the CPU time of one run, one step and one read of an open run of a workflow runner.
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
+ *   The laws of the parts can come from this fit and from the folder `--before`. The summary then compares the cost of the runner from its
+ *   parts with the cost from the pairs of the plan `overhead` (`overheadAgreementOf`). A cost that does not agree is a fact, not a problem.
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - `refit` fits each law `--law` again from the points of its own file (`refitLaw`), and writes the file. It needs no Lab run.
  *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
  * - `held-out` reads each job of a law `--law` against a fit of the other jobs (`heldOutJobs`). It needs no Lab run and writes no file.
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
- *   commands that start their Lab runs. The default CPU id is `LAW_CPU`. It starts no run.
+ *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -43,7 +45,7 @@ import { parseArgs } from "node:util";
 import { withHistory, type Composition, type Law } from "@mark1russell7/capacity";
 import { readText, recordOf } from "@mark1russell7/optional/read";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
-import { borderPathOf, borderSummaryOf, borderWeightsOf } from "./border.ts";
+import { agreementSummaryOf, borderLawsOf, borderPathOf, borderSummaryOf, borderWeightsOf, overheadAgreementOf } from "./border.ts";
 import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
@@ -60,6 +62,9 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 
 /** This folder holds the law files of the package capacity. The history of a new law starts from its file in this folder. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
+
+/** This folder holds the composition files of the package capacity. */
+const COMPOSITIONS = fileURLToPath(new URL("../../capacity/compositions/", import.meta.url));
 
 /** This file has the version of the harness of the lab. */
 const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
@@ -136,11 +141,13 @@ const fit = (args: readonly string[]): void => {
   }
   const seen = fresh.filter((law) => law.points !== undefined);
   if (seen.length > 0) summaries.push(heldOutSummaryOf(seen, seed === undefined ? {} : { seed }));
+  const catalog = existsSync(values.before) ? readLaws(values.before) : [];
   const parts = partCostsOf(fresh);
   if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
   failed ||= parts.problems.length > 0;
   if (parts.costs.length > 0) {
-    const border = borderWeightsOf(fresh);
+    const read = borderLawsOf(fresh, catalog);
+    const border = borderWeightsOf(read);
     for (const weights of border.weights) {
       const file = join(out, borderPathOf(weights));
       mkdirSync(dirname(file), { recursive: true });
@@ -148,10 +155,15 @@ const fit = (args: readonly string[]): void => {
     }
     failed ||= border.problems.length > 0;
     summaries.push(borderSummaryOf(border));
+    if (border.weights.length > 0) {
+      const agreement = overheadAgreementOf(border.weights, read);
+      failed ||= agreement.problems.length > 0;
+      summaries.push(agreementSummaryOf(agreement));
+    }
   }
   const held = jobs.filter((job) => job.timed.plan === TOGETHER_PLAN);
   if (held.length > 0) {
-    const laws = new Map([...(existsSync(values.before) ? readLaws(values.before) : []), ...fresh].map((law) => [law.id, law]));
+    const laws = new Map([...catalog, ...fresh].map((law) => [law.id, law]));
     const together = togetherOf(held, [...laws.values()], options);
     for (const { composition, law } of together.results) {
       writeComposition(out, composition);
@@ -231,7 +243,7 @@ const waiting = (args: readonly string[]): void => {
   const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
-  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness }), values.cpu));
+  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.cpu));
 };
 
 const main = (): void => {
