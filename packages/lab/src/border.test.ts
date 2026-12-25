@@ -1,6 +1,6 @@
 import { formOf, catalogForm, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { BORDER_FORMAT, borderOf, borderPathOf, borderSummaryOf, borderWeightsOf, type BorderWeights, type ServiceParts } from "./border.ts";
+import { BORDER_FORMAT, agreementSummaryOf, borderLawsOf, borderOf, borderPathOf, borderSummaryOf, borderWeightsOf, overheadAgreementOf, type BorderWeights, type ServiceParts } from "./border.ts";
 import { CASE_LEVELS } from "./case.ts";
 import { EPYC, runOf, wave } from "./law-fixtures.ts";
 import { PART_LADDERS, unitsOf, type PartId } from "./parts.ts";
@@ -71,6 +71,56 @@ describe("the weights of the stability border", () => {
     const text = borderSummaryOf(result);
     expect(text).toContain("| CPU | Request |");
     expect(text).toContain("missing: check, retry");
+  });
+});
+
+describe("the cost of the runner from its parts and from its pairs", () => {
+  /** This function gives a law of the CPU time over the rate, in core-milliseconds: `at` microseconds at 100 requests each second, with a doubt of 2 %. */
+  const rateLaw = (id: string, at: number, min = 100): Law => ({
+    ...lawOf("parts-decisions"),
+    id,
+    subject: id.split("/")[0]!,
+    variables: [{ id: "rate", unit: "{request}/s", min, max: 8000, scale: "log" }],
+    form: formOf(catalogForm("linear")!, { variable: "rate" }),
+    constants: [{ id: "base", value: at / 1000 }, { id: "slope", value: 0 }],
+    replicates: Array.from({ length: 200 }, (_, r) => [(at / 1000) * (1 + 0.02 * wave(r, 1, 1)), 0]),
+  });
+  const BARE = "node-http/rate/epyc-7763/cpu.request";
+  const PAIRS = "node-http-service/overhead/epyc-7763/cpu.request.overhead";
+  const ladders = ALL.map((plan) => lawOf(plan));
+  const { weights } = borderWeightsOf(ladders);
+
+  it("agrees when the pairs give the cost of the request less the bare request, and it does not agree for a part that is counted two times", () => {
+    // the request with no part is 300 us, thus a bare request of 220 us leaves 80 us
+    const { agreements, missing, problems } = overheadAgreementOf(weights, [rateLaw(BARE, 220), rateLaw(PAIRS, 80)]);
+    expect([missing, problems]).toEqual([[], []]);
+    expect(agreements).toMatchObject([{ cpu: EPYC, agrees: true, laws: [BARE, PAIRS] }]);
+    const [own] = agreements;
+    expect(own!.parts.value).toBeCloseTo(80, 6);
+    expect(own!.overhead.value).toBeCloseTo(80, 6);
+    // one round each second is a hundredth of a round for each of 100 requests
+    expect(own!.loops.value).toBeCloseTo(TRUE.loop / 100, 6);
+    expect(agreementSummaryOf({ agreements, missing, problems })).toContain("| agrees |");
+    const twice = overheadAgreementOf(weights, [rateLaw(BARE, 220), rateLaw(PAIRS, 160)]);
+    expect(twice.agreements).toMatchObject([{ agrees: false }]);
+    expect(agreementSummaryOf(twice)).toContain("| does not agree |");
+  });
+
+  it("names the laws that a CPU model does not have, and gives a problem for a law that has no value at the rate of the parts", () => {
+    expect(overheadAgreementOf(weights, [rateLaw(BARE, 220)])).toEqual({ agreements: [], missing: [{ cpu: EPYC, laws: [PAIRS] }], problems: [] });
+    expect(agreementSummaryOf(overheadAgreementOf(weights, []))).toContain("These laws are missing");
+    const few = { ...rateLaw(PAIRS, 80), replicates: [] };
+    expect(overheadAgreementOf(weights, [rateLaw(BARE, 220), few])).toMatchObject({ agreements: [], problems: [{ code: "law", path: PAIRS }] });
+  });
+
+  it("reads the ladders of two fits with one harness, and no law of another harness", () => {
+    const of = (laws: readonly Law[], harness: string): readonly Law[] => laws.map((law) => ({ ...law, conditions: { ...law.conditions, harness } }));
+    const [first, second] = [of(ladders.slice(0, 3), "1.0.0"), of(ladders.slice(3), "1.0.0")];
+    expect(borderWeightsOf(second).weights).toEqual([]);
+    expect(borderWeightsOf(borderLawsOf(second, first)).weights).toHaveLength(1);
+    expect(borderLawsOf(second, of(first, "0.9.0"))).toEqual(second);
+    // a new law replaces the law of the catalog with its id
+    expect(borderLawsOf(first, of(ladders, "1.0.0")).map((law) => law.id).sort()).toEqual(ladders.map((law) => law.id).sort());
   });
 });
 

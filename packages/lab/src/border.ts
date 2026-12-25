@@ -1,8 +1,8 @@
 import { lawValue, retryFactor, type Law, type Range, type Run } from "@mark1russell7/capacity";
 import { escapeMarkdown } from "@mark1russell7/text";
 import type { LawsProblem } from "./laws.ts";
-import { PART_LADDERS, partCostsOf, type PartCost, type PartId } from "./parts.ts";
-import { NODE_HTTP_PARTS } from "./subjects.ts";
+import { PART_LADDERS, PART_RATE, partCostsOf, type PartCost, type PartId } from "./parts.ts";
+import { NODE_HTTP, NODE_HTTP_PARTS, NODE_HTTP_SERVICE } from "./subjects.ts";
 
 /** This text is the format of a border file. */
 export const BORDER_FORMAT = "capacity-border/1";
@@ -114,8 +114,85 @@ export const borderWeightsOf = (laws: readonly Law[]): BorderResult => {
   return { weights, missing, problems };
 };
 
+/**
+ * This function gives the laws that the weights and the agreement read: the new laws, and each law of the catalog from the same harness
+ * that the new laws do not replace. Thus the ladders of the parts can come from two fits. A law from another harness has a different driver.
+ */
+export const borderLawsOf = (fresh: readonly Law[], catalog: readonly Law[]): readonly Law[] => {
+  const ids = new Set(fresh.map((law) => law.id));
+  const harnesses = new Set(fresh.map((law) => law.conditions["harness"]));
+  return [...fresh, ...catalog.filter((law) => !ids.has(law.id) && harnesses.has(law.conditions["harness"]))];
+};
+
+/** This number is the rounds of a loop each second in the service subject with no added part: the sweep of its idle connections, each 1 s. */
+const SERVICE_ROUNDS = 1;
+
+/**
+ * The agreement of the two ways to the cost of the runner on one CPU model, at `PART_RATE` requests each second. Each term is in
+ * core-microseconds for one request.
+ */
+export interface OverheadAgreement {
+  readonly cpu: string;
+  /** This term is the cost from the ladders of the parts: the request with no part, less the request of the bare server. */
+  readonly parts: Term;
+  /** This term is the cost from the pairs of the plan `overhead`. */
+  readonly overhead: Term;
+  /** This term is the share of `parts` that the loop of the service gives. The path of an admitted request gives the rest. */
+  readonly loops: Term;
+  /** This flag is true when the intervals of `parts` and `overhead` have a value in common. */
+  readonly agrees: boolean;
+  /** These ids are the laws of the bare server and of the overhead. */
+  readonly laws: readonly string[];
+}
+
+/** The agreement of each CPU model with weights, with each law that is missing and each problem. */
+export interface AgreementResult {
+  readonly agreements: readonly OverheadAgreement[];
+  readonly missing: readonly { readonly cpu: string; readonly laws: readonly string[] }[];
+  readonly problems: readonly LawsProblem[];
+}
+
+/** This function gives the CPU model of the weights as a slug, as in the id of a law. */
+const slugOf = ({ request }: BorderWeights): string => request.laws[0]?.split("/")[2] ?? "cpu";
+
+/**
+ * This function compares the two ways to the cost of the runner. The ladders of the parts give one way: the CPU time of a request with no part,
+ * less the law of the bare server. The pairs of the plan `overhead` give the other way. The ladders and the pairs come from different jobs.
+ * Thus an agreement tells that no work of the runner is missing, and that no part has it two times.
+ */
+export const overheadAgreementOf = (weights: readonly BorderWeights[], laws: readonly Law[]): AgreementResult => {
+  const agreements: OverheadAgreement[] = [];
+  const missing: { cpu: string; laws: readonly string[] }[] = [];
+  const problems: LawsProblem[] = [];
+  for (const each of weights) {
+    const slug = slugOf(each);
+    const ids = [`${NODE_HTTP.name}/rate/${slug}/cpu.request`, `${NODE_HTTP_SERVICE.name}/overhead/${slug}/cpu.request.overhead`];
+    const absent = ids.filter((id) => !laws.some((law) => law.id === id));
+    if (absent.length > 0) {
+      missing.push({ cpu: each.cpu, laws: absent });
+      continue;
+    }
+    const terms = ids.flatMap((id): Term[] => {
+      const value = lawValue(laws.find((law) => law.id === id) as Law, { rate: PART_RATE });
+      if (value.tag === "ok") return [{ value: value.value.value * MICRO, interval: { low: value.value.interval.low * MICRO, high: value.value.interval.high * MICRO } }];
+      problems.push({ code: "law", path: id, message: value.error.message });
+      return [];
+    });
+    const [bare, overhead] = terms;
+    if (bare === undefined || overhead === undefined) continue;
+    const { request } = each;
+    const parts: Term = { value: request.value - bare.value, interval: { low: request.interval.low - bare.interval.high, high: request.interval.high - bare.interval.low } };
+    const rounds = SERVICE_ROUNDS / PART_RATE;
+    const { loop } = each.parts;
+    const loops: Term = { value: loop.value * rounds, interval: { low: loop.interval.low * rounds, high: loop.interval.high * rounds } };
+    const agrees = parts.interval.low <= overhead.interval.high && overhead.interval.low <= parts.interval.high;
+    agreements.push({ cpu: each.cpu, parts, overhead, loops, agrees, laws: ids });
+  }
+  return { agreements, missing, problems };
+};
+
 /** This function gives the path of the border file in the folder of the laws: `<subject>/border/<cpu>.border.json`. The CPU model is a slug, as in the id of a law. */
-export const borderPathOf = ({ subject, request }: BorderWeights): string => `${subject}/border/${request.laws[0]?.split("/")[2] ?? "cpu"}${BORDER_SUFFIX}`;
+export const borderPathOf = (weights: BorderWeights): string => `${weights.subject}/border/${slugOf(weights)}${BORDER_SUFFIX}`;
 
 /** The parts of a service and the retries of its clients. Each count is 0 with no value. */
 export interface ServiceParts {
@@ -190,9 +267,26 @@ export const borderOf = (weights: BorderWeights, service: ServiceParts = {}): Bo
   };
 };
 
+/** This function gives the text of a term with its interval, for example `12.0 {core}·us (11.5 to 12.4)`. */
+const text = ({ value, interval }: Term, unit: string): string => `${value.toPrecision(3)} ${unit} (${interval.low.toPrecision(3)} to ${interval.high.toPrecision(3)})`;
+
+/** This function gives the summary of the agreement as Markdown: one row for each CPU model, and each CPU model that needs more laws. */
+export const agreementSummaryOf = ({ agreements, missing, problems }: AgreementResult): string => {
+  const lines = [`### The cost of the runner from its parts and from its pairs, at ${PART_RATE} requests each second`, ""];
+  if (agreements.length > 0) {
+    lines.push("| CPU | From the parts | From the pairs | The loop of the service | Verdict |", "| --- | --- | --- | --- | --- |");
+    for (const { cpu, parts, overhead, loops, agrees } of agreements) {
+      lines.push(`| ${[cpu, ...[parts, overhead, loops].map((each) => text(each, "{core}·us")), agrees ? "agrees" : "does not agree"].map((cell) => escapeMarkdown(cell)).join(" | ")} |`);
+    }
+    lines.push("");
+  }
+  for (const { cpu, laws } of missing) lines.push(`- ${escapeMarkdown(cpu)} has no comparison. These laws are missing: ${escapeMarkdown(laws.join(", "))}.`);
+  for (const each of problems) lines.push(`- ${escapeMarkdown(`${each.path}: ${each.message}`)}`);
+  return `${lines.join("\n").trimEnd()}\n`;
+};
+
 /** This function gives the summary of the weights as Markdown: one row for each weight, and each CPU model that needs more laws. */
 export const borderSummaryOf = ({ weights, missing, problems }: BorderResult): string => {
-  const text = ({ value, interval }: Term, unit: string): string => `${value.toPrecision(3)} ${unit} (${interval.low.toPrecision(3)} to ${interval.high.toPrecision(3)})`;
   const lines = ["### The weights of the stability border", ""];
   if (weights.length > 0) {
     lines.push("| CPU | Request | Loop round | Check poll | Decision | Retry |", "| --- | --- | --- | --- | --- | --- |");
