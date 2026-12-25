@@ -1,5 +1,15 @@
 # @mark1russell7/capacity
 
+## 0.3.0
+
+### Minor Changes
+
+- 92e1640: `observationOf` and `liveMeasures` give the mean over time of a gauge: the weight of a reading is the time around it. Before, each reading had the same weight, thus a missed reading moved the mean. The value of a gauge that changes in the window can thus differ from the value of an earlier version.
+
+### Patch Changes
+
+- 2330fc2: The new file `limits/alerts-burst.reach.json` asks which burst of events alerts holds on a machine with 1 GB of memory. Its list `needs` asks for the memory and the used heap at 34.7 events each second, the highest minute of the live load. The lists `answers` and `amounts` are empty until the lab measures the plan.
+
 ## 0.2.14
 
 ### Patch Changes
