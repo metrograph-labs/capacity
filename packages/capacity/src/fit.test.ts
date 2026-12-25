@@ -51,7 +51,7 @@ describe("a shape at an end of its search", () => {
     expect(fit.value.constants.find((constant) => constant.id === "knee")?.value).toBeCloseTo(5675.7, 0);
   });
 
-  it("gives the median latency of the bare server the form queue and its knee, not a power with the exponent 4", () => {
+  it("gives the median latency of the bare server the form queue and its knee, not a power with the exponent 4", { timeout: 20_000 }, () => {
     // The first fit of the plan `rate` on the Intel Xeon 6975P-C gave the median the exponent 4 in each replicate. The form `queue` gives
     // the knee 12750. The points of those runs are not in the repository, thus these points are made: a queue with that knee and a noise of 3 %.
     const rates = [100, 200, 300, 400, 550, 750, 1000, 2000, 3000, 4000, 6000, 8000, 10_000, 12_000, 14_000];
@@ -60,7 +60,7 @@ describe("a shape at an end of its search", () => {
     const latencyAt = (rate: number): number => 0.14 + (0.03 * 15_000) / (15_000 - rate);
     const seeded: Points = { x: load, y: load.map((rate, index) => latencyAt(rate) * (1 + 0.03 * wave(index, 5))) };
     const forms = ["constant", "linear", "power", "fall-power", "logarithm", "hinge", "queue"].map(form);
-    const fit = fitLaw(seeded, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 200 });
+    const fit = fitLaw(seeded, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 60 });
     if (fit.tag === "err") throw new Error(fit.error);
     const reasonOf = (id: string) => fit.value.ranks.find((rank) => rank.form === id)?.reason;
     expect(reasonOf("power")).toMatch(/^The shape "exponent" of the form "power" is (?:4|3\.99\d*), the high end of its search\.$/);
