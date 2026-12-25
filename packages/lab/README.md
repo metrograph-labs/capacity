@@ -268,10 +268,11 @@ The two law sets have these measures:
 | Measure | The law |
 | --- | --- |
 | `cpu.request` | The CPU time of one request over the size. Its knee is the first size where the CPU time is two times its floor. |
-| `memory.high` | The highest memory of the subject over the size. |
-| `network.rx.request` or `network.tx.request` | The bytes on the wire for one request over the size. The slope is the bytes on the wire for each byte of the body. |
+| `memory.high` | The highest memory of the subject over the size. Its knee is the first size where the memory is two times its floor. |
+| `network.rx.request` or `network.tx.request` | The bytes on the wire for one request over the size. The slope is the bytes on the wire for each byte of the body. Its knee is the first size where the bytes are two times their floor. From there, the body is more than the headers. |
 | `latency.p50` | The median latency over the size. Its knee is the first size where the latency is two times its floor. |
 
+- Each measure has a knee rule. Thus each law names its knee, or its page tells that the range has none. The plans of the size for HTTP/2, TLS and WebSocket have the same rules.
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
 - The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
 
@@ -358,10 +359,16 @@ A service is stable if its load is below `C / (wL · wC)`. The theorem comes fro
 | `wC` | The loss of capacity, as a factor | The CPU time of one loop round and of one check poll |
 
 - `borderWeightsOf` gives the weights of each CPU model as data, each with its interval and its laws. The format is `capacity-border/1`.
-- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts.
+- The workflow `laws.yml` writes a file `border/<cpu>.border.json` when a CPU model has a law of each part. Its summary names the missing parts. The laws can come from two fits with the same harness (`borderLawsOf`).
 - `borderOf` gives the four terms for a service: its loops, checks, decisions, retries and CPU.
 - A loop and a check have two ladders. Their interval holds the two costs, thus it is wide when the costs do not agree.
 - The CPU time of a request comes from `parts-decisions`, less its decisions. It holds the idle work of the runner at 100 requests each second.
+
+The same summary examines the sum of the parts against [the overhead of the runner](#the-overhead-of-the-runner), at 100 requests each second (`overheadAgreementOf`):
+
+- The first cost comes from the parts: the request with no part, less the law of `cpu.request` of the bare server.
+- The second cost comes from the pairs of the plan `overhead`. The two costs agree when their intervals have a value in common.
+- The row also gives the cost of the one loop of the service subject. The path of an admitted request gives the rest of the cost, because this service has no limiter and no retry.
 
 ### The runs of a workflow runner
 
