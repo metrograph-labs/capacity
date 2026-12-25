@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,14 +25,19 @@ const folder = (): string => {
   return dir;
 };
 
-/** This function gives a free port of the loopback. */
-const freePort = (): Promise<number> =>
-  new Promise((resolve, reject) => {
-    const server = createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const address = server.address();
-      server.close(() => (typeof address === "object" && address !== null ? resolve(address.port) : reject(new Error("no port"))));
+/**
+ * This function starts the server of a fake on the port 0, thus its port has one owner for the whole test. Its path
+ * `/ready` gives the status 200 after the program of the fake calls the path `/up`. Before that call, it gives 503.
+ */
+const fakeServer = (): Promise<{ readonly server: Server; readonly port: number }> =>
+  new Promise((resolve) => {
+    let up = false;
+    const server = createServer((request, response) => {
+      if (request.url === "/up") up = true;
+      response.statusCode = up && request.url === "/ready" ? 200 : 503;
+      response.end();
     });
+    server.listen(0, "127.0.0.1", () => resolve({ server, port: (server.address() as AddressInfo).port }));
   });
 
 /** This function gives the environment of the programs of a test: the temporary folder of the test, on each system. */
@@ -76,12 +82,12 @@ const host = (dir: string, fakes: readonly AppFake[]): Promise<{ readonly code: 
 describe("the program fakes", () => {
   it("starts each fake, waits for its ready line or its status 200, and tells when each fake is ready", async () => {
     const dir = folder();
-    const port = await freePort();
+    const { server, port } = await fakeServer();
     const feed = fakeOf("feed", 1, `console.log("feed starts"); setTimeout(() => console.log("feed up"), 50); setInterval(() => {}, 1000);`, { kind: "line", text: "feed up" });
-    const server = `const http = require("node:http"); let up = false; setTimeout(() => (up = true), 100);
-      http.createServer((q, s) => { s.statusCode = up && q.url === "/ready" ? 200 : 503; s.end(); }).listen(${port}, "127.0.0.1");`;
-    const channel = fakeOf("channel", port, server, { kind: "http", path: "/ready" });
+    const program = `setTimeout(() => fetch("http://127.0.0.1:${port}/up"), 100); setInterval(() => {}, 1000);`;
+    const channel = fakeOf("channel", port, program, { kind: "http", path: "/ready" });
     const { lines } = await host(dir, [feed, channel]);
+    server.close();
     const evs = lines.map((each) => `${String(each["ev"])} ${String(each["service"] ?? each["code"] ?? "")}`);
     expect(evs).toContain("out feed");
     expect(lines.find((each) => each["ev"] === "out")).toMatchObject({ service: "feed", stream: "stdout", line: "feed starts" });

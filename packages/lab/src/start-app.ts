@@ -41,7 +41,7 @@ export interface TreeApp {
 /**
  * The run file of an arm is the run of its contract for the program `app-start`. The texts of the arguments and of the
  * environment hold the tokens of `slots` in place of `{store}` and `{port}`. The program puts the folder of the store
- * and a free port in place of the tokens. They hold the URL of each fake in place of `{service.<id>}`.
+ * and a port in place of the tokens. They hold the URL of each fake in place of `{service.<id>}`.
  */
 export interface AppRunFile {
   readonly app: string;
@@ -60,7 +60,8 @@ export interface AppRunFile {
   readonly slots: { readonly store: string; readonly port?: string | undefined };
   /**
    * This field is the load of HTTP of the arm. At each point of `points`, the app gets the port `port`. The program
-   * starts the load on the control port when the watch starts. An arm with no such point has no field `load`.
+   * starts the load on the control port when the watch starts. With the port 0, the system gives the app a free port at
+   * its bind, and the program tells it to the driver. An arm with no such point has no field `load`.
    */
   readonly load?: { readonly port: number; readonly control: number; readonly points: readonly string[] } | undefined;
 }

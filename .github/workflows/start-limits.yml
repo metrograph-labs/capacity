@@ -133,6 +133,19 @@ jobs:
           done < <(jq -c '.[]' <<< "$DERIVE")
           echo "The derivations: $matrix" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+      - name: The jobs that this run skips
+        env:
+          MATRIX: ${{ steps.commits.outputs.matrix }}
+          FIRST: ${{ inputs.first }}
+        run: |
+          if [ "$MATRIX" = "[]" ]; then
+            why="The jobs measure, next and derive do not run, because no limits file needs a derivation."
+          elif [ -n "$FIRST" ]; then
+            why="The job next does not run, because this run is the second run after the run $FIRST."
+          else
+            why="The job derive does not run in the first run. The job next starts the second run, and that run derives the limits."
+          fi
+          echo "$why" >> "$GITHUB_STEP_SUMMARY"
 
   measure:
     needs: check

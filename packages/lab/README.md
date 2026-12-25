@@ -1123,7 +1123,7 @@ A contract can have outside services, for example a feed or a channel of message
 A class of a contract can have the entry `http`: its requests come from a client of the app. The lab sends these requests at the rate of the point:
 
 - The driver runs in the sidecar of the child, on the CPUs that the child does not use. The child gets a sidecar also when the contract has no outside service.
-- The app gets the port `4099` in place of `{port}`. At a point with no load of HTTP, it gets a free port.
+- The app gets the port `4099` in place of `{port}`. At a point with no load of HTTP, it gets the port 0. The system then gives it a free port at its bind, and the lab reads that port.
 - The load starts at the start of the watch after ready, and it stops at the end of the watch. The program `app-start` starts it on the control port `4098`.
 - The load is an open loop with equal steps, from the schedule of `@mark1russell7/rigor-chaos`. Thus a slow app does not make its own load smaller.
 - Each request has the method and the path of the class, with the amounts of the point in place of its variables. Its body has the bytes of the variable `body`.

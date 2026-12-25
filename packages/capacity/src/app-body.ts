@@ -85,7 +85,7 @@ export const bodyMaker = (content: BodyContent, bytes: number): BodyMaker | unde
   return {
     items,
     bodyOf: ({ index, ms }) => {
-      const shared = (text: string): string => text.replaceAll("{time.ns}", `${Math.trunc(ms)}000000`).replaceAll("{request.id}", hex(index + 1, BODY_TOKENS["request.id"]));
+      const shared = (text: string): string => text.replaceAll("{time.ns}", () => `${Math.trunc(ms)}000000`).replaceAll("{request.id}", () => hex(index + 1, BODY_TOKENS["request.id"]));
       const between = shared(content.between);
       // The item splits one time at its id. A body of 8 MiB has thousands of items, thus a search in each item costs time.
       const parts = shared(content.item).split("{item.id}");

@@ -1,8 +1,8 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { AppRun } from "@mark1russell7/capacity";
 import { afterAll, describe, expect, it } from "vitest";
@@ -180,26 +180,25 @@ describe("the program app-start", () => {
 });
 
 describe("the load of HTTP of a point", () => {
-  /** This function gives two free ports of the loopback. */
-  const freePorts = async (): Promise<readonly [number, number]> => {
-    const servers = [createServer(), createServer()];
-    const ports = await Promise.all(servers.map((server) => new Promise<number>((resolve) => server.listen(0, "127.0.0.1", () => resolve((server.address() as { port: number }).port)))));
-    await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
-    return [ports[0]!, ports[1]!];
-  };
-  /** This function starts the program of the sidecar with a load and no fake, and it waits until the driver is ready. */
-  const sidecar = async (load: AppLoad): Promise<ChildProcess> => {
+  /**
+   * This function starts the program of the sidecar with a load and no fake, and it waits until the driver is ready. The
+   * driver binds the port 0, and its line tells the control port that it got.
+   */
+  const sidecar = async (classes: AppLoad["classes"]): Promise<{ readonly child: ChildProcess; readonly control: number }> => {
     const dir = mkdtempSync(join(tmpdir(), "capacity-driver-"));
     folders.push(dir);
     const file = join(dir, "fakes.json");
-    writeFileSync(file, JSON.stringify({ app: "fixture-app", fakes: [], load } satisfies AppFakesFile));
+    writeFileSync(file, JSON.stringify({ app: "fixture-app", fakes: [], load: { port: 0, control: 0, classes } } satisfies AppFakesFile));
     const program = fileURLToPath(new URL(`./${FAKES_PROGRAM}`, import.meta.url));
     const child = spawn(process.execPath, [program, "host", "--file", file], { env: { ...process.env, TMPDIR: dir, TEMP: dir, TMP: dir }, stdio: ["ignore", "pipe", "inherit"] });
-    await new Promise<void>((resolve, reject) => {
-      child.stdout.on("data", (chunk: Buffer) => (chunk.toString("utf8").includes('"ev":"fakes"') ? resolve() : undefined));
+    const control = await new Promise<number>((resolve, reject) => {
+      createInterface({ input: child.stdout }).on("line", (text) => {
+        const line = JSON.parse(text) as { readonly ev: string; readonly control: number };
+        if (line.ev === "fakes") resolve(line.control);
+      });
       child.on("exit", (code) => reject(new Error(`The driver ended with the code ${code}.`)));
     });
-    return child;
+    return { child, control };
   };
   const server = (): TreeApp =>
     treeWith({
@@ -209,17 +208,12 @@ describe("the load of HTTP of a point", () => {
     });
 
   it("comes from the driver of the sidecar in the watch, and the line has the read of each class", async () => {
-    const [port, control] = await freePorts();
-    const driver = await sidecar({
-      port,
-      control,
-      classes: [
-        { id: "post", rate: 50, method: "POST", path: "/items/7", bytes: 10 },
-        { id: "wrong", rate: 10, method: "GET", path: "/none", bytes: 0 },
-      ],
-    });
+    const { child: driver, control } = await sidecar([
+      { id: "post", rate: 50, method: "POST", path: "/items/7", bytes: 10 },
+      { id: "wrong", rate: 10, method: "GET", path: "/none", bytes: 0 },
+    ]);
     try {
-      const end = launch(server(), false, 1000, [], { port, control, points: ["small"] });
+      const end = launch(server(), false, 1000, [], { port: 0, control, points: ["small"] });
       expect(end.stderr).toBe("");
       expect(end.code).toBe(0);
       const load = end.line?.["load"] as Record<string, Record<string, unknown>>;
@@ -228,15 +222,15 @@ describe("the load of HTTP of a point", () => {
       expect(load["post"]!["p50Ms"]).toBeGreaterThan(0);
       expect(load["wrong"]).toMatchObject({ planned: 10, failed: 10, failure: "the status 404" });
       // A point with no load gets a free port and no load, also with the field load in the run file.
-      expect(launch(server(), false, 100, [], { port, control, points: ["large"] }).line).toMatchObject({ load: null });
+      expect(launch(server(), false, 100, [], { port: 0, control, points: ["large"] }).line).toMatchObject({ load: null });
     } finally {
       driver.kill("SIGTERM");
     }
   }, 60_000);
 
-  it("fails with the code 1 when no driver is on the control port", async () => {
-    const [port, control] = await freePorts();
-    const end = launch(server(), false, 100, [], { port, control, points: ["small"] });
+  it("fails with the code 1 when no driver is on the control port", () => {
+    // No program of a test can bind the port 1, thus no driver can be on it.
+    const end = launch(server(), false, 100, [], { port: 0, control: 1, points: ["small"] });
     expect(end.code).toBe(1);
     expect(end.stderr).toContain("The driver of the load of HTTP gave no read");
     expect(end.line).toBeUndefined();
