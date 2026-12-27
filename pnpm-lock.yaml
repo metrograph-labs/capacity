@@ -204,8 +204,8 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0
       '@mark1russell7/service':
-        specifier: ^0.9.3
-        version: 0.9.4(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)
+        specifier: ^0.13.9
+        version: 0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/ste-lint':
         specifier: ^0.12.0
         version: 0.12.2
@@ -359,14 +359,14 @@ importers:
         specifier: ^0.2.47
         version: 0.2.47
       '@mark1russell7/service':
-        specifier: ^0.11.8
-        version: 0.11.9(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)
+        specifier: ^0.13.9
+        version: 0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)
       '@mark1russell7/text':
         specifier: ^0.0.51
         version: 0.0.51
       '@mark1russell7/workflow-runner':
         specifier: 0.5.9
-        version: 0.5.9(@grpc/grpc-js@1.14.7)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/api@1.10.0)(page-lifecycle-tracker@0.1.3)(ws@8.23.4)(zod@4.6.7)
+        version: 0.5.9(@grpc/grpc-js@1.14.7)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(page-lifecycle-tracker@0.1.3)(ws@8.23.4)(zod@4.6.7)
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1021,39 +1021,6 @@ packages:
       ltx:
         optional: true
 
-  '@mark1russell7/service@0.11.9':
-    resolution: {integrity: sha512-J3aNsMcu1/iIFhGt9h/QPLJZeCkX4FNytC25WbKZydmDiS9NysZ1OpSE7hSYJqrTTGDSR0yMUtG7HjdmvE84jQ==}
-    engines: {node: '>=22.19'}
-    peerDependencies:
-      '@grpc/grpc-js': ^1.14.6
-      '@mark1russell7/otel-ts': ^0.7.6 || ^0.8.4
-      '@opentelemetry/api': ^1.9.0
-      amqplib: ^2.2.0
-      ioredis: ^6.0.0
-      mongodb: ^7.7.0
-      pg: ^8.23.1
-      ws: ^8.22.0
-      zod: ^4.1.0
-    peerDependenciesMeta:
-      '@grpc/grpc-js':
-        optional: true
-      '@mark1russell7/otel-ts':
-        optional: true
-      '@opentelemetry/api':
-        optional: true
-      amqplib:
-        optional: true
-      ioredis:
-        optional: true
-      mongodb:
-        optional: true
-      pg:
-        optional: true
-      ws:
-        optional: true
-      zod:
-        optional: true
-
   '@mark1russell7/service@0.13.9':
     resolution: {integrity: sha512-FIVvtZvG4v7F79Bz7uPnTN+yqDRQM3JoeflqOePoROQ+d2vflHKwszlER1whzcHNKLDO8rgM9qJkNr0SUyttIA==}
     engines: {node: '>=22.19'}
@@ -1076,36 +1043,6 @@ packages:
       '@opentelemetry/api':
         optional: true
       '@opentelemetry/instrumentation-runtime-node':
-        optional: true
-      amqplib:
-        optional: true
-      ioredis:
-        optional: true
-      mongodb:
-        optional: true
-      pg:
-        optional: true
-      ws:
-        optional: true
-      zod:
-        optional: true
-
-  '@mark1russell7/service@0.9.4':
-    resolution: {integrity: sha512-Yz13o5BU0XD3mvWRvgrtIq5uuYlIUFxUi47Tl3njfX99s1uG6umDXEZoYiYKxiz+V6oEId2gNl2NFQiZ2qeamQ==}
-    engines: {node: '>=22.19'}
-    peerDependencies:
-      '@grpc/grpc-js': ^1.14.6
-      '@opentelemetry/api': ^1.9.0
-      amqplib: ^2.2.0
-      ioredis: ^6.0.0
-      mongodb: ^7.7.0
-      pg: ^8.23.1
-      ws: ^8.22.0
-      zod: ^4.1.0
-    peerDependenciesMeta:
-      '@grpc/grpc-js':
-        optional: true
-      '@opentelemetry/api':
         optional: true
       amqplib:
         optional: true
@@ -3566,21 +3503,6 @@ snapshots:
       '@opentelemetry/api': 1.10.0
       fast-check: 4.11.1
 
-  '@mark1russell7/service@0.11.9(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)':
-    dependencies:
-      '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
-      '@mark1russell7/collections': 0.11.6(zod@4.6.7)
-      '@mark1russell7/files': 0.0.3
-      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.5
-      '@mark1russell7/rigor-generators': 0.1.19
-      '@mark1russell7/text': 0.0.6
-    optionalDependencies:
-      '@grpc/grpc-js': 1.14.7
-      '@opentelemetry/api': 1.10.0
-      ws: 8.23.4
-      zod: 4.6.7
-
   '@mark1russell7/service@0.13.9(@grpc/grpc-js@1.14.7)(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
@@ -3593,21 +3515,6 @@ snapshots:
     optionalDependencies:
       '@grpc/grpc-js': 1.14.7
       '@mark1russell7/otel-ts': 0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3)
-      '@opentelemetry/api': 1.10.0
-      ws: 8.23.4
-      zod: 4.6.7
-
-  '@mark1russell7/service@0.9.4(@grpc/grpc-js@1.14.7)(@opentelemetry/api@1.10.0)(ws@8.23.4)(zod@4.6.7)':
-    dependencies:
-      '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
-      '@mark1russell7/collections': 0.11.6(zod@4.6.7)
-      '@mark1russell7/files': 0.0.3
-      '@mark1russell7/quantity': 0.4.8(zod@4.6.7)
-      '@mark1russell7/rational': 0.1.5
-      '@mark1russell7/rigor-generators': 0.1.19
-      '@mark1russell7/text': 0.0.6
-    optionalDependencies:
-      '@grpc/grpc-js': 1.14.7
       '@opentelemetry/api': 1.10.0
       ws: 8.23.4
       zod: 4.6.7
@@ -3663,7 +3570,7 @@ snapshots:
     transitivePeerDependencies:
       - zod
 
-  '@mark1russell7/workflow-runner@0.5.9(@grpc/grpc-js@1.14.7)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@opentelemetry/api@1.10.0)(page-lifecycle-tracker@0.1.3)(ws@8.23.4)(zod@4.6.7)':
+  '@mark1russell7/workflow-runner@0.5.9(@grpc/grpc-js@1.14.7)(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(@mark1russell7/otel-ts@0.16.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3))(@opentelemetry/api@1.10.0)(page-lifecycle-tracker@0.1.3)(ws@8.23.4)(zod@4.6.7)':
     dependencies:
       '@mark1russell7/algebra': 0.9.18(zod@4.6.7)
       '@mark1russell7/coeval': 0.39.9(@mark1russell7/lag@0.5.4(@opentelemetry/api@1.10.0))(page-lifecycle-tracker@0.1.3)(zod@4.6.7)
