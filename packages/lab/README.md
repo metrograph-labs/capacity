@@ -1860,6 +1860,7 @@ The plan `alerts-start-incidents-3000` moves the end of the incidents ladder fro
 - At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
 - The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, `compose.main.ts` gives the incidents terms from them. A test with made laws holds this: the scale rule at 2000 incidents is then no extrapolation.
+- Until then, the page marks each count above 1000 incidents as a forecast. It marks each load and each next step past the runs of a law in the same way.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 

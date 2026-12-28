@@ -412,7 +412,7 @@ const showPoint = (): void => {
   fills.append(meters, caption);
   tiles.append(count, fills);
   result.replaceChildren(tiles, sentences);
-  if (point.extrapolated || value > slider.measured.max) result.classList.add("past");
+  if (point.forecast) result.classList.add("past");
   else result.classList.remove("past");
 };
 

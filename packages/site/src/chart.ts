@@ -4,9 +4,8 @@
  * keeps one size on a phone. A pointer or the arrow keys show the values at each step. A pointer on a run point shows its values.
  */
 import { amountText, axisUnit, countStep, kneeSentence, linearTicks, logTicks, runsSentence, significant, unitWords, type Curve } from "./curves.ts";
-import type { OpenValue } from "@mark1russell7/capacity";
 import { historySentence, lineText, runLabels, type HistoryLine } from "./history.ts";
-import type { Load, Step } from "./scale.ts";
+import { stepTexts, type Load, type Step } from "./scale.ts";
 import { RATE_UNIT, STACK_NAMES, bandText, stackSentence, type RateRange, type Stack } from "./stack.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -582,21 +581,20 @@ export const stepChart = (steps: readonly Step[], load: Pick<Load, "unit" | "axi
       xs,
       dots: [{ className: "", value: count }],
       rows: (index) => {
-        const step = steps[index]!;
-        const value = step.count.value;
+        const texts = stepTexts(steps[index]!, load.unit, most);
         return [
-          html("strong", "", value === null ? `more than ${most} instances` : `${value} ${value === 1 ? "instance" : "instances"}`),
-          html("span", "", countInterval(step.count, most)),
-          html("span", "", `at ${amountText(step.value, load.unit)}`),
-          ...(step.extrapolated ? [html("span", "quiet", "past the measures")] : []),
+          html("strong", "", texts.count),
+          html("span", "", texts.interval),
+          html("span", "", `at ${texts.load}`),
+          ...(texts.note === "" ? [] : [html("span", "quiet", texts.note)]),
         ];
       },
     });
     return chart;
   });
-  figure.append(plot, valueTable(["load", "instances", "interval"], steps.length, (index) => {
-    const step = steps[index]!;
-    return [amountText(step.value, load.unit), step.count.value === null ? `more than ${most}` : String(step.count.value), countInterval(step.count, most)];
+  figure.append(plot, valueTable(["load", "count", "interval", "runs"], steps.length, (index) => {
+    const texts = stepTexts(steps[index]!, load.unit, most);
+    return [texts.load, texts.count, texts.interval, texts.note === "" ? "in the measures" : texts.note];
   }, true));
   return {
     figure,
@@ -605,10 +603,4 @@ export const stepChart = (steps: readonly Step[], load: Pick<Load, "unit" | "axi
       place?.(value, count);
     },
   };
-};
-
-/** This function gives the text of the interval of a count of instances. */
-export const countInterval = (count: OpenValue, most: number): string => {
-  const end = (value: number | null): string => (value === null ? `more than ${most}` : String(value));
-  return `interval ${end(count.interval.low)} to ${end(count.interval.high)}`;
 };

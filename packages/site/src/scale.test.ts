@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { compositionValue, limitUse, scaleDemand, scaleRule, type Composition, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { COMPOSITIONS, LAWS } from "./data.ts";
-import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, STATE_CHOICES, countText, loadOf, pointSentences, positionOf, stateSentence, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
+import { DEFAULT_SETTING, RATES, RATE_LOAD, SLIDER_OPTIONS, STATE_CHOICES, countText, loadOf, pointSentences, positionOf, stateSentence, stepTexts, scaleModelOf, scaleSubjects, sliderLoadOf, sliderOf, stepsOfSlider, valueAt, type InstanceSetting, type Slider, type SliderPoint } from "./scale.ts";
 
 const lawFile = (path: string): Law => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as Law;
 const CATALOG = { laws: LAWS.map((each) => lawFile(each.path)), compositions: COMPOSITIONS };
@@ -144,6 +144,32 @@ describe("the slider on the real compositions", () => {
     const after = sentencesOf(longer);
     expect(after.extrapolated).toBe(false);
     expect(after.texts.join(" ")).not.toMatch(/forecast|No run measured/);
+  }, 120_000);
+
+  it("marks each value past a ladder that stops early as a forecast: the point, the next step, the chart and the table", () => {
+    const alerts = SUBJECTS[2]!.compositions;
+    // The plan had rungs up to 70 events each second. The runs of the last rungs failed, thus the law ends at 20.
+    const end = 20;
+    const early = CATALOG.laws.map((law) => (law.variables[0]!.id === "event" ? { ...law, variables: law.variables.map((each) => ({ ...each, max: end })) } : law));
+    const slider = sliderOf(alerts, settingOf("alerts-runtime"), { ...CATALOG, laws: early }, "event");
+    if (typeof slider === "string") throw new Error(slider);
+    expect(slider.measured.max).toBe(end);
+    const steps = stepsOfSlider(slider, 60);
+    expect(steps.some((each) => each.value <= end) && steps.some((each) => each.value > end)).toBe(true);
+    for (const step of steps) {
+      expect(step.forecast, `${step.value} events/s`).toBe(step.value > end);
+      expect(stepTexts(step, slider.load.unit, slider.ladder.most).note, `${step.value} events/s`).toBe(step.value > end ? "past the measures" : "");
+      const point = pointAt(slider, step.value);
+      expect(point.forecast).toBe(step.forecast);
+      // A load in the runs can have its next step past them. The number of that step is then a forecast too.
+      const next = point.next?.value;
+      if (next == null) continue;
+      expect(point.nextForecast, `the step after ${step.value} events/s`).toBe(next > end);
+      expect(pointSentences(point, slider, slider.ladder.most).join(" ").includes("That load is a forecast.")).toBe(next > end);
+    }
+    const inside = pointAt(slider, end);
+    expect(inside.forecast).toBe(false);
+    expect(inside.nextForecast).toBe(true);
   }, 120_000);
 
   it("refuses a state that is the level of the slider, or that no law has", () => {
@@ -293,6 +319,8 @@ describe("the text of a slider point", () => {
     next: { value: 31_000, interval: { low: 29_000, high: 33_000 } },
     fills: [],
     extrapolated: true,
+    forecast: true,
+    nextForecast: true,
     ...over,
   });
   const slider = { load: RATE_LOAD, measured: { min: 100, max: 8000, scale: "log" as const } };
@@ -304,6 +332,20 @@ describe("the text of a slider point", () => {
     expect(text).toContain("The CPU limit sets the count.");
     expect(text).toContain("One more instance is necessary past");
     expect(text).toContain("No run measured a load past 8000 requests/s.");
+  });
+
+  it("tells that the next step is a forecast only when it is past the measures", () => {
+    const inside = { value: 500, extrapolated: false, forecast: false };
+    const near = pointSentences(point({ ...inside, next: { value: 6000, interval: { low: 5500, high: 6500 } }, nextForecast: false }), slider, 256);
+    expect(near).toContain("One more instance is necessary past 6000 requests/s.");
+    const far = pointSentences(point(inside), slider, 256);
+    expect(far.find((each) => each.startsWith("One more instance"))).toMatch(/requests\/s\. That load is a forecast\.$/);
+  });
+
+  it("gives the texts of a step, with a mark past the measures", () => {
+    const step = { value: 20, count: { value: 1, interval: { low: 1, high: null } }, forecast: true };
+    expect(stepTexts(step, "{event}/s", 256)).toEqual({ load: "20 events/s", count: "1 instance", interval: "interval 1 to more than 256", note: "past the measures" });
+    expect(stepTexts({ ...step, forecast: false }, "{event}/s", 256).note).toBe("");
   });
 
   it("tells one instance with no limit, and no note inside the measures", () => {
