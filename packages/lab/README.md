@@ -804,6 +804,24 @@ The second refresh read the runs of 17 to 24 December 2026. The rule then counts
 - **The values move.** The peak went from 40 to 47 in two days. A share from one refresh can thus fail the check of the next refresh.
 - **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
+##### The third read
+
+This read took the runs of 21 to 28 December 2026 by hand, with the same command. `runner-load.yml` came to `main` on 25 December 2026, thus its first Wednesday is 30 December 2026. The rule counts 52 jobs, and the share is still 36. Thus `package.json` does not hold these values.
+
+| Class | The second refresh | The third read |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 15 jobs, 9 measured runs | 14 jobs, 8 measured runs from 161 runs |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 14 jobs |
+| The measured classes `other` | 14 jobs | 17 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The option `burst`.** Its value is 9 runs. The one pull workflow gave 8, 9 and 8 in the three reads, thus the burst agrees with the measure. The measured value alone lowers the peak by only 1 job.
+- **The cause.** Two workflows are new in the count: `start-law-gate.yml` and `start-pin.yml` give 3 jobs each. No run of `start-pin.yml` is in the window, thus its value is not a measure.
+- **The true peak.** At most 3 runs of the classes `other` were in progress at one time, on 27 December 2026. They held at most 9 jobs, and the rule counts 24 jobs for these classes.
+- **The trend.** The three reads give 40, 47 and 52 jobs. The growth comes from the classes `push` and `other`. The pull requests stay at 14 or 15 jobs.
+- **What is not sufficient.** With 9 jobs in place of the sum of 17, the peak is 44. That is still above 36. To stay at 36, the workflows must hold 16 jobs less.
+- **The decision.** Only a person changes the share. Until then, the refresh gives a warning each week, and it opens no pull request.
+
 ### The folder of a run
 
 | File | What it is |
