@@ -266,6 +266,10 @@ select {
   background: var(--measured);
 }
 
+.part.waits {
+  background: repeating-linear-gradient(135deg, var(--measured) 0 2px, var(--measured-bg) 2px 6px);
+}
+
 .part.none {
   background: var(--none);
 }
@@ -296,6 +300,13 @@ select {
 .cell.measured {
   border: 1px solid var(--measured);
   background: var(--measured-bg);
+  color: var(--measured);
+}
+
+.swatch.waits,
+.cell.waits {
+  border: 1px dashed var(--measured);
+  background: transparent;
   color: var(--measured);
 }
 
@@ -391,6 +402,15 @@ select {
   color: var(--law);
 }
 
+.dispatch {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.375rem;
+  overflow-wrap: anywhere;
+}
+
+.state.waits,
 .state.measured {
   color: var(--measured);
 }

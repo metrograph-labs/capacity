@@ -1,7 +1,7 @@
 import { constantIntervals, type Amounts, type Law } from "@mark1russell7/capacity";
 import { byId, copyText, followHash, setupTheme } from "@mark1russell7/site-pages/chrome";
 import { curveChart, historyChart, stackChart, stepChart, type StepChart } from "./chart.ts";
-import { coverage, cpuModels, cpuName, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
+import { CELL_STATES, coverage, cpuIdOf, cpuModels, cpuName, dispatchText, familyOf, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
 import { COMPOSITIONS, LAWS, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
 import { historyOf } from "./history.ts";
@@ -28,8 +28,8 @@ import {
 import { lawIdsOf, stackBaseOf, stackOf } from "./stack.ts";
 
 const ROADMAP = "https://github.com/metrograph-labs/capacity/blob/main/docs/ROADMAP.md";
-const STATE_TEXT = { law: "A law with its interval", measured: "Measured in CI, no law yet", none: "Not measured" } as const;
-const STATE_MARK = { law: "●", measured: "◐", none: "·" } as const;
+const STATE_TEXT = { law: "A law with its interval", measured: "Measured in CI, no law yet", waits: "Waits for its Lab runs, no law yet", none: "Not measured" } as const;
+const STATE_MARK = { law: "●", measured: "◐", waits: "◌", none: "·" } as const;
 
 setupTheme(byId<HTMLButtonElement>("theme"), "theme");
 
@@ -72,18 +72,18 @@ const showDone = (matrices: readonly SubjectMatrix[]): void => {
   const all = tally(goalCells(matrices));
   byId("percent").textContent = percentText(all.percent);
   byId("done-text").textContent =
-    `${all.law} of the ${all.cells} cells of the goal have a law. ${all.measured} have measures with no law, and ${all.none} have no measure.`;
+    `${all.law} of the ${all.cells} cells of the goal have a law. ${all.measured} have measures with no law, ${all.waits} wait for their Lab runs, and ${all.none} have no measure.`;
   const bars = byId("bars");
   bars.replaceChildren(
     ...matrices.filter((matrix) => goalCells([matrix]).length > 0).map((matrix) => {
       const counts = tally(goalCells([matrix]));
       const item = make("li");
       const head = make("div", "bar-head");
-      head.append(make("span", "bar-name", matrix.subject.title), make("span", "bar-count", `${counts.law} laws, ${counts.measured} measured, of ${counts.cells}`));
+      head.append(make("span", "bar-name", matrix.subject.title), make("span", "bar-count", `${counts.law} laws, ${counts.measured} measured, ${counts.waits} waiting, of ${counts.cells}`));
       const bar = make("div", "bar");
       bar.setAttribute("role", "img");
-      bar.setAttribute("aria-label", `${matrix.subject.title}: ${counts.law} cells with a law, ${counts.measured} measured with no law, ${counts.none} not measured.`);
-      for (const state of ["law", "measured", "none"] as const) {
+      bar.setAttribute("aria-label", `${matrix.subject.title}: ${counts.law} cells with a law, ${counts.measured} measured with no law, ${counts.waits} that wait for runs, ${counts.none} not measured.`);
+      for (const state of CELL_STATES) {
         const part = make("span", `part ${state}`);
         part.style.flexGrow = String(counts[state]);
         bar.append(part);
@@ -158,6 +158,23 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
   return box;
 };
 
+/**
+ * This function tells that the plans of a cell wait for their Lab runs, with the command that starts them. It also tells each prediction
+ * of a knee in the family of the cell. A prediction is not a law.
+ */
+const waitBox = (cell: Cell): readonly HTMLElement[] => {
+  const names = cell.waiting.map((each) => each.id).join(", ");
+  const parts: HTMLElement[] = [make("p", "", `No law: the catalog has no run of ${names} on this CPU model. A law comes only from runs.`)];
+  const id = cpuIdOf(LAWS, select.value);
+  if (id !== undefined) parts.push(make("p", "quiet", "This command starts the runs:"), make("code", "dispatch", dispatchText(cell.waiting, id)));
+  for (const plan of cell.waiting) {
+    for (const [measure, { low, high, unit, why }] of Object.entries(plan.predictions)) {
+      if (familyOf(measure) === cell.family) parts.push(make("p", "", `The prediction for ${measure}, from before the first run: a knee from ${amountText(low, unit)} to ${amountText(high, unit)}. ${why}`));
+    }
+  }
+  return parts;
+};
+
 /** This function gives the details of a cell: its laws, or the plans that measure it, and its next item. */
 const cellDetails = (matrix: SubjectMatrix, cell: Cell): HTMLElement => {
   const row = matrix.rows.find((each) => each.id === cell.row)!;
@@ -170,7 +187,10 @@ const cellDetails = (matrix: SubjectMatrix, cell: Cell): HTMLElement => {
   if (cell.state === "law") {
     for (const law of cell.laws) box.append(lawDetails(law));
   } else if (cell.state === "measured") {
-    box.append(make("p", "", `The plans ${cell.plans.map((each) => each.id).join(", ")} of the lab record this measure on each run of CI. No law of it is fitted yet.`));
+    const ran = cell.plans.filter((each) => !cell.waiting.includes(each));
+    box.append(make("p", "", `The Lab runs of ${ran.map((each) => each.id).join(", ")} recorded this measure. No law of it is fitted yet.`));
+  } else if (cell.state === "waits") {
+    box.append(...waitBox(cell));
   } else {
     box.append(make("p", "", "No plan of the lab measures this cell yet."));
   }
