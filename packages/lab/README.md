@@ -1930,7 +1930,7 @@ node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json ../c
 - **The compositions.** A spec, for example `ALERTS_COMPOSITIONS`, names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
-- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast. The page also marks an interval whose high end is past the runs.
 - **The needs.** A question of the list `needs` is the opposite. It tells the value of a law at one amount of the variable, for example the memory of a burst of 34.7 events each second.
 - **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 

@@ -39,6 +39,17 @@ describe("the rows of a reach file", () => {
     expect(rows[1]!.limit).toBe("1 GiB");
   });
 
+  it("tell that the high end of an interval past the runs is a forecast, also when the amount is in the range of the runs", () => {
+    const noteOf = (high: number | null): string => reachRows({ ...FILE, answers: [answerOf("hour", { reach: 880_000, low: 850_000, high })] }, CPU)[0]!.note;
+    const mark = "The high end of the interval is past the runs, thus that end is a forecast.";
+    // The runs end at 900,000 events. The case "null" has no end in the search.
+    for (const high of [900_001, 1_200_000, null]) expect(noteOf(high), String(high)).toContain(mark);
+    for (const high of [890_000, 900_000]) expect(noteOf(high), String(high)).not.toContain("forecast");
+    // A row that is a forecast has the mark of the row, and no second mark.
+    const [row] = reachRows({ ...FILE, answers: [answerOf("hour", { reach: 3_590_000, high: null, extrapolated: true })] }, CPU);
+    expect(row!.note).not.toContain(mark);
+  });
+
   it("tell that an answer past the runs is a forecast", () => {
     const [row] = reachRows({ ...FILE, answers: [answerOf("hour", { reach: 3_590_000, high: null, extrapolated: true })] }, CPU);
     expect(row).toMatchObject({ state: "forecast", reach: "3.59 million events" });
