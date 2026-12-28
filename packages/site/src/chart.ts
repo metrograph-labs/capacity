@@ -249,6 +249,15 @@ const plotBox = (draw: (width: number, tip: HTMLElement) => SVGSVGElement): HTML
   return plot;
 };
 
+/** This function puts a table in a box that scrolls. A table that is wider than a phone then does not make the page wider, and a fade at the edge shows that more comes. */
+export const scrolled = (table: HTMLElement): HTMLElement => {
+  const box = html("div", "scroll scroll-cue");
+  // A person with a keyboard can scroll the box only when it can take the focus.
+  box.tabIndex = 0;
+  box.append(table);
+  return box;
+};
+
 /** This function gives a table of the values at some steps, for a reader who does not read the chart. A quiet table shows its last column in the quiet ink. */
 const valueTable = (heads: readonly string[], count: number, cells: (index: number) => readonly [string, ...string[]], quiet = false): HTMLElement => {
   const details = html("details", "curve-table");
@@ -264,7 +273,7 @@ const valueTable = (heads: readonly string[], count: number, cells: (index: numb
     line.append(html("td", "", first), ...rest.map((each, column) => html("td", quiet && column === rest.length - 1 ? "quiet" : "", each)));
     table.append(line);
   }
-  details.append(table);
+  details.append(scrolled(table));
   return details;
 };
 
@@ -443,7 +452,7 @@ const historyTable = (line: HistoryLine, names: readonly string[]): HTMLElement 
     row.append(run, html("td", "", lineText(line, point.value)), html("td", "", String(point.points)), html("td", "quiet", point.changes.join(", ") || "none"));
     table.append(row);
   });
-  details.append(html("summary", "", "The values as a table"), table);
+  details.append(html("summary", "", "The values as a table"), scrolled(table));
   return details;
 };
 
