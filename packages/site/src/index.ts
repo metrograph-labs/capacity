@@ -164,7 +164,7 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
  */
 const waitBox = (cell: Cell): readonly HTMLElement[] => {
   const names = cell.waiting.map((each) => each.id).join(", ");
-  const parts: HTMLElement[] = [make("p", "", `No law: the catalog has no run of ${names} on this CPU model. A law comes only from runs.`)];
+  const parts: HTMLElement[] = [make("p", "", `No law: the catalog has no law of ${names} on this CPU model. The plan waits for a Lab run with sufficient jobs on this model.`)];
   const id = cpuIdOf(LAWS, select.value);
   if (id !== undefined) parts.push(make("p", "quiet", "This command starts the runs:"), make("code", "dispatch", dispatchText(cell.waiting, id)));
   for (const plan of cell.waiting) {

@@ -321,7 +321,7 @@ export const dispatchText = (plans: readonly PlanEntry[], cpuId: string): string
  *
  * - `law`: a law of its subject, variable and family is on the CPU model.
  * - `measured`: a plan of the lab moves its variable and records its family, and that plan has another law on the CPU model.
- * - `waits`: such a plan has no law on the CPU model, thus the catalog has no run of it.
+ * - `waits`: such a plan has no law on the CPU model, thus it waits for a Lab run with sufficient jobs.
  * - `none`: no plan moves its variable and records its family.
  *
  * The command `waiting` of the lab uses the same rule. Only a plan of `GC_SUBJECT` records the family `gc` of a request.
