@@ -7,6 +7,7 @@
  * node src/bench-scale.main.ts gate --records <folder> [--limit <ratio>] [--noise-cap <log ratio>] [--changes <file>]
  *   [--again-out <file>] [--again <folder>] [--latest]
  * node src/bench-scale.main.ts limits --runs <folder> [--out <file>]
+ * node src/bench-scale.main.ts runs --list <file> --runs <folder>
  * ```
  *
  * - `cases` prints the matrix of the bench jobs as JSON: `BENCH_SLOTS` entries for each case, each with its slot and its index.
@@ -34,8 +35,10 @@
  * - The noise cap of the gate comes from `packages/lab/bench-limits.json`. The option `--noise-cap` replaces it.
  * - `limits` reads the records of each subfolder of `--runs`. The workflow `bench-limits.yml` starts it in CI. Each subfolder holds the records of one CI run, from
  *   `gh run download <run> -p "bench-*"`. The command writes the limits of 5 or more runs into the file `--out`.
+ * - `runs` tells which Lab runs of the file `--list` give the limits, and why each other run does not (`benchRunReads`). The file is
+ *   the output of `gh run list -w lab.yml --json databaseId,headBranch`. The last line is the command that comes next.
  */
-import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,10 +60,14 @@ import {
   benchGate,
   benchLimitsOf,
   benchNotesOf,
+  benchRunReads,
+  benchRunsSummaryOf,
   benchSummaryOf,
   readBenchChanges,
   readBenchLimits,
   readBenchRecords,
+  type BenchRecord,
+  type LabRun,
 } from "./bench-scale.ts";
 import { readCompositions, readLaws } from "./jobs.ts";
 
@@ -78,6 +85,7 @@ const USAGE = [
   "node src/bench-scale.main.ts measure --case <id> --base <commit> --out <folder> [--slot <n>] [--try <n>] [--rounds <count>]",
   "node src/bench-scale.main.ts gate --records <folder> [--limit <ratio>] [--noise-cap <log ratio>] [--changes <file>] [--again-out <file>] [--again <folder>] [--latest]",
   "node src/bench-scale.main.ts limits --runs <folder> [--out <file>]",
+  "node src/bench-scale.main.ts runs --list <file> --runs <folder>",
 ].join("\n");
 
 const catalogOf = () => ({ laws: readLaws(join(CAPACITY, "laws")), compositions: readCompositions(join(CAPACITY, "compositions")) });
@@ -163,17 +171,27 @@ const gate = (args: readonly string[]): void => {
   if (result.read.gate.outcome !== "pass" || result.missing.length > 0 || result.unexplained.length > 0) process.exitCode = 1;
 };
 
+/** This function gives the bench records of each subfolder of a folder. The name of a subfolder is the id of its CI run. */
+const recordsByRun = (folder: string): ReadonlyMap<string, readonly BenchRecord[]> =>
+  new Map(
+    readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => [entry.name, readBenchRecords(join(folder, entry.name), { latest: true })] as const),
+  );
+
+/** The command `runs`: the Lab runs that give the limits, and the reason of each other run. */
+const runs = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { list: { type: "string" }, runs: { type: "string" } } });
+  if (values.list === undefined || values.runs === undefined) throw new Error(`The command needs --list and --runs.\n${USAGE}`);
+  const list = JSON.parse(readFileSync(values.list, "utf8")) as readonly LabRun[];
+  process.stdout.write(benchRunsSummaryOf(benchRunReads(list, recordsByRun(values.runs))));
+};
+
 /** The command `limits`: the limits of the gate from the records of earlier CI runs. */
 const limits = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { runs: { type: "string" }, out: { type: "string" } } });
   if (values.runs === undefined) throw new Error(`The command needs --runs.\n${USAGE}`);
-  const folder = values.runs;
-  const runs = new Map(
-    readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => [entry.name, readBenchRecords(join(folder, entry.name))] as const),
-  );
-  const found = benchLimitsOf(runs);
+  const found = benchLimitsOf(recordsByRun(values.runs));
   const out = values.out ?? join(ROOT, "packages", "lab", BENCH_LIMITS);
   const before = readBenchLimits(out);
   writeFileSync(out, `${JSON.stringify(found, null, 2)}\n`);
@@ -189,6 +207,7 @@ const main = async (): Promise<void> => {
   if (command === "measure") return measure(rest);
   if (command === "gate") return gate(rest);
   if (command === "limits") return limits(rest);
+  if (command === "runs") return runs(rest);
   throw new Error(`The command "${command ?? ""}" is not a command of the bench.\n${USAGE}`);
 };
 

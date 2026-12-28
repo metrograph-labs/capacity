@@ -24,6 +24,8 @@ import {
   benchLimitsOf,
   benchNotesOf,
   benchRead,
+  benchRunReads,
+  benchRunsSummaryOf,
   benchSummaryOf,
   pairedTimes,
   readBenchChanges,
@@ -436,6 +438,13 @@ describe("benchLimitsOf", () => {
     expect(() => benchLimitsOf(runs)).toThrow(/5 or more CI runs/);
   });
 
+  it("takes the two jobs of a case and a job of a later try, as a real run of the bench has them", () => {
+    const jobs = [recordOf("x", 1), recordOf("x", 1, true, undefined, 2), recordOf("x", 1, true, undefined, 1, 2)];
+    const limits = benchLimitsOf(new Map(Array.from({ length: BENCH_LIMIT_RUNS }, (_, run) => [`run-${run}`, jobs] as const)));
+    expect(limits.jobs).toBe(jobs.length * BENCH_LIMIT_RUNS);
+    expect(limits.noiseCap.values).toHaveLength(jobs.length * BENCH_LIMIT_RUNS);
+  });
+
   it("refuses a record of fewer rounds than a job of the gate", () => {
     const runs = new Map(Array.from({ length: BENCH_LIMIT_RUNS }, (_, run) => [`run-${run}`, [{ ...recordOf("x", 1), rounds: run === 3 ? 6 : BENCH_ROUNDS }]] as const));
     expect(() => benchLimitsOf(runs)).toThrow(`The case x of the run run-3 has 6 rounds, and a job of the gate has ${BENCH_ROUNDS} or more.`);
@@ -450,6 +459,66 @@ describe("benchLimitsOf", () => {
     expect(readBenchLimits(file)?.noiseCap.limit).toBe(limits.noiseCap.limit);
     writeFileSync(file, JSON.stringify({ format: "other" }));
     expect(() => readBenchLimits(file)).toThrow(/not a file of limits/);
+  });
+});
+
+describe("the file bench-limits.json", () => {
+  it("comes from 5 runs or more, and each job has the rounds of a job of the gate", () => {
+    const limits = readBenchLimits(fileURLToPath(new URL("../bench-limits.json", import.meta.url)));
+    expect(new Set(limits?.runs).size).toBeGreaterThanOrEqual(BENCH_LIMIT_RUNS);
+    // a file from before the field has records of 6 rounds
+    expect(limits?.rounds ?? 6).toBeGreaterThanOrEqual(BENCH_ROUNDS);
+    const cap = limits!.noiseCap;
+    expect(cap.limit).toBeCloseTo(cap.worst + cap.spread, 3);
+    expect(cap.worst).toBe(Math.max(...cap.values));
+  });
+});
+
+describe("the runs that give the noise cap", () => {
+  const short = { ...recordOf("y", 1), rounds: 6 };
+  const list = [1, 2, 3, 4].map((databaseId) => ({ databaseId, headBranch: databaseId === 2 ? "a-branch" : "main" }));
+  const records = new Map([["1", [recordOf("x", 1), recordOf("x", 1, true, undefined, 2)]], ["2", [recordOf("x", 1)]], ["3", [recordOf("x", 1), short]]]);
+
+  it("are the runs on main with 12 rounds in each bench job, and each other run has its reason", () => {
+    expect(benchRunReads(list, records)).toEqual([
+      { run: "1", jobs: 2, rounds: BENCH_ROUNDS },
+      { run: "2", jobs: 1, rounds: BENCH_ROUNDS, reason: "a run on the branch a-branch" },
+      { run: "3", jobs: 2, rounds: 6, reason: "a bench job of 6 rounds" },
+      { run: "4", jobs: 0, rounds: 0, reason: "no bench record" },
+    ]);
+  });
+
+  it("tell how many runs are missing and the command that comes next", () => {
+    const few = benchRunsSummaryOf(benchRunReads(list, records));
+    expect(few).toContain(`1 of 4 runs count, and the limits need ${BENCH_LIMIT_RUNS}. Missing: 4.`);
+    expect(few).toContain("gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f bench=only");
+    const enough = Array.from({ length: BENCH_LIMIT_RUNS }, (_, index) => ({ run: String(index), jobs: 14, rounds: BENCH_ROUNDS }));
+    expect(benchRunsSummaryOf(enough)).toContain("gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='0 1 2 3 4'");
+  });
+
+  it("come from the commands runs and limits, which read the artifacts of each run", { timeout: 60_000 }, () => {
+    folder = mkdtempSync(join(tmpdir(), "bench-runs-"));
+    const runs = join(folder, "runs");
+    const ids = Array.from({ length: BENCH_LIMIT_RUNS }, (_, index) => 101 + index);
+    for (const id of ids) {
+      for (const [name, slot] of [["bench-0-1", 1], ["bench-1-1", 2], ["bench-1-2", 2]] as const) {
+        mkdirSync(join(runs, String(id), name), { recursive: true });
+        writeFileSync(join(runs, String(id), name, BENCH_RECORD), JSON.stringify(recordOf("x", 1, true, undefined, slot)));
+      }
+    }
+    const listed = join(folder, "list.json");
+    const out = join(folder, "limits.json");
+    writeFileSync(listed, JSON.stringify(ids.map((databaseId) => ({ databaseId, headBranch: "main" }))));
+    const command = fileURLToPath(new URL("./bench-scale.main.ts", import.meta.url));
+    const start = (...args: readonly string[]) => spawnSync(process.execPath, [command, ...args], { encoding: "utf8" });
+    const read = start("runs", "--list", listed, "--runs", runs);
+    expect([read.status, read.stderr]).toEqual([0, ""]);
+    expect(read.stdout).toContain("101: counts, 2 jobs of 12 rounds or more.");
+    const limited = start("limits", "--runs", runs, "--out", out);
+    expect([limited.status, limited.stderr]).toEqual([0, ""]);
+    // the second try of a job replaces its first try
+    expect(readBenchLimits(out)).toMatchObject({ runs: ids.map(String), jobs: 2 * BENCH_LIMIT_RUNS });
+    expect(start("runs", "--runs", runs)).toMatchObject({ status: 1, stderr: expect.stringContaining("The command needs --list and --runs.") });
   });
 });
 

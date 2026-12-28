@@ -674,7 +674,18 @@ The file `bench-limits.json` holds the noise cap of the bench gate. The workflow
 gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> <Lab run> <Lab run> <Lab run> <Lab run>'
 ```
 
-- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow.
+- **The runs that count.** This command tells which Lab runs give the cap, and why each other run does not. Its last line is the command that comes next. It also tells how many runs are missing.
+
+  ```sh
+  gh run list -R metrograph-labs/capacity -w lab.yml --branch main --limit 200 --json databaseId,headBranch > runs.json
+  gh run download <Lab run> -R metrograph-labs/capacity -p 'bench-*' -D records/<Lab run>
+  node src/bench-scale.main.ts runs --list runs.json --runs records
+  ```
+
+- **The verdict of a run** has no effect. The A/A pair times the base two times. A choice by the verdict hides the jobs with much noise.
+- **The cap of today.** The 16 Lab runs on `main` with a bench from 7 to 23 December 2026 give 230 jobs of 12 rounds. The worst A/A spread is 0.0741 and the spread is 0.0686, thus the cap is 0.1427. The cap before was 0.2956, from jobs of 6 rounds.
+- **The outliers.** The rule takes out 8 of the 230 jobs. The largest of them has the spread 0.1274, thus none of the 230 jobs is above the cap.
+- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow. A case has a job for each slot, and the label of a job has its slot and its try.
 - **The rounds.** A job of fewer rounds than 12 is an error, because a job of the gate has 12 rounds or more.
 - **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it.
 

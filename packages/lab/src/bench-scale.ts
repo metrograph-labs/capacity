@@ -674,7 +674,7 @@ export interface BenchLimits {
   /** The fewest rounds of a job of the runs. A file from before this field has records of 6 rounds. */
   readonly rounds?: number;
   readonly noiseCap: RunLimit;
-  /** The jobs that went out of the limits, each as `<run>/<case>`. */
+  /** The jobs that went out of the limits, each as `<run>/<case>/<slot>.<try>`. */
   readonly dropped: readonly string[];
 }
 
@@ -693,7 +693,8 @@ export const benchLimitsOf = (runs: ReadonlyMap<string, readonly BenchRecord[]>)
   if (short !== undefined) {
     throw new Error(`The case ${short.record.case} of the run ${short.run} has ${short.record.rounds} rounds, and a job of the gate has ${BENCH_ROUNDS} or more.`);
   }
-  const jobs = records.map(({ run, record }) => ({ job: `${run}/${record.case}`, cases: aaStats(record.aa) }));
+  // A case has a job for each slot, and a later try has more jobs. Thus the slot and the try are a part of the label.
+  const jobs = records.map(({ run, record }) => ({ job: `${run}/${record.case}/${record.slot ?? 1}.${record.try ?? 1}`, cases: aaStats(record.aa) }));
   const limits = aaLimits(jobs);
   return {
     format: BENCH_LIMITS_FORMAT,
@@ -703,6 +704,55 @@ export const benchLimitsOf = (runs: ReadonlyMap<string, readonly BenchRecord[]>)
     noiseCap: limits.fallback.noiseCap,
     dropped: limits.fallback.dropped.map((each) => each.job),
   };
+};
+
+/** A Lab run as `gh run list --json databaseId,headBranch` gives it. */
+export interface LabRun {
+  readonly databaseId: number;
+  readonly headBranch: string;
+}
+
+/** The answer of `benchRunReads` for one Lab run. */
+export interface BenchRunRead {
+  readonly run: string;
+  /** This count is the count of the bench jobs of the run. */
+  readonly jobs: number;
+  /** The fewest rounds of a bench job of the run. A run with no bench job has 0. */
+  readonly rounds: number;
+  /** This text tells why the run does not count. A run that counts has no reason. */
+  readonly reason?: string;
+}
+
+/**
+ * This function tells which Lab runs give the noise cap (`benchLimitsOf`), and why each other run does not. A run counts when it is on
+ * `main` and each of its bench jobs has `BENCH_ROUNDS` rounds or more. The verdict of a run has no effect, because the A/A pair times
+ * the base two times. A choice by the verdict hides the jobs with much noise.
+ */
+export const benchRunReads = (list: readonly LabRun[], records: ReadonlyMap<string, readonly BenchRecord[]>): readonly BenchRunRead[] =>
+  list.map(({ databaseId, headBranch }) => {
+    const run = String(databaseId);
+    const own = records.get(run) ?? [];
+    const rounds = own.length === 0 ? 0 : Math.min(...own.map((record) => record.rounds));
+    const reason =
+      headBranch !== "main" ? `a run on the branch ${headBranch}` : own.length === 0 ? "no bench record" : rounds < BENCH_ROUNDS ? `a bench job of ${rounds} rounds` : undefined;
+    return { run, jobs: own.length, rounds, ...(reason === undefined ? {} : { reason }) };
+  });
+
+/**
+ * This function gives the text of the runs that count, with the command that comes next. With fewer than `BENCH_LIMIT_RUNS` runs, the
+ * command starts one more bench on `main`, and the text tells how many runs are missing. Else the command starts `bench-limits.yml`.
+ */
+export const benchRunsSummaryOf = (reads: readonly BenchRunRead[]): string => {
+  const good = reads.filter((read) => read.reason === undefined);
+  const missing = Math.max(0, BENCH_LIMIT_RUNS - good.length);
+  return [
+    ...reads.map((read) => `${read.run}: ${read.reason === undefined ? `counts, ${read.jobs} jobs of ${read.rounds} rounds or more` : `does not count, ${read.reason}`}.`),
+    `${good.length} of ${reads.length} runs count, and the limits need ${BENCH_LIMIT_RUNS}. Missing: ${missing}.`,
+    missing > 0
+      ? "gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f bench=only"
+      : `gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='${good.map((read) => read.run).join(" ")}'`,
+    "",
+  ].join("\n");
 };
 
 /** This function gives the limits of a file, or undefined when the file does not exist. It throws an `Error` for a file of another format. */
