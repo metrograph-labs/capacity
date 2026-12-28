@@ -1,6 +1,7 @@
 import { constantIntervals, type Amounts, type Law } from "@mark1russell7/capacity";
 import { byId, copyText, followHash, setupTheme } from "@mark1russell7/site-pages/chrome";
-import { curveChart, historyChart, stackChart, stepChart, type StepChart } from "./chart.ts";
+import "@mark1russell7/site-pages/scroll-cue.css";
+import { curveChart, historyChart, scrolled, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { CELL_STATES, coverage, cpuIdOf, cpuModels, cpuName, dispatchText, familyOf, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
 import { COMPOSITIONS, LAWS, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
@@ -137,7 +138,7 @@ const lawDetails = (entry: (typeof LAWS)[number]): HTMLElement => {
           row.append(make("th", "", each.id), make("td", "", amount(each.value)), make("td", "quiet", `${amount(each.interval.low)} to ${amount(each.interval.high)}`));
           table.append(row);
         }
-        box.append(table);
+        box.append(scrolled(table));
       } else {
         box.append(make("p", "quiet", `The law has no interval: ${intervals.error.message}`));
       }
@@ -211,7 +212,6 @@ const showMatrices = (matrices: readonly SubjectMatrix[]): void => {
       const section = make("section", "subject");
       const counts = tally(goalCells([matrix]));
       section.append(make("h3", "", matrix.subject.title), make("p", "quiet", counts.cells === 0 ? matrix.subject.note : `${matrix.subject.note} ${counts.law} of ${counts.cells} cells of the goal have a law.`));
-      const scroll = make("div", "scroll");
       const table = make("table", "matrix");
       const head = make("tr");
       head.append(make("th", "corner", "Variable"));
@@ -250,8 +250,7 @@ const showMatrices = (matrices: readonly SubjectMatrix[]): void => {
         tbody.append(line);
       });
       table.append(thead, tbody);
-      scroll.append(table);
-      section.append(scroll);
+      section.append(scrolled(table));
       const chosen = matrix.cells.flat().find((each) => each.subject === selected?.subject && each.row === selected.row && each.family === selected.family);
       if (chosen !== undefined) section.append(cellDetails(matrix, chosen));
       return section;
@@ -432,7 +431,7 @@ const showPoint = (): void => {
   fills.append(meters, caption);
   tiles.append(count, fills);
   result.replaceChildren(tiles, sentences);
-  if (point.extrapolated || value > slider.measured.max) result.classList.add("past");
+  if (point.forecast) result.classList.add("past");
   else result.classList.remove("past");
 };
 
@@ -514,7 +513,6 @@ const REACH_TEXT = { measured: "In the range of the runs", forecast: "A forecast
 const showReaches = (cpu: string): void => {
   byId("reaches").replaceChildren(
     ...REACHES.map((file) => {
-      const scroll = make("div", "scroll");
       const table = make("table", "constants reach");
       table.append(make("caption", "", file.title));
       const head = make("tr");
@@ -534,8 +532,7 @@ const showReaches = (cpu: string): void => {
         row.append(question, make("td", "", each.limit), answer);
         table.append(row);
       }
-      scroll.append(table);
-      return scroll;
+      return scrolled(table);
     }),
   );
 };
