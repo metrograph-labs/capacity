@@ -189,6 +189,24 @@ describe("the starts that V8 stopped at its heap limit", () => {
     expect(lawsSummaryOf(PLAN.id, result)).toContain(`${law.fit.residuals.length} and ${law.bounds!.length} lower bounds`);
   });
 
+  it("ends the range at the last measured rung when each start of the last rung of the plan fails", () => {
+    const rungs = [...new Set(CASE.points.map((point) => mibOf(point.id)))].sort((a, b) => a - b);
+    const [measured, last] = rungs.slice(-2) as [number, number];
+    // No start of the last rung gives a reading. Each one gives a lower bound there.
+    const early = jobsOf(8, EPYC, (record, job) => {
+      const ends = record.readings.filter((reading) => mibOf(reading.point) === last);
+      const stopped = stoppedAt(true)({ ...record, readings: record.readings.filter((reading) => !ends.includes(reading)) }, job);
+      const failures = ends.map(({ arm, point, round }) => ({ arm, case: point, round, reason: "reached the heap limit of V8.", kind: "heap" as const, heap: { phase: "watch" as const, used: { value: STOP * MIB, unit: "B" } } }));
+      return { ...stopped, failures: [...(stopped.failures ?? []), ...failures] };
+    });
+    const result = startLawsOf(HEAP_PLAN, early, OPTIONS);
+    expect(result.problems).toEqual([]);
+    const law = result.laws.find((each) => each.law.id.includes("/cloud/"))!.law;
+    expect(law.bounds!.some((bound) => bound.load["log"] === last)).toBe(true);
+    expect(Math.max(...law.points!.map((point) => point.load["log"]!))).toBe(measured);
+    expect(law.variables[0]!.max).toBe(measured);
+  });
+
   it("reads no bound for a measure of another phase, and none from the A/A copy", () => {
     for (const phase of ["start", "ready", "close"] as const) expect(cloudOf(true, phase).law.bounds).toBeUndefined();
     const copies = jobsOf(8, EPYC, (record, job) => {

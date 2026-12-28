@@ -98,7 +98,9 @@ export const reachRows = (file: ReachFile, cpu: string): readonly ReachRow[] => 
     if (answers.length === 0) return [{ ...head, state: "none", reach: noLaw, note: "" }];
     return answers.map((answer): ReachRow => {
       const interval = `The interval is ${answer.low === null ? past : text(answer.low)} to ${answer.high === null ? past : text(answer.high)}.`;
-      const end = answer.extrapolated ? ` The runs end at ${text(answer.end)}, thus this is a forecast.` : ` The runs go up to ${text(answer.end)}.`;
+      // The amount can be in the range of the runs, and the high end of its interval past them. A null end is past the search, thus past the runs too.
+      const open = answer.high === null || answer.high > answer.end ? " The high end of the interval is past the runs, thus that end is a forecast." : "";
+      const end = answer.extrapolated ? ` The runs end at ${text(answer.end)}, thus this is a forecast.` : ` The runs go up to ${text(answer.end)}.${open}`;
       return { ...head, state: answer.extrapolated ? "forecast" : "measured", reach: answer.reach === null ? past : text(answer.reach), note: interval + end };
     });
   });

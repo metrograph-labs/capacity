@@ -817,6 +817,24 @@ The second refresh read the runs of 17 to 24 December 2026. The rule then counts
 - **The values move.** The peak went from 40 to 47 in two days. A share from one refresh can thus fail the check of the next refresh.
 - **The decision.** A share of 40 lets the refresh merge. The peak of the four classes together, in place of their sum, gives 38, so it is not sufficient. To stay at 36, the workflows must hold 4 jobs less. Only a person changes the share.
 
+##### The third read
+
+This read took the runs of 21 to 28 December 2026 by hand, with the same command. `runner-load.yml` came to `main` on 25 December 2026, thus its first Wednesday is 30 December 2026. The rule counts 52 jobs, and the share is still 36. Thus `package.json` does not hold these values.
+
+| Class | The second refresh | The third read |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 15 jobs, 9 measured runs | 14 jobs, 8 measured runs from 161 runs |
+| All classes `push`, and `queue.yml@pull` | 11 jobs | 14 jobs |
+| The measured classes `other` | 14 jobs | 17 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The option `burst`.** Its value is 9 runs. The one pull workflow gave 8, 9 and 8 in the three reads, thus the burst agrees with the measure. The measured value alone lowers the peak by only 1 job.
+- **The cause.** Two workflows are new in the count: `start-law-gate.yml` and `start-pin.yml` give 3 jobs each. No run of `start-pin.yml` is in the window, thus its value is not a measure.
+- **The true peak.** At most 3 runs of the classes `other` were in progress at one time, on 27 December 2026. They held at most 9 jobs, and the rule counts 24 jobs for these classes.
+- **The trend.** The three reads give 40, 47 and 52 jobs. The growth comes from the classes `push` and `other`. The pull requests stay at 14 or 15 jobs.
+- **What is not sufficient.** With 9 jobs in place of the sum of 17, the peak is 44. That is still above 36. To stay at 36, the workflows must hold 16 jobs less.
+- **The decision.** Only a person changes the share. Until then, the refresh gives a warning each week, and it opens no pull request.
+
 ### The folder of a run
 
 | File | What it is |
@@ -1864,6 +1882,7 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, the command `compose.main.ts` gives the log terms of the compositions of alerts from them.
+- A start at 1 GB can fail. Then its lower bound does not move the end of the law. The tests of the fit hold that, and the test `law-files.test.ts` holds it for each law file.
 
 The plan `alerts-start-incidents-3000` moves the end of the incidents ladder from 1000 to 3000 open incidents. The home copy had more than 1000.
 
@@ -1873,6 +1892,7 @@ The plan `alerts-start-incidents-3000` moves the end of the incidents ladder fro
 - At 10 persons, 3000 incidents give 30,000 routes. That is below the limit of 60,480 routes for the heap of this target.
 - The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, `compose.main.ts` gives the incidents terms from them. A test with made laws holds this: the scale rule at 2000 incidents is then no extrapolation.
+- Until then, the page marks each count above 1000 incidents as a forecast. It marks each load and each next step past the runs of a law in the same way.
 
 The plan `alerts-fold` gives the time and the memory of a full fold as laws of the events of the log. A full fold reads each event of the log again. It comes with a new version of the fold, or with a log that has no snapshot.
 
@@ -1942,7 +1962,7 @@ node src/start-line.main.ts reach ../capacity/limits/alerts-fold.reach.json ../c
 - **The compositions.** A spec, for example `ALERTS_COMPOSITIONS`, names the parts of the load and the plans of each part. The first plan with a law of each measure gives the term. Thus `alerts-start-log-1gb` replaces `alerts-start-log` when its laws come, and `alerts-start-incidents-3000` replaces `alerts-start-incidents`.
 - **The base.** Each part after the events has a base point, and its term gives the change from that point. A base point out of the range of a law is an error.
 - **The CPU models.** Each CPU model with a law of each part gets its compositions. A part with `optional` has no term where it has no law.
-- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast.
+- **The reach.** A reach file tells the amount of a variable where a law passes a limit. The amount has an interval, the end of the law, and a mark when it is a forecast. The page also marks an interval whose high end is past the runs.
 - **The needs.** A question of the list `needs` is the opposite. It tells the value of a law at one amount of the variable, for example the memory of a burst of 34.7 events each second.
 - **The gate.** Tests compare each file with the laws. They fail when new laws come and a file stays.
 

@@ -128,6 +128,10 @@ export interface SliderPoint {
   readonly fills: readonly Fill[];
   /** This flag tells that a law reads a load past its measures at this point. */
   readonly extrapolated: boolean;
+  /** This flag tells that the count is a forecast: a law reads past its measures, or the load is past the largest measured load. */
+  readonly forecast: boolean;
+  /** This flag tells the same for the load of `next`. A load in the measures can have its next step past them. */
+  readonly nextForecast: boolean;
 }
 
 /** A slider is the scale rule of a subject at each value of its load, for one instance setting. */
@@ -270,7 +274,10 @@ export const sliderOf = (compositions: readonly Composition[], setting: Instance
       fills.push({ limit: limit.id, use: use.value.use });
     }
     // The next load is a factor of the demand at this load, not of the demand of the ladder.
-    return { value: x, count, binding, next: next === null ? null : loadValueOf(next.factor, x), fills, extrapolated };
+    const step = next === null ? null : loadValueOf(next.factor, x);
+    const isForecast = (outside: boolean, load: number | null): boolean => outside || (load !== null && load > measured.max);
+    const nextForecast = next !== null && step !== null && isForecast(next.extrapolated, step.value);
+    return { value: x, count, binding, next: step, fills, extrapolated, forecast: isForecast(extrapolated, x), nextForecast };
   };
   return { load, state, past, ladder, measured, at };
 };
@@ -279,14 +286,15 @@ export const sliderOf = (compositions: readonly Composition[], setting: Instance
 export interface Step {
   readonly value: number;
   readonly count: OpenValue;
-  readonly extrapolated: boolean;
+  /** This flag is the flag `forecast` of the slider point. */
+  readonly forecast: boolean;
 }
 
 /** This function gives the count of instances at `steps` values of the load of the slider, for the chart of the steps. */
 export const stepsOfSlider = (slider: Slider, steps = 160): readonly Step[] =>
   stepsOf(slider.load.min, slider.load.max, "log", steps).flatMap((value) => {
     const point = slider.at(value);
-    return typeof point === "string" ? [] : [{ value, count: point.count, extrapolated: point.extrapolated }];
+    return typeof point === "string" ? [] : [{ value, count: point.count, forecast: point.forecast }];
   });
 
 /** This function gives the value of a load at a position of the slider from 0 to 1, on a log scale. */
@@ -368,6 +376,20 @@ export const scaleSubjects = (
 export const countText = (count: number | null, most: number): string =>
   count === null ? `more than ${most} instances` : `${count} ${count === 1 ? "instance" : "instances"}`;
 
+/** This function gives the text of the interval of a count of instances. */
+export const countInterval = (count: OpenValue, most: number): string => {
+  const end = (value: number | null): string => (value === null ? `more than ${most}` : String(value));
+  return `interval ${end(count.interval.low)} to ${end(count.interval.high)}`;
+};
+
+/** This function gives the texts of a step for the chart and its table. The note marks a forecast. It is empty in the measures. */
+export const stepTexts = (step: Step, unit: string, most: number): { readonly load: string; readonly count: string; readonly interval: string; readonly note: string } => ({
+  load: amountText(step.value, unit),
+  count: countText(step.count.value, most),
+  interval: countInterval(step.count, most),
+  note: step.forecast ? "past the measures" : "",
+});
+
 /** This function tells the state of each instance: the levels that the slider does not move. No state gives no sentence. */
 export const stateSentence = (state: Amounts): string | undefined => {
   const texts = Object.entries(state).map(([id, amount]) => levelText(id, amount));
@@ -389,7 +411,7 @@ export const pointSentences = (point: SliderPoint, slider: Pick<Slider, "load" |
   if (point.binding === null) sentences.push("One instance holds each limit.");
   else sentences.push(`The ${LIMIT_NAMES[point.binding] ?? point.binding} limit sets the count.`);
   const next = point.next?.value;
-  if (next != null && point.count.value !== null) sentences.push(`One more instance is necessary past ${amountText(next, load.unit)}.`);
+  if (next != null && point.count.value !== null) sentences.push(`One more instance is necessary past ${amountText(next, load.unit)}.${point.nextForecast ? " That load is a forecast." : ""}`);
   // The state of an instance can be the one cause of the forecast. Then the sentence of the load is not true.
   const past = slider.past ?? [];
   if (point.value > measured.max || (point.extrapolated && past.length === 0))
