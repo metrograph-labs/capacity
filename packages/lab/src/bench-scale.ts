@@ -18,7 +18,7 @@ import {
 } from "@mark1russell7/rigor-bench";
 import { armTimes, type ArmProcess, type BenchEnv } from "@mark1russell7/rigor-bench/fresh";
 import { canonicalJson, sha256Hex } from "@mark1russell7/rigor-generators";
-import { escapeMarkdown } from "@mark1russell7/text";
+import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { recordPaths, type ReadOptions } from "./jobs.ts";
 
 /** This text is the format of the record of a bench of the scale query. */
@@ -721,17 +721,24 @@ export interface BenchRunRead {
   readonly rounds: number;
   /** This text tells why the run does not count. A run that counts has no reason. */
   readonly reason?: string;
+  /** This mark is on a run of `main` whose records the query did not read. Such a run can still count. */
+  readonly unread?: true;
 }
 
 /**
  * This function tells which Lab runs give the noise cap (`benchLimitsOf`), and why each other run does not. A run counts when it is on
  * `main` and each of its bench jobs has `BENCH_ROUNDS` rounds or more. The verdict of a run has no effect, because the A/A pair times
- * the base two times. A choice by the verdict hides the jobs with much noise.
+ * the base two times. A choice by the verdict hides the jobs with much noise. A run with no records in the map, or with an `Error` there,
+ * is not read. That is different from a run with an empty list, which has no bench.
  */
-export const benchRunReads = (list: readonly LabRun[], records: ReadonlyMap<string, readonly BenchRecord[]>): readonly BenchRunRead[] =>
+export const benchRunReads = (list: readonly LabRun[], records: ReadonlyMap<string, readonly BenchRecord[] | Error>): readonly BenchRunRead[] =>
   list.map(({ databaseId, headBranch }) => {
     const run = String(databaseId);
-    const own = records.get(run) ?? [];
+    const found = records.get(run);
+    if (headBranch === "main" && !Array.isArray(found)) {
+      return { run, jobs: 0, rounds: 0, unread: true, reason: found === undefined ? "its records are not in the folder" : `its records have a fault: ${errorMessage(found)}` };
+    }
+    const own = Array.isArray(found) ? found : [];
     const rounds = own.length === 0 ? 0 : Math.min(...own.map((record) => record.rounds));
     const reason =
       headBranch !== "main" ? `a run on the branch ${headBranch}` : own.length === 0 ? "no bench record" : rounds < BENCH_ROUNDS ? `a bench job of ${rounds} rounds` : undefined;
@@ -740,17 +747,24 @@ export const benchRunReads = (list: readonly LabRun[], records: ReadonlyMap<stri
 
 /**
  * This function gives the text of the runs that count, with the command that comes next. With fewer than `BENCH_LIMIT_RUNS` runs, the
- * command starts one more bench on `main`, and the text tells how many runs are missing. Else the command starts `bench-limits.yml`.
+ * command starts one more bench on `main`, and the text tells how many runs are missing. When the query did not read a run, the command
+ * downloads its records first into the folder `records`, because a new bench costs more. With sufficient runs, the command starts `bench-limits.yml`.
  */
 export const benchRunsSummaryOf = (reads: readonly BenchRunRead[]): string => {
   const good = reads.filter((read) => read.reason === undefined);
   const missing = Math.max(0, BENCH_LIMIT_RUNS - good.length);
+  const unread = reads.filter((read) => read.unread === true).map((read) => read.run);
+  let next = `gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='${good.map((read) => read.run).join(" ")}'`;
+  if (missing > 0) next = "gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f bench=only";
+  // A run with no bench has no artifact to download. Its empty folder tells the next query that the run has no bench record.
+  if (missing > 0 && unread.length > 0) {
+    next = `for run in ${unread.join(" ")}; do mkdir -p "records/$run"; gh run download "$run" -R metrograph-labs/capacity -p "bench-*" -D "records/$run"; done`;
+  }
   return [
     ...reads.map((read) => `${read.run}: ${read.reason === undefined ? `counts, ${read.jobs} jobs of ${read.rounds} rounds or more` : `does not count, ${read.reason}`}.`),
     `${good.length} of ${reads.length} runs count, and the limits need ${BENCH_LIMIT_RUNS}. Missing: ${missing}.`,
-    missing > 0
-      ? "gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f bench=only"
-      : `gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='${good.map((read) => read.run).join(" ")}'`,
+    ...(unread.length === 0 ? [] : [`Not read: ${unread.length} runs.`]),
+    next,
     "",
   ].join("\n");
 };

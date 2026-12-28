@@ -12,25 +12,28 @@ export interface SearchEnds {
   readonly shape: string;
   readonly low: number;
   readonly high: number;
+  /** These numbers are the largest distances from the low end and from the high end for a shape at that end. */
+  readonly near: readonly [low: number, high: number];
 }
 
 /**
- * This function gives the ends of the full search of each shape of a form, for the values `xs` of its variable. The refine of a shape
- * goes one step past the first and the last candidate of its grid. The bounds of the shape clip it. A grid between the points has the
- * bounds as its ends.
+ * This function gives the ends of the full search of each shape of a form, for the values `xs` of its variable. These are the outer
+ * ends of the first and the last bracket of `fitSeparable`. They are one step past the grid, and the bounds of the shape clip them. A test
+ * compares them with the field `edges` of `fitSeparable` for each form. `fitSeparable` also gives the end of a bracket inside the grid. A law
+ * file does not have that bracket, thus this function cannot give it.
  */
 export const searchEndsOf = (form: CatalogForm, xs: readonly number[]): readonly SearchEnds[] =>
-  separableOf(form, xs).shapes.map(({ id, candidates, min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY }, index) => {
-    const step = (end: number | undefined, next: number | undefined): number => 2 * (end ?? Number.NaN) - (next ?? Number.NaN);
-    if (form.shapes[index]?.grid.kind === "inside") return { shape: id, low: min, high: max };
-    return { shape: id, low: Math.max(min, step(candidates[0], candidates[1])), high: Math.min(max, step(candidates.at(-1), candidates.at(-2))) };
+  separableOf(form, xs).shapes.map(({ id, candidates, min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY }) => {
+    const at = (index: number): number => candidates.at(index) ?? Number.NaN;
+    const low = Math.max(min, 2 * at(0) - at(1));
+    const high = Math.min(max, 2 * at(-1) - at(-2));
+    return { shape: id, low, high, near: [SEPARABLE_EDGE_TOLERANCE * (Math.min(at(1), max) - low), SEPARABLE_EDGE_TOLERANCE * (high - Math.max(at(-2), min))] };
   });
 
 /** The end of a search where a value stays, or undefined for a value inside the search. */
-export const endOf = ({ low, high }: SearchEnds, value: number): "low" | "high" | undefined => {
-  const near = SEPARABLE_EDGE_TOLERANCE * (Number.isFinite(high - low) ? high - low : Math.max(1, Math.abs(value)));
-  if (value - low <= near) return "low";
-  return high - value <= near ? "high" : undefined;
+export const endOf = ({ low, high, near }: SearchEnds, value: number): "low" | "high" | undefined => {
+  if (value - low <= near[0]) return "low";
+  return high - value <= near[1] ? "high" : undefined;
 };
 
 /** A law with a shape at an end of its search. */

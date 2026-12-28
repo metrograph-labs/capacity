@@ -36,7 +36,8 @@
  * - `limits` reads the records of each subfolder of `--runs`. The workflow `bench-limits.yml` starts it in CI. Each subfolder holds the records of one CI run, from
  *   `gh run download <run> -p "bench-*"`. The command writes the limits of 5 or more runs into the file `--out`.
  * - `runs` tells which Lab runs of the file `--list` give the limits, and why each other run does not (`benchRunReads`). The file is
- *   the output of `gh run list -w lab.yml --json databaseId,headBranch`. The last line is the command that comes next.
+ *   the output of `gh run list -w lab.yml --json databaseId,headBranch`. The last line is the command that comes next. A run of `main`
+ *   with no subfolder, or with a file that the command cannot read, is not read. Its reason tells which one.
  */
 import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -171,27 +172,39 @@ const gate = (args: readonly string[]): void => {
   if (result.read.gate.outcome !== "pass" || result.missing.length > 0 || result.unexplained.length > 0) process.exitCode = 1;
 };
 
-/** This function gives the bench records of each subfolder of a folder. The name of a subfolder is the id of its CI run. */
-const recordsByRun = (folder: string): ReadonlyMap<string, readonly BenchRecord[]> =>
+/** This function gives a value for each subfolder of a folder, from its path. The name of a subfolder is the id of its CI run. */
+const byRun = <T>(folder: string, read: (path: string) => T): ReadonlyMap<string, T> =>
   new Map(
     readdirSync(folder, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
-      .map((entry) => [entry.name, readBenchRecords(join(folder, entry.name), { latest: true })] as const),
+      .map((entry) => [entry.name, read(join(folder, entry.name))] as const),
   );
+
+/** This function gives the bench records of the latest tries of a run. It throws an `Error` for a file that it cannot read. */
+const recordsOf = (path: string): readonly BenchRecord[] => readBenchRecords(path, { latest: true });
+
+/** This function gives the records of a run, or the `Error` of the read. Thus one bad file does not hide the other runs. */
+const recordsOrFault = (path: string): readonly BenchRecord[] | Error => {
+  try {
+    return recordsOf(path);
+  } catch (error: unknown) {
+    return error instanceof Error ? error : new Error(errorMessage(error));
+  }
+};
 
 /** The command `runs`: the Lab runs that give the limits, and the reason of each other run. */
 const runs = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { list: { type: "string" }, runs: { type: "string" } } });
   if (values.list === undefined || values.runs === undefined) throw new Error(`The command needs --list and --runs.\n${USAGE}`);
   const list = JSON.parse(readFileSync(values.list, "utf8")) as readonly LabRun[];
-  process.stdout.write(benchRunsSummaryOf(benchRunReads(list, recordsByRun(values.runs))));
+  process.stdout.write(benchRunsSummaryOf(benchRunReads(list, byRun(values.runs, recordsOrFault))));
 };
 
 /** The command `limits`: the limits of the gate from the records of earlier CI runs. */
 const limits = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { runs: { type: "string" }, out: { type: "string" } } });
   if (values.runs === undefined) throw new Error(`The command needs --runs.\n${USAGE}`);
-  const found = benchLimitsOf(recordsByRun(values.runs));
+  const found = benchLimitsOf(byRun(values.runs, recordsOf));
   const out = values.out ?? join(ROOT, "packages", "lab", BENCH_LIMITS);
   const before = readBenchLimits(out);
   writeFileSync(out, `${JSON.stringify(found, null, 2)}\n`);

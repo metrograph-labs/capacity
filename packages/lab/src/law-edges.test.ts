@@ -42,24 +42,52 @@ const atEnd = (count: number, estimate = -1.4999999999644682): Law => ({
   replicates: Array.from({ length: 1000 }, (_, index) => [9950495.7 + index, -8703995344.8 - index, index < count ? -1.5 : -1.2]),
 });
 
+/** These curves move the shapes of each form to the two ends of their search, and also leave them inside it. */
+const CURVES: Readonly<Record<string, (x: number) => number>> = {
+  steep: (x) => 1 + (x / 1000) ** 6,
+  square: (x) => 1 + (x / 9300) ** 2,
+  line: (x) => 1 + x / 1000,
+  root: (x) => Math.sqrt(x),
+  falls: (x) => 1 + (x / 1000) ** -3,
+  bends: (x) => 5 - 1e-7 * x * x,
+  saturates: (x) => 1 - Math.exp(-x / 5),
+  retrograde: (x) => (1000 * x) / (1 + 1e-5 * x * x),
+  lastUp: (x) => (x >= 9300 ? 50 : 1),
+  firstUp: (x) => (x <= 100 ? 50 : 1),
+};
+
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((each) => rmSync(each, { recursive: true, force: true })));
 
 describe("the ends of the search of a shape", () => {
   const xs = Array.from({ length: 24 }, (_, index) => 100 + 400 * index);
 
-  it("are the ends where fitSeparable stops, for a power that is too steep and for one that falls too fast", () => {
-    const [ends] = searchEndsOf(formOfId("power"), xs);
-    expect(ends).toEqual({ shape: "exponent", low: -1.5, high: 4 });
-    for (const [exponent, end] of [[6, "high"], [-3, "low"]] as const) {
-      const fit = fitSeparable(separableOf(formOfId("power"), xs), xs, xs.map((x) => 1 + (x / 1000) ** exponent));
-      expect(fit?.edges).toEqual([end]);
-      expect(endOf(ends!, fit!.shapes[0]!)).toBe(end);
+  it("are the exponents -1.5 and 4 for a power", () => {
+    expect(searchEndsOf(formOfId("power"), xs)).toMatchObject([{ shape: "exponent", low: -1.5, high: 4 }]);
+  });
+
+  // The rule of the brackets is in rigor-statistics, and it exports no ends. This test fails when that rule and the ends are different.
+  it.each(FORMS.filter((form) => form.shapes.length > 0).map((form) => [form.id, form] as const))("are the ends that fitSeparable gives for the form %s", (_id, form) => {
+    const model = separableOf(form, xs);
+    const ends = searchEndsOf(form, xs);
+    let outer = 0;
+    for (const [name, curve] of Object.entries(CURVES)) {
+      const fit = fitSeparable(model, xs, xs.map(curve))!;
+      fit.edges.forEach((edge, index) => {
+        const value = fit.shapes[index]!;
+        const { candidates } = model.shapes[index]!;
+        const width = candidates[1]! - candidates[0]!;
+        // the end of a bracket inside the grid is a candidate that is not the first or the last end of the search
+        if (edge !== null && candidates.some((each) => Math.abs(each - value) <= 1e-6 * Math.max(width, Math.abs(each))) && endOf(ends[index]!, value) === undefined) return;
+        if (edge !== null) outer += 1;
+        expect([name, value, endOf(ends[index]!, value) ?? null]).toEqual([name, value, edge]);
+      });
     }
+    if (form.id !== "hinge") expect(outer).toBeGreaterThan(0);
   });
 
   it("are the first and the last load for a knee, and the largest load for the low end of a capacity", () => {
-    expect(searchEndsOf(formOfId("hinge"), xs)).toEqual([{ shape: "knee", low: 100, high: 9300 }]);
+    expect(searchEndsOf(formOfId("hinge"), xs)).toMatchObject([{ shape: "knee", low: 100, high: 9300 }]);
     expect(searchEndsOf(formOfId("queue"), xs)[0]?.low).toBe(9300);
   });
 

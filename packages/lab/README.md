@@ -675,10 +675,11 @@ The file `bench-limits.json` holds the noise cap of the bench gate. The workflow
 gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> <Lab run> <Lab run> <Lab run> <Lab run>'
 ```
 
-- **The runs that count.** This command tells which Lab runs give the cap, and why each other run does not. Its last line is the command that comes next. It also tells how many runs are missing.
+- **The runs that count.** This command tells which Lab runs give the cap, and why each other run does not. Its last line is the command that comes next. It also tells how many runs are missing. A run with no folder in `records` is not read, and then the last line downloads it. A run with an empty folder has no bench.
 
   ```sh
   gh run list -R metrograph-labs/capacity -w lab.yml --branch main --limit 200 --json databaseId,headBranch > runs.json
+  mkdir -p records/<Lab run>
   gh run download <Lab run> -R metrograph-labs/capacity -p 'bench-*' -D records/<Lab run>
   node src/bench-scale.main.ts runs --list runs.json --runs records
   ```
@@ -688,7 +689,7 @@ gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> 
 - **The outliers.** The rule takes out 8 of the 230 jobs. The largest of them has the spread 0.1274, thus none of the 230 jobs is above the cap.
 - **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow. A case has a job for each slot, and the label of a job has its slot and its try.
 - **The rounds.** A job of fewer rounds than 12 is an error, because a job of the gate has 12 rounds or more.
-- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it.
+- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it. The cap of today comes from the command `limits` on the artifacts of the runs. The first run of the workflow itself is left.
 
 ### The bench of the earlier heads
 
@@ -924,6 +925,7 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 - **Why the tail leaves first.** On the Intel Xeon 6975P-C, the 90th and the 99th percentiles are two times their floor between 3000 and 4000. The median is two times its floor near 16000. A delay that stops a share of the requests can cause this, for example a stop of the event loop. A quantile `p` leaves its floor when that share is more than `1 - p`. The records have no measure of garbage collection, thus this cause is not certain.
 - **Each replicate has each rate.** The fall of the 90th percentile rests on the two lowest rates, 100 and 300. A bootstrap of whole rates left out the rate 100 in approximately one third of its replicates. These replicates extrapolated the fall, and 11 of 200 had a value of 0 or less at a low rate. The bootstrap draws whole jobs, thus each replicate has each rate. On the Intel Xeon 6975P-C, no replicate of the three laws has a floor of 0 or less.
 - **The law of the median.** The forms `power` and `fall-power` had the smallest held-out error. In each replicate, their exponent is 4: the end of the search of a grid that ends at 3. `fitLaw` gives a reason for a form with a shape at the end of its search, and the next form wins. That form is `queue`, with the knee 12750 and the interval 12220 to 13180.
+- **The limit of the law of the median.** Its shape is not the shape of the points. At 100 requests each second it gives 0.10 ms, and the jobs measured 0.354 ms. From 6000 to 14000 it is above the jobs, thus its knee comes before the measured one near 16000. At the rate 33000, 6 of the 190 held-out residuals are -1, thus the lower end of its range for one new job is 0. A form that falls and then has a queue is left.
 
 ### A known problem
 
