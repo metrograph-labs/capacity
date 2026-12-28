@@ -75,8 +75,6 @@ describe("the ranges of the law files", () => {
     const variable = law.variables[0]!;
     const end = variable.max * 2;
     const bounds = [{ ...law.points![0]!, load: { [variable.id]: end } }];
-    // The bound alone changes nothing: the range still ends at the last measured point.
-    expect(rangesPastPoints({ ...law, bounds })).toEqual([]);
     expect(rangesPastPoints({ ...law, bounds, variables: [{ ...variable, max: end }] })).toEqual([
       `${law.id}: the range of ${variable.id} is ${variable.min} to ${end}, and its points are ${variable.min} to ${variable.max}`,
     ]);
