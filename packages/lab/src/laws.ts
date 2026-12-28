@@ -39,6 +39,7 @@ import { FLOOR_CHECKS, LAW_MEASURES, type FloorMeasure } from "./floor.ts";
 import { LOAD_UNITS } from "./grid.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
+import { predictionProblems, readPrediction, type KneePrediction } from "./prediction.ts";
 import { nodeVersionOf } from "./subjects.ts";
 import { caseValue, runValues } from "./reads.ts";
 import { CPUSET_MEASURES, GC_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
@@ -70,6 +71,8 @@ export interface LawMeasure {
   readonly tail?: number;
   /** This rule gives the knee of each law of the measure, with `lawKnee` of `@mark1russell7/capacity`. */
   readonly knee?: KneeRule;
+  /** This prediction of the knee is from before the first run of the plan. The summary tells if the runs refute it. It needs a knee rule. */
+  readonly prediction?: KneePrediction;
   /** This mark tells a problem that the fit of the measure gives until an item of the roadmap removes it. */
   readonly known?: KnownMark;
   /**
@@ -298,7 +301,11 @@ const measureProblems = (value: unknown, path: string, seen: Set<string>): reado
     else if (typeof id === "string" && !isQuantile(id)) add(".tail", `The measure "${id}" is not a quantile. Only ${Object.keys(QUANTILE_MEASURES).join(", ")} have a tail.`);
   }
   problems.push(...kneeFieldProblems(value["knee"], path));
-  const { net } = value;
+  const { net, prediction } = value;
+  if (prediction !== undefined) {
+    for (const message of predictionProblems(prediction)) add(".prediction", message);
+    if (value["knee"] === undefined) add(".prediction", "A prediction needs the knee rule of its measure in the field knee.");
+  }
   if (net !== undefined) {
     if (net !== true) add(".net", "The net mark is not true.");
     else if (typeof id === "string" && !NET_MEASURES.includes(id as FloorMeasure)) add(".net", `The measure "${id}" has no idle part. Only ${NET_MEASURES.join(", ")} take the net mark.`);
@@ -461,6 +468,8 @@ export interface FittedLaw {
   readonly ranks: readonly FormRank[];
   readonly cut: readonly CutPoint[];
   readonly knee?: Knee;
+  /** This prediction is the prediction of the plan for the knee. */
+  readonly prediction?: KneePrediction;
 }
 
 /**
@@ -566,14 +575,14 @@ export const uniqueRuns = (runs: readonly Run[]): readonly Run[] => {
 };
 
 /** A floor job is a job of the plan `floor` with no problem: its CPU model, its run and its values. */
-interface FloorJob {
+export interface FloorJob {
   readonly cpu: string;
   readonly run: Run;
   readonly values: Readonly<Record<string, number>>;
 }
 
 /** This function gives the jobs of the checks of the noise floor (`FLOOR_CHECKS`) with no problem. Each other floor job goes into `skipped`. */
-const floorJobs = (floors: readonly Timed[], skipped: LawsProblem[]): readonly FloorJob[] => {
+export const floorJobs = (floors: readonly Timed[], skipped: LawsProblem[]): readonly FloorJob[] => {
   const jobs: FloorJob[] = [];
   for (const timed of floors) {
     if (timed.verdict.check === null || !FLOOR_CHECKS.includes(timed.verdict.check)) continue;
@@ -1050,7 +1059,7 @@ export const lawsOf = (plan: { readonly id: string; readonly laws?: LawSet }, jo
         if (isProblems(result)) found.push(...result);
         else {
           const knee = kneeOf(set.variable.id, measure.knee, result);
-          fitted = "law" in knee ? knee : result;
+          fitted = { ...("law" in knee ? knee : result), ...(measure.prediction === undefined ? {} : { prediction: measure.prediction }) };
           if (!("law" in knee)) found.push(knee);
         }
         if (fitted !== undefined) laws.push(fitted);
@@ -1175,6 +1184,16 @@ export const lawsSummaryOf = (plan: string, laws: Laws): string => {
       const variable = law.variables[0];
       if (variable === undefined) continue;
       row([law.id, `${short(variable.min)} to ${short(variable.max)} ${variable.unit}`, endText(law, variable.min), endText(law, variable.max), kneeText(law, knee)]);
+    }
+    const predicted = laws.laws.flatMap(({ law, knee, prediction }) => (knee === undefined || prediction === undefined ? [] : [{ law, knee, prediction }]));
+    if (predicted.length > 0) {
+      lines.push("", "The predictions of a knee are from before the first run. A refuted prediction is a result, and it does not fail the fit.", "");
+      lines.push("| Law | The prediction | The runs | Result | Why |", "| --- | --- | --- | --- | --- |");
+      for (const { law, knee, prediction } of predicted) {
+        const { refuted, seen } = readPrediction(prediction, knee);
+        const runs = knee.knee.value === null ? `no knee to ${short(knee.search.high)} ${knee.unit}` : `${short(knee.knee.value)} ${intervalText(seen.low, seen.high)} ${knee.unit}`;
+        row([law.id, `${intervalText(prediction.low, prediction.high)} ${knee.unit}`, runs, refuted ? "refuted" : "not refuted", prediction.why]);
+      }
     }
     const overheads = laws.laws.filter(({ law }) => law.conditions["base"] !== undefined);
     if (overheads.length > 0) {

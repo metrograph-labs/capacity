@@ -10,9 +10,10 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { caseLevel, type Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type LawSet } from "./laws.ts";
+import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
+import { readPrediction } from "./prediction.ts";
 import { isStartCase } from "./start.ts";
 import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, wave, FAST_FORMS } from "./law-fixtures.ts";
 import type { LawJob, Timed } from "./manifest.ts";
@@ -781,6 +782,19 @@ describe("the laws net of the idle base", () => {
   });
 });
 
+describe("the prediction of a knee in a law set", () => {
+  it("is an interval with its reason, on a measure with a knee rule", () => {
+    const messages = (measure: Record<string, unknown>) => lawSetProblems({ ...SET, measures: [{ ...SET.measures[0], ...measure }] }, CASES).map((each) => `${each.path}: ${each.message}`);
+    const knee = { kind: "floor", share: 1 };
+    expect(messages({ knee, prediction: { low: 1, high: 2, why: "a reason" } })).toEqual([]);
+    expect(messages({ knee: undefined, prediction: { low: 1, high: 2, why: "a reason" } })).toEqual(["laws.measures[0].prediction: A prediction needs the knee rule of its measure in the field knee."]);
+    expect(messages({ knee, prediction: { low: 2, high: 1, why: " " } })).toEqual([
+      "laws.measures[0].prediction: The prediction is not an interval of two numbers above 0, the low end first.",
+      "laws.measures[0].prediction: The prediction has no reason in the field why.",
+    ]);
+  });
+});
+
 describe("the laws of the garbage collector", () => {
   const HEAP = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "gc-heap")!;
   const MIB = 1024 * 1024;
@@ -807,6 +821,28 @@ describe("the laws of the garbage collector", () => {
     expect(law.form.id).toBe("linear");
     expect(law.noise).toEqual({ floor: 0.04, cpu: EPYC, runs: [runOf(20)] });
     expect(law.variables).toEqual([{ id: "heap", unit: "B", min: 8 * MIB, max: 232 * MIB, scale: "linear" }]);
+  });
+
+  it("tells if the runs refute the prediction of the knee that the plan holds", () => {
+    const prediction = HEAP.laws!.measures[0]!.prediction!;
+    // the line of the fixtures goes from 2.08 % to 4.32 %: it is two times its floor at 216 MiB, below the prediction
+    const { laws, problems } = lawsOf(plan, jobs, [...FLOORS, gcFloor], OPTIONS);
+    expect(problems).toEqual([]);
+    expect(laws[0]!.prediction).toEqual(prediction);
+    const { knee } = laws[0]!;
+    expect(knee!.knee.value! / MIB).toBeCloseTo(216, 0);
+    expect(readPrediction(prediction, knee!).refuted).toBe(true);
+    const plain = (each: Laws): string => lawsSummaryOf("gc-heap", each).replaceAll("\\", "");
+    expect(plain({ laws, skipped: [], problems, known: [] })).toMatch(/\| \[247463936, 260046848\] B \|.*\| refuted \|/);
+    // a share that stays at its floor has no knee, and the prediction past the last case holds
+    const flat = jobs.map((job, k) => ({
+      ...job,
+      records: job.records.map((record, index) => ({ ...record, runs: record.runs.map((run, r): RunRecord => ({ ...run, measures: { ...run.measures, "gc.share": { value: 2 + 0.01 * wave(index, k, r), unit: "%" } } })) })),
+    }));
+    const still = lawsOf(plan, flat, [...FLOORS, gcFloor], OPTIONS);
+    const text = plain(still);
+    expect(text).toContain("| no knee to 243269632 B | not refuted |");
+    expect(text).toContain("no knee in the range");
   });
 
   it("gives no law with only the plan floor, because that plan has no noise of the collector", () => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readCompositions, readLaws } from "./jobs.ts";
 import { ALERTS_COMPOSITIONS } from "./compose.ts";
 import { GC_FLOOR_MEASURES } from "./floor.ts";
-import { GC_FLOOR_PLAN, LAW_CPU, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
+import { GC_FLOOR_PLAN, LAW_CPU, chosenWaiting, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS } from "./laws.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, readPlans } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
@@ -102,7 +102,23 @@ describe("the dispatches", () => {
     const text = waitingSummaryOf(waiting);
     expect(text).toContain("| `gc-heap` | No law | 0 |");
     expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
+    expect(waitingSummaryOf(waiting, LAW_CPU, ["gc.share"])).toContain("The noise floor of `gc.share` has no limit.");
+    expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
+  });
+
+  it("name each plan of the collector and of the parts of the runner until its law is on main", () => {
+    const names = ["gc-alloc", "gc-heap", "parts-decisions", "parts-loops", "parts-loops-period"];
+    const measured = new Set(LAWS.filter((law) => law.id.split("/")[2] === LAW_CPU).map((law) => law.id.split("/")[1]));
+    const waiting = waitingPlans(PLANS, LAWS, { harness: "1.0.0" });
+    for (const id of names) expect(waiting.some((each) => each.plan === id && each.reason === "none"), id).toBe(!measured.has(id));
+  });
+
+  it("are for the chosen plans only, and refuse a plan that does not wait", () => {
+    const waiting = waitingPlans([planOf("gc-heap"), planOf("rate"), planOf("parts-loops")], [], { harness: "1.0.0" });
+    expect(chosenWaiting(waiting, [])).toEqual(waiting);
+    expect(chosenWaiting(waiting, ["parts-loops", "gc-heap"]).map((each) => each.plan)).toEqual(["gc-heap", "parts-loops"]);
+    expect(() => chosenWaiting(waiting, ["floor"])).toThrow("These plans do not wait for runs: floor.");
   });
 
   it("come from the command waiting", () => {
