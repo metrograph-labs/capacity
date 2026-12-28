@@ -19,6 +19,13 @@ describe("a shape at an end of its search", () => {
   const jobs = x.map((_, index) => index % 8);
   const points = (exponent: number): Points => ({ x, y: x.map((rate, index) => 1 + 0.5 * (rate / 1000) ** exponent * (1 + 0.1 * wave(index, 3))) });
 
+  /** This function gives the measured points of a median and the job of each. The fixture keeps them, because a new Lab run replaces a law file. */
+  const medianOf = (plan: "rate" | "overhead"): { readonly points: Points; readonly groups: readonly string[] } => {
+    const file = JSON.parse(readFileSync(new URL("../test/fixtures/edge-medians.json", import.meta.url), "utf8")) as Record<typeof plan, { readonly points: readonly (readonly [number, number, string])[] }>;
+    const rows = file[plan].points;
+    return { points: { x: rows.map(([x]) => x), y: rows.map(([, y]) => y) }, groups: rows.map(([, , job]) => job) };
+  };
+
   it("gives a reason, not a law, for the form, and the next form wins", () => {
     const fit = fitLaw(points(6), { forms: [form("linear"), form("power")], bootstrapGroups: jobs, runs: 60 });
     if (fit.tag === "err") throw new Error(fit.error);
@@ -33,13 +40,9 @@ describe("a shape at an end of its search", () => {
 
   it("does not give the recorded median of the overhead an exponent at an end, and the hinge wins", () => {
     // The points are 77 pairs of 10 CI jobs on the Intel Xeon 6975P-C. Before the rule, `power` won with the exponent 4 in each replicate.
-    const file = new URL("../laws/node-http-service/overhead/xeon-6975p-c/latency.p50.overhead.law.json", import.meta.url);
-    const law = JSON.parse(readFileSync(file, "utf8")) as Law;
-    const recorded = law.points ?? [];
-    const fit = fitLaw(
-      { x: recorded.map((point) => point.load["rate"] ?? Number.NaN), y: recorded.map((point) => point.value) },
-      { forms: ["linear", "power", "fall-power", "hinge"].map(form), bootstrapGroups: recorded.map((point) => `${point.run}/${point.job}`), runs: 60 },
-    );
+    const { points: overhead, groups } = medianOf("overhead");
+    expect(overhead.x.length).toBe(77);
+    const fit = fitLaw(overhead, { forms: ["linear", "power", "fall-power", "hinge"].map(form), bootstrapGroups: groups, runs: 60 });
     if (fit.tag === "err") throw new Error(fit.error);
     const { ranks } = fit.value;
     const power = ranks.find((rank) => rank.form === "power");
@@ -54,11 +57,8 @@ describe("a shape at an end of its search", () => {
   it("gives the median latency of the bare server the form queue and its knee, not a power with the exponent 4", { timeout: 20_000 }, () => {
     // The points are the medians of 8 CI jobs on the Intel Xeon 6975P-C, from the first two Lab runs of the plan `rate`. Before the rule, a power
     // won with the exponent 4 in each replicate, and the law had no correct interval.
-    const file = new URL("../laws/node-http/rate/xeon-6975p-c/latency.p50.law.json", import.meta.url);
-    const recorded = (JSON.parse(readFileSync(file, "utf8")) as Law).points ?? [];
-    expect(recorded.length).toBe(190);
-    const measured: Points = { x: recorded.map((point) => point.load["rate"] ?? Number.NaN), y: recorded.map((point) => point.value) };
-    const groups = recorded.map((point) => `${point.run}/${point.job}`);
+    const { points: measured, groups } = medianOf("rate");
+    expect(measured.x.length).toBe(190);
     const forms = ["constant", "linear", "power", "fall-power", "logarithm", "hinge", "queue"].map(form);
     const fit = fitLaw(measured, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 60 });
     if (fit.tag === "err") throw new Error(fit.error);

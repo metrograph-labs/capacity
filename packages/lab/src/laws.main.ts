@@ -3,7 +3,7 @@
  * plan takes minutes.
  *
  * ```text
- * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
+ * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]
  * node src/laws.main.ts history --laws <folder>
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
@@ -18,7 +18,8 @@
  * - The idle records of each job give the idle bases (`idleBasesOf`). A measure with the net mark fits each point net of its base.
  *   The summary tells each bad idle record. A point with no idle base is a problem of its law.
  * - It writes each law into `<out>/<id>.law.json`, then it reads each file again with `readLaw`.
- * - Each law keeps its history: the constants of each run (`withHistory`). The folder `--before` holds the older law files, and
+ * - Each law keeps its history: the constants of each run (`withHistory`). The folder `--plans` holds the plan files, and the default is the folder of the lab.
+ *   The folder `--before` holds the older law files, and
  *   the default is the folder of the laws of `@mark1russell7/capacity`. A run of an older file stays in the history.
  * - The jobs of the plan `together` give a check of the composed laws (`togetherOf`). The check reads the laws of `--before` and the
  *   new laws. It writes the composition of each measure into `<out>/<id>.composition.json`, and the law of a pair of variables where the check finds one.
@@ -75,7 +76,7 @@ const COMPOSITIONS = fileURLToPath(new URL("../../capacity/compositions/", impor
 const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
 
 const USAGE =
-  "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
+  "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]\n" +
   "node src/laws.main.ts history --laws <folder>\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
@@ -106,8 +107,8 @@ const wholeOf = (name: string, text: string | undefined): number | undefined => 
 };
 
 /** This function gives the plans of the folder, or it throws with each problem of a plan file. */
-const plansOf = (): readonly Plan[] => {
-  const { plans, problems } = readPlans(PLANS);
+const plansOf = (folder: string = PLANS): readonly Plan[] => {
+  const { plans, problems } = readPlans(folder);
   if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
   return plans;
 };
@@ -115,13 +116,13 @@ const plansOf = (): readonly Plan[] => {
 const fit = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
-    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" }, before: { type: "string", default: LAWS } },
+    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" }, before: { type: "string", default: LAWS }, plans: { type: "string", default: PLANS } },
   });
   const { records: folders, out } = values;
   if (folders === undefined || folders.length === 0 || out === undefined) throw new Error(`The command needs --records and --out.\n${USAGE}`);
   const runs = wholeOf("runs", values.runs);
   const seed = wholeOf("seed", values.seed);
-  const plans = plansOf();
+  const plans = plansOf(values.plans);
   const jobs = folders.flatMap((folder) => readJobs(folder));
   const idle = idleBasesOf(jobs);
   const options: LawsOptions = { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }), idle: idle.bases };

@@ -20,8 +20,19 @@ const memory = readLawFile(join(LAWS, `${MEMORY}.law.json`));
 
 /** This law is the memory law of the overhead as a fit gave it before the rule: a power with the exponent -1.5, and no points. */
 const { points: _points, history: _history, ...bare } = memory;
+const RUN = { url: "https://github.com/metrograph-labs/capacity/actions/runs/1", commit: "0".repeat(40), date: "2026-11-22T19:36:56Z" };
+/** These made points have a knee at 1500, from 8 jobs. A new Lab run replaces the points of the law file, thus no test reads those. */
+const POINTS = Array.from({ length: 8 }, (_, job) =>
+  [100, 500, 1000, 2000, 3000, 4000, 6000, 8000].map((rate, index) => ({
+    load: { rate },
+    value: (1 + rate / 1000 - Math.max(0, rate - 1500) / 1000) * 1e6 * (1 + 0.01 * Math.sin(7 * job + 3 * index)),
+    run: 0,
+    job: `job-${job}`,
+  })),
+).flat();
 const atEnd = (count: number, estimate = -1.4999999999644682): Law => ({
   ...bare,
+  evidence: { runs: [RUN, RUN, RUN] },
   form: formOf(formOfId("power"), { variable: "rate" }),
   constants: [
     { id: "base", value: 9950495.7 },
@@ -82,8 +93,8 @@ describe("the laws with a shape at an end of its search", () => {
 
   it("get a new form from their points, and need Lab runs with no points", { timeout: 60_000 }, () => {
     expect(newStateOf(atEnd(828), plans)).toBe("No points in the file. The records of its 3 Lab runs, or new runs of the plan overhead, give a new fit.");
-    expect(newStateOf({ ...atEnd(828), points: memory.points! }, plans, { runs: 60 })).toBe("The form hinge wins.");
-    expect(newStateOf({ ...atEnd(828), id: "a/no-plan/c/d", points: memory.points! }, plans)).toBe("No plan has the measure of the law.");
+    expect(newStateOf({ ...atEnd(828), points: POINTS }, plans, { runs: 60 })).toBe("The form hinge wins.");
+    expect(newStateOf({ ...atEnd(828), id: "a/no-plan/c/d", points: POINTS }, plans)).toBe("No plan has the measure of the law.");
   });
 });
 
