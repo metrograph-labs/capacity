@@ -13,7 +13,7 @@
     "timed": "node src/timed.main.ts"
   },
   "devDependencies": {
-    "@mark1russell7/cue": "^7.0.0",
+    "@mark1russell7/cue": "^8.0.0",
     "@types/node": "^26.6.5",
     "@types/semver": "^7.8.0",
     "@types/ws": "^8.18.2",
@@ -34,7 +34,7 @@
     "@mark1russell7/rigor-generators": "^0.2.1",
     "@mark1russell7/rigor-statistics": "^0.2.47",
     "@mark1russell7/service": "^0.13.9",
-    "@mark1russell7/text": "^0.0.51",
+    "@mark1russell7/text": "^0.0.52",
     "@mark1russell7/workflow-runner": "0.5.9",
     "esbuild": "^0.28.2",
     "semver": "^7.8.6",
