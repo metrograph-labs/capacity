@@ -52,21 +52,22 @@ describe("a shape at an end of its search", () => {
   });
 
   it("gives the median latency of the bare server the form queue and its knee, not a power with the exponent 4", { timeout: 20_000 }, () => {
-    // The first fit of the plan `rate` on the Intel Xeon 6975P-C gave the median the exponent 4 in each replicate. The form `queue` gives
-    // the knee 12750. The points of those runs are not in the repository, thus these points are made: a queue with that knee and a noise of 3 %.
-    const rates = [100, 200, 300, 400, 550, 750, 1000, 2000, 3000, 4000, 6000, 8000, 10_000, 12_000, 14_000];
-    const load = rates.flatMap((rate) => Array.from({ length: 8 }, () => rate));
-    const groups = load.map((_, index) => index % 8);
-    const latencyAt = (rate: number): number => 0.14 + (0.03 * 15_000) / (15_000 - rate);
-    const seeded: Points = { x: load, y: load.map((rate, index) => latencyAt(rate) * (1 + 0.03 * wave(index, 5))) };
+    // The points are the medians of 8 CI jobs on the Intel Xeon 6975P-C, from the first two Lab runs of the plan `rate`. Before the rule, a power
+    // won with the exponent 4 in each replicate, and the law had no correct interval.
+    const file = new URL("../laws/node-http/rate/xeon-6975p-c/latency.p50.law.json", import.meta.url);
+    const recorded = (JSON.parse(readFileSync(file, "utf8")) as Law).points ?? [];
+    expect(recorded.length).toBe(190);
+    const measured: Points = { x: recorded.map((point) => point.load["rate"] ?? Number.NaN), y: recorded.map((point) => point.value) };
+    const groups = recorded.map((point) => `${point.run}/${point.job}`);
     const forms = ["constant", "linear", "power", "fall-power", "logarithm", "hinge", "queue"].map(form);
-    const fit = fitLaw(seeded, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 60 });
+    const fit = fitLaw(measured, { forms, residual: "relative", bootstrapGroups: groups, binding: { variable: "rate" }, runs: 60 });
     if (fit.tag === "err") throw new Error(fit.error);
     const reasonOf = (id: string) => fit.value.ranks.find((rank) => rank.form === id)?.reason;
     expect(reasonOf("power")).toMatch(/^The shape "exponent" of the form "power" is (?:4|3\.99\d*), the high end of its search\.$/);
+    expect(reasonOf("fall-power")).toMatch(/^The shape "exponent" of the form "fall-power" is (?:4|3\.99\d*), the high end of its search\.$/);
     expect(fit.value.form.id).toBe("queue");
     const law = lawOf(fit.value);
-    const knee = lawKnee({ ...law, variables: [{ ...law.variables[0]!, min: 100, max: 14_000 }] }, "rate", { kind: "floor", share: 1 });
+    const knee = lawKnee({ ...law, variables: [{ ...law.variables[0]!, min: 100, max: 33_000 }] }, "rate", { kind: "floor", share: 1 });
     if (knee.tag === "err") throw new Error(knee.error.message);
     const { value, interval } = knee.value.knee;
     expect(Math.abs((value ?? 0) - 12_750)).toBeLessThan(250);

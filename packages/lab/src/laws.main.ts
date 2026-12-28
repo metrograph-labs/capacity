@@ -7,6 +7,7 @@
  * node src/laws.main.ts history --laws <folder>
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
+ * node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
  * ```
  *
@@ -31,6 +32,8 @@
  *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
  * - `held-out` reads each job of a law `--law` against a fit of the other jobs (`heldOutJobs`). It needs no Lab run and writes no file.
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
+ * - `edges` gives each law with a shape at an end of its search (`lawEdgesOf`), and its state after the rule of `fitLaw` (`newStateOf`).
+ *   It writes no file. A law with the fault gives the exit code 1.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
@@ -49,6 +52,7 @@ import { agreementSummaryOf, borderLawsOf, borderPathOf, borderSummaryOf, border
 import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
+import { lawEdgesOf, lawEdgesSummaryOf, newStateOf } from "./law-edges.ts";
 import { LAW_CPU, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
@@ -74,6 +78,7 @@ const USAGE =
   "node src/laws.main.ts history --laws <folder>\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
+  "node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
 
 /** This function writes a law into its file, then it reads the file again. */
@@ -236,6 +241,18 @@ const refit = (args: readonly string[]): void => {
   }
 };
 
+const edges = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { laws: { type: "string", default: LAWS }, runs: { type: "string" }, seed: { type: "string" } } });
+  const runs = wholeOf("runs", values.runs);
+  const seed = wholeOf("seed", values.seed);
+  const laws = readLaws(values.laws);
+  const plans = plansOf();
+  const found = lawEdgesOf(laws);
+  const stateOf = (id: string): string => newStateOf(laws.find((law) => law.id === id) as Law, plans, { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) });
+  process.stdout.write(lawEdgesSummaryOf(found, stateOf));
+  if (found.edges.length > 0) process.exitCode = 1;
+};
+
 const waiting = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS } } });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
@@ -252,8 +269,9 @@ const main = (): void => {
   if (command === "history") return history(rest);
   if (command === "refit") return refit(rest);
   if (command === "held-out") return heldOut(rest);
+  if (command === "edges") return edges(rest);
   if (command === "waiting") return waiting(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit, history, refit, held-out or waiting.\n${USAGE}`);
+  throw new Error(`The command "${command ?? ""}" is not fit, history, refit, held-out, edges or waiting.\n${USAGE}`);
 };
 
 try {
