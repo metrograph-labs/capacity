@@ -39,9 +39,9 @@ export interface PredictionRead {
 
 /**
  * This function compares a prediction with the knee of a law. The interval of the knee is the read of the runs. A law with no knee in the
- * search puts the knee past the end of the search. The runs refute the prediction when the two intervals have no common load.
+ * search puts the high end past the end of the search. Its low end is the low end of the replicates, or the end of the search. The runs refute the prediction when the two intervals have no common load.
  */
 export const readPrediction = ({ low, high }: KneePrediction, { knee, search }: Pick<Knee, "knee" | "search">): PredictionRead => {
-  const seen: OpenRange = knee.value === null ? { low: search.high, high: null } : { low: knee.interval.low ?? knee.value, high: knee.interval.high };
+  const seen: OpenRange = { low: knee.interval.low ?? knee.value ?? search.high, high: knee.value === null ? null : knee.interval.high };
   return { refuted: high <= (seen.low ?? search.high) || (seen.high !== null && low > seen.high), seen };
 };

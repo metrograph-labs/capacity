@@ -2,8 +2,9 @@
  * The limits of the noise floors that have none. A check of a noise floor refuses a floor above its limit (`FLOOR_LIMITS`). The limit
  * comes from runs in CI. The summary of a fit gives the limits from its floor jobs, and a person writes them into `FLOOR_LIMITS`.
  */
-import { LAW_MEASURES, floorLimit, type FloorMeasure } from "./floor.ts";
-import { floorJobs } from "./laws.ts";
+import { escapeMarkdown } from "@mark1russell7/text";
+import { GC_FLOOR_MEASURES, LAW_MEASURES, floorLimit, type FloorMeasure } from "./floor.ts";
+import { floorJobs, type LawsProblem } from "./laws.ts";
 import type { Timed } from "./manifest.ts";
 
 /** This number is the fewest floor jobs that give a limit. The first limits of the plan `floor` come from 5 runs also. */
@@ -26,10 +27,12 @@ export const measuresWithNoLimit = (limit: (measure: FloorMeasure) => number | u
 
 /**
  * This function gives the limit of each measure with no limit from the floor jobs. The limit is the worst floor plus the spread of the
- * floors (the highest less the lowest), rounded outward: the rule of `FLOOR_LIMITS`. A job with a problem gives no floor.
+ * floors (the highest less the lowest), rounded outward: the rule of `FLOOR_LIMITS`. A job with a problem gives no floor, and it goes
+ * into `skipped`. The function reads only the jobs of the checks that give these measures.
  */
-export const floorLimitsOf = (floors: readonly Timed[], measures: readonly FloorMeasure[] = measuresWithNoLimit()): readonly FloorLimitRead[] => {
-  const jobs = floorJobs(floors, []);
+export const floorLimitsOf = (floors: readonly Timed[], measures: readonly FloorMeasure[] = measuresWithNoLimit(), skipped: LawsProblem[] = []): readonly FloorLimitRead[] => {
+  const checks = new Set<string>(measures.map((measure) => ((GC_FLOOR_MEASURES as readonly string[]).includes(measure) ? "floor-gc" : "floor")));
+  const jobs = floorJobs(floors.filter(({ verdict }) => verdict.check !== null && checks.has(verdict.check)), skipped);
   return measures.flatMap((measure): FloorLimitRead[] => {
     const own = jobs.filter((job) => Number.isFinite(job.values[`${measure}.floor`]));
     if (own.length === 0) return [];
@@ -40,18 +43,16 @@ export const floorLimitsOf = (floors: readonly Timed[], measures: readonly Floor
   });
 };
 
-/** This function gives the limits as Markdown, or an empty text for no read. */
-export const floorLimitsSummaryOf = (reads: readonly FloorLimitRead[]): string => {
-  if (reads.length === 0) return "";
+/** This function gives the limits as Markdown, with each job that gave no floor. No read and no such job give an empty text. */
+export const floorLimitsSummaryOf = (reads: readonly FloorLimitRead[], skipped: readonly LawsProblem[] = []): string => {
+  if (reads.length === 0 && skipped.length === 0) return "";
   const rows = reads.map((each) => `| \`${each.measure}\` | ${each.jobs} | ${each.cpus.join(", ")} | ${each.least} to ${each.most} | ${each.limit ?? `none: ${FLOOR_LIMIT_JOBS} jobs or more give it`} |`);
   return [
     "### The noise floors with no limit",
     "",
-    "Write each limit into `FLOOR_LIMITS` of `floor.ts`. A limit holds only for the CPU models of its jobs.",
+    "Write each limit into `FLOOR_LIMITS` of `floor.ts`. A limit holds only for the CPU models of its jobs. A measure that the type of the constant does not have needs its name there too.",
     "",
-    "| Measure | Jobs | CPU models | The floors | The limit |",
-    "| --- | --- | --- | --- | --- |",
-    ...rows,
-    "",
+    ...(rows.length === 0 ? ["No floor job gave a floor.", ""] : ["| Measure | Jobs | CPU models | The floors | The limit |", "| --- | --- | --- | --- | --- |", ...rows, ""]),
+    ...(skipped.length === 0 ? [] : ["These floor jobs gave no floor:", "", ...skipped.map((each) => `- ${escapeMarkdown(each.path)}: ${escapeMarkdown(each.message)}`), ""]),
   ].join("\n");
 };

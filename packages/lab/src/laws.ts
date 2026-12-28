@@ -1191,7 +1191,7 @@ export const lawsSummaryOf = (plan: string, laws: Laws): string => {
       lines.push("| Law | The prediction | The runs | Result | Why |", "| --- | --- | --- | --- | --- |");
       for (const { law, knee, prediction } of predicted) {
         const { refuted, seen } = readPrediction(prediction, knee);
-        const runs = knee.knee.value === null ? `no knee to ${short(knee.search.high)} ${knee.unit}` : `${short(knee.knee.value)} ${intervalText(seen.low, seen.high)} ${knee.unit}`;
+        const runs = knee.knee.value === null ? `no knee to ${short(knee.search.high)} ${knee.unit}${seen.low !== null && seen.low < knee.search.high ? `, replicates from ${short(seen.low)}` : ""}` : `${short(knee.knee.value)} ${intervalText(seen.low, seen.high)} ${knee.unit}`;
         row([law.id, `${intervalText(prediction.low, prediction.high)} ${knee.unit}`, runs, refuted ? "refuted" : "not refuted", prediction.why]);
       }
     }

@@ -53,7 +53,7 @@ import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
 import { LAW_CPU, chosenWaiting, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
-import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
+import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
@@ -177,7 +177,8 @@ const fit = (args: readonly string[]): void => {
     summaries.push(togetherSummaryOf(together));
   }
   if (summaries.length === 0) summaries.push(`No job of the ${jobs.length} jobs of the records is a job of a plan with a law set or a start law set.\n`);
-  const limits = floorLimitsSummaryOf(floorLimitsOf(floors));
+  const skippedFloors: LawsProblem[] = [];
+  const limits = floorLimitsSummaryOf(floorLimitsOf(floors, undefined, skippedFloors), skippedFloors);
   if (limits !== "") summaries.push(limits);
   if (idle.problems.length > 0) summaries.push(`### The idle records with no idle base\n\n${idle.problems.map((each) => `- ${escapeMarkdown(each.path)}: ${escapeMarkdown(each.message)}`).join("\n")}\n`);
   const summary = summaries.join("\n");

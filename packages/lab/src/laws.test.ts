@@ -612,6 +612,9 @@ describe("the command of the laws", () => {
       const flat = (record: CaseRecord): CaseRecord => ({ ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, "latency.p50": { value: 0.3, unit: "ms" } } })) });
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
       writeJob(folder, "lab-floor-1-1", FLOORS[0]!, []);
+      [0.1, 0.12, 0.2, 0.15, 0.11].forEach((floor, k) =>
+        writeJob(folder, `lab-floor-gc-${k + 1}-1`, timedOf("floor-gc", runOf(k + 30), EPYC, `2026-12-22T05:0${k}:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor }, problems: [] }), []),
+      );
       const out = join(folder, "out");
       const before = join(folder, "before");
       const OLD = { ...runOf(0), date: "2026-11-01T06:00:00Z" };
@@ -629,6 +632,7 @@ describe("the command of the laws", () => {
       expect(result.stdout).toContain(escapeMarkdown("(known until CAP-57)"));
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("### The laws of the plan rate");
+      expect(result.stdout).toMatch(/\| `gc\.share` \| 5 \|.*\| 0\.1 to 0\.2 \| 0\.3 \|/);
       // the summary checks each new law against a held-out job, and the 5 jobs of this test are too few for a read
       const heldOut = result.stdout.split("### The laws against a job that they did not see")[1] ?? "";
       expect(heldOut.match(/^\| node.*no read/gm)).toHaveLength(RATE.laws!.measures.filter((measure) => measure.known === undefined).length);

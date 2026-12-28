@@ -127,6 +127,12 @@ describe("the dispatches", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("-f models=epyc-7763");
     expect(result.stdout).toContain("| `together` | No composition | 0 |");
+    // the option --plan reaches the command: no other plan is in the table
+    const one = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763", "--plan", "together"], { encoding: "utf8" });
+    expect(one.stdout.match(/^\| `[^`]+` \|/gm)).toEqual(["| `together` |"]);
+    const refused = spawnSync(process.execPath, [command, "waiting", "--plan", "no-plan"], { encoding: "utf8" });
+    expect(refused.status).toBe(1);
+    expect(refused.stderr).toContain("These plans do not wait for runs: no-plan.");
     const unknown = spawnSync(process.execPath, [command, "waiting", "--cpu", "none"], { encoding: "utf8" });
     expect(unknown.status).toBe(1);
     expect(unknown.stderr).toContain("The CPU id none is not one of");

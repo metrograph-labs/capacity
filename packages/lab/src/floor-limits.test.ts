@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { floorLimitsOf, floorLimitsSummaryOf, measuresWithNoLimit } from "./floor-limits.ts";
 import { FLOOR_LIMITS } from "./floor.ts";
 import { runOf, timedOf } from "./law-fixtures.ts";
+import type { LawsProblem } from "./laws.ts";
 import type { Timed } from "./manifest.ts";
 
 /** This function gives one floor job of the plan floor-gc with a floor of the share. */
@@ -23,6 +24,17 @@ describe("floorLimitsOf", () => {
     expect(reads[0]).toMatchObject({ jobs: 4, most: 0.2, limit: undefined });
     expect(floorLimitsSummaryOf(reads)).toContain("none: 5 jobs or more give it");
     expect(floorLimitsSummaryOf([])).toBe("");
+  });
+
+  it("names each job that gave no floor, and no job of another check", () => {
+    const bad = gcJob(9, 1, [{ code: "limit", path: "x", message: "a problem" }]);
+    const other = { ...bad, verdict: { ...bad.verdict, check: "floor" } };
+    const skipped: LawsProblem[] = [];
+    expect(floorLimitsOf([bad, other], ["gc.share"], skipped)).toEqual([]);
+    expect(skipped).toHaveLength(1);
+    const text = floorLimitsSummaryOf([], skipped).replaceAll("\\", "");
+    expect(text).toContain("No floor job gave a floor.");
+    expect(text).toContain("The verdict of the floor job has 1 problems.");
   });
 
   it("gives the limits of the plan floor again from the least and the most of its first runs", () => {

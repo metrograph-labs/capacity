@@ -21,6 +21,12 @@ describe("readPrediction", () => {
     expect(readPrediction({ low: 40, high: 60, why: WHY }, none).refuted).toBe(true);
   });
 
+  it("keeps the low end of the replicates for a law with no knee", () => {
+    const open = kneeAt(null, 85, null);
+    expect(readPrediction({ low: 90, high: 95, why: WHY }, open)).toEqual({ refuted: false, seen: { low: 85, high: null } });
+    expect(readPrediction({ low: 40, high: 60, why: WHY }, open).refuted).toBe(true);
+  });
+
   it("does not refute a prediction past the range when the interval of the knee has no high end", () => {
     expect(readPrediction({ low: 110, high: 120, why: WHY }, kneeAt(95, 90, null)).refuted).toBe(false);
   });
