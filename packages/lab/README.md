@@ -1851,6 +1851,7 @@ The plan `alerts-start-log-1gb` moves the end of the log ladder from 400 MB to 1
 - The contract of an older build refuses a log above 400 MB. Thus the seeder and the arm are one newer commit.
 - A job needs at most 347 minutes. The plan has no run yet, thus the catalog has no law from it.
 - After its laws are in the catalog, the command `compose.main.ts` gives the log terms of the compositions of alerts from them.
+- A start at 1 GB can fail. Then its lower bound does not move the end of the law. The test `law-files.test.ts` holds that the range of each law file ends at a measured point.
 
 The plan `alerts-start-incidents-3000` moves the end of the incidents ladder from 1000 to 3000 open incidents. The home copy had more than 1000.
 

@@ -6,6 +6,7 @@ import { evaluate, space, type Expr } from "@mark1russell7/vex";
 import { tiered } from "@mark1russell7/vex-compiler";
 import { fitSeparable } from "@mark1russell7/rigor-statistics";
 import { catalogForm, separableOf } from "./forms.ts";
+import type { Law } from "./law.ts";
 import { LAW_DOMAINS, recordOf, valuesAt } from "./program.ts";
 import { readLaw } from "./schema.ts";
 
@@ -44,6 +45,41 @@ describe("the law files", () => {
     expect(law.id).toBe(name.slice(0, -SUFFIX.length));
     expect(law.evidence.runs.length).toBeGreaterThan(0);
     for (const run of [...law.evidence.runs, ...law.noise.runs]) expect(run.url).toMatch(CI_RUN);
+  });
+});
+
+/**
+ * This function gives a text for each range of a law that does not start and end at a measured point. The page and the
+ * scale rule read `max` as the largest measured rung. A bound comes from a start that failed, thus it is not a measured point.
+ */
+const rangesPastPoints = (law: Law): readonly string[] =>
+  law.variables.flatMap(({ id, min, max }) => {
+    const loads = (law.points ?? []).map((point) => point.load[id] ?? Number.NaN);
+    const [low, high] = [Math.min(...loads), Math.max(...loads)];
+    return low === min && high === max ? [] : [`${law.id}: the range of ${id} is ${min} to ${max}, and its points are ${low} to ${high}`];
+  });
+
+describe("the ranges of the law files", () => {
+  const laws = files.flatMap((name) => {
+    const result = readLaw(JSON.parse(readFileSync(join(LAWS, name), "utf8")));
+    return result.tag === "ok" && result.value.points !== undefined ? [result.value] : [];
+  });
+
+  it("each law with points starts and ends at a measured point, thus no value past the runs reads as a measurement", () => {
+    expect(laws.length).toBeGreaterThan(0);
+    expect(laws.flatMap(rangesPastPoints)).toEqual([]);
+  });
+
+  it("finds a law that stops early: its range goes to the end of the plan, and its last points are failed starts", () => {
+    const law = laws.find((each) => each.variables.length === 1 && (each.points?.length ?? 0) > 1)!;
+    const variable = law.variables[0]!;
+    const end = variable.max * 2;
+    const bounds = [{ ...law.points![0]!, load: { [variable.id]: end } }];
+    // The bound alone changes nothing: the range still ends at the last measured point.
+    expect(rangesPastPoints({ ...law, bounds })).toEqual([]);
+    expect(rangesPastPoints({ ...law, bounds, variables: [{ ...variable, max: end }] })).toEqual([
+      `${law.id}: the range of ${variable.id} is ${variable.min} to ${end}, and its points are ${variable.min} to ${variable.max}`,
+    ]);
   });
 });
 
