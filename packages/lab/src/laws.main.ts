@@ -8,7 +8,7 @@
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]
- * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
+ * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--ref <branch>]
  * ```
  *
  * - `fit` reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the
@@ -35,7 +35,8 @@
  * - `edges` gives each law with a shape at an end of its search (`lawEdgesOf`), and its state after the rule of `fitLaw` (`newStateOf`).
  *   It writes no file. A law with the fault gives the exit code 1.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
- *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
+ *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`.
+ *   `--ref` is the branch of the runs, and the default is `main`. It starts no run.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -79,7 +80,7 @@ const USAGE =
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
-  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
+  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--ref <branch>]";
 
 /** This function writes a law into its file, then it reads the file again. */
 const writeLaw = (file: string, law: Law): void => {
@@ -254,13 +255,13 @@ const edges = (args: readonly string[]): void => {
 };
 
 const waiting = (args: readonly string[]): void => {
-  const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS } } });
+  const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS }, ref: { type: "string", default: "main" } } });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
   if (!known.includes(values.cpu)) throw new Error(`The CPU id ${values.cpu} is not one of ${known.join(", ")}.`);
   const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
-  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.cpu));
+  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.cpu, values.ref));
 };
 
 const main = (): void => {

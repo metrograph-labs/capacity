@@ -582,6 +582,7 @@ node src/laws.main.ts waiting
 
 - One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
 - Each command also starts the plans that give the noise of its laws. The laws of the collector need `floor-gc`, and each other law needs `floor`. A fit with no such job gives no law.
+- The option `--ref` names the branch of the runs. A new harness needs it, because the runs on `main` have the harness of `main`.
 - The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
 - When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 
@@ -961,13 +962,13 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 Each law has the version of `@mark1russell7/harness` as a condition. Thus one pull request moves the pin and the laws together. The test `harness-pin.test.ts` is red until the two agree.
 
 1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
-2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench.
+2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench. The command `waiting --ref <branch>` gives the line.
 3. Start `laws.yml` on the same branch, with the id of the Lab run.
 4. Examine each law that moved in the draft pull request of the workflow. Its base is the same branch.
 5. Merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f bench=none -f runs="[$(seq -s, 24)]"
+gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f runs=24 -f models=xeon-6975p-c -f bench=none
 gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
 ```
 
