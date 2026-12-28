@@ -90,6 +90,7 @@ const startMeasureProblems = (value: unknown, path: string, seen: Set<string>, l
   if (typeof law !== "string" || !SLUG.test(law)) add(".law", 'The law slug is not lower-case words joined by ".", "-" or "/".');
   else if (laws.has(law)) add(".law", `The law slug "${law}" is in the set two times.`);
   else laws.add(law);
+  if (value["prediction"] !== undefined) add(".prediction", "A start law set has no prediction of a knee. The summary does not read it.");
   problems.push(...fitFieldProblems(value, path), ...kneeFieldProblems(value["knee"], path));
   return problems;
 };

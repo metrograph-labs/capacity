@@ -26,6 +26,11 @@
         "knee": {
           "kind": "floor",
           "share": 1
+        },
+        "prediction": {
+          "low": 247463936,
+          "high": 260046848,
+          "why": "Each request drops its memory in the young space, thus the live heap costs almost nothing while the old space has room. V8 gives a container of 512 MiB a heap limit of 268 MiB: an old space of 256 MiB and a young space of 3 x 4 MiB. When the old space has no room for the young space, each collection is a full collection. The process holds 4 MiB before its live heap, and its pages have up to 4 MiB of free space. Thus the share leaves its floor at 256 - 12 - 4 - 4 = 236 MiB to 256 - 4 - 4 = 248 MiB (one of the three parts of the young space, and no free space). The last case has 232 MiB, thus the law has no knee in its range. A knee with its whole interval below 236 MiB proves this wrong."
         }
       },
       {
