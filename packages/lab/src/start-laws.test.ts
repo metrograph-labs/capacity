@@ -287,6 +287,7 @@ describe("the problems of a start law set", () => {
     expect(startLawSetProblems(null, [CASE]).map((each) => each.path)).toEqual(["startLaws"]);
     const twice = { ...SET, measures: [SET.measures[0], { ...SET.measures[0], law: "ready-2" }] };
     expect(startLawSetProblems(twice, [CASE]).map((each) => each.path)).toEqual(["startLaws.measures[1].id"]);
+    expect(startLawSetProblems({ ...SET, measures: [{ ...SET.measures[0], prediction: { low: 1, high: 2, why: "a reason" } }] }, [CASE]).map((each) => each.path)).toEqual(["startLaws.measures[0].prediction"]);
     expect(startLawSetProblems({ ...SET, measures: [{ ...SET.measures[0], id: "speed" }] }, [CASE]).map((each) => each.path)).toEqual(["startLaws.measures[0].id"]);
     expect(startLawSetProblems({ ...SET, conditions: { start: "warm" } }, [CASE]).map((each) => each.path)).toEqual(["startLaws.conditions.start"]);
     const point = { ...CASE.points[0]!, at: {} };

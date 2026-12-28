@@ -7,7 +7,7 @@
  * node src/laws.main.ts history --laws <folder>
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
- * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]
+ * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>]
  * ```
  *
  * - `fit` reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the
@@ -26,6 +26,7 @@
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  *   The laws of the parts can come from this fit and from the folder `--before`. The summary then compares the cost of the runner from its
  *   parts with the cost from the pairs of the plan `overhead` (`overheadAgreementOf`). A cost that does not agree is a fact, not a problem.
+ * - A noise floor with no limit gets its limit in the summary, from 5 floor jobs or more (`floorLimitsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - `refit` fits each law `--law` again from the points of its own file (`refitLaw`), and writes the file. It needs no Lab run.
  *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
@@ -33,6 +34,7 @@
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
+ *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -46,11 +48,12 @@ import { withHistory, type Composition, type Law } from "@mark1russell7/capacity
 import { readText, recordOf } from "@mark1russell7/optional/read";
 import { errorMessage, escapeMarkdown } from "@mark1russell7/text";
 import { agreementSummaryOf, borderLawsOf, borderPathOf, borderSummaryOf, borderWeightsOf, overheadAgreementOf } from "./border.ts";
+import { floorLimitsOf, floorLimitsSummaryOf } from "./floor-limits.ts";
 import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
-import { LAW_CPU, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
-import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions } from "./laws.ts";
+import { LAW_CPU, chosenWaiting, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
+import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
@@ -74,7 +77,7 @@ const USAGE =
   "node src/laws.main.ts history --laws <folder>\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
-  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>]";
+  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>]";
 
 /** This function writes a law into its file, then it reads the file again. */
 const writeLaw = (file: string, law: Law): void => {
@@ -174,6 +177,9 @@ const fit = (args: readonly string[]): void => {
     summaries.push(togetherSummaryOf(together));
   }
   if (summaries.length === 0) summaries.push(`No job of the ${jobs.length} jobs of the records is a job of a plan with a law set or a start law set.\n`);
+  const skippedFloors: LawsProblem[] = [];
+  const limits = floorLimitsSummaryOf(floorLimitsOf(floors, undefined, skippedFloors), skippedFloors);
+  if (limits !== "") summaries.push(limits);
   if (idle.problems.length > 0) summaries.push(`### The idle records with no idle base\n\n${idle.problems.map((each) => `- ${escapeMarkdown(each.path)}: ${escapeMarkdown(each.message)}`).join("\n")}\n`);
   const summary = summaries.join("\n");
   process.stdout.write(summary);
@@ -237,13 +243,14 @@ const refit = (args: readonly string[]): void => {
 };
 
 const waiting = (args: readonly string[]): void => {
-  const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS } } });
+  const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS }, plan: { type: "string", multiple: true, default: [] } } });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
   if (!known.includes(values.cpu)) throw new Error(`The CPU id ${values.cpu} is not one of ${known.join(", ")}.`);
   const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
-  process.stdout.write(waitingSummaryOf(waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.cpu));
+  const all = waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) });
+  process.stdout.write(waitingSummaryOf(chosenWaiting(all, values.plan), values.cpu));
 };
 
 const main = (): void => {

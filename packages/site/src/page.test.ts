@@ -27,5 +27,6 @@ describe("the home page", () => {
     for (const id of ["percent", "done-text", "cpu", "bars", "matrices"]) expect(page).toContain(`id="${id}"`);
     expect(page).toContain("How much of the goal is done");
     expect(page).toContain("Measured in CI, no law yet");
+    expect(page).toContain("Waits for its Lab runs, no law yet");
   });
 });

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { GC_MEASURES, LOAD_GRID, LOAD_MEASURES, LOOP_MEASURES, RUN_MEASURES, START_MEASURES } from "@capacity/lab";
+import { fileURLToPath } from "node:url";
+import { GC_MEASURES, LAW_CPU, LOAD_GRID, LOAD_MEASURES, LOOP_MEASURES, RUN_MEASURES, START_MEASURES, dispatchOf, floorPlansOf, readPlans, waitingPlans } from "@capacity/lab";
 import { describe, expect, it } from "vitest";
 import {
   FAMILIES,
@@ -9,8 +10,10 @@ import {
   SUBJECTS,
   VARIABLES,
   coverage,
+  cpuIdOf,
   cpuModels,
   cpuName,
+  dispatchText,
   familyOf,
   goalCells,
   kneeRuleOf,
@@ -50,6 +53,8 @@ const plan = (id: string, subjects: readonly string[], variable: string | undefi
   start: Object.fromEntries(start.map((each) => [each, each])),
   lawClass: undefined,
   knees: {},
+  measures: [],
+  predictions: {},
 });
 
 describe("the lists of the page and of the lab", () => {
@@ -129,10 +134,38 @@ describe("the coverage of the law files of the repository", () => {
     }
   });
 
+  it("tells that a plan waits when the command waiting of the lab names it with no law, and gives the same dispatch", () => {
+    const { plans } = readPlans(fileURLToPath(new URL("../../lab/plans/", import.meta.url)));
+    // the page does not read the harness of a law: a plan with laws of another harness has laws on the page
+    const files = LAWS.map((each) => ({ id: each.id, conditions: {} })) as unknown as Parameters<typeof waitingPlans>[1];
+    const expected = waitingPlans(plans, files, { harness: "" }).map((each) => each.plan);
+    const seen = new Set(matrices.flatMap((each) => each.cells.flat()).flatMap((cell) => cell.waiting.map((each) => each.id)));
+    expect([...seen].sort()).toEqual([...expected].sort());
+    expect(cpuIdOf(LAWS, models[0]!)).toBe(LAW_CPU);
+    for (const plan of plans.filter((each) => seen.has(each.id))) {
+      const entry = PLANS.find((each) => each.id === plan.id)!;
+      expect(dispatchText([entry], LAW_CPU)).toBe(dispatchOf([plan.id, ...floorPlansOf(plan)]));
+    }
+  });
+
+  it("gives no plan with no law on the CPU model as measured", () => {
+    const ran = new Set(LAWS.filter((each) => each.cpu === models[0]).map((each) => each.id.split("/")[1]));
+    for (const cell of matrices.flatMap((each) => each.cells.flat()).filter((each) => each.state === "measured")) expect(cell.plans.some((each) => ran.has(each.id)), `${cell.row} ${cell.family}`).toBe(true);
+    const [heap, loops, period, decisions] = [["node", "heap", "gc"], ["runner", "loops", "cpu"], ["runner", "period", "cpu"], ["runner", "decisions", "cpu"]].map(([subject, row, family]) => cellOf(matrices, subject!, row!, family!));
+    for (const cell of [heap!, loops!, period!, decisions!]) expect(cell.state).toBe(cell.laws.length > 0 ? "law" : "waits");
+  });
+
+  it("has the prediction of the knee of the live heap, with its unit", () => {
+    const { predictions } = PLANS.find((each) => each.id === "gc-heap")!;
+    expect(Object.keys(predictions)).toEqual(["gc.share"]);
+    expect(predictions["gc.share"]!.unit).toBe("B");
+    expect(predictions["gc.share"]!.low).toBeGreaterThan(232 * 1024 * 1024);
+  });
+
   it("marks the CPU time of the procedures host as measured, from the plan of its overhead", () => {
     const cell = cellOf(matrices, "host", "rate", "cpu");
     expect(cell.plans.map((each) => each.id)).toEqual(["overhead-host"]);
-    expect(["measured", "law"]).toContain(cell.state);
+    expect(["waits", "measured", "law"]).toContain(cell.state);
   });
 
   it("gives a family to each measure of a start record of the lab, from the families of the page", () => {
@@ -162,7 +195,7 @@ describe("the coverage of the law files of the repository", () => {
     const goal = goalCells(matrices);
     expect(goal).toHaveLength(SUBJECTS.length * VARIABLES.length * FAMILIES.length);
     const counts = tally(goal);
-    expect(counts.law + counts.measured + counts.none).toBe(counts.cells);
+    expect(counts.law + counts.measured + counts.waits + counts.none).toBe(counts.cells);
     expect(counts.percent).toBeCloseTo((100 * goal.filter((each) => each.laws.length > 0).length) / goal.length);
   });
 });
@@ -177,7 +210,9 @@ describe("the coverage query", () => {
     expect(cellOf(onA, "node", "rate", "memory").state).toBe("measured");
     expect(cellOf(onA, "node", "body", "memory").state).toBe("none");
     const onB = coverage(laws, plans, "CPU B");
-    expect(cellOf(onB, "node", "rate", "cpu").state).toBe("measured");
+    // no law of the plan rate is on this model: the catalog has no run of the plan there
+    expect(cellOf(onB, "node", "rate", "cpu").state).toBe("waits");
+    expect(cellOf(onB, "node", "rate", "cpu").waiting.map((each) => each.id)).toEqual(["rate"]);
     expect(cellOf(onB, "node", "body", "memory").state).toBe("law");
   });
 
@@ -189,8 +224,8 @@ describe("the coverage query", () => {
 
   it("gives the garbage collection of a request only for the plans of the subject with the watch of its collector", () => {
     const withGc = coverage(laws, [...plans, plan("gc-heap", ["node-http-gc"], "heap")], "CPU A");
-    expect(cellOf(withGc, "node", "heap", "gc").state).toBe("measured");
-    expect(cellOf(withGc, "node", "heap", "latency").state).toBe("measured");
+    expect(cellOf(withGc, "node", "heap", "gc").state).toBe("waits");
+    expect(cellOf(withGc, "node", "heap", "latency").state).toBe("waits");
     expect(cellOf(withGc, "node", "rate", "gc").state).toBe("none");
   });
 
@@ -227,7 +262,7 @@ describe("the coverage query", () => {
   });
 
   it("gives the percent 0 for no cell", () => {
-    expect(tally([])).toEqual({ cells: 0, law: 0, measured: 0, none: 0, percent: 0 });
+    expect(tally([])).toEqual({ cells: 0, law: 0, measured: 0, waits: 0, none: 0, percent: 0 });
   });
 
   it("gives the item of the roadmap of each cell", () => {
