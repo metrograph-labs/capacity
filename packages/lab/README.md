@@ -212,6 +212,8 @@ The floor holds for the load of `control/base` and for the cases of one job on o
 
 The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live heap of 64 MiB and 1 MiB of allocation for each request. Its check gives the noise floor of `gc.share` and of `gc.pause.max`. The two floors have no limit at this time, because a limit comes from the first 5 runs. A person starts this plan.
 
+The summary of the workflow `laws.yml` gives the limits that are not in `FLOOR_LIMITS` (`floorLimitsOf`). Each limit is the worst floor plus the spread of the floors, from 5 jobs or more. With fewer jobs, the summary tells the count of jobs and gives no limit. The command `laws.main.ts waiting` names the measures with no limit.
+
 The plan runs each night, not on each pull request. Its time limit is 54 minutes, and the floor is a property of the runners, not of the code. A test examines the check with records, with no Docker.
 
 ### The request rate
@@ -291,6 +293,11 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
 - Each run gives the limit as the measure `gc.heap.limit`. `heapLimitOf` examines it in the checks of the three GC plans. The limit must be 0.5 to 0.6 of the memory of the container, and the live heap of the case must be below it.
 - The steps of `gc-heap` become smaller near the limit, because the knee is there. The last rung is below the limit, thus the process does not stop.
 - The laws are `gc.share`, `gc.pause.max` and `latency.p90`. The knee of `gc.share` is the first load where the share is two times its floor.
+- The law set of `gc-heap` holds a prediction of this knee, from before its first run: 236 to 248 MiB.
+  - The old space has 256 MiB, and the young space has three parts of 4 MiB.
+  - A request allocates in pieces that die in the young space. Thus the live heap has almost no cost while the old space has room for the young space.
+  - The last rung is 232 MiB. Thus the prediction is that the law has no knee in its range.
+- The summary of `laws.yml` compares the prediction with the interval of the knee (`readPrediction`). A knee with its full interval below 236 MiB refutes the prediction.
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
 - The plans have no trigger. A person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
 
@@ -578,6 +585,12 @@ This command compares the law files with the plans. It gives each plan with no l
 
 ```sh
 node src/laws.main.ts waiting
+```
+
+The option `--plan` gives the command for the named plans only. A plan that does not wait is an error. For example, these are the plans of the collector:
+
+```sh
+node src/laws.main.ts waiting --plan gc-heap --plan gc-alloc
 ```
 
 - One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.

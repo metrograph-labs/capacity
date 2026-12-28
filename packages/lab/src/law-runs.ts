@@ -3,7 +3,8 @@
  * the harness. This module compares the plans with the law files, and it gives the dispatches that make the runs.
  */
 import type { Composition, Law } from "@mark1russell7/capacity";
-import { GC_FLOOR_MEASURES } from "./floor.ts";
+import { FLOOR_LIMIT_JOBS, measuresWithNoLimit } from "./floor-limits.ts";
+import { GC_FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, type Plan } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
 
@@ -82,6 +83,16 @@ export const waitingPlans = (plans: readonly Plan[], laws: readonly Law[], { cpu
 };
 
 /**
+ * This function keeps the plans `ids` of the plans that wait, in the order of the list. With no id, it keeps each plan. It throws a `RangeError`
+ * for an id that does not wait, because a dispatch of that plan gives no new law.
+ */
+export const chosenWaiting = (waiting: readonly WaitingPlan[], ids: readonly string[]): readonly WaitingPlan[] => {
+  const other = ids.filter((id) => !waiting.some((each) => each.plan === id));
+  if (other.length > 0) throw new RangeError(`These plans do not wait for runs: ${other.join(", ")}.`);
+  return ids.length === 0 ? waiting : waiting.filter((each) => ids.includes(each.plan));
+};
+
+/**
  * This function puts the plans that wait into groups for one dispatch each. Each group has the floor plans of its laws at its end.
  * The reason is that the fit of a group reads only the jobs of its own runs. No group has more than `MAX_JOBS` jobs with its floor plans.
  * It throws a `RangeError` for a count of jobs that leaves no place for a plan and its floor plans.
@@ -108,8 +119,11 @@ export const dispatchOf = (ids: readonly string[], cpu: string = LAW_CPU, jobs: 
 
 const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", harness: "Another harness", composition: "No composition" };
 
-/** This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). */
-export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU): string => {
+/**
+ * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
+ * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit.
+ */
+export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU, noLimit: readonly FloorMeasure[] = measuresWithNoLimit()): string => {
   if (waiting.length === 0) return `Each plan with laws has its laws on ${cpu}.\n`;
   const rows = waiting.map((each) => `| \`${each.plan}\` | ${REASONS[each.reason]} | ${each.laws} | ${each.minutes} |`);
   const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu));
@@ -126,5 +140,6 @@ export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = 
     ...commands,
     "```",
     "",
+    ...(noLimit.length === 0 || !waiting.some((each) => each.floors.includes(GC_FLOOR_PLAN)) ? [] : [`The noise floor of ${noLimit.map((each) => `\`${each}\``).join(" and ")} has no limit. The summary of a fit gives it from ${FLOOR_LIMIT_JOBS} floor jobs or more.`, ""]),
   ].join("\n");
 };
