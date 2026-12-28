@@ -205,10 +205,26 @@ export interface PlanEntry {
   readonly lawClass: string | undefined;
   /** These rules are the knee rules of the law set of the plan, by the id of the measure. */
   readonly knees: Readonly<Record<string, KneeRule>>;
+  /** These ids are the measures of the law set of the plan. A plan with no law set has none. */
+  readonly measures: readonly string[];
+  /** These predictions are the predictions of a knee in the law set of the plan, by the id of the measure. */
+  readonly predictions: Readonly<Record<string, Prediction>>;
 }
 
-/** The state of a cell: a law, a measure with no law, or no measure. */
-export type CellState = "law" | "measured" | "none";
+/** A prediction is the interval where a person expects the knee of a law, from before the first run of its plan (`KneePrediction` of the lab). */
+export interface Prediction {
+  readonly low: number;
+  readonly high: number;
+  readonly why: string;
+  /** This text is the unit of the variable of the plan. */
+  readonly unit: string;
+}
+
+/** The state of a cell: a law, a measure with no law, a plan that waits for its Lab runs, or no plan. */
+export type CellState = "law" | "measured" | "waits" | "none";
+
+/** These states are the states of a cell, in the order of the bars of the page. */
+export const CELL_STATES: readonly CellState[] = ["law", "measured", "waits", "none"];
 
 /** A cell is one load variable, one family and one subject on one CPU model. */
 export interface Cell {
@@ -219,8 +235,10 @@ export interface Cell {
   /** This value is true for a cell of the goal: a variable of `VARIABLES` and a family of `FAMILIES`. */
   readonly goal: boolean;
   readonly laws: readonly LawEntry[];
-  /** These plans of the lab measure the cell on each run of CI. */
+  /** These plans of the lab measure the cell, or they wait for the runs that measure it. */
   readonly plans: readonly PlanEntry[];
+  /** These plans are the plans of the cell with no law on the CPU model. */
+  readonly waiting: readonly PlanEntry[];
 }
 
 /** The matrix of one subject: its rows, its columns and its cells, row by row. */
@@ -276,10 +294,37 @@ export const cpuModels = (laws: readonly LawEntry[]): readonly string[] => {
   return [...counts.keys()].sort((a, b) => counts.get(b)! - counts.get(a)! || (a < b ? -1 : a > b ? 1 : 0));
 };
 
+/** This function gives the plan of a law from its id, `<subject>/<plan>/<cpu>/<measure>`. */
+const planIdOf = (id: string): string | undefined => id.split("/")[1];
+
+/** This function gives the CPU id of a CPU model from the ids of its laws, for example `xeon-6975p-c`. */
+export const cpuIdOf = (laws: readonly LawEntry[], cpu: string): string | undefined => laws.find((law) => law.cpu === cpu)?.id.split("/")[2];
+
+/** These ids are the plans that give the noise of a law. A test holds them equal to the lab. */
+const FLOOR = { plain: "floor", gc: "floor-gc" } as const;
+
+/** This count is the jobs of each plan of a dispatch (`LAW_PLAN_JOBS` of the lab). A test holds the two equal. */
+const LAW_JOBS = 24;
+
 /**
- * This function gives the matrix of each subject on one CPU model. A cell has the state `law` when a law of its subject,
- * variable and family is on the CPU model. Else it has the state `measured` when a plan of the lab moves its variable
- * for its subject and records its family. Only a plan of `GC_SUBJECT` records the family `gc` of a request. The plans have no CPU model, because each runner of CI has its own.
+ * This function gives the command that starts the Lab runs of some plans on one CPU model. The command also names the plans
+ * that give the noise of their laws. A test holds it equal to the command of the lab (`dispatchOf` and `floorPlansOf`).
+ */
+export const dispatchText = (plans: readonly PlanEntry[], cpuId: string): string => {
+  const measures = plans.flatMap((plan) => plan.measures);
+  const floors = [...(measures.some((id) => !id.startsWith("gc.")) ? [FLOOR.plain] : []), ...(measures.some((id) => id.startsWith("gc.")) ? [FLOOR.gc] : [])];
+  return `gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=${[...plans.map((plan) => plan.id), ...floors].join(",")} -f runs=${LAW_JOBS} -f models=${cpuId} -f bench=none`;
+};
+
+/**
+ * This function gives the matrix of each subject on one CPU model. Each cell has the first state of this list that is true:
+ *
+ * - `law`: a law of its subject, variable and family is on the CPU model.
+ * - `measured`: a plan of the lab moves its variable and records its family, and that plan has another law on the CPU model.
+ * - `waits`: such a plan has no law on the CPU model, thus it waits for a Lab run with sufficient jobs.
+ * - `none`: no plan moves its variable and records its family.
+ *
+ * The command `waiting` of the lab uses the same rule. Only a plan of `GC_SUBJECT` records the family `gc` of a request.
  *
  * A layer with laws on another Node (`nodeLayers`) comes after the layers of the goal. It has only the variables of its laws.
  */
@@ -292,6 +337,7 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
     if (measures.length > 0) return new Set(measures.map((id) => START_FAMILIES[id] ?? START.id));
     return plan.subjects.includes(GC_SUBJECT) ? recorded : new Set([...recorded].filter((id) => id !== "gc"));
   };
+  const ran = new Set(laws.filter((law) => law.cpu === cpu).map((law) => planIdOf(law.id)));
   const layers = [...SUBJECTS.map((subject) => ({ subject, inGoal: true })), ...nodeLayers(laws, cpu).map((subject) => ({ subject, inGoal: false }))];
   return layers.map(({ subject, inGoal }) => {
     const mine = laws.filter((law) => law.cpu === cpu && subject.ids.includes(law.subject));
@@ -306,9 +352,10 @@ export const coverage = (laws: readonly LawEntry[], plans: readonly PlanEntry[],
       families.map((family): Cell => {
         const cellLaws = mine.filter((law) => law.variables.includes(row.id) && familyOf(law.measure, start) === family.id);
         const cellPlans = measuring.filter((plan) => plan.variable === row.id && familiesOf(plan).has(family.id));
-        const state: CellState = cellLaws.length > 0 ? "law" : cellPlans.length > 0 ? "measured" : "none";
+        const waiting = cellPlans.filter((plan) => !ran.has(plan.id));
+        const state: CellState = cellLaws.length > 0 ? "law" : cellPlans.length > waiting.length ? "measured" : cellPlans.length > 0 ? "waits" : "none";
         const goal = inGoal && VARIABLES.some((each) => each.id === row.id) && FAMILIES.some((each) => each.id === family.id);
-        return { subject: subject.id, row: row.id, family: family.id, state, goal, laws: cellLaws, plans: cellPlans };
+        return { subject: subject.id, row: row.id, family: family.id, state, goal, laws: cellLaws, plans: cellPlans, waiting };
       }),
     );
     return { subject, rows, families, cells };
@@ -327,6 +374,7 @@ export interface Tally {
   readonly cells: number;
   readonly law: number;
   readonly measured: number;
+  readonly waits: number;
   readonly none: number;
   readonly percent: number;
 }
@@ -335,7 +383,7 @@ export interface Tally {
 export const tally = (cells: readonly Cell[]): Tally => {
   const count = (state: CellState): number => cells.filter((each) => each.state === state).length;
   const law = count("law");
-  return { cells: cells.length, law, measured: count("measured"), none: count("none"), percent: cells.length === 0 ? 0 : (100 * law) / cells.length };
+  return { cells: cells.length, law, measured: count("measured"), waits: count("waits"), none: count("none"), percent: cells.length === 0 ? 0 : (100 * law) / cells.length };
 };
 
 /** This function gives the cells of the goal of some matrices: the cells of each variable of the goal and each family of the goal. */

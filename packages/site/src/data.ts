@@ -19,8 +19,8 @@ interface PlanFile {
   readonly cases: readonly { readonly subject: string }[];
   readonly laws?: {
     readonly class: string;
-    readonly variable: { readonly id: string };
-    readonly measures: readonly { readonly id: string; readonly knee?: KneeRule }[];
+    readonly variable: { readonly id: string; readonly unit: string };
+    readonly measures: readonly { readonly id: string; readonly knee?: KneeRule; readonly prediction?: { readonly low: number; readonly high: number; readonly why: string } }[];
   };
   readonly startLaws?: { readonly variable: { readonly id: string }; readonly measures: readonly { readonly id: string; readonly law: string }[] };
 }
@@ -57,6 +57,8 @@ export function planEntry(plan: PlanFile): PlanEntry {
     start: Object.fromEntries((plan.startLaws?.measures ?? []).map((each) => [each.law, each.id])),
     lawClass: plan.laws?.class,
     knees: Object.fromEntries((plan.laws?.measures ?? []).flatMap((each) => (each.knee === undefined ? [] : [[each.id, each.knee]]))),
+    measures: (plan.laws?.measures ?? []).map((each) => each.id),
+    predictions: Object.fromEntries((plan.laws?.measures ?? []).flatMap((each) => (each.prediction === undefined ? [] : [[each.id, { ...each.prediction, unit: plan.laws!.variable.unit }]]))),
   };
 }
 
