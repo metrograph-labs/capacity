@@ -104,6 +104,9 @@ describe("the dispatches", () => {
     expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
     expect(waitingSummaryOf(waiting, LAW_CPU, ["gc.share"])).toContain("The noise floor of `gc.share` has no limit.");
     expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
+    // the runs of a new harness come from the branch that pins it
+    expect(waitingSummaryOf(waiting, LAW_CPU, [], "feat/pin")).toContain("--ref feat/pin -f plans=gc-heap,rate,floor,floor-gc -f runs=24");
+    expect(dispatchOf(["rate"])).toContain("--ref main ");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });
 

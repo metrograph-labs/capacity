@@ -113,20 +113,28 @@ export const waitingGroups = (waiting: readonly WaitingPlan[], jobs: number = LA
   return groups.map((group) => [...group.plans, ...[FLOOR_PLAN, GC_FLOOR_PLAN].filter((id) => group.floors.has(id))]);
 };
 
-/** This function gives the command that starts the Lab runs of some plans on one CPU model, with no bench. */
-export const dispatchOf = (ids: readonly string[], cpu: string = LAW_CPU, jobs: number = LAW_PLAN_JOBS): string =>
-  `gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=${ids.join(",")} -f runs=${jobs} -f models=${cpu} -f bench=none`;
+/**
+ * This function gives the command that starts the Lab runs of some plans on one CPU model, with no bench. The branch `ref` gives the code
+ * and the harness of the runs. The default is `main`. A new harness needs the runs of its own branch.
+ */
+export const dispatchOf = (ids: readonly string[], cpu: string = LAW_CPU, jobs: number = LAW_PLAN_JOBS, ref: string = "main"): string =>
+  `gh workflow run lab.yml -R metrograph-labs/capacity --ref ${ref} -f plans=${ids.join(",")} -f runs=${jobs} -f models=${cpu} -f bench=none`;
 
 const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", harness: "Another harness", composition: "No composition" };
 
 /**
  * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
- * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit.
+ * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit. The commands start the runs of the branch `ref`.
  */
-export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU, noLimit: readonly FloorMeasure[] = measuresWithNoLimit()): string => {
+export const waitingSummaryOf = (
+  waiting: readonly WaitingPlan[],
+  cpu: string = LAW_CPU,
+  noLimit: readonly FloorMeasure[] = measuresWithNoLimit(),
+  ref: string = "main",
+): string => {
   if (waiting.length === 0) return `Each plan with laws has its laws on ${cpu}.\n`;
   const rows = waiting.map((each) => `| \`${each.plan}\` | ${REASONS[each.reason]} | ${each.laws} | ${each.minutes} |`);
-  const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu));
+  const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu, LAW_PLAN_JOBS, ref));
   return [
     `### The plans that wait for runs on ${cpu}: ${waiting.length}`,
     "",
