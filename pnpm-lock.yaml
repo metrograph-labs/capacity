@@ -262,8 +262,8 @@ importers:
         specifier: ^8.0.0
         version: 8.0.0
       '@mark1russell7/rigor-testkit':
-        specifier: ^0.3.12
-        version: 0.3.12(@opentelemetry/api@1.10.0)(fast-check@5.0.1)(vitest@5.1.2)
+        specifier: ^0.3.13
+        version: 0.3.14(@opentelemetry/api@1.10.0)(fast-check@5.0.1)(vitest@5.1.2)
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.12
@@ -1055,8 +1055,8 @@ packages:
       ltx:
         optional: true
 
-  '@mark1russell7/rigor-testkit@0.3.12':
-    resolution: {integrity: sha512-SkVjIl5KMerChkIRscyA1jxLhcTeAeHdjMXDnViCkfPco769O8+rvCYNV4CuqL87cyqha1Ygei3qhX4d4aQ/Gw==}
+  '@mark1russell7/rigor-testkit@0.3.14':
+    resolution: {integrity: sha512-uYNpruxhZKYmYizYol0W4va3jE5fQ1rpzZs0aCKGtSzqHxuYRdEBUOvC9eXnFIo+RGuBYGTzeWEqjJnb0XXHUA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -3656,7 +3656,7 @@ snapshots:
       '@mark1russell7/rigor-generators': 0.2.13
       '@opentelemetry/api': 1.10.0
 
-  '@mark1russell7/rigor-testkit@0.3.12(@opentelemetry/api@1.10.0)(fast-check@5.0.1)(vitest@5.1.2)':
+  '@mark1russell7/rigor-testkit@0.3.14(@opentelemetry/api@1.10.0)(fast-check@5.0.1)(vitest@5.1.2)':
     dependencies:
       '@mark1russell7/files': 0.0.16
       '@mark1russell7/optional': 1.10.1
