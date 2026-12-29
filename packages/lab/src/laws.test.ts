@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -605,12 +605,10 @@ describe("the laws of an overhead", () => {
 describe("the command of the laws", () => {
   // The plan rate has 39 forms of 6 laws, and each of its fits has a bootstrap.
   // Thus the test fits 40 points, the least count of a law: the 8 lowest rates of 5 jobs, the least count of jobs.
-  // The median of the plan has a known mark of a flat column (CAP-57). Thus the median of the jobs has one value in each run.
-  it("writes a correct law file of each measure of the plan rate from the folders of the jobs, and exits 0 for a known problem", () => {
+  it("writes a correct law file of each measure of the plan rate from the folders of the jobs, and exits 0", () => {
     const folder = mkdtempSync(join(tmpdir(), "capacity-laws-"));
     try {
-      const flat = (record: CaseRecord): CaseRecord => ({ ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, "latency.p50": { value: 0.3, unit: "ms" } } })) });
-      jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
+      jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8)));
       writeJob(folder, "lab-floor-1-1", FLOORS[0]!, []);
       [0.1, 0.12, 0.2, 0.15, 0.11].forEach((floor, k) =>
         writeJob(folder, `lab-floor-gc-${k + 1}-1`, timedOf("floor-gc", runOf(k + 30), EPYC, `2026-12-22T05:0${k}:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor }, problems: [] }), []),
@@ -628,17 +626,14 @@ describe("the command of the laws", () => {
       const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", folder, "--out", out, "--runs", "40", "--before", before], { encoding: "utf8" });
       expect(result.stderr).toBe("");
       expect(result.stdout).not.toContain("The problems:");
-      expect(result.stdout).toContain(escapeMarkdown("node-http/rate/epyc-7763/latency.p50: constants["));
-      expect(result.stdout).toContain(escapeMarkdown("(known until CAP-57)"));
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("### The laws of the plan rate");
       expect(result.stdout).toMatch(/\| `gc\.share` \| 5 \|.*\| 0\.1 to 0\.2 \| 0\.3 \|/);
       // the summary checks each new law against a held-out job, and the 5 jobs of this test are too few for a read
       const heldOut = result.stdout.split("### The laws against a job that they did not see")[1] ?? "";
-      expect(heldOut.match(/^\| node.*no read/gm)).toHaveLength(RATE.laws!.measures.filter((measure) => measure.known === undefined).length);
+      expect(heldOut.match(/^\| node.*no read/gm)).toHaveLength(RATE.laws!.measures.length);
       const files = readdirSync(join(out, "node-http", "rate", "epyc-7763")).sort();
-      expect(RATE.laws!.measures.filter((measure) => measure.known !== undefined).map((measure) => measure.id)).toEqual(["latency.p50"]);
-      expect(files).toEqual(RATE.laws!.measures.filter((measure) => measure.known === undefined).map((measure) => `${measure.id}.law.json`).sort());
+      expect(files).toEqual(RATE.laws!.measures.map((measure) => `${measure.id}.law.json`).sort());
       for (const name of files) {
         const law = readLaw(JSON.parse(readFileSync(join(out, "node-http", "rate", "epyc-7763", name), "utf8")));
         expect(law.tag).toBe("ok");
@@ -647,6 +642,29 @@ describe("the command of the laws", () => {
         expect(own).toMatchObject({ run: runOf(1), form: law.tag === "ok" ? law.value.form.id : "", points: 40 });
         expect(older).toMatchObject({ run: { url: OLD.url }, conditions: { node: "v24.0.0" } });
       }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("exits 0 for a known problem, and writes no law of its measure", () => {
+    const folder = mkdtempSync(join(tmpdir(), "capacity-laws-"));
+    try {
+      mkdirSync(join(folder, "records"));
+      // the median of the jobs has one value in each run, and the plan marks that flat column
+      const plansFolder = join(folder, "plans");
+      cpSync(fileURLToPath(new URL("../plans/", import.meta.url)), plansFolder, { recursive: true });
+      const marked = { ...RATE, laws: { ...RATE.laws!, measures: RATE.laws!.measures.filter((each) => each.id === "cpu.request" || each.id === "latency.p50").map((each) => (each.id === "latency.p50" ? { ...each, known: MARK } : each)) } };
+      writeFileSync(join(plansFolder, "rate.json"), JSON.stringify(marked));
+      const flat = (record: CaseRecord): CaseRecord => ({ ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, "latency.p50": { value: 0.3, unit: "ms" } } })) });
+      jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(join(folder, "records"), `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
+      writeJob(join(folder, "records"), "lab-floor-1-1", FLOORS[0]!, []);
+      const out = join(folder, "out");
+      const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", join(folder, "records"), "--out", out, "--runs", "40", "--before", join(folder, "none"), "--plans", plansFolder], { encoding: "utf8" });
+      expect([result.status, result.stderr]).toEqual([0, ""]);
+      expect(result.stdout).not.toContain("The problems:");
+      expect(result.stdout).toContain(escapeMarkdown("(known until CAP-57)"));
+      expect(readdirSync(join(out, "node-http", "rate", "epyc-7763"))).toEqual(["cpu.request.law.json"]);
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
