@@ -1,6 +1,6 @@
 // The new fit of a law from its own points (refit.ts), and the command `laws.main.ts refit`.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,7 +15,9 @@ const COMMAND = fileURLToPath(new URL("./laws.main.ts", import.meta.url));
 const { plans } = readPlans(fileURLToPath(new URL("../plans/", import.meta.url)));
 const MEDIAN = "node-http-service/overhead/xeon-6975p-c/latency.p50.overhead";
 const HEAP = "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/heap";
-const lawOf = (id: string): Law => readLawFile(join(LAWS, `${id}.law.json`));
+/** This file has the law of the median with its points. It is a fixture, because a new Lab run replaces the law file of the package. */
+const MEDIAN_FILE = fileURLToPath(new URL("../test/fixtures/median-overhead.law.json", import.meta.url));
+const lawOf = (id: string): Law => readLawFile(id === MEDIAN ? MEDIAN_FILE : join(LAWS, `${id}.law.json`));
 
 const folders: string[] = [];
 afterEach(() => folders.splice(0).forEach((each) => rmSync(each, { recursive: true, force: true })));
@@ -60,7 +62,8 @@ describe("the command refit", () => {
     const folder = mkdtempSync(join(tmpdir(), "capacity-refit-"));
     folders.push(folder);
     const file = join(folder, `${MEDIAN}.law.json`);
-    cpSync(dirname(join(LAWS, MEDIAN)), dirname(file), { recursive: true });
+    mkdirSync(dirname(file), { recursive: true });
+    cpSync(MEDIAN_FILE, file);
     const ran = run("--law", MEDIAN, "--laws", folder, "--runs", "60", "--seed", "2");
     expect([ran.status, ran.stderr]).toEqual([0, ""]);
     expect(ran.stdout).toContain(`${MEDIAN}: the form hinge before, and the form hinge now.`);
