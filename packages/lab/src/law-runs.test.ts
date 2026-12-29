@@ -103,6 +103,9 @@ describe("the dispatches", () => {
     expect(text).toContain("| `gc-heap` | No law | 0 |");
     expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
     expect(waitingSummaryOf(waiting, LAW_CPU, ["gc.share"])).toContain("The noise floor of `gc.share` has no limit.");
+    // the limits of the collector hold on the CPU model of the laws only
+    expect(waitingSummaryOf(waiting)).not.toContain("has no limit");
+    expect(waitingSummaryOf(waiting, "epyc-7763")).toContain("The noise floor of `gc.share` and `gc.pause.max` has no limit.");
     expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });

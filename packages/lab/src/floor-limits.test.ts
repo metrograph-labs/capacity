@@ -43,12 +43,15 @@ describe("floorLimitsOf", () => {
     expect(floorLimitsOf(jobs, ["cpu.request"])[0]?.limit).toBe(FLOOR_LIMITS["cpu.request"]);
   });
 
-  it("gives the limits of the collector again from the 7 jobs of the Lab run 52347290868, and each measure has a limit", () => {
+  it("gives the limits of the collector again from the 7 jobs of the Lab run 52347290868, and asks for no limit on their CPU model", () => {
     const share = [1.380935, 0.549907, 1.907469, 0.38318, 0.263059, 1.543214, 1.890922];
     const pause = [10.439096, 2.522273, 12.979527, 3.815399, 4.309659, 9.448874, 12.120254];
-    const jobs = share.map((floor, index) => timedOf("floor-gc", runOf(index + 1), "CPU A", `2026-12-28T0${index}:00:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor, "gc.pause.max.floor": pause[index]! }, problems: [] }));
+    const jobsOn = (cpu: string): readonly Timed[] => share.map((floor, index) => timedOf("floor-gc", runOf(index + 1), cpu, `2026-12-28T0${index}:00:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor, "gc.pause.max.floor": pause[index]! }, problems: [] }));
+    const jobs = jobsOn("Intel(R) Xeon(R) 6975P-C");
     expect(floorLimitsOf(jobs, GC_FLOOR_MEASURES).map((each) => [each.measure, each.jobs, each.limit])).toEqual(GC_FLOOR_MEASURES.map((measure) => [measure, 7, FLOOR_LIMITS[measure]]));
-    expect(measuresWithNoLimit()).toEqual([]);
+    // the limits hold on the CPU model of the run, and each other model needs its own
+    expect(floorLimitsOf(jobs)).toEqual([]);
+    expect(floorLimitsOf([...jobs, ...jobsOn("CPU A")]).map((each) => [each.measure, each.jobs, each.cpus])).toEqual(GC_FLOOR_MEASURES.map((measure) => [measure, 7, ["CPU A"]]));
   });
 
   it("asks for a limit of each measure that has none", () => {

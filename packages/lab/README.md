@@ -217,7 +217,7 @@ The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live h
 | `gc.share` | 3.552 % | 0.263 to 1.908 % |
 | `gc.pause.max` | 23.437 ms | 2.522 to 12.980 ms |
 
-The jobs are the jobs of the Lab run 52347290868. Each job used the Intel Xeon 6975P-C, thus the limits hold only for that model. The level of `gc.share` in these jobs is 1.5 to 2.0 %. The worst floor is as large as the level. Thus one job can miss a share that becomes two times larger.
+The jobs are the jobs of the Lab run 52347290868. Each job used the Intel Xeon 6975P-C, thus the limits hold only for that model (`FLOOR_LIMIT_CPUS`). On another model the check has no limit, and a gate gives no read. The level of `gc.share` in these jobs is 1.5 to 2.0 %. The worst floor is as large as the level. Thus one job can miss a share that becomes two times larger.
 
 The summary of the workflow `laws.yml` gives the limits that are not in `FLOOR_LIMITS` (`floorLimitsOf`). Each limit is the worst floor plus the spread of the floors, from 5 jobs or more. With fewer jobs, the summary tells the count of jobs and gives no limit. The command `laws.main.ts waiting` names the measures with no limit.
 
@@ -316,7 +316,8 @@ The Lab run 52347290868 is the first run of the two plans, on the Intel Xeon 697
 
 - The share is 0.25 % at 128 KiB for each request, and 12.4 % at 16 MiB. The interval at 16 MiB is 11.6 to 13.1 %.
 - The share leaves its floor at 237 KiB for each request. The interval is 148 to 411 KiB.
-- `gc.pause.max` has a law too. `latency.p90` has none: the shape of its form is at an end of its search in 27 of 1000 replicates, and the rule permits 25.
+- `gc.pause.max` has a law too. Do not read it below 256 KiB. At 128 KiB it gives -0.36 ms, and the jobs measured 0.43 to 0.57 ms. The error is smaller than the noise floor of 13 ms.
+- `latency.p90` has no law. The shape of its form is at an end of its search in 27 of 1000 replicates, and the rule permits 25.
 
 **The live heap has no law at this time.** 4 jobs of 24 got the CPU model, and a law needs 5. Thus no interval of the knee exists. This table has the median `gc.share` of the 3 runs of each case, in %:
 
@@ -364,7 +365,7 @@ The plan `together` moves 8 load variables at the same time (CAP-25). Each ladde
 
 The workflow `laws.yml` does the check when its runs have jobs of the plan `together` (`togetherOf`). It gives a result for `cpu.request`, `memory.high` and `latency.p50` on each CPU model:
 
-1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law, or a law of another harness, is a problem that names the law. Then the measure has no verdict.
+1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law, or a law of another harness, is a problem that names the law. Jobs of two designs or of two harness versions are a problem too. Then the measure has no verdict.
 2. `heldOutCheck` counts the demands with a measured value in the range of one more run. The composition holds when the count is not too small.
 3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
 4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares with the id of the run (`togetherSharesOf`).

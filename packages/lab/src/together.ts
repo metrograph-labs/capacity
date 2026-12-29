@@ -189,14 +189,19 @@ export interface LadderFacts {
   readonly harness: string | null;
 }
 
+/** This function tells if a law is from another version of the harness. A law or points with no version give false. */
+const otherHarness = (law: Law, harness: string | null): boolean => {
+  const own = law.conditions["harness"];
+  return harness !== null && own !== undefined && own !== harness;
+};
+
 /** This function gives the state of each law that the plan `together` needs, one ladder after the other. */
 export const ladderLawsOf = (laws: readonly Law[], { subject = TOGETHER_BASE.subject, model, harness }: LadderFacts): readonly LadderLaw[] =>
   [RATE_LADDER, ...LADDERS].flatMap(({ plan, variable, measures = TOGETHER_MEASURES }) =>
     measures.map((measure): LadderLaw => {
       const id = lawIdOf(subject, plan, model, measure);
       const found = laws.find((law) => law.id === id);
-      const own = found?.conditions["harness"];
-      const state = found === undefined ? "missing" : harness !== null && own !== undefined && own !== harness ? "harness" : "ready";
+      const state = found === undefined ? "missing" : otherHarness(found, harness) ? "harness" : "ready";
       return { variable, plan, measure, law: id, state };
     }),
   );
@@ -267,11 +272,19 @@ const designOf = (path: string, jobs: readonly LawJob[]): string | LawsProblem =
   return seeds.length === 1 ? (seeds[0] as string) : { code: "job", path, message: `The jobs are from ${seeds.length} designs: ${seeds.join(", ")}. Give the runs of one design to the fit.` };
 };
 
+/** This function gives the version of the harness of the jobs, or a problem for the jobs of two versions. Records with no version give null. */
+const harnessOf = (path: string, jobs: readonly LawJob[]): { readonly harness: string | null } | LawsProblem => {
+  const versions = [...new Set(jobs.flatMap(({ records }) => records.map(({ machine }) => machine.harness ?? null)))];
+  return versions.length <= 1 ? { harness: versions[0] ?? null } : { code: "job", path, message: `The jobs are from ${versions.length} versions of the harness: ${versions.map((each) => each ?? "no version").join(", ")}. Give the runs of one version to the fit.` };
+};
+
 /** This function gives the result of one measure from the jobs of one CPU model, or the first problem. */
 const resultOf = (subject: string, cpu: string, model: string, measure: TogetherMeasure, jobs: readonly LawJob[], laws: readonly Law[], options: LawsOptions): TogetherResult | LawsProblem => {
   const terms = pairLawsOf(togetherComposition(subject, model, measure).id, laws);
   const composition = togetherComposition(subject, model, measure, terms);
-  const harness = jobs[0]?.records[0]?.machine.harness ?? null;
+  const version = harnessOf(composition.id, jobs);
+  if ("code" in version) return version;
+  const { harness } = version;
   const needs = ladderLawsOf(laws, { subject, model, harness }).filter((each) => each.measure === measure && each.state !== "ready");
   if (needs.length > 0) {
     const list = (state: LadderState, text: string): readonly string[] => {
@@ -282,6 +295,8 @@ const resultOf = (subject: string, cpu: string, model: string, measure: Together
   }
   const design = designOf(composition.id, jobs);
   if (typeof design !== "string") return design;
+  const old = terms.filter((law) => otherHarness(law, harness));
+  if (old.length > 0) return { code: "law", path: composition.id, message: `These laws of two variables are not from the harness ${harness} of the points: ${old.map((law) => law.id).join(", ")}.` };
   const seen = terms.find((law) => law.conditions[DESIGN_CONDITION] === undefined || law.conditions[DESIGN_CONDITION] === design);
   if (seen !== undefined) return { code: "law", path: composition.id, message: `The points of the design "${design}" are not held out: the law ${seen.id} comes from them. Give jobs of a design with a new seed (\`TOGETHER_DESIGN\`).` };
   const points = pointsOf(jobs, measure);

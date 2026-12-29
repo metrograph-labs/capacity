@@ -196,6 +196,18 @@ describe("the check of the composed laws", () => {
     expect(old.problems.map((each) => each.message)).toEqual(TOGETHER_MEASURES.map((measure) => `The composition needs the laws of the ladders. These laws are not from the harness ${harness} of the points: node-http/alloc/${MODEL}/${measure}.`));
   });
 
+  it("gives no verdict of the jobs of two harness versions, and none with the law of a pair of another version", () => {
+    const at = (version: string, job: LawJob): LawJob => ({ ...job, records: job.records.map((record) => ({ ...record, machine: { ...record.machine, harness: version } })) });
+    const mixed = togetherOf(jobsOf(0).map((job, index) => (index === 4 ? at("0.0.1", job) : job)), LAWS, OPTIONS);
+    expect(mixed.results).toEqual([]);
+    expect(mixed.problems.map((each) => each.message)).toEqual(TOGETHER_MEASURES.map(() => `The jobs are from 2 versions of the harness: ${BASE.machine.harness}, 0.0.1. Give the runs of one version to the fit.`));
+    const pair = togetherOf(jobsOf(0.000_000_01), LAWS, OPTIONS).results[0]!.law!;
+    const next = jobsOf(0.000_000_01, EPYC, casesOf("together-2"), 61);
+    const old = togetherOf(next, [...LAWS, { ...pair, conditions: { ...pair.conditions, harness: "0.0.1" } }], OPTIONS);
+    expect(old.results.map((each) => each.measure)).toEqual(["memory.high", "latency.p50"]);
+    expect(old.problems.map((each) => each.message)).toEqual([`These laws of two variables are not from the harness ${BASE.machine.harness} of the points: ${pair.id}.`]);
+  });
+
   it("compares each result with its prediction", () => {
     // no pair in the memory: the prediction of a pair is wrong, and the other two are correct
     const lines = togetherSummaryOf(togetherOf(jobsOf(0), LAWS, OPTIONS)).split("\n");
@@ -255,14 +267,21 @@ describe("the README of the lab on the plan together", () => {
 
   it("tells that no run exists until a composition of the plan is on main, and then it has the shares with the id of the run", () => {
     const none = togetherSharesOf([]);
+    // the line of the run and one row of shares for each variable, in the form of `togetherSharesOf`
+    const missing = (text: string): readonly string[] => [
+      ...(/^The Lab runs? \d+(, \d+)*, on the CPU/m.test(text) ? [] : ["the run"]),
+      ...TOGETHER_GRID.map((each) => each.id).filter((id) => !new RegExp(`^\\| ${id} \\|( -?\\d+\\.\\d % / -?\\d+\\.\\d % \\|){3}$`, "m").test(text)),
+    ];
+    // the text of the first run of the collector is not the text of the shares
+    expect(missing(README.replaceAll(/^The Lab run .*$/gm, "The Lab run 1 is the first run."))).toContain("the run");
+    const shares = togetherSharesOf(togetherOf(jobsOf(0), LAWS, OPTIONS).results);
+    expect(missing(shares)).toEqual([]);
     const checked = readCompositions(packageFolder("compositions")).some((each) => each.id.split("/")[1] === TOGETHER_PLAN);
     if (checked) {
       expect(README).not.toContain(none);
-      expect(README).toMatch(/^The Lab runs? \d+/m);
+      expect(missing(README)).toEqual([]);
     } else expect(README).toContain(none);
-    const shares = togetherSharesOf(togetherOf(jobsOf(0), LAWS, OPTIONS).results);
     expect(shares).toContain(`The Lab runs ${runOf(60).url.split("/").at(-1)}, on the CPU`);
-    for (const { id } of TOGETHER_GRID) expect(shares).toMatch(new RegExp(`^\\| ${id} \\|( -?\\d+\\.\\d % / -?\\d+\\.\\d % \\|){3}$`, "m"));
   });
 });
 

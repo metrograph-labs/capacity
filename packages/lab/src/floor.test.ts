@@ -8,6 +8,9 @@ import { LOOP_MEASURES, type CaseRecord, type LoadMeasure, type LoopMeasure, typ
 /** The record of the case control/base of the Lab run 44453927945 on main. Each case of the plan floor has its load. */
 const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;
 
+/** The CPU model of the jobs that gave the limits of the collector. */
+const XEON = "Intel(R) Xeon(R) 6975P-C";
+
 /** The noise floors of the plan floor in each nightly Lab run on main, from the summary of its job. */
 const { nights: NIGHTS } = JSON.parse(readFileSync(new URL("../test/fixtures/floor-nights.json", import.meta.url), "utf8")) as {
   readonly nights: readonly { readonly run: number; readonly floors: Readonly<Partial<Record<FloorMeasure, number>>> }[];
@@ -120,8 +123,12 @@ describe("the check of the noise floor", () => {
     expect(verdictOf("floor-gc", records).problems).toEqual([]);
     // the differences of the pairs are 1 to 9 points of share: more noise than the limit
     const noisy = pairs.flatMap(({ a, b }, index) => [withGc(a, 2), withGc(b, 3 + 2 * index)]);
-    expect(verdictOf("floor-gc", noisy).problems.map((each) => `${each.code} ${each.path}`)).toEqual(["limit gc.share.floor"]);
-    expect(floorLimit("cpu.request")).toBe(FLOOR_LIMITS["cpu.request"]);
+    const on = (cpu: string): readonly CaseRecord[] => noisy.map((record) => ({ ...record, machine: { ...record.machine, cpu } }));
+    expect(verdictOf("floor-gc", on(XEON)).problems.map((each) => `${each.code} ${each.path}`)).toEqual(["limit gc.share.floor"]);
+    // the limits come from the jobs of one CPU model, thus the check has no limit on another one
+    expect(verdictOf("floor-gc", on("AMD EPYC 7763 64-Core Processor")).problems).toEqual([]);
+    expect([floorLimit("gc.share", XEON), floorLimit("gc.share", "AMD EPYC 7763 64-Core Processor")]).toEqual([FLOOR_LIMITS["gc.share"], undefined]);
+    expect(floorLimit("cpu.request", "each CPU")).toBe(FLOOR_LIMITS["cpu.request"]);
     // a run of a subject with no watch of its collector has the key with no value: a problem
     const silent = records.map((record, index) => (index === 0 ? eachRun(record, (run) => withMeasures(run, { "gc.share": null })) : record));
     expect(gcFloorCheck(silent).problems.map((each) => `${each.code} ${each.path}`)).toEqual(["read floor-gc/a1 run 0"]);
@@ -138,7 +145,7 @@ describe("the check of the noise floor", () => {
 
   it("accepts the noise of each night of main, and refuses more noise than the nights plus their spread", () => {
     for (const { run, floors } of NIGHTS) {
-      const over = Object.entries(floors).filter(([name, floor]) => floor > (floorLimit(name as FloorMeasure) ?? 0));
+      const over = Object.entries(floors).filter(([name, floor]) => floor > (floorLimit(name as FloorMeasure, "each CPU") ?? 0));
       expect({ run, over }).toEqual({ run, over: [] });
     }
     // the worst night plus the spread of the nights, rounded outward

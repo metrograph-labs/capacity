@@ -148,6 +148,8 @@ describe("the law files of the plans", () => {
       if (value.tag !== "ok") continue;
       expect([value.value.value, value.value.interval.low, value.value.interval.high].every(Number.isFinite)).toBe(true);
       expect(value.value.outside).toEqual([]);
+      // Only a difference can be below 0. A law of another measure can go below 0 by no more than the noise of its jobs.
+      if (plan.laws.base === undefined) expect(value.value.value).toBeGreaterThan(-(law.noise?.floor ?? 0));
       ends.push(Math.abs(value.value.value));
     }
     const residuals = law.fit.residuals;
