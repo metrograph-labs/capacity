@@ -11,6 +11,7 @@ import { windowOf } from "./cell.ts";
 import { CONTROL_CASES } from "./control.ts";
 import { FLOOR_IDS, FLOOR_PAIRS, floorPair } from "./floor.ts";
 import { expectedOf } from "./gate.ts";
+import { NET_MEASURES, tailNeed } from "./laws.ts";
 import {
   GATE_MISS,
   GATE_PLAN_JOBS,
@@ -179,14 +180,19 @@ describe("the plan files of the lab", () => {
     expect(rate?.triggers).toEqual([]);
     const cases = (rate?.cases ?? []) as readonly Case[];
     const rates = cases.map((each) => valueIn(each.demand.classes[0]!.rate, "{request}/s"));
-    expect(rates).toHaveLength(29);
+    expect(rates).toHaveLength(31);
     expect([rates[0], rates.at(-1)]).toEqual([100, 36_000]);
-    // the floor of the 90th percentile is near 734 requests each second: a rate on each side of it, not far from it
-    expect(rates.filter((value) => value > 500 && value < 1000)).toEqual([550, 750]);
-    // the rates rise, from 300 to 1000 in steps of a ratio of 1.4 or less, and from 4000 each step is 25 % of its rate or less
+    // from 100 to 1000, the rates are on equal steps of the logarithm: 8 steps of one decade
+    const low = rates.filter((value) => value <= 1000);
+    expect(low).toEqual(Array.from({ length: 9 }, (_, step) => Math.round(100 * 10 ** (step / 8))));
+    // the floor of the 90th percentile was near 734 requests each second: the rates 562 and 750 hold it
+    expect([low.filter((value) => value < 734).at(-1), low.find((value) => value > 734)]).toEqual([562, 750]);
+    // the 90th percentile keeps the point of each low rate: each run plans the arrivals that its tail needs, also with 4 deviations fewer
+    const tail = rate!.laws!.measures.find((measure) => measure.id === "latency.p90")!.tail!;
+    for (const each of cases) expect(arrivalsOf(each) - 4 * Math.sqrt(arrivalsOf(each))).toBeGreaterThanOrEqual(tailNeed(tail, 0.9));
+    // the rates rise, and from 4000 each step is 25 % of its rate or less
     rates.slice(1).forEach((value, index) => {
       expect(value).toBeGreaterThan(rates[index]!);
-      if (rates[index]! >= 300 && value <= 1000) expect(value / rates[index]!).toBeLessThanOrEqual(1.4);
       if (rates[index]! >= 4000) expect(value / rates[index]!).toBeLessThanOrEqual(1.25);
     });
     // each case is the first case at its own rate: one class of the bare request, on a pool of 64 connections
@@ -198,12 +204,22 @@ describe("the plan files of the lab", () => {
       expect(each.demand.classes.map((entry) => [entry.id, entry.request])).toEqual([["rate", {}]]);
       expect({ ...each, id: first.id, title: first.title, demand: first.demand }).toEqual(first);
     });
-    // the case with the most arrivals: 4 runs of 36000 arrivals, with the warm-up run
-    expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBe(144_000);
-    expect(144_000).toBeLessThanOrEqual(MAX_ARRIVALS);
-    // 29 cases: each one 4 runs with the warm-up, each run in a window of 2 x 1 s and a drain of 30 s
-    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((29 * 4 * 32) / 60));
+    // each run is longer than 1 s, as in the other plans of a light load
+    expect(first.duration).toEqual({ value: 4, unit: "s" });
+    // the case with the most arrivals: 4 runs of 4 s at 36000 requests each second, with the warm-up run
+    expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBe(576_000);
+    expect(MAX_ARRIVALS).toBeGreaterThanOrEqual(576_000);
+    // 31 cases: each one 4 runs with the warm-up, each run in a window of 2 x 4 s and a drain of 30 s
+    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((31 * 4 * 38) / 60));
     expect(planMinutes(rate!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+  });
+
+  it("fit each measure with an idle part net of the idle base, in the plans of the request rate and of the overhead", () => {
+    const { plans } = readPlans(PLANS);
+    for (const id of ["rate", "overhead"]) {
+      const { measures } = plans.find((each) => each.id === id)!.laws!;
+      expect(measures.filter((measure) => measure.net === true).map((measure) => measure.id), id).toEqual(NET_MEASURES);
+    }
   });
 
   it("have the plan of the process age, with the check of the rate, by hand only: one load for longer and longer runs", () => {
@@ -345,6 +361,27 @@ describe("the plan files of the lab", () => {
     }
     expect(plan?.startLaws?.variable.id).toBe("burst");
     expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchCores", "watchPeak", "watchHeapPeak"]);
+  });
+
+  it("have a plan of the time of a burst: the point of 35 events each second for 60 s is in the two plans of a burst", () => {
+    const { plans } = readPlans(PLANS);
+    const [byRate, byTime] = ["alerts-start-burst", "alerts-start-burst-time"].map((id) => plans.find((each) => each.id === id)!);
+    const [rates, times] = [byRate!, byTime!].map((plan) => plan.cases.filter(isStartCase)[0]!);
+    // Two plans with one shared point give the peak of the memory over the rate and over the time. The two differ in no other amount.
+    const shared = rates!.points.find((point) => point.at["burst"]!.value === 35)!;
+    expect(times!.points.map((point) => point.at)).toContainEqual(shared.at);
+    for (const point of times!.points) expect({ ...point.at, burstTime: shared.at["burstTime"] }).toEqual(shared.at);
+    expect([times!.arms, times!.seeder, times!.seed, times!.target]).toEqual([rates!.arms, rates!.seeder, rates!.seed, rates!.target]);
+    const seconds = times!.points.map((point) => valueIn(point.at["burstTime"]!, "s"));
+    expect(seconds).toEqual([...new Set(seconds)].sort((a, b) => a - b));
+    expect([seconds.filter((each) => each < 60).length, seconds.filter((each) => each > 60).length].every((count) => count >= 3)).toBe(true);
+    // 5 jobs give the 40 points of a law, and the watch ends at least 60 s after the longest burst
+    expect(byTime!.jobs! * seconds.length).toBeGreaterThanOrEqual(40);
+    for (const point of times!.points) expect(valueIn(times!.watch, "s") - valueIn(point.at["burstStart"]!, "s") - valueIn(point.at["burstTime"]!, "s")).toBeGreaterThanOrEqual(60);
+    expect(byTime!.startLaws?.variable).toEqual({ id: "burstTime", unit: "s", scale: "log" });
+    expect(byTime!.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchPeak", "watchHeapPeak"]);
+    expect([byTime!.triggers, planProblems(byTime!)]).toEqual([[], []]);
+    expect(planMinutes(byTime!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
   });
 
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {
