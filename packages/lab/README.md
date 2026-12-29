@@ -1931,6 +1931,13 @@ The plan `alerts-start-burst` gives the memory of a short burst of events. The h
 - The file `limits/alerts-burst.reach.json` asks which burst passes the memory of the machine and the heap limit. It also asks for the two peaks at 34.7 events each second. Its answers hold for the base of the plan: a log of 16 MiB, 10 feeds, 10 persons and 10 open incidents. The compositions give them for a different load.
 - The plan has no run yet, thus the catalog has no law from it, and the reach file has no answer.
 
+The plan `alerts-start-burst-time` holds the rate of the burst at 35 events each second and moves its time.
+
+- The time has 9 rungs from 10 to 180 s. The watch is 300 s, thus it holds the longest burst and 60 s after it.
+- The point of 35 events each second for 60 s is in the two plans. Each other amount is the same in the two. Thus the two laws give the peak of the memory over the rate and over the time.
+- The compositions read only the law over the rate, for a burst of 60 s. A composition adds its terms, and a sum does not hold a rate times a time.
+- The plan has no run yet.
+
 A person starts a plan by hand, for example with 5 runs:
 
 ```sh

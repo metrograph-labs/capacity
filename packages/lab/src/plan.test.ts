@@ -355,6 +355,27 @@ describe("the plan files of the lab", () => {
     expect(plan?.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchCores", "watchPeak", "watchHeapPeak"]);
   });
 
+  it("have a plan of the time of a burst: the point of 35 events each second for 60 s is in the two plans of a burst", () => {
+    const { plans } = readPlans(PLANS);
+    const [byRate, byTime] = ["alerts-start-burst", "alerts-start-burst-time"].map((id) => plans.find((each) => each.id === id)!);
+    const [rates, times] = [byRate!, byTime!].map((plan) => plan.cases.filter(isStartCase)[0]!);
+    // Two plans with one shared point give the peak of the memory over the rate and over the time. The two differ in no other amount.
+    const shared = rates!.points.find((point) => point.at["burst"]!.value === 35)!;
+    expect(times!.points.map((point) => point.at)).toContainEqual(shared.at);
+    for (const point of times!.points) expect({ ...point.at, burstTime: shared.at["burstTime"] }).toEqual(shared.at);
+    expect([times!.arms, times!.seeder, times!.seed, times!.target]).toEqual([rates!.arms, rates!.seeder, rates!.seed, rates!.target]);
+    const seconds = times!.points.map((point) => valueIn(point.at["burstTime"]!, "s"));
+    expect(seconds).toEqual([...new Set(seconds)].sort((a, b) => a - b));
+    expect([seconds.filter((each) => each < 60).length, seconds.filter((each) => each > 60).length].every((count) => count >= 3)).toBe(true);
+    // 5 jobs give the 40 points of a law, and the watch ends at least 60 s after the longest burst
+    expect(byTime!.jobs! * seconds.length).toBeGreaterThanOrEqual(40);
+    for (const point of times!.points) expect(valueIn(times!.watch, "s") - valueIn(point.at["burstStart"]!, "s") - valueIn(point.at["burstTime"]!, "s")).toBeGreaterThanOrEqual(60);
+    expect(byTime!.startLaws?.variable).toEqual({ id: "burstTime", unit: "s", scale: "log" });
+    expect(byTime!.startLaws?.measures.map((measure) => measure.id)).toEqual(["watchPeak", "watchHeapPeak"]);
+    expect([byTime!.triggers, planProblems(byTime!)]).toEqual([[], []]);
+    expect(planMinutes(byTime!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+  });
+
   it("have the plan of the start of alerts from its contract: the arms on the commit of the seeder, the seed of the contract", () => {
     // The run 45044576905 compared this case with the same start through the start subject of the lab. The two agreed, thus CAP-62 deleted the subject case.
     const plan = readPlans(PLANS).plans.find((each) => each.id === "alerts-start-app");
