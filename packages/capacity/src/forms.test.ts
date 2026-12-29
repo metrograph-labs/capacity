@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checkLaw } from "./check.ts";
 import {
@@ -120,8 +120,8 @@ describe("formOf", () => {
 });
 
 describe("formValues", () => {
-  it.each(FORMS.map((each) => [each.id, each] as const))("gives the value of the form %s in plain arithmetic", (_, catalog) => {
-    fc.assert(
+  it.each(FORMS.map((each) => [each.id, each] as const))("gives the value of the form %s in plain arithmetic", async (_, catalog) => {
+    await fc.assert(
       fc.property(fc.double({ min: 100, max: 4000, noNaN: true }), (x) => {
         const expected = PLAIN[catalog.id]!(x, CONSTANTS[catalog.id]!);
         const [actual] = values(catalog, [x], CONSTANTS[catalog.id]!);
@@ -137,9 +137,9 @@ describe("formValues", () => {
 });
 
 describe("formSlopes", () => {
-  it.each(FORMS.map((each) => [each.id, each] as const))("gives the slope of the form %s, as a central difference does", (_, catalog) => {
+  it.each(FORMS.map((each) => [each.id, each] as const))("gives the slope of the form %s, as a central difference does", async (_, catalog) => {
     const constants = CONSTANTS[catalog.id]!;
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 100, max: 4000, noNaN: true }), (x) => {
         const h = 1e-3;
         // a difference across the knee of the hinge is not its slope
@@ -223,8 +223,8 @@ describe("separableOf", () => {
     expect(separableOf(form("queue"), XS).design([34], [34])).toBeNull();
   });
 
-  it("starts each shape constant inside its bounds", () => {
-    fc.assert(
+  it("starts each shape constant inside its bounds", async () => {
+    await fc.assert(
       fc.property(fc.uniqueArray(fc.double({ min: 0.5, max: 1e6, noNaN: true }), { minLength: 3, maxLength: 30 }), (xs) => {
         for (const catalog of FORMS) {
           for (const shape of separableOf(catalog, xs).shapes) {
@@ -281,7 +281,7 @@ describe("startOf", () => {
   // A form that holds another form as a special case fits at least as well. Least squares finds the
   // best constants of the terms, the grid of each larger form holds the smaller form, and the refine
   // does not increase the sum of the squared residuals.
-  it("orders the residuals of nested forms", () => {
+  it("orders the residuals of nested forms", async () => {
     const nested: readonly (readonly [string, string])[] = [
       ["linear", "constant"],
       ["power", "linear"],
@@ -291,7 +291,7 @@ describe("startOf", () => {
       ["queue", "constant"],
       ["drift", "linear"],
     ];
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.double({ min: -100, max: 100, noNaN: true }), { minLength: XS.length, maxLength: XS.length }), (ys) => {
         const scale = ys.reduce((sum, y) => sum + y * y, 0);
         for (const [larger, smaller] of nested) {

@@ -1,6 +1,6 @@
 import type { Result } from "@mark1russell7/optional";
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { costLaw, cpuComposition, memoryLaw, rowsOf } from "./composition.fixture.ts";
 import type { Composition } from "./composition.ts";
@@ -139,8 +139,8 @@ describe("the share where a limit binds", () => {
     expect(Object.fromEntries(reach.limits.map(({ limit, binds }) => [limit, binds]))).toEqual({ cpu: 0, memory: 1 });
   });
 
-  it("adds to 1 over the limits at each demand", () => {
-    fc.assert(
+  it("adds to 1 over the limits at each demand", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 1, max: 4000 }), uniformDouble({ min: 1, max: 80_000 }), (rate, connections) => {
         const rule = must(scaleRule(MODEL, demandOf(rate, connections), { steps: 16, most: 8 }));
         expect(sum(rule.limits)).toBeCloseTo(1, 12);
@@ -170,8 +170,8 @@ describe("the reach of a count", () => {
     expect(reach.limits.find(({ limit }) => limit === "memory")?.factor.value).toBeCloseTo((4 * 1024 * 0.8 - 40) / 100, 6);
   });
 
-  it("agrees with the scale rule: the count holds the load, and one less instance does not", () => {
-    fc.assert(
+  it("agrees with the scale rule: the count holds the load, and one less instance does not", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 0.05, max: 40 }), (factor) => {
         const demand = must(scaleDemand(DEMAND, factor));
         const rule = must(scaleRule(MODEL, demand, { steps: 32 }));
@@ -217,8 +217,8 @@ describe("the scale ladder", () => {
     expect(ladder.limits[1]?.rows[0]).toBeCloseTo(MEMORY_SHARE, 9);
   });
 
-  it("agrees with the scale rule and the reach of a count at each factor of its range", () => {
-    fc.assert(
+  it("agrees with the scale rule and the reach of a count at each factor of its range", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 0.01, max: 100 }), fc.integer({ min: 1, max: 600 }), (factor, count) => {
         const demand = must(scaleDemand(DEMAND, factor));
         agree(must(ladder.ruleAt(factor)), must(scaleRule(MODEL, demand, { steps: 32 })), "rule");
@@ -233,11 +233,11 @@ describe("the scale ladder", () => {
     const HELD = demandOf(9000, 2000);
     const wholes: readonly (readonly string[])[] = [["connections"], ["read"], ["read", "connections"]];
 
-    it("agrees with the scale rule and the reach of a count at each factor of its range", () => {
+    it("agrees with the scale rule and the reach of a count at each factor of its range", async () => {
       for (const whole of wholes) {
         const options = { steps: 32, most: 64, whole };
         const held = must(scaleLadder(MODEL, HELD, RANGE, options));
-        fc.assert(
+        await fc.assert(
           fc.property(uniformDouble({ min: 0.01, max: 100 }), fc.integer({ min: 1, max: 6 }), (factor, count) => {
             const demand = must(scaleDemand(HELD, factor));
             agree(must(held.ruleAt(factor)), must(scaleRule(MODEL, demand, options)), `rule of ${whole.join()}`);

@@ -1,6 +1,6 @@
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
 import { space } from "@mark1russell7/vex";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { amountRowOf, amountTest, rowOf, searchGrid, type Curve } from "./knee.ts";
 import { KEY_LISTS, listSpace } from "./program.ts";
@@ -53,8 +53,8 @@ const counted = (row: Row): { readonly curve: Curve; readonly reads: () => numbe
 };
 
 describe("amountRowOf", () => {
-  it("gives the first break of rowOf with amountTest, and tells the same reason of the break", () => {
-    fc.assert(
+  it("gives the first break of rowOf with amountTest, and tells the same reason of the break", async () => {
+    await fc.assert(
       fc.property(rows, fc.constantFrom(16, 64), (row, steps) => {
         const grid = gridOf(steps);
         const curve: Curve = (loads) => loads.map(row.at);

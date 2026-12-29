@@ -2,7 +2,7 @@ import type { Result } from "@mark1russell7/optional";
 import type { Quantity } from "@mark1russell7/quantity";
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
 import { checkRelations, composeRelations, equivariant, invariant, withinTolerance } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { catalogLaws, cpuComposition } from "./composition.fixture.ts";
 import { compositionValue, type Composition, type CompositionTerm, type CompositionValue } from "./composition.ts";
@@ -121,8 +121,8 @@ const nest = equivariant<Case, Shape, number>("the terms in a nested composition
 });
 
 describe("the laws of a composition", () => {
-  it("holds the laws of a factor, of the order of the terms and of a nested composition", () => {
-    checkRelations<Case, Shape>(
+  it("holds the laws of a factor, of the order of the terms and of a nested composition", async () => {
+    await checkRelations<Case, Shape>(
       (input) => shapeOf(valueOf(input)),
       [
         factor,
@@ -143,8 +143,8 @@ describe("the laws of a composition", () => {
     // The test takes about 3 s on a CI runner when nothing else runs. The 21 test files share 4 CPUs, so the limit is 30 s.
   }, 30_000);
 
-  it("gives the sum of its parts, and holds the value in its interval", () => {
-    fc.assert(
+  it("gives the sum of its parts, and holds the value in its interval", async () => {
+    await fc.assert(
       fc.property(cases, (input) => {
         const found = valueOf(input);
         const sum = found.parts.reduce((total, part) => total + part.value, 0);
@@ -164,8 +164,8 @@ describe("the laws of a composition of constant costs", () => {
   /** The interval of a sum is not the sum of the intervals. A sum of two demands keeps the sum of the values and of the replicates. */
   const sumNear = (a: Shape, b: Shape): boolean => near({ value: a.value, replicates: a.replicates }, { value: b.value, replicates: b.replicates });
 
-  it("scales with the demand, and adds over a sum of two demands", () => {
-    checkRelations<Demand, Shape>(
+  it("scales with the demand, and adds over a sum of two demands", async () => {
+    await checkRelations<Demand, Shape>(
       costs,
       [
         equivariant<Demand, Shape, number>("a scale of the demand", {

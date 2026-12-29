@@ -1,6 +1,6 @@
 import type { Result } from "@mark1russell7/optional";
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { costLaw, cpuComposition } from "./composition.fixture.ts";
 import { sampleInstance } from "./instance.fixture.ts";
@@ -59,8 +59,8 @@ describe("requestCost", () => {
     }
   });
 
-  it("holds its laws at each load and price: the full cost is the lowest, and the cost follows the price", () => {
-    fc.assert(
+  it("holds its laws at each load and price: the full cost is the lowest, and the cost follows the price", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 1, max: 50_000 }), uniformDouble({ min: 0.001, max: 10 }), uniformDouble({ min: 0.1, max: 10 }), (rate, price, by) => {
         const one = must(requestCost(MODEL, demandOf(rate), { value: price, unit: "EUR/h" }));
         const more = must(requestCost(MODEL, demandOf(rate), { value: price * by, unit: "EUR/h" }));

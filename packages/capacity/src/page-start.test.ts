@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { pageStart, pageStartKnees, type PageDevice, type PageLoad } from "./page-start.ts";
 
@@ -40,12 +40,12 @@ describe("the cost of a page start", () => {
     expect(pageStart({ ...PAGE, files: 60 }, { ...PHONE, connections: Number.POSITIVE_INFINITY }).trips).toBe(2);
   });
 
-  it("gives the round trips of a count of each round", () => {
-    fc.assert(fc.property(loads, devices, (load, device) => void expect(pageStart(load, device).trips).toBe(byRounds(load, device.connections))));
+  it("gives the round trips of a count of each round", async () => {
+    await fc.assert(fc.property(loads, devices, (load, device) => void expect(pageStart(load, device).trips).toBe(byRounds(load, device.connections))));
   });
 
-  it("does not fall when a part of the load grows", () => {
-    fc.assert(
+  it("does not fall when a part of the load grows", async () => {
+    await fc.assert(
       fc.property(loads, loads, devices, (load, more, device) => {
         const larger = { bytes: load.bytes + more.bytes, files: load.files + more.files, levels: load.levels + more.levels, textBytes: load.textBytes + more.textBytes };
         const [a, b] = [pageStart(load, device), pageStart(larger, device)];
@@ -64,9 +64,9 @@ describe("the cost of a page start", () => {
 });
 
 describe("the knees of a page start", () => {
-  it("gives the count of files where one more file adds a round trip", () => {
+  it("gives the count of files where one more file adds a round trip", async () => {
     expect(pageStartKnees({ ...PAGE, levels: 3 }, PHONE).files).toBe(12);
-    fc.assert(
+    await fc.assert(
       fc.property(loads, devices, (load, device) => {
         const { files } = pageStartKnees(load, device);
         const trips = pageStart(load, device).trips;
@@ -77,9 +77,9 @@ describe("the knees of a page start", () => {
     );
   });
 
-  it("gives the bytes that take as long as the round trips", () => {
+  it("gives the bytes that take as long as the round trips", async () => {
     expect(pageStartKnees(PAGE, PHONE).bytes).toBe(200_000);
-    fc.assert(
+    await fc.assert(
       fc.property(loads, devices, (load, device) => {
         const { bytes } = pageStartKnees(load, device);
         const start = pageStart({ ...load, bytes }, device);

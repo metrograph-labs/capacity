@@ -1,5 +1,5 @@
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { costLaw, cpuComposition, memoryLaw, rowsOf } from "./composition.fixture.ts";
 import type { Composition } from "./composition.ts";
@@ -122,8 +122,8 @@ describe("the live check", () => {
     expect(liveCheck({ ...MODEL, compositions: [memoryOf] }, demandOf(3000), stateOf(2, 1))).toMatchObject({ tag: "err", error: { code: "measure" } });
   });
 
-  it("holds its laws at each load: the load of the next step does not depend on the live load", () => {
-    fc.assert(
+  it("holds its laws at each load: the load of the next step does not depend on the live load", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 100, max: 3900 }), (rate) => {
         const check = checkOf(demandOf(rate, 10), stateOf(2, (rate * 0.5) / 2000, 40.25));
         expect((check.next.factor.value ?? Number.NaN) * rate).toBeCloseTo(4000, 2);

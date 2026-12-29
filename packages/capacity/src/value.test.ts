@@ -1,6 +1,6 @@
 import { quantile } from "@mark1russell7/rigor-statistics";
 import { app, lit, ref } from "@mark1russell7/vex";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Law } from "./law.ts";
 import { fallingLaw, hinge, hingeOf, sampleLaw, wave } from "./sample.fixture.ts";
@@ -200,11 +200,11 @@ describe("the run range at one load", () => {
     expect(at(one, 1000, "load").spread).toBe("all");
   });
 
-  it("has the size of the residuals as its scale, and does not change with the order of the points (property test)", () => {
+  it("has the size of the residuals as its scale, and does not change with the order of the points (property test)", async () => {
     const law = spreadLaw({ 100: 0.02, 1000: 0.05, 4000: 0.3 });
     const base = at(law, 1500, "load");
     const order = law.fit.residuals.map((_, index) => index);
-    fc.assert(
+    await fc.assert(
       fc.property(fc.shuffledSubarray(order, { minLength: order.length }), fc.double({ min: 0.1, max: 3, noNaN: true }), (rows, factor) => {
         const other: Law = {
           ...law,

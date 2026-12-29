@@ -2,7 +2,7 @@ import type { Result } from "@mark1russell7/optional";
 import { convert, scale as times, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
 import { checkRelations, equivariant, invariant, permutationInvariant, withinTolerance } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Instance, Limit, LimitProblem } from "./instance.ts";
 import { limitAmount, limitUse, limitUses } from "./limit.ts";
@@ -109,16 +109,16 @@ const followsHeadroom = (use: (given: Case) => number, given: Case): boolean => 
 };
 
 describe("the laws of the use of one limit", () => {
-  it("follows the value and the ceiling, in each unit", () => {
-    checkRelations<Case, number>(useOf, [valueScale, valueUnit, ceilingScale, ceilingUnit], cases);
+  it("follows the value and the ceiling, in each unit", async () => {
+    await checkRelations<Case, number>(useOf, [valueScale, valueUnit, ceilingScale, ceilingUnit], cases);
   });
 
-  it("is the value divided by the ceiling, divided by the share that is not headroom", () => {
-    fc.assert(fc.property(cases, (given) => followsHeadroom(useOf, given)));
+  it("is the value divided by the ceiling, divided by the share that is not headroom", async () => {
+    await fc.assert(fc.property(cases, (given) => followsHeadroom(useOf, given)));
   });
 
-  it("does not go down when the headroom goes up", () => {
-    fc.assert(
+  it("does not go down when the headroom goes up", async () => {
+    await fc.assert(
       fc.property(cases, headrooms, (given, headroom) => {
         const other = useOf({ ...given, limit: { ...given.limit, headroom } });
         return headroom >= given.limit.headroom ? other >= useOf(given) : other <= useOf(given);
@@ -126,8 +126,8 @@ describe("the laws of the use of one limit", () => {
     );
   });
 
-  it("holds exactly when the use is 1 or less", () => {
-    fc.assert(
+  it("holds exactly when the use is 1 or less", async () => {
+    await fc.assert(
       fc.property(cases, (given) => {
         const use = must(limitUse(given.limit, given.instance, given.value));
         return use.holds === use.use <= 1 && use.use >= 0;
@@ -135,8 +135,8 @@ describe("the laws of the use of one limit", () => {
     );
   });
 
-  it("has a use of 1 at the amount of the limit, and holds there", () => {
-    fc.assert(
+  it("has a use of 1 at the amount of the limit, and holds there", async () => {
+    await fc.assert(
       fc.property(cases, (given) => {
         const amount = must(limitAmount(given.limit, given.instance));
         expect(must(limitUse(given.limit, given.instance, amount))).toMatchObject({ use: 1, holds: true, amount });
@@ -144,8 +144,8 @@ describe("the laws of the use of one limit", () => {
     );
   });
 
-  it("does not hold a value above the amount of the limit", () => {
-    fc.assert(
+  it("does not hold a value above the amount of the limit", async () => {
+    await fc.assert(
       fc.property(cases, uniformDouble({ min: 1.001, max: 100 }), (given, by) => {
         const amount = must(limitAmount(given.limit, given.instance));
         return !must(limitUse(given.limit, given.instance, times(amount, by))).holds;
@@ -169,8 +169,8 @@ describe("the laws of the uses of some limits", () => {
   /** This function gives the use of each limit of a list, by the id of the limit. */
   const byLimit = (list: readonly Case[]): Readonly<Record<string, number>> => Object.fromEntries(usesOf(list).map((use) => [use.limit, use.use]));
 
-  it("gives the use of each limit alone, from the largest to the smallest", () => {
-    fc.assert(
+  it("gives the use of each limit alone, from the largest to the smallest", async () => {
+    await fc.assert(
       fc.property(lists, (list) => {
         const uses = usesOf(list);
         const alone = Object.fromEntries(list.map((given) => [given.limit.id, useOf(given)]));
@@ -182,16 +182,16 @@ describe("the laws of the uses of some limits", () => {
     );
   });
 
-  it("gives the same use of each limit for each order of the limits", () => {
-    checkRelations<readonly Case[], Readonly<Record<string, number>>>(
+  it("gives the same use of each limit for each order of the limits", async () => {
+    await checkRelations<readonly Case[], Readonly<Record<string, number>>>(
       byLimit,
       [permutationInvariant<Case, Readonly<Record<string, number>>>({ name: "the order of the limits", equal: near })],
       lists,
     );
   });
 
-  it("gives the limits in one order for each order of the list, when no two uses are equal", () => {
-    fc.assert(
+  it("gives the limits in one order for each order of the list, when no two uses are equal", async () => {
+    await fc.assert(
       fc.property(lists, (list) => {
         const uses = usesOf(list);
         fc.pre(new Set(uses.map((use) => use.use)).size === uses.length);
@@ -200,8 +200,8 @@ describe("the laws of the uses of some limits", () => {
     );
   });
 
-  it("divides the use of each resource by the factor of a larger instance, and keeps the use of a fixed amount", () => {
-    fc.assert(
+  it("divides the use of each resource by the factor of a larger instance, and keeps the use of a fixed amount", async () => {
+    await fc.assert(
       fc.property(lists, factors, (list, by) => {
         const before = byLimit(list);
         const larger = list.map((given) => (given.kind.resource === undefined ? given : withCeiling(given, times(ceilingOf(given), by))));
@@ -215,16 +215,16 @@ describe("the laws of the uses of some limits", () => {
 });
 
 describe("the control of the laws", () => {
-  it("finds a use that does not read the unit of the value", () => {
+  it("finds a use that does not read the unit of the value", async () => {
     // A wrong use: the number of the value, divided by the number of the amount of the limit.
     const wrong = (given: Case): number => given.value.value / must(limitAmount(given.limit, given.instance)).value;
-    expect(() => checkRelations<Case, number>(wrong, [valueUnit], cases)).toThrow(/the value in a different unit/);
-    expect(() => checkRelations<Case, number>(wrong, [ceilingUnit], cases)).toThrow(/the ceiling in a different unit/);
+    await expect(() => checkRelations<Case, number>(wrong, [valueUnit], cases)).rejects.toThrow(/the value in a different unit/);
+    await expect(() => checkRelations<Case, number>(wrong, [ceilingUnit], cases)).rejects.toThrow(/the ceiling in a different unit/);
   });
 
-  it("finds a use that keeps no headroom", () => {
+  it("finds a use that keeps no headroom", async () => {
     // A wrong use: the value divided by the whole ceiling.
     const wrong = (given: Case): number => useOf({ ...given, limit: { ...given.limit, headroom: 0 } });
-    expect(() => fc.assert(fc.property(cases, (given) => followsHeadroom(wrong, given)))).toThrow(/Property failed/);
+    await expect(() => fc.assert(fc.property(cases, (given) => followsHeadroom(wrong, given)))).rejects.toThrow(/Property failed/);
   });
 });
