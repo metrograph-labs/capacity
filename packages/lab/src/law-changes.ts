@@ -74,7 +74,7 @@ export interface ChangesFile {
 const sameValue = (a: ConditionValue | undefined, b: ConditionValue | undefined): boolean =>
   typeof a === "object" && typeof b === "object" ? a.value === b.value && a.unit === b.unit : a === b;
 
-const textOf = (value: ConditionValue | undefined): string | null => (value === undefined ? null : typeof value === "object" ? `${value.value} ${value.unit}` : String(value));
+const conditionText = (value: ConditionValue | undefined): string | null => (value === undefined ? null : typeof value === "object" ? `${value.value} ${value.unit}` : String(value));
 
 /** This function gives the low end, the middle and the high end of the loads that the two laws share. Two laws with no load in common give a text. */
 const sharedLoads = (before: Law, after: Law): readonly Readonly<Record<string, number>>[] | string => {
@@ -111,7 +111,7 @@ export const lawChangeRead = (law: Law, before: Law | undefined, cause?: string)
   if (isSameRun(before, law)) return { ...head, state: "waits", packages: [], conditions: [], points: [] };
   const names = [...new Set([...Object.keys(before.conditions), ...Object.keys(law.conditions)])].filter((name) => !RUN_CONDITIONS.has(name) && !sameValue(before.conditions[name], law.conditions[name])).sort();
   const facts = {
-    packages: names.filter((name) => CHECKED_PACKAGES.includes(name)).map((name) => ({ name, before: textOf(before.conditions[name]), after: textOf(law.conditions[name]) })),
+    packages: names.filter((name) => CHECKED_PACKAGES.includes(name)).map((name) => ({ name, before: conditionText(before.conditions[name]), after: conditionText(law.conditions[name]) })),
     conditions: names.filter((name) => !CHECKED_PACKAGES.includes(name)),
   };
   const loads = sharedLoads(before, law);

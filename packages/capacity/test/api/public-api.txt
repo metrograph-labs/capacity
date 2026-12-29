@@ -94,6 +94,7 @@ LAW_FORMAT: .#LAW_FORMAT
 LIMITS_FORMAT: .#LIMITS_FORMAT
 type Law: .#Law
 type LawChange: .#LawChange
+type LawDifference: .#LawDifference
 type LawDrift: .#LawDrift
 type LawFit: .#LawFit
 type LawFitOptions: .#LawFitOptions
@@ -256,6 +257,7 @@ isLawTerm: .#isLawTerm
 kneeRuleProblem: .#kneeRuleProblem
 ladderComposition: .#ladderComposition
 lawChange: .#lawChange
+lawDifference: .#lawDifference
 lawDrift: .#lawDrift
 lawGate: .#lawGate
 lawHistory: .#lawHistory
@@ -889,6 +891,16 @@ interface LawChange {
   readonly interval: Range;
   readonly unit: string;
   readonly level: number;
+}
+
+### .#LawDifference
+interface LawDifference extends LawChange {
+  readonly before: number;
+  readonly after: number;
+  readonly share?: {
+    readonly value: number;
+    readonly interval: Range;
+  };
 }
 
 ### .#LawDrift
@@ -1808,6 +1820,9 @@ export declare const ladderComposition: (name: Pick<Composition, "id" | "title" 
 
 ### .#lawChange
 export declare const lawChange: (law: Law, from: LoadPoint, to: LoadPoint, options?: LevelOptions) => Result<LawChange, LawProblem>;
+
+### .#lawDifference
+export declare const lawDifference: (before: Law, after: Law, point: LoadPoint, options?: LevelOptions) => Result<LawDifference, LawProblem>;
 
 ### .#lawDrift
 export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawDrift, LawProblem>;

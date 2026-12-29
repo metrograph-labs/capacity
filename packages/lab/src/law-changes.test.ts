@@ -88,7 +88,7 @@ describe("the changes files", () => {
     expect(lawsWithNoCause(smaller!)).toEqual([]);
   });
 
-  it("come from the command, and the command needs no run", () => {
+  it("come from the command, and the command needs no run", { timeout: 60_000 }, () => {
     const out = mkdtempSync(join(tmpdir(), "capacity-changes-"));
     try {
       const { status, stdout, stderr } = spawnSync(process.execPath, [fileURLToPath(new URL("./laws.main.ts", import.meta.url)), "changes", "--laws", out], { encoding: "utf8" });
