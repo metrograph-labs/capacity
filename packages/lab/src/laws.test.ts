@@ -113,6 +113,8 @@ describe("the laws of a plan", () => {
     const [older, later] = [jobsOf(runOf(1), EPYC, 1, 3), withNone(jobsOf(runOf(2), EPYC, 4, 3))];
     expect(conditionsOf(later[0]!.records[0]!, SET)["prober"]).toBe(false);
     expect(conditionsOf(older[0]!.records[0]!, SET)).not.toHaveProperty("prober");
+    // the condition comes only from the records: a law set with it would mix the two kinds of record
+    expect(lawSetProblems({ ...SET, conditions: { prober: false } }, CASES).map((each) => each.path)).toEqual(["laws.conditions.prober"]);
     const same = lawsOf(FAST_PLAN, withNone([...older, ...later]), FLOORS, OPTIONS);
     expect(same.problems).toEqual([]);
     expect(same.laws.map(({ law }) => law.conditions["prober"])).toEqual([false, false]);
@@ -807,6 +809,10 @@ describe("the laws net of the idle base", () => {
     expect(lawIdleOf("a law", "node-http", EPYC, [record, pooled], IDLE)).toEqual({ code: "read", path: "a law", message: "The points of the law have 2 loads. The idle base of a law needs one load." });
     expect(lawIdleOf("a law", "node-http", EPYC, [record], [idleBaseAt(XEON), idleBaseAt(EPYC, "node-http-service")])).toMatchObject({ code: "read", path: "a law" });
     expect(lawIdleOf("a law", "node-http", OTHER, [record], [idleBaseAt(OTHER)])).toMatchObject({ code: "read", path: "a law" });
+    // a base from a cell with a prober does not go to records with none
+    const quiet = { ...record, prober: false as const };
+    expect(lawIdleOf("a law", "node-http", EPYC, [quiet], [idleBaseAt(EPYC)])).toMatchObject({ code: "read", path: "a law" });
+    expect(lawIdleOf("a law", "node-http", EPYC, [quiet], [idleBaseAt(EPYC), { ...idleBaseAt(EPYC), prober: false }])).toMatchObject({ bases: 1 });
   });
 
   it("gives a problem of each law with no idle base, and no law", () => {

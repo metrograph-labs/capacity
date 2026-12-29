@@ -66,7 +66,7 @@ export const MAX_DURATION: Quantity = { value: 600, unit: "s" };
  * This count is the most planned arrivals of a case: of each run and of its warm-up run together.
  * A cell of a case has no prober (`cellOf`). Its raw result keeps approximately 160 bytes for each arrival: a line for the
  * send, a line for the reply, and the times of the harness. Thus 600000 arrivals are approximately 100 MB, below the 512 MiB
- * of one JSON text in Node. A test measures these bytes.
+ * of one JSON text in Node. A test measures the bytes of these lines. It starts no cell.
  */
 export const MAX_ARRIVALS = 600_000;
 

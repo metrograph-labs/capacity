@@ -159,7 +159,7 @@ export const CPU_IDS: Readonly<Record<string, string | null>> & { readonly other
 };
 
 /** These names are the conditions that come from the records. The conditions of a law set cannot have them. */
-export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "subject.files"];
+export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "prober", "subject.files"];
 
 /** These starts of a name are the conditions of the resources, the request and the levels of a case. */
 const CONDITION_STARTS = ["request.", "level."] as const;
@@ -878,13 +878,14 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
  * `bases`. Each of them has the subject `subject`, the load of the records and the CPU model `cpu`. The model of a base is its id in `CPU_IDS`
  * (`cpuEntry`). The law keeps this base, thus a gate run with no idle case reads the law net of it. The function gives a
  * problem for records with two loads, and for no base. A base of a different version of the subject (`files`) is not one of them.
+ * A base from a cell with a prober is not one of them when the records have none (`prober`).
  */
 export const lawIdleOf = (id: string, subject: string, cpu: string, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): LawIdle | LawsProblem => {
   const loads = [...new Set(records.map((record) => loadOf(record.case)))];
   const [load] = loads;
   if (load === undefined || loads.length > 1) return { code: "read", path: id, message: `The points of the law have ${loads.length} loads. The idle base of a law needs one load.` };
   const model = cpuEntry(CPU_IDS, cpu).value;
-  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
+  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && each.prober === records[0]?.prober && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
   if (found.length === 0) {
     return { code: "read", path: id, message: `No idle base has the subject ${subject}, the load of the points and the CPU model ${cpu}. A net law keeps the idle base of its fit.` };
   }
