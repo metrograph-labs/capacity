@@ -27,7 +27,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 100, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -42,7 +42,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 200, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -57,7 +57,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 300, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -72,7 +72,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 400, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -87,7 +87,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 550, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -102,7 +102,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 750, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -117,7 +117,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 1000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -132,7 +132,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 2000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -147,7 +147,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 3000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -162,7 +162,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 4000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -177,7 +177,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 5000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -192,7 +192,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 6000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -207,7 +207,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 7000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -222,7 +222,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 8000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -237,7 +237,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 9000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -252,7 +252,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 10000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -267,7 +267,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 11000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -282,7 +282,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 12000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -297,7 +297,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 13000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -312,7 +312,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 14000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -327,7 +327,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 16000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -342,7 +342,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 18000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -357,7 +357,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 20000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -372,7 +372,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 22000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -387,7 +387,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 24000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -402,7 +402,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 27000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -417,7 +417,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 30000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -432,7 +432,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 33000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3
@@ -447,7 +447,7 @@
         "classes": [{ "id": "rate", "rate": { "value": 36000, "unit": "{request}/s" }, "request": {} }],
         "levels": {}
       },
-      "duration": { "value": 1, "unit": "s" },
+      "duration": { "value": 4, "unit": "s" },
       "arrivals": { "arrivals": "poisson", "seed": "rate" },
       "connections": { "mode": "pool", "size": 64 },
       "runs": 3

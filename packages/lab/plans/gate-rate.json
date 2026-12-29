@@ -433,7 +433,7 @@
         "levels": {}
       },
       "duration": {
-        "value": 1,
+        "value": 4,
         "unit": "s"
       },
       "arrivals": {
@@ -477,7 +477,7 @@
         "levels": {}
       },
       "duration": {
-        "value": 1,
+        "value": 4,
         "unit": "s"
       },
       "arrivals": {
@@ -521,7 +521,7 @@
         "levels": {}
       },
       "duration": {
-        "value": 1,
+        "value": 4,
         "unit": "s"
       },
       "arrivals": {
@@ -565,7 +565,7 @@
         "levels": {}
       },
       "duration": {
-        "value": 1,
+        "value": 4,
         "unit": "s"
       },
       "arrivals": {

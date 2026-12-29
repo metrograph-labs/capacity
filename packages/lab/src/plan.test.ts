@@ -198,11 +198,13 @@ describe("the plan files of the lab", () => {
       expect(each.demand.classes.map((entry) => [entry.id, entry.request])).toEqual([["rate", {}]]);
       expect({ ...each, id: first.id, title: first.title, demand: first.demand }).toEqual(first);
     });
-    // the case with the most arrivals: 4 runs of 36000 arrivals, with the warm-up run
-    expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBe(144_000);
-    expect(144_000).toBeLessThanOrEqual(MAX_ARRIVALS);
-    // 29 cases: each one 4 runs with the warm-up, each run in a window of 2 x 1 s and a drain of 30 s
-    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((29 * 4 * 32) / 60));
+    // each run is longer than 1 s, as in the other plans of a light load
+    expect(first.duration).toEqual({ value: 4, unit: "s" });
+    // the case with the most arrivals: 4 runs of 4 s at 36000 requests each second, with the warm-up run
+    expect(Math.max(...cases.map((each) => (each.runs + 1) * arrivalsOf(each)))).toBe(576_000);
+    expect(MAX_ARRIVALS).toBeGreaterThanOrEqual(576_000);
+    // 29 cases: each one 4 runs with the warm-up, each run in a window of 2 x 4 s and a drain of 30 s
+    expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((29 * 4 * 38) / 60));
     expect(planMinutes(rate!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
   });
 

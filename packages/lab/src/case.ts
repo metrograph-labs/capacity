@@ -64,10 +64,11 @@ export const MAX_DURATION: Quantity = { value: 600, unit: "s" };
 
 /**
  * This count is the most planned arrivals of a case: of each run and of its warm-up run together.
- * The raw result of a cell keeps approximately 2.3 KB for each arrival, most of it the records of the
- * prober. Thus 150000 arrivals are approximately 340 MB, below the 512 MiB of one JSON text in Node.
+ * A cell of a case has no prober (`cellOf`). Its raw result keeps approximately 160 bytes for each arrival: a line for the
+ * send, a line for the reply, and the times of the harness. Thus 600000 arrivals are approximately 100 MB, below the 512 MiB
+ * of one JSON text in Node. A test measures these bytes.
  */
-export const MAX_ARRIVALS = 150_000;
+export const MAX_ARRIVALS = 600_000;
 
 /**
  * A case is one measurement as data: a subject, the resources of its container, and the demand that

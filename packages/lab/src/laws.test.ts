@@ -10,7 +10,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { caseLevel, type Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
+import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawDifferences, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { readPrediction } from "./prediction.ts";
@@ -106,6 +106,21 @@ describe("the laws of a plan", () => {
     expect(loadConditionsOf({ ...recordOf(0, 1, EPYC), files: "a".repeat(64) }, set)).not.toHaveProperty(["subject.files"]);
     const given = lawSetProblems({ ...SET, conditions: { "subject.files": "a", "base.files": "b" } }, CASES);
     expect(given.map((each) => each.path)).toEqual(["laws.conditions.subject.files", "laws.conditions.base.files"]);
+  });
+
+  it("refuses to pool the runs with a prober and the runs with none, and names the prober", () => {
+    const withNone = (jobs: readonly LawJob[]): readonly LawJob[] => jobs.map((job) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), prober: false as const })) }));
+    const [older, later] = [jobsOf(runOf(1), EPYC, 1, 3), withNone(jobsOf(runOf(2), EPYC, 4, 3))];
+    expect(conditionsOf(later[0]!.records[0]!, SET)["prober"]).toBe(false);
+    expect(conditionsOf(older[0]!.records[0]!, SET)).not.toHaveProperty("prober");
+    const same = lawsOf(FAST_PLAN, withNone([...older, ...later]), FLOORS, OPTIONS);
+    expect(same.problems).toEqual([]);
+    expect(same.laws.map(({ law }) => law.conditions["prober"])).toEqual([false, false]);
+    const { laws, problems } = lawsOf(FAST_PLAN, [...older, ...later], FLOORS, OPTIONS);
+    expect(laws).toEqual([]);
+    expect(problems.every((each) => each.code === "case" && each.message.endsWith("in prober."))).toBe(true);
+    // a gate does not read a law of the runs with a prober from a record with none
+    expect(lawDifferences(lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1, 5), FLOORS, OPTIONS).laws[0]!.law, later[0]!.records[0]!, SET)).toEqual(["prober"]);
   });
 
   it("refuses to pool the runs of two versions of a subject, and names the files", () => {

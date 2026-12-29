@@ -47,12 +47,13 @@ The case uses the records of `@mark1russell7/capacity`. Thus a measurement and a
   - Each class of a case of load has a rate above 0. Each class of an idle case has the rate 0.
   - An idle case has no cost, and its hold is `IDLE_MIN_HOLD` (10 s) or more.
   - The connections are correct for `connectionsProblems` of `@mark1russell7/harness`: a pool has 1 to 1024 connections.
-  - A case plans `MAX_ARRIVALS` (150000) arrivals or fewer in its runs and its warm-up run. `arrivalsOf` gives the arrivals of one run.
+  - A case plans `MAX_ARRIVALS` (600000) arrivals or fewer in its runs and its warm-up run. `arrivalsOf` gives the arrivals of one run.
 - **The connections of a class.** Each class is one stream of the driver, and the field `connections` of the case gives the connections of each stream. The driver sends each request at its planned time, and each latency counts from that time.
   - `pipeline` is the default: one connection, and the driver does not wait for a reply before the next request (HTTP pipelining). A request of a pipeline can come in one read with other requests. Thus its CPU cost can be less than the cost of a request of a real client.
   - `pool` keeps `size` connections, each with one request in flight. A due request with no idle connection waits for one. That wait is in its latency, and not in the lag of the driver. A real client sends one request at a time on each connection of a pool.
   - `fresh` opens a new connection for each request. CAP-28 measures that protocol.
-- **The size of the raw result.** The raw result of a cell keeps approximately 2.3 KB for each arrival, most of it the records of the prober. One JSON text in Node has at most 512 MiB. Thus `MAX_ARRIVALS` keeps the raw result of a case near 340 MB or less. CAP-54 removes this limit for load cells.
+- **The size of the raw result.** A cell of a case has no prober (`prober: false`), because the record of a case reads no record of a TCP segment. The raw result then keeps approximately 160 bytes for each arrival. With a prober, it was 2.3 KB. One JSON text in Node has at most 512 MiB. Thus `MAX_ARRIVALS` keeps the raw result of a case near 100 MB or less. `raw-size.test.ts` measures these bytes on the largest run of the plan `rate`.
+- **The records with no prober.** A prober uses CPU time of the host for each segment. Thus the record tells that its cell had none (`prober`), and each law of such records has the condition `prober` with the value false. A fit and a gate do not mix them with the records of an older lab.
 
 ### The grid of load variables
 
@@ -225,7 +226,7 @@ The plan `rate` sends the bare request to the bare subject at 29 rates, from 100
 | The rates | 100, 200, 300, 400, 550, 750, 1000, 2000 and 3000, then 4000 to 14000 in steps of 1000, then 16000 to 24000 in steps of 2000, then 27000 to 36000 in steps of 3000 | The knee and the limit of one core are not known before the first runs. From 4000, each step is 25 % of its rate or less. The floor of the 90th percentile is near 734, thus the rates 550 and 750 are on each side of it. |
 | The connections | A pool of 64 | A real client has one request in flight on each connection. 64 connections are more than the requests in flight under the limit. Past the limit, the queue is in the driver, and the latency counts it. |
 | The arrivals | Poisson, with the seed `rate` | Random arrivals give the queue of a real load below the limit. Each case has the same seed, thus the cases differ only by their rate. |
-| The duration | 1 s | A case plans at most `MAX_ARRIVALS`. 4 runs of 1 s at 36000 requests each second are 144000 arrivals. Each case has the same duration, thus past the limit the queue of each case grows for the same time. |
+| The duration | 4 s | It is the time of the other plans of a light load. A case plans at most `MAX_ARRIVALS`. 4 runs of 4 s at 36000 requests each second are 576000 arrivals. Each case has the same duration, thus past the limit the queue of each case grows for the same time. |
 | The runs | 3, after one warm-up run | The median of 3 runs, as in the plans `control` and `floor`. Each job is one runner, thus 5 jobs give 5 values of each point. |
 
 The check `rate` (`rateCheck`) gives these values for each case:
@@ -239,12 +240,12 @@ The check `rate` (`rateCheck`) gives these values for each case:
 - `lag.max.worst` is the largest lag of the driver in a run of the plan.
 - `<case>.cpuset.busy` less `<case>.cores` is the use of the CPU of the subject outside its control group. Thus the values tell if the CPU of the subject is full, and which work fills it.
 - The driver of each run must have a lag of `RATE_LAG_LIMIT` (30.9 ms) or less. The plan drives the subject past its limit. Thus its driver has more lag than in the light plans.
-  - The limit comes from the worst lag of the 5 jobs of the Lab run 44948617847: 9.909 to 20.383 ms, spread 10.474.
+  - The limit comes from the worst lag of the 5 jobs of the Lab run 44948617847: 9.909 to 20.383 ms, spread 10.474. Its runs had a duration of 1 s and a prober. The first Lab run with 4 s gives the lag again.
   - The worst lag is at `rate/33000` in job 5. There, the latency is 329 ms at p50. Thus the lag is a small part of the latency.
   - Below the limit of the subject, a latency near the lag of its run can be a latency of the driver. The values give `lag.max` and the latencies of each case.
-- The plan has no trigger: a person starts it. Its time limit is 74 minutes.
+- The plan has no trigger: a person starts it. Its time limit is 94 minutes.
 
-The Lab run 44964347304 gives the use of the CPUs at each rate. Four of its five jobs were on an Intel Xeon 6975P-C. The values are the medians of these four jobs:
+The Lab run 44964347304 gives the use of the CPUs at each rate, with runs of 1 s and a prober. Four of its five jobs were on an Intel Xeon 6975P-C. The values are the medians of these four jobs:
 
 - **The knee.** The median latency stays near 0.13 ms up to 12000 requests each second. It is 0.26 ms at 14000, and 36.7 ms at 36000.
 - **The window.** At 1000 requests each second, the window of a run is 1.29 s for a schedule of 1 s. At 36000, it is 1.43 s. This calculation assumes that the 0.29 s outside the schedule is the same at each rate. Then the subject serves approximately 31600 requests each second at 36000.
@@ -422,7 +423,7 @@ The plan `overhead` measures the cost of the service runner (CAP-29). Each pair 
 | --- | --- | --- |
 | The pairs | 10 rates: 100, 500, 1000, 1500, 2000, 2500, 3000, 4000, 6000 and 8000 requests each second | The rates stay below the knee of the bare subject, at approximately 12000 requests each second. A law needs 40 points from 5 jobs, thus 8 points in each job. The pairs 1500 and 2500 give the gate of the 99th percentile 4 points (CAP-121). |
 | The order | The two cases of a pair are next to each other. The bare case is first in the pairs 100, 1000, 2000, 3000 and 6000. The service case is first in the other pairs. | A drift of the runner in a job adds to the case that comes later. The alternate order puts the drift on the two sides equally. |
-| The load | The load of the plan `rate`: the bare request, Poisson arrivals with the seed `rate`, a pool of 64 connections, 1 s, 3 runs after one warm-up run, one core and 512 MiB | The bare side has the cases of the plan `rate`. Thus the two plans give comparable points. |
+| The load | The load of the plan `rate`, with runs of 1 s: the bare request, Poisson arrivals with the seed `rate`, a pool of 64 connections, 3 runs after one warm-up run, one core and 512 MiB | The bare side has the cases of the plan `rate`. Thus the two plans give comparable points. |
 
 The check `overhead` (`overheadCheck`) gives each value and each problem of the check `rate`. It also gives these values:
 
@@ -928,7 +929,7 @@ A case keeps up when the subject serves the share `served` of the offered rate o
 - Each reply comes at most `latency.max` after its planned time.
 - Thus the subject serves the requests of `T` in `T + latency.max` or less. The share is `T / (T + latency.max)` or more.
 
-The latency is the median of the runs of the case. The plan `rate` gives the share 0.97 to its three latency laws. With runs of 1 s, a case keeps up when its `latency.max` is 30.9 ms or less.
+The latency is the median of the runs of the case. The plan `rate` gives the share 0.97 to its three latency laws. With runs of 4 s, a case keeps up when its `latency.max` is 123.7 ms or less. With runs of 1 s, the limit is 30.9 ms.
 
 - **Why a cut.** Past the limit of the core, a queue grows in the driver for the duration of the run. Then the latency tells the duration of the case, not a property of the subject. One law of a smooth form cannot fit both regions.
 - **The other laws.** The laws of the CPU time and of the memory have good fits on all of the range. Thus their measures have no field `served`.
@@ -2009,7 +2010,7 @@ The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-proce
 
 - The plans `rate`, `size-body` and `size-reply` give the same laws of the bare subject. The change between two laws is the cost of the protocol.
 - The ladders pass the expected limit of one core, thus the laws can have a knee. A quick run on a shared machine gave these limits: 13500 new connections each second, and 2000 full handshakes. The runs of the lab give the true values.
-- The WebSocket used 0.7 cores at 36000 requests each second in that quick run. Thus its ladder can end before the limit. A case plans at most 150000 arrivals (`MAX_ARRIVALS`).
+- The WebSocket used 0.7 cores at 36000 requests each second in that quick run. Thus its ladder can end before the limit. A case plans at most 600000 arrivals (`MAX_ARRIVALS`).
 - A closed connection keeps a local port of the driver for one minute. Thus the cell gives the driver the ports 1024 to 65535 (`FRESH_PORTS`), and a case of fresh connections opens fewer connections than that.
 - The pool has one queue in each process. Thus an arrival can wait in one process while a connection of a different process is idle. This occurs only near the limit of the subject.
 - The latency of a request on a new connection includes the connect and the handshake.

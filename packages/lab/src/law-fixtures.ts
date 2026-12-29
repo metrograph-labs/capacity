@@ -20,7 +20,8 @@ export const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-ba
 export const RATE: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "rate")!;
 /** These rates are rates of the plan that the tests do not use. The noise and the counts of the tests are for the other 25 rates. */
 const LEFT_OUT: ReadonlySet<string> = new Set(["rate/200", "rate/400", "rate/550", "rate/750"]);
-export const CASES: readonly Case[] = (RATE.cases as readonly Case[]).filter((each) => !LEFT_OUT.has(each.id));
+/** The cases of the fixtures have runs of 1 s: the largest latency of `recordOf` is for this time. The runs of the plan are longer. */
+export const CASES: readonly Case[] = (RATE.cases as readonly Case[]).filter((each) => !LEFT_OUT.has(each.id)).map((each) => ({ ...each, duration: { value: 1, unit: "s" } }));
 
 export const EPYC = "AMD EPYC 7763 64-Core Processor";
 export const XEON = "Intel(R) Xeon(R) 6975P-C";

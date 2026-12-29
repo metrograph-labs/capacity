@@ -504,7 +504,8 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
  * This function gives the conditions of the load of one record. They are the class, the CPU model, the
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
  * and the version of the harness are conditions too. A case with an image of Node (`Case.node`) also gives the version of Node. Each amount of the request and each level of the demand, other than
- * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
+ * the variable, is a condition too. A record of a cell with no prober has the condition `prober` with the value false, because
+ * a prober uses CPU time of the host. The time of each run is not a condition of a law of `AGE_VARIABLE`.
  * The size of the pool is not a condition of a law of `POOL_VARIABLE`.
  * The digest of the files of the subject is not one of them (`conditionsOf`).
  */
@@ -518,6 +519,7 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
   conditions["connections"] = connections.mode;
   if (connections.mode === "pool" && set.variable.id !== POOL_VARIABLE) conditions["connections.size"] = connections.size;
   if (record.machine.harness !== null) conditions["harness"] = record.machine.harness;
+  if (record.prober === false) conditions["prober"] = false;
   const node = value.node === undefined ? undefined : nodeVersionOf(value.node);
   if (node !== undefined) conditions["node"] = node.version;
   const request = value.demand.classes.find((entry) => entry.id === set.class)?.request ?? {};
