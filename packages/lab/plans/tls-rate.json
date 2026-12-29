@@ -160,8 +160,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "tls-rate/200",
-      "title": "The smallest request on TLS at 200 requests each second",
+      "id": "tls-rate/133",
+      "title": "The smallest request on TLS at 133 requests each second",
       "subject": "node-tls",
       "instance": {
         "resources": {
@@ -180,7 +180,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 200,
+              "value": 133,
               "unit": "{request}/s"
             },
             "request": {}
@@ -204,8 +204,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "tls-rate/300",
-      "title": "The smallest request on TLS at 300 requests each second",
+      "id": "tls-rate/178",
+      "title": "The smallest request on TLS at 178 requests each second",
       "subject": "node-tls",
       "instance": {
         "resources": {
@@ -224,7 +224,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 300,
+              "value": 178,
               "unit": "{request}/s"
             },
             "request": {}
@@ -248,8 +248,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "tls-rate/400",
-      "title": "The smallest request on TLS at 400 requests each second",
+      "id": "tls-rate/237",
+      "title": "The smallest request on TLS at 237 requests each second",
       "subject": "node-tls",
       "instance": {
         "resources": {
@@ -268,7 +268,7 @@
           {
             "id": "rate",
             "rate": {
-              "value": 400,
+              "value": 237,
               "unit": "{request}/s"
             },
             "request": {}
@@ -292,8 +292,8 @@
     },
     {
       "format": "capacity-case/1",
-      "id": "tls-rate/550",
-      "title": "The smallest request on TLS at 550 requests each second",
+      "id": "tls-rate/316",
+      "title": "The smallest request on TLS at 316 requests each second",
       "subject": "node-tls",
       "instance": {
         "resources": {
@@ -312,7 +312,95 @@
           {
             "id": "rate",
             "rate": {
-              "value": 550,
+              "value": 316,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-rate/422",
+      "title": "The smallest request on TLS at 422 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 422,
+              "unit": "{request}/s"
+            },
+            "request": {}
+          }
+        ],
+        "levels": {}
+      },
+      "duration": {
+        "value": 4,
+        "unit": "s"
+      },
+      "arrivals": {
+        "arrivals": "poisson",
+        "seed": "tls-rate"
+      },
+      "connections": {
+        "mode": "pool",
+        "size": 64
+      },
+      "runs": 3
+    },
+    {
+      "format": "capacity-case/1",
+      "id": "tls-rate/562",
+      "title": "The smallest request on TLS at 562 requests each second",
+      "subject": "node-tls",
+      "instance": {
+        "resources": {
+          "cpu": {
+            "value": 1,
+            "unit": "{core}"
+          },
+          "memory": {
+            "value": 512,
+            "unit": "MiB"
+          }
+        }
+      },
+      "demand": {
+        "classes": [
+          {
+            "id": "rate",
+            "rate": {
+              "value": 562,
               "unit": "{request}/s"
             },
             "request": {}

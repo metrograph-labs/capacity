@@ -18,10 +18,20 @@ import { TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 export const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;
 
 export const RATE: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "rate")!;
-/** These rates are rates of the plan that the tests do not use. The noise and the counts of the tests are for the other 25 rates. */
-const LEFT_OUT: ReadonlySet<string> = new Set(["rate/200", "rate/400", "rate/550", "rate/750"]);
-/** The cases of the fixtures have runs of 1 s: the largest latency of `recordOf` is for this time. The runs of the plan are longer. */
-export const CASES: readonly Case[] = (RATE.cases as readonly Case[]).filter((each) => !LEFT_OUT.has(each.id)).map((each) => ({ ...each, duration: { value: 1, unit: "s" } }));
+/**
+ * The fixtures have 25 rates: 100, 300, and the rates of the plan from 1000. The noise and the counts of the tests are for these rates.
+ * Their runs have a duration of 1 s, because the largest latency of `recordOf` is for this time. The runs of the plan are longer.
+ */
+export const CASES: readonly Case[] = [100, 300, ...(RATE.cases as readonly Case[]).map((each) => each.demand.classes[0]!.rate.value).filter((rate) => rate >= 1000)].map((rate): Case => {
+  const first = RATE.cases[0] as Case;
+  return {
+    ...first,
+    id: `rate/${rate}`,
+    title: `The bare request at ${rate} requests each second`,
+    demand: { ...first.demand, classes: [{ ...first.demand.classes[0]!, rate: { value: rate, unit: "{request}/s" } }] },
+    duration: { value: 1, unit: "s" },
+  };
+});
 
 export const EPYC = "AMD EPYC 7763 64-Core Processor";
 export const XEON = "Intel(R) Xeon(R) 6975P-C";
