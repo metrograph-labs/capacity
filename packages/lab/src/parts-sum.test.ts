@@ -7,7 +7,7 @@ import { retry } from "@mark1russell7/service";
 import { describe, expect, it } from "vitest";
 import { SERVICE_ROUNDS } from "./border.ts";
 import { EPYC, runOf, wave } from "./law-fixtures.ts";
-import { ADMITTED_PATH, COUNTED_TWICE, PARTS_FORMAT, SERVICE_UNITS, partsFilesOf, partsSumOf, partsSumSummaryOf } from "./parts-sum.ts";
+import { ADMITTED_PATH, COUNTED_TWICE, FALLING_COST, PARTS_FORMAT, SERVICE_UNITS, partsFilesOf, partsSumOf, partsSumSummaryOf } from "./parts-sum.ts";
 import { PART_LADDERS, PART_PREDICTIONS, PART_RATE, unitsOf, type PartCost } from "./parts.ts";
 
 /** This function gives a cost of a round of a loop with a doubt of 10 %. */
@@ -48,7 +48,7 @@ describe("the sum of the parts of the runner", () => {
   it("agrees at each rate when the loop of the service is the whole cost of the runner", () => {
     const { sums, missing, problems } = partsSumOf([loopCost(12)], [overheadLaw(0, 12 * SERVICE_ROUNDS)]);
     expect([missing, problems]).toEqual([[], []]);
-    expect(sums).toMatchObject([{ cpu: EPYC, agrees: true, rest: null }]);
+    expect(sums).toMatchObject([{ cpu: EPYC, agrees: true, rest: [] }]);
     const [own] = sums;
     expect(own!.points.map((each) => each.rate)).toEqual([100, 200, 500, 1000, 2000, 4000, 8000]);
     // one round in each second is a hundredth of a round for each of 100 requests
@@ -59,7 +59,7 @@ describe("the sum of the parts of the runner", () => {
 
   it("does not agree when the runner has a cost that no law of a part holds, and it names that cost with its interval", () => {
     const result = partsSumOf([loopCost(12)], [overheadLaw(80, 12)]);
-    expect(result.sums).toMatchObject([{ agrees: false, rest: ADMITTED_PATH, laws: ["node-http-parts/parts-loops/epyc-7763/cpu.request", PAIRS] }]);
+    expect(result.sums).toMatchObject([{ agrees: false, rest: [ADMITTED_PATH], laws: ["node-http-parts/parts-loops/epyc-7763/cpu.request", PAIRS] }]);
     for (const { rest, overhead, sum, agrees } of result.sums[0]!.points) {
       expect(agrees).toBe(false);
       expect(rest.value).toBeCloseTo(80, 6);
@@ -67,11 +67,23 @@ describe("the sum of the parts of the runner", () => {
       expect(rest.interval.low).toBeLessThan(80);
       expect(rest.interval.high).toBeGreaterThan(80);
     }
-    expect(partsSumSummaryOf(result)).toContain(`No law of a part holds this cost: ${ADMITTED_PATH}.`);
+    expect(partsSumSummaryOf(result)).toContain(`It leaves this cost: ${ADMITTED_PATH}.`);
+  });
+
+  it("names a cost that falls with the rate, and it does not put that cost on the path of a request", () => {
+    // 20000 microseconds in each second are 200 for each of 100 requests, and 2.5 for each of 8000
+    const idle = partsSumOf([loopCost(12)], [overheadLaw(0, 20_000)]);
+    expect(idle.sums).toMatchObject([{ agrees: false, rest: [FALLING_COST, ADMITTED_PATH] }]);
+    const both = partsSumOf([loopCost(12)], [overheadLaw(80, 20_000)]);
+    expect(both.sums).toMatchObject([{ agrees: false, rest: [FALLING_COST, ADMITTED_PATH] }]);
+    // here the runner costs 0.0015 at the highest rate, as one round of the loop for 8000 requests. Thus only the cost that falls is left
+    expect(partsSumOf([loopCost(12)], [overheadLaw(-2.4985, 20_000)]).sums).toMatchObject([{ agrees: false, rest: [FALLING_COST] }]);
+    expect(partsSumSummaryOf(both)).toContain(`It leaves this cost: ${FALLING_COST}.`);
   });
 
   it("names a cost that the parts have and the runner does not have", () => {
-    expect(partsSumOf([loopCost(1200)], [overheadLaw(0.5, 0)]).sums).toMatchObject([{ agrees: false, rest: COUNTED_TWICE }]);
+    // at a high rate the loop of 1200 is small, thus the 0.5 of each request is a rest too
+    expect(partsSumOf([loopCost(1200)], [overheadLaw(0.5, 0)]).sums).toMatchObject([{ agrees: false, rest: [ADMITTED_PATH, COUNTED_TWICE] }]);
   });
 
   it("takes the interval of the two ladders of a loop, and adds no loop to an overhead that is net of its idle base", () => {
@@ -85,20 +97,23 @@ describe("the sum of the parts of the runner", () => {
     expect(net!.laws).toEqual([PAIRS]);
   });
 
-  it("has a prediction from before the runs: the loop of the service is less than 1 % of the measured cost of the runner, thus the sum does not agree", () => {
+  it("has a prediction from before the runs: the loop of the service is less than 1 % of the measured cost of the runner, and most of the rest falls with the rate", () => {
     const measured = JSON.parse(readFileSync(new URL("../../capacity/laws/node-http-service/overhead/xeon-6975p-c/cpu.request.overhead.law.json", import.meta.url), "utf8")) as Law;
     const { low, high } = PART_PREDICTIONS.loop;
     const cost: PartCost = { ...loopCost(high), law: "node-http-parts/parts-loops/xeon-6975p-c/cpu.request", interval: { low, high } };
     const { sums, problems } = partsSumOf([cost], [measured]);
     expect(problems).toEqual([]);
-    expect(sums).toMatchObject([{ agrees: false, rest: ADMITTED_PATH }]);
-    for (const { sum, overhead } of sums[0]!.points) expect(sum.interval.high / overhead.interval.low).toBeLessThan(0.01);
+    expect(sums).toMatchObject([{ agrees: false, rest: [FALLING_COST, ADMITTED_PATH] }]);
+    const { points } = sums[0]!;
+    for (const { sum, overhead } of points) expect(sum.interval.high / overhead.interval.low).toBeLessThan(0.01);
+    // the path of a request costs the rest at the highest rate or less, and that is less than a third of the rest at the lowest rate
+    expect(points.at(-1)!.rest.interval.high / points[0]!.rest.interval.low).toBeLessThan(1 / 3);
   });
 
   it("names each law that is missing, and gives a problem for a law with too few replicates or with no rate of the sum", () => {
     const decision: PartCost = { ...loopCost(0.4, "parts-decisions"), part: "decision" };
     expect(partsSumOf([decision], [])).toEqual({ sums: [], missing: [{ cpu: EPYC, laws: ["node-http-parts/parts-loops/epyc-7763/cpu.request", PAIRS] }], problems: [] });
-    expect(partsSumSummaryOf(partsSumOf([decision], []))).toContain("has no sum. These laws are missing");
+    expect(partsSumSummaryOf(partsSumOf([decision], []))).toContain("has no sum. These laws are missing or have another harness");
     expect(partsSumOf([loopCost(12)], [{ ...overheadLaw(80, 0), replicates: [] }])).toMatchObject({ sums: [], problems: [{ code: "law", path: PAIRS }] });
     const narrow = { ...overheadLaw(80, 0), variables: [{ id: "rate", unit: "{request}/s", min: 110, max: 190, scale: "log" as const }] };
     expect(partsSumOf([loopCost(12)], [narrow])).toMatchObject({ sums: [], problems: [{ code: "law", path: PAIRS }] });
@@ -125,11 +140,26 @@ describe("the parts file", () => {
     const { files } = partsFilesOf(laws);
     expect([...files.keys()]).toEqual(["node-http-parts/parts/epyc-7763.parts.json"]);
     const [file] = [...files.values()];
-    expect(file).toMatchObject({ format: PARTS_FORMAT, subject: "node-http-parts", cpu: EPYC, unit: "{core}·us", rate: PART_RATE, sum: { agrees: false, rest: ADMITTED_PATH } });
+    expect(file).toMatchObject({ format: PARTS_FORMAT, subject: "node-http-parts", cpu: EPYC, unit: "{core}·us", rate: PART_RATE, sum: { agrees: false, rest: [ADMITTED_PATH] } });
     expect(file!.parts.map(({ part, holds }) => [part, holds])).toEqual([["loop", true], ["check", true], ["decision", false], ["retry", true]]);
     expect(file!.parts[0]!.cost.value).toBeCloseTo(12, 6);
     expect(file!.parts[0]!.prediction).toEqual(PART_PREDICTIONS.loop);
     expect(JSON.parse(JSON.stringify(file))).toEqual(file);
+  });
+
+  it("gets a new sum with a new law of the overhead, and no sum when the ladders have another harness", () => {
+    const of = (law: Law, harness: string): Law => ({ ...law, conditions: { ...law.conditions, harness } });
+    const ladders = [of(ladderLaw("parts-loops", 12), "1.0.0")];
+    const catalog = [...ladders, of(overheadLaw(80, 0), "1.0.0")];
+    const sumOf = (fresh: readonly Law[]) => [...partsFilesOf(fresh, catalog).files.values()].map((each) => each.sum?.points[0]!.overhead.value ?? null);
+    const [next] = sumOf([of(overheadLaw(40, 0), "1.0.0")]);
+    expect(next).toBeCloseTo(40, 6);
+    const { files, sums } = partsFilesOf([of(overheadLaw(40, 0), "1.0.1")], catalog);
+    // the file keeps the cost of the loop, and the older sum goes
+    expect([...files.values()]).toMatchObject([{ parts: [{ part: "loop" }], sum: null }]);
+    expect(sums.missing).toEqual([{ cpu: EPYC, laws: ["node-http-parts/parts-loops/epyc-7763/cpu.request"] }]);
+    // a fit of other laws writes no file
+    expect(sumOf([{ ...overheadLaw(80, 0), id: "node-http/rate/epyc-7763/cpu.request", subject: "node-http" }])).toEqual([]);
   });
 
   it("holds the parts that have a law, with no sum when the loop has none, and there is no file with no law of a part", () => {

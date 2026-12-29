@@ -138,7 +138,7 @@ export interface OverheadAgreement {
   readonly parts: Term;
   /** This term is the cost from the pairs of the plan `overhead`. */
   readonly overhead: Term;
-  /** This term is the share of `parts` that the loop of the service gives. The path of an admitted request gives the rest. */
+  /** This term is the share of `parts` that the loop of the service gives. The rest is not a part. */
   readonly loops: Term;
   /** This flag is true when the intervals of `parts` and `overhead` have a value in common. */
   readonly agrees: boolean;
@@ -161,8 +161,8 @@ export const overheadIdOf = (slug: string): string => `${NODE_HTTP_SERVICE.name}
 /** This function gives the CPU model of the weights as a slug, as in the id of a law. */
 const slugOf = ({ request }: BorderWeights): string => request.laws[0]?.split("/")[2] ?? "cpu";
 
-/** These conditions can be different in a comparison: the name of the class, the base of a pair, and the files of the two subjects. */
-const FREE_CONDITIONS: ReadonlySet<string> = new Set(["class", "base", "subject.files"]);
+/** These conditions can be different in a comparison: the class, the base of a pair, and the files of the subjects and the base. */
+const FREE_CONDITIONS: ReadonlySet<string> = new Set(["class", "base", "base.files", "subject.files"]);
 
 /**
  * This function gives the names of the conditions that are different between two laws of `cpu.request`. The values of such laws are not comparable.

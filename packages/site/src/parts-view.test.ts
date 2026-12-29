@@ -69,7 +69,13 @@ describe("the cards of the parts of the runner", () => {
         expect(high).toBeGreaterThan(value);
       }
     }
-    expect(charts["sum"]![1]).toMatchObject({ curve: { noKnee: expect.stringContaining("does not agree") as string } });
+    expect(charts["sum"]).toMatchObject([{ curve: { noKnee: expect.stringContaining("The loop of the service gives this cost") as string } }, { curve: { noKnee: expect.stringContaining("does not agree") as string } }]);
+  });
+
+  it("do not tell that the loop gives the sum when the measured cost has no idle work in it", () => {
+    const net = { ...OVERHEAD, conditions: { ...OVERHEAD.conditions, idle: "net" } };
+    const sum = partCards([fileOf([...LADDER_LAWS, net])], LADDER_LAWS.map(entryOf), CPU).at(-1)!;
+    expect(sum.charts[0]).toMatchObject({ curve: { noKnee: expect.stringContaining("the loop of the service adds nothing here") as string } });
   });
 
   it("leave a part with no law in the state of no run, and leave the sum out when the file has none", () => {
@@ -90,7 +96,7 @@ describe("the cards of the parts of the runner", () => {
       expect(at.high).toBeCloseTo(25 * (value - 1), 9);
     }
     expect(load.curve.points.at(-1)!.value).toBeCloseTo(10, 9);
-    expect(load.curve.noKnee).toContain("2 requests arrive for one good answer");
+    expect(load.curve.noKnee).toContain("When half of the tries fail, 2 requests arrive for one good answer");
   });
 
   it("read each parts file of the repository, and each of its laws is a law file", () => {

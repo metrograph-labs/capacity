@@ -29,6 +29,7 @@
  *   The laws of the parts can come from this fit and from the folder `--before`. The summary then compares the cost of the runner from its
  *   parts with the cost from the pairs of the plan `overhead` (`overheadAgreementOf`). A cost that does not agree is a fact, not a problem.
  * - For each CPU model with a law of a part, the command writes the file `<out>/<subject>/parts/<cpu>.parts.json` (`partsFilesOf`).
+ *   A new law of a part or of the overhead gives a new file, and the other laws come from the folder `--before`.
  *   It has the costs, their predictions and their sum, and the page of the site reads it. The summary names the cost that no law of a part holds.
  * - A noise floor with no limit gets its limit in the summary, from 5 floor jobs or more (`floorLimitsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
@@ -157,17 +158,19 @@ const fit = (args: readonly string[]): void => {
   const parts = partCostsOf(fresh);
   if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
   failed ||= parts.problems.length > 0;
+  const writeData = (path: string, value: object): void => {
+    const file = join(out, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  };
+  const { files, sums } = partsFilesOf(fresh, catalog);
+  for (const [path, value] of files) writeData(path, value);
+  if (files.size > 0) summaries.push(partsSumSummaryOf(sums));
+  failed ||= sums.problems.length > 0;
   if (parts.costs.length > 0) {
     const read = borderLawsOf(fresh, catalog);
     const border = borderWeightsOf(read);
-    const { files, sums } = partsFilesOf(read);
-    for (const [path, value] of [...border.weights.map((weights) => [borderPathOf(weights), weights] as const), ...files]) {
-      const file = join(out, path);
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
-    }
-    if (files.size > 0) summaries.push(partsSumSummaryOf(sums));
-    failed ||= sums.problems.length > 0;
+    for (const weights of border.weights) writeData(borderPathOf(weights), weights);
     failed ||= border.problems.length > 0;
     summaries.push(borderSummaryOf(border));
     if (border.weights.length > 0) {

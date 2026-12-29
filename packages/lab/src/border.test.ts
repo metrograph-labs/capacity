@@ -124,7 +124,7 @@ describe("the cost of the runner from its parts and from its pairs", () => {
     const [ladder] = ladders as [Law];
     expect(unlikeConditions(timed(ladder, 4, "net"), timed(rateLaw(PAIRS, 80), 1, "net"))).toEqual([]);
     expect(unlikeConditions(timed(ladder, 4), timed(rateLaw(PAIRS, 80), 1, "net"))).toEqual(["duration", "idle"]);
-    expect(unlikeConditions(ladder, { ...ladder, conditions: { ...ladder.conditions, class: "rate", base: "node-http", "subject.files": "other" } })).toEqual([]);
+    expect(unlikeConditions(ladder, { ...ladder, conditions: { ...ladder.conditions, class: "rate", base: "node-http", "base.files": "a digest", "subject.files": "other" } })).toEqual([]);
   });
 
   it("reads the ladders of two fits with one harness, and no law of another harness", () => {

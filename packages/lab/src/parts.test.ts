@@ -158,7 +158,7 @@ describe("the cost of a part", () => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [command, ...args], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
       expect([status, stderr]).toEqual([0, ""]);
       expect(stdout).toContain("The cost of the parts of the runner");
-      expect(stdout).toContain("has no sum. These laws are missing");
+      expect(stdout).toContain("has no sum. These laws are missing or have another harness");
       const file = JSON.parse(readFileSync(join(folder, "out", "node-http-parts", "parts", "epyc-7763.parts.json"), "utf8")) as { readonly parts: readonly { readonly cost: { readonly value: number } }[] };
       expect(file).toMatchObject({ format: "capacity-parts/1", cpu: EPYC, parts: [{ part: "retry", plan: "parts-retries", holds: true }], sum: null });
       expect(Math.abs(file.parts[0]!.cost.value / TRUE.retry - 1)).toBeLessThan(0.05);

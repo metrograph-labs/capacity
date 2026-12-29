@@ -1,3 +1,5 @@
+import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { scaleDemand } from "./demand.ts";
 import { retryFactor, retryLoad } from "./retry.ts";
@@ -54,6 +56,22 @@ describe("the load of retries for one good answer", () => {
     expect([1, 2, 5, 10].map((tries) => retryLoad(0.5, tries).arrivals)).toEqual([2, 2, 2, 2]);
     expect(retryLoad(0, 3)).toEqual({ factor: 1, answered: 1, arrivals: 1 });
     expect(retryLoad(1, 3)).toEqual({ factor: 3, answered: 0, arrivals: Number.POSITIVE_INFINITY });
+  });
+
+  it("holds its laws for each share of failures and each count of tries", () => {
+    fc.assert(
+      fc.property(uniformDouble({ min: 0, max: 0.99 }), uniformDouble({ min: 0, max: 0.99 }), fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), (one, other, tries, more) => {
+        const load = retryLoad(one, tries);
+        // the tries of all requests are the good answers times the tries for one good answer
+        expect(load.arrivals * load.answered).toBeCloseTo(load.factor, 8);
+        // a client with more tries does not change the tries for one good answer
+        expect(retryLoad(one, more).arrivals).toBe(load.arrivals);
+        // more failures give more load and fewer answers
+        const [low, high] = [Math.min(one, other), Math.max(one, other)].map((failure) => retryLoad(failure, tries)) as [typeof load, typeof load];
+        expect(low.arrivals).toBeLessThanOrEqual(high.arrivals);
+        expect(low.answered).toBeGreaterThanOrEqual(high.answered - 1e-12);
+      }),
+    );
   });
 
   it("refuses the same input as the factor", () => {

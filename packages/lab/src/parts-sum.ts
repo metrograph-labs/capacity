@@ -28,8 +28,11 @@ export const SERVICE_UNITS: Readonly<Record<PartId, { readonly each: "second" | 
   retry: { each: "request", count: 0 },
 };
 
-/** This text names the part of the cost that no law of a part holds. */
-export const ADMITTED_PATH = "the path of an admitted request: its admission, its deadline timer, its scope, its counters and its end";
+/** This text names a cost for one request that falls when the rate goes up. Thus it is not work that each request adds. */
+export const FALLING_COST = "a cost that falls with the rate: the fixed CPU time of a run, the idle work of the runner, and the work that requests share";
+
+/** This text names the cost that stays for each request at the highest rate, and that no law of a part holds. */
+export const ADMITTED_PATH = "at most the rest at the highest rate, for the path of an admitted request: its admission, its deadline timer, its scope, its counters and its end";
 
 /** This text names the opposite fault: the laws of the parts hold more than the runner uses. */
 export const COUNTED_TWICE = "a cost that the parts have and the runner does not have: a law of a part holds other work too";
@@ -53,13 +56,13 @@ export interface PartsSum {
   readonly points: readonly SumPoint[];
   /** This flag is true when each point agrees. */
   readonly agrees: boolean;
-  /** This text names the cost that makes the sum not agree. It is null when the sum agrees. */
-  readonly rest: string | null;
+  /** These texts name each cost that makes the sum not agree. There is none when the sum agrees. */
+  readonly rest: readonly string[];
   /** These ids are the laws of the parts in the sum and the law of the overhead. */
   readonly laws: readonly string[];
 }
 
-/** The sum of each CPU model with a cost of a part, with each law that is missing and each problem. */
+/** The sum of each CPU model with a cost of a part, with each problem. A law that is missing or that has another harness is in `missing`. */
 export interface PartsSumResult {
   readonly sums: readonly PartsSum[];
   readonly missing: readonly { readonly cpu: string; readonly laws: readonly string[] }[];
@@ -74,13 +77,30 @@ const costsOf = (costs: readonly PartCost[], part: PartId): readonly PartCost[] 
   PART_LADDERS.filter((ladder) => ladder.part === part).flatMap((ladder) => costs.filter((each) => each.plan === ladder.plan));
 
 /**
+ * This function names the costs of the points that do not agree, from the change of the rest over the rates.
+ *
+ * - The rest falls when its interval at the lowest rate is above its interval at the highest rate. Then `FALLING_COST` has the difference.
+ * - The rest at the highest rate is the most that the path of an admitted request can cost. `ADMITTED_PATH` is for this rest when it is above 0.
+ * - `COUNTED_TWICE` is for a sum that is too large.
+ */
+const restOf = (points: readonly SumPoint[]): readonly string[] => {
+  const off = points.filter((each) => !each.agrees);
+  const [first, last] = [points[0]!, points.at(-1)!];
+  const small = off.some((each) => each.rest.value > 0);
+  const falls = small && first.rest.interval.low > last.rest.interval.high;
+  const stays = small && (!falls || (!last.agrees && last.rest.value > 0));
+  return [...(falls ? [FALLING_COST] : []), ...(stays ? [ADMITTED_PATH] : []), ...(off.some((each) => each.rest.value < 0) ? [COUNTED_TWICE] : [])];
+};
+
+/**
  * This function adds the parts of the service subject and compares the sum with the law of the overhead at each rate. The cost of a part is a change
  * of its law. Thus the fixed CPU time of a run is not in it, and the durations of the two laws can be different.
  *
  * - A part with no unit in the subject adds 0, and it needs no law.
  * - A law of the overhead that is net of its idle base holds no work of a loop or a check. Thus these parts then add 0.
  * - The interval of the sum adds the ends of the intervals of the parts. The interval of the rest uses the opposite ends. Thus the two are wide on purpose.
- * - When a point does not agree, `rest` names the cost. `ADMITTED_PATH` is for a sum that is too small, and `COUNTED_TWICE` is for one that is too large.
+ * - When a point does not agree, `rest` names each cost: `FALLING_COST`, `ADMITTED_PATH` or `COUNTED_TWICE`.
+ * - A cost from a law with another harness than the law of the overhead has a different driver. Thus the sum does not use it, and its law is in `missing`.
  */
 export const partsSumOf = (costs: readonly PartCost[], laws: readonly Law[]): PartsSumResult => {
   const sums: PartsSum[] = [];
@@ -92,7 +112,11 @@ export const partsSumOf = (costs: readonly PartCost[], laws: readonly Law[]): Pa
     const overhead = laws.find((law) => law.id === id);
     const net = overhead?.conditions["idle"] === "net";
     const used = (Object.keys(SERVICE_UNITS) as PartId[]).filter((part) => SERVICE_UNITS[part].count > 0 && !(net && SERVICE_UNITS[part].each === "second"));
-    const own = costs.filter((each) => slugOf(each.law) === slug);
+    const otherHarness = ({ law: from }: PartCost): boolean => {
+      const law = laws.find((each) => each.id === from);
+      return law !== undefined && overhead !== undefined && law.conditions["harness"] !== overhead.conditions["harness"];
+    };
+    const own = costs.filter((each) => slugOf(each.law) === slug && !otherHarness(each));
     const weights = used.map((part) => ({ part, weight: partWeightOf(costsOf(own, part)) }));
     const absent = [
       ...weights.filter(({ weight }) => weight === undefined).map(({ part }) => `${NODE_HTTP_PARTS.name}/${PART_LADDERS.find((ladder) => ladder.part === part)!.plan}/${slug}/cpu.request`),
@@ -124,19 +148,18 @@ export const partsSumOf = (costs: readonly PartCost[], laws: readonly Law[]): Pa
       problems.push({ code: "law", path: id, message: "The law of the overhead holds no rate of the sum." });
       continue;
     }
-    const off = points.find((each) => !each.agrees);
     sums.push({
       cpu,
       points,
-      agrees: off === undefined,
-      rest: off === undefined ? null : off.rest.value > 0 ? ADMITTED_PATH : COUNTED_TWICE,
+      agrees: points.every((each) => each.agrees),
+      rest: restOf(points),
       laws: [...weights.flatMap(({ weight }) => weight!.laws), id],
     });
   }
   return { sums, missing, problems };
 };
 
-/** This function gives the summary of the sums as Markdown: one row for each rate. A sentence names the rest of each sum that does not agree. */
+/** This function gives the summary of the sums as Markdown: one row for each rate. A sentence names each cost of a sum that does not agree. */
 export const partsSumSummaryOf = ({ sums, missing, problems }: PartsSumResult): string => {
   const lines = ["### The sum of the parts against the cost of the runner", ""];
   if (sums.length > 0) {
@@ -148,8 +171,8 @@ export const partsSumSummaryOf = ({ sums, missing, problems }: PartsSumResult): 
     }
     lines.push("");
   }
-  for (const { cpu, rest } of sums) if (rest !== null) lines.push(`- The sum does not agree on ${escapeMarkdown(cpu)}. No law of a part holds this cost: ${rest}.`);
-  for (const { cpu, laws } of missing) lines.push(`- ${escapeMarkdown(cpu)} has no sum. These laws are missing: ${escapeMarkdown(laws.join(", "))}.`);
+  for (const { cpu, rest } of sums) for (const each of rest) lines.push(`- The sum does not agree on ${escapeMarkdown(cpu)}. It leaves this cost: ${each}.`);
+  for (const { cpu, laws } of missing) lines.push(`- ${escapeMarkdown(cpu)} has no sum. These laws are missing or have another harness: ${escapeMarkdown(laws.join(", "))}.`);
   for (const each of problems) lines.push(`- ${escapeMarkdown(`${each.path}: ${each.message}`)}`);
   return `${lines.join("\n").trimEnd()}\n`;
 };
@@ -185,10 +208,16 @@ export interface PartsFiles {
 
 /**
  * This function gives the parts file of each CPU model that has a law of a part of the runner. The path is `<subject>/parts/<cpu>.parts.json`.
- * `laws` holds the laws of the ladders and the laws of the overhead (`borderLawsOf`). A CPU model with some of the ladders gets a file with these parts.
+ *
+ * - `fresh` holds the laws of a fit, and `catalog` holds the older laws. A new law replaces the older law with its id.
+ * - A CPU model gets a new file when `fresh` has a law of a part or the law of the overhead. Thus a new overhead also gives a new sum.
+ * - A CPU model with some of the ladders gets a file with these parts.
  */
-export const partsFilesOf = (laws: readonly Law[]): PartsFiles => {
-  const { costs } = partCostsOf(laws.filter((each) => each.subject === NODE_HTTP_PARTS.name));
+export const partsFilesOf = (fresh: readonly Law[], catalog: readonly Law[] = []): PartsFiles => {
+  const ids = new Set(fresh.map((law) => law.id));
+  const laws = [...fresh, ...catalog.filter((law) => !ids.has(law.id))];
+  const touched = new Set(fresh.filter((law) => law.subject === NODE_HTTP_PARTS.name || law.id === overheadIdOf(slugOf(law.id))).map((law) => slugOf(law.id)));
+  const costs = partCostsOf(laws.filter((each) => each.subject === NODE_HTTP_PARTS.name)).costs.filter((each) => touched.has(slugOf(each.law)));
   const sums = partsSumOf(costs, laws);
   const files = new Map<string, PartsFile>();
   for (const slug of [...new Set(costs.map((each) => slugOf(each.law)))].sort()) {

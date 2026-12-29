@@ -28,7 +28,9 @@ export interface PartsFile {
   }[];
   readonly sum: {
     readonly agrees: boolean;
-    readonly rest: string | null;
+    readonly rest: readonly string[];
+    /** These ids are the laws of the parts in the sum and the law of the overhead. */
+    readonly laws: readonly string[];
     readonly points: readonly { readonly rate: number; readonly sum: PartTerm; readonly rest: PartTerm }[];
   } | null;
 }
@@ -77,13 +79,13 @@ export const retryCharts = (cost: PartTerm, unit: string): readonly PartChart[] 
   return [
     {
       kind: "curve",
-      title: "The load of the retries, over the share of failures",
-      curve: curveWith(variable, "{request}", loads.map(({ failure, arrivals }) => ({ x: failure, value: arrivals, low: arrivals, high: arrivals })), `When half of the requests fail, ${amountText(half, "{request}")} arrive for one good answer. This line is a count from the share of failures, thus it has no band.`),
+      title: "The load of the retries, over the share of tries that fail",
+      curve: curveWith(variable, "{request}", loads.map(({ failure, arrivals }) => ({ x: failure, value: arrivals, low: arrivals, high: arrivals })), `When half of the tries fail, ${amountText(half, "{request}")} arrive for one good answer. This line is a count from the share of failures, thus it has no band.`),
     },
     {
       kind: "curve",
       title: "The CPU time of the client for one good answer",
-      curve: curveWith(variable, unit, loads.map(({ failure, arrivals }) => pointOf(failure, scaled(arrivals - 1))), `When half of the requests fail, the retries for one good answer use ${bandText(bandOf(scaled(half - 1)), unit)}.`),
+      curve: curveWith(variable, unit, loads.map(({ failure, arrivals }) => pointOf(failure, scaled(arrivals - 1))), `When half of the tries fail, the retries for one good answer use ${bandText(bandOf(scaled(half - 1)), unit)}.`),
     },
   ];
 };
@@ -91,12 +93,14 @@ export const retryCharts = (cost: PartTerm, unit: string): readonly PartChart[] 
 const bandOf = ({ value, interval }: PartTerm): { readonly value: number; readonly low: number; readonly high: number } => ({ value, low: interval.low, high: interval.high });
 
 /** This function gives the charts of the sum: the parts together, and the cost that no law of a part holds. */
-const sumCharts = (sum: NonNullable<PartsFile["sum"]>, unit: string): readonly PartChart[] => {
+const sumCharts = ({ parts, unit }: PartsFile, sum: NonNullable<PartsFile["sum"]>): readonly PartChart[] => {
   const rates = sum.points.map((each) => each.rate);
   const variable: Curve["variable"] = { id: "rate", unit: RATE_UNIT, min: Math.min(...rates), max: Math.max(...rates), scale: "log" };
-  const verdict = sum.rest === null ? "The sum agrees with the measured cost of the runner." : `The sum does not agree with the measured cost of the runner. No law of a part holds ${sum.rest}.`;
+  const verdict = sum.agrees ? "The sum agrees with the measured cost of the runner." : `The sum does not agree with the measured cost of the runner. It leaves ${sum.rest.join("; and ")}.`;
+  // a measured cost with no idle work in it has no loop, thus the sum then has no law of a loop
+  const loop = parts.some((each) => each.part === "loop" && sum.laws.includes(each.law)) ? "The loop of the service gives this cost." : "The measured cost has no idle work in it, thus the loop of the service adds nothing here.";
   return [
-    { kind: "curve", title: "The parts together, for each request", curve: curveWith(variable, unit, sum.points.map((each) => pointOf(each.rate, each.sum)), "The loop of the service gives this cost. The service has no check, no limiter and no retry of its own.") },
+    { kind: "curve", title: "The parts together, for each request", curve: curveWith(variable, unit, sum.points.map((each) => pointOf(each.rate, each.sum)), `${loop} The service has no check, no limiter and no retry of its own.`) },
     { kind: "curve", title: "The measured cost of the runner, less the parts", curve: curveWith(variable, unit, sum.points.map((each) => pointOf(each.rate, each.rest)), verdict) },
   ];
 };
@@ -122,5 +126,5 @@ export const partCards = (files: readonly PartsFile[], laws: readonly LawEntry[]
   });
   const sum = file?.sum ?? null;
   const text = "The parts together must give the cost that the runner adds to a bare server.";
-  return [...cards, { id: "sum", title: "The sum of the parts", text: sum === null ? `${text} ${NO_SUM}` : text, charts: sum === null ? [] : sumCharts(sum, file!.unit) }];
+  return [...cards, { id: "sum", title: "The sum of the parts", text: sum === null ? `${text} ${NO_SUM}` : text, charts: sum === null ? [] : sumCharts(file!, sum) }];
 };
