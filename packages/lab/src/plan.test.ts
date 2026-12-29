@@ -11,7 +11,7 @@ import { windowOf } from "./cell.ts";
 import { CONTROL_CASES } from "./control.ts";
 import { FLOOR_IDS, FLOOR_PAIRS, floorPair } from "./floor.ts";
 import { expectedOf } from "./gate.ts";
-import { tailNeed } from "./laws.ts";
+import { NET_MEASURES, tailNeed } from "./laws.ts";
 import {
   GATE_MISS,
   GATE_PLAN_JOBS,
@@ -212,6 +212,14 @@ describe("the plan files of the lab", () => {
     // 31 cases: each one 4 runs with the warm-up, each run in a window of 2 x 4 s and a drain of 30 s
     expect(planMinutes(rate!)).toBe(SETUP_MINUTES + Math.ceil((31 * 4 * 38) / 60));
     expect(planMinutes(rate!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+  });
+
+  it("fit each measure with an idle part net of the idle base, in the plans of the request rate and of the overhead", () => {
+    const { plans } = readPlans(PLANS);
+    for (const id of ["rate", "overhead"]) {
+      const { measures } = plans.find((each) => each.id === id)!.laws!;
+      expect(measures.filter((measure) => measure.net === true).map((measure) => measure.id), id).toEqual(NET_MEASURES);
+    }
   });
 
   it("have the plan of the process age, with the check of the rate, by hand only: one load for longer and longer runs", () => {

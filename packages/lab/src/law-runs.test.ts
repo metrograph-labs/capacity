@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { readCompositions, readLaws } from "./jobs.ts";
 import { ALERTS_COMPOSITIONS } from "./compose.ts";
 import { GC_FLOOR_MEASURES } from "./floor.ts";
-import { GC_FLOOR_PLAN, LAW_CPU, chosenWaiting, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
+import { GC_FLOOR_PLAN, IDLE_PLAN, LAW_CPU, chosenWaiting, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS } from "./laws.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, readPlans } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
@@ -62,7 +62,7 @@ describe("the dispatches", () => {
   it("have the floor plans of the laws in each group, with 256 jobs or fewer and each plan one time", () => {
     const waiting = waitingPlans(PLANS, [], { harness: "1.0.0", compositions: [] });
     const groups = waitingGroups(waiting);
-    const isFloor = (id: string): boolean => id === FLOOR_PLAN || id === GC_FLOOR_PLAN;
+    const isFloor = (id: string): boolean => id === FLOOR_PLAN || id === GC_FLOOR_PLAN || id === IDLE_PLAN;
     expect(groups.flat().filter((id) => !isFloor(id))).toEqual(waiting.map((each) => each.plan));
     for (const group of groups) {
       expect(group.length * LAW_PLAN_JOBS).toBeLessThanOrEqual(MAX_JOBS);
@@ -79,7 +79,9 @@ describe("the dispatches", () => {
 
   it("read the floor of each measure from the plan whose check gives it", () => {
     for (const plan of PLANS) for (const id of floorPlansOf(plan)) expect(planOf(id).check).toBe(id);
-    expect(floorPlansOf(planOf("rate"))).toEqual([FLOOR_PLAN]);
+    // a net measure also needs the idle base of its process
+    for (const id of ["rate", "overhead"]) expect(floorPlansOf(planOf(id)), id).toEqual([FLOOR_PLAN, IDLE_PLAN]);
+    expect(floorPlansOf(planOf("size-body"))).toEqual([FLOOR_PLAN]);
     expect(floorPlansOf(planOf("alerts-start-event"))).toEqual([]);
     const gc = planOf("gc-heap").laws!;
     expect(floorPlansOf({ laws: { ...gc, measures: gc.measures.filter((each) => (GC_FLOOR_MEASURES as readonly string[]).includes(each.id)) } })).toEqual([GC_FLOOR_PLAN]);
@@ -101,11 +103,11 @@ describe("the dispatches", () => {
     const waiting = waitingPlans([planOf("gc-heap"), planOf("rate")], [], { harness: "1.0.0" });
     const text = waitingSummaryOf(waiting);
     expect(text).toContain("| `gc-heap` | No law | 0 |");
-    expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
+    expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc", "idle"]));
     expect(waitingSummaryOf(waiting, LAW_CPU, ["gc.share"])).toContain("The noise floor of `gc.share` has no limit.");
     expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
     // the runs of a new harness come from the branch that pins it
-    expect(waitingSummaryOf(waiting, LAW_CPU, [], "feat/pin")).toContain("--ref feat/pin -f plans=gc-heap,rate,floor,floor-gc -f runs=24");
+    expect(waitingSummaryOf(waiting, LAW_CPU, [], "feat/pin")).toContain("--ref feat/pin -f plans=gc-heap,rate,floor,floor-gc,idle -f runs=24");
     expect(dispatchOf(["rate"])).toContain("--ref main ");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });

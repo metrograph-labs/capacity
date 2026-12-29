@@ -543,7 +543,7 @@ The memory of a run is the memory of the control group of the container (`memory
 
 #### The laws net of the idle base
 
-A measure of a law set with `"net": true` fits each point net of the idle base of its record (`netValueOf`, CAP-83). Only the measures of `NET_MEASURES` have an idle part.
+A measure of a law set with `"net": true` fits each point net of the idle base of its record (`netValueOf`, CAP-83). Only the measures of `NET_MEASURES` have an idle part. The plans `rate` and `overhead` have the mark on each of these measures. Their laws in the catalog have gross values until the next fit.
 
 | Measure | The net value of a point |
 | --- | --- |
@@ -555,6 +555,19 @@ A measure of a law set with `"net": true` fits each point net of the idle base o
 - **The law.** A net law has the condition `idle` "net", and its title tells it. The gate reads each point of a net law net of its base.
 - **The base of the law.** A net law keeps the idle base of its fit in the field `idle` (`lawIdleOf`). It is the median of each idle measure over the bases of its subject, its load and its CPU model. A gate plan has no idle case. Thus a gate read with no base of its own job takes the base of the law. The bases of the CPU model come last.
 - **The overhead.** An overhead law with the net mark subtracts the base of each side. Thus its value is the overhead of the requests. The idle overhead of the check `idle` is the part with no request. The law keeps only the base of its side. The base side of a gate read takes its base from the jobs.
+
+##### The idle terms of the compositions of Node
+
+A net law gives no idle base. A composition with a net law and no idle term is a problem with the code `term`. Thus the first net laws need these terms, in the same pull request. An idle term on a law of gross values is a problem too, so the terms do not come first.
+
+| Composition | The terms to add, each with `"over": "instance"` |
+| --- | --- |
+| `node-http/xeon-6975p-c/cpu` | `"law": "node-http/rate/xeon-6975p-c/cpu.request", "idle": "cpu.rate"` |
+| `node-http/xeon-6975p-c/memory` | `"law": "node-http/rate/xeon-6975p-c/memory.high", "idle": "memory.own.high"` |
+| `node-http-service/xeon-6975p-c/cpu` | `"law": "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead", "idle": "cpu.rate"`, and the term of `node-http` with `"factor": -1` |
+| `node-http-service/xeon-6975p-c/memory` | `"law": "node-http-service/overhead/xeon-6975p-c/memory.high.overhead", "idle": "memory.own.high"`, and the term of `node-http` with `"factor": -1` |
+
+The factor -1 takes off the idle base of the bare server, because the base of the service has it too.
 
 ## The timed runs
 
@@ -996,13 +1009,13 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 Each law has the version of `@mark1russell7/harness` as a condition. Thus one pull request moves the pin and the laws together. The test `harness-pin.test.ts` is red until the two agree.
 
 1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
-2. Start `lab.yml` on the branch, with the plans `rate`, `overhead` and `floor`, with 24 runs and with no bench. The command `waiting --ref <branch>` gives the line.
+2. Start `lab.yml` on the branch, with the plans `rate`, `overhead`, `floor` and `idle`, with 24 runs and with no bench. The command `waiting --ref <branch>` gives the line.
 3. Start `laws.yml` on the same branch, with the id of the Lab run.
 4. Examine each law that moved in the draft pull request of the workflow. Its base is the same branch.
-5. Merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
+5. Add the idle terms of the net laws to the compositions of Node ([the idle terms](#the-idle-terms-of-the-compositions-of-node)). Then merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor,idle -f runs=24 -f models=xeon-6975p-c -f bench=none
 gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
 ```
 

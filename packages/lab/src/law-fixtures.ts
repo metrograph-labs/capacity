@@ -165,10 +165,10 @@ export const floorOf = (run: Run, cpu: string, scale: number, problems: Timed["v
 /** The plan `overhead` has 8 pairs, from 100 to 8000 requests each second. Each pair has a case of the bare subject and a case of the service subject. */
 export const OVERHEAD: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "overhead")!;
 
-/** The overhead law set with the fast forms, for three measures. */
+/** The overhead law set with the fast forms, for three measures. It has gross values, because the jobs of `overheadJobsOf` have no idle base. */
 export const OVERHEAD_SET: LawSet = {
   ...OVERHEAD.laws!,
-  measures: OVERHEAD.laws!.measures.filter((measure) => ["cpu.request", "memory", "memory.high"].includes(measure.id)).map((measure) => ({ ...measure, forms: FAST_FORMS })),
+  measures: OVERHEAD.laws!.measures.filter((measure) => ["cpu.request", "memory", "memory.high"].includes(measure.id)).map(({ net: _, ...measure }) => ({ ...measure, forms: FAST_FORMS })),
 };
 
 /**
@@ -218,3 +218,26 @@ export const idleBaseAt = (cpu: string, subject = "node-http"): JobIdleBase => (
   job: "an idle job",
   cpu,
 });
+
+/** The case `idle/bare` of the plan `idle`, as its file has it. */
+const IDLE_BARE = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "idle")!.cases.find((each) => (each as Case).id === "idle/bare") as Case;
+
+/** This function gives a job of the plan `idle` on the CPU `cpu`, with one record of its bare case. The measures of each run are the measures of `idleBaseAt`. */
+export const idleJobAt = (cpu: string, run: Run): LawJob => {
+  const { measures } = idleBaseAt(cpu);
+  const load = recordFor(CASES[0]!, 0, 1, cpu);
+  const runs = load.runs.map((each): RunRecord => ({
+    ...each,
+    measures: {
+      ...each.measures,
+      elapsed: { value: 61, unit: "s" },
+      cpu: { value: 61 * measures["cpu.rate"].value, unit: "{core}·s" },
+      "memory.own": measures["memory.own"],
+      "memory.own.high": measures["memory.own.high"],
+      planned: { value: 0, unit: "{request}" },
+      answered: { value: 0, unit: "{request}" },
+      "cpu.request": null,
+    },
+  }));
+  return { timed: timedOf("idle", run, cpu, "2026-11-20T07:00:00Z"), records: [{ ...load, case: IDLE_BARE, runs }] };
+};

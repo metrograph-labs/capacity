@@ -15,7 +15,7 @@ import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { readPrediction } from "./prediction.ts";
 import { isStartCase } from "./start.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, wave, FAST_FORMS } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, idleJobAt, wave, FAST_FORMS } from "./law-fixtures.ts";
 import type { LawJob, Timed } from "./manifest.ts";
 
 describe("the laws of a plan", () => {
@@ -625,6 +625,8 @@ describe("the command of the laws", () => {
     try {
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8)));
       writeJob(folder, "lab-floor-1-1", FLOORS[0]!, []);
+      const idle = idleJobAt(EPYC, runOf(1));
+      writeJob(folder, "lab-idle-1-1", idle.timed, idle.records);
       [0.1, 0.12, 0.2, 0.15, 0.11].forEach((floor, k) =>
         writeJob(folder, `lab-floor-gc-${k + 1}-1`, timedOf("floor-gc", runOf(k + 30), EPYC, `2026-12-22T05:0${k}:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor }, problems: [] }), []),
       );
@@ -656,6 +658,9 @@ describe("the command of the laws", () => {
         const [older, own] = law.tag === "ok" ? (law.value.history ?? []) : [];
         expect(own).toMatchObject({ run: runOf(1), form: law.tag === "ok" ? law.value.form.id : "", points: 40 });
         expect(older).toMatchObject({ run: { url: OLD.url }, conditions: { node: "v24.0.0" } });
+        // a measure with an idle part is net, and its law keeps the idle base of the job of the plan idle
+        const net = NET_MEASURES.some((measure) => name === `${measure}.law.json`);
+        expect(law.tag === "ok" ? [law.value.conditions["idle"], law.value.idle === undefined] : name).toEqual(net ? ["net", false] : [undefined, true]);
       }
     } finally {
       rmSync(folder, { recursive: true, force: true });
@@ -674,6 +679,8 @@ describe("the command of the laws", () => {
       const flat = (record: CaseRecord): CaseRecord => ({ ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, "latency.p50": { value: 0.3, unit: "ms" } } })) });
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(join(folder, "records"), `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
       writeJob(join(folder, "records"), "lab-floor-1-1", FLOORS[0]!, []);
+      const idle = idleJobAt(EPYC, runOf(1));
+      writeJob(join(folder, "records"), "lab-idle-1-1", idle.timed, idle.records);
       const out = join(folder, "out");
       const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", join(folder, "records"), "--out", out, "--runs", "40", "--before", join(folder, "none"), "--plans", plansFolder], { encoding: "utf8" });
       expect([result.status, result.stderr]).toEqual([0, ""]);

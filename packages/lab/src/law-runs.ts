@@ -14,6 +14,9 @@ export const LAW_CPU = "xeon-6975p-c";
 /** This id is the id of the plan that gives the noise floor of the GC measures (`GC_FLOOR_MEASURES`). */
 export const GC_FLOOR_PLAN = "floor-gc";
 
+/** This id is the plan that gives the idle base of each net measure (`LawMeasure.net`). */
+export const IDLE_PLAN = "idle";
+
 /**
  * The reason that a plan waits for runs. It has no law on the CPU model, or one of its laws is from another harness.
  * The plan `together` has no law set. It has the reason `composition` when the CPU model has no composition of its check.
@@ -28,7 +31,7 @@ export interface WaitingPlan {
   readonly laws: number;
   /** This number is the time limit of one job of the plan, in minutes (`planMinutes`). */
   readonly minutes: number;
-  /** These ids are the plans that give the noise of its laws (`floorPlansOf`). A fit with no job of them gives no law. */
+  /** These ids are the plans that give the noise and the idle base of its laws (`floorPlansOf`). A fit with no job of them gives no law. */
   readonly floors: readonly string[];
 }
 
@@ -45,12 +48,14 @@ export interface LawState {
 /**
  * This function gives the ids of the plans that give the noise of the laws of a plan. The GC measures get their noise from
  * the plan `floor-gc`, and each other measure gets it from the plan `floor`. The start laws and the plan `together` need none:
- * the A/A pairs of the base give the noise of a start law.
+ * the A/A pairs of the base give the noise of a start law. A net measure (`LawMeasure.net`) also needs the plan `idle`.
+ * A fit with no idle job has no idle base, thus it gives no law of that measure.
  */
 export const floorPlansOf = ({ laws }: Pick<Plan, "laws">): readonly string[] => {
   const gc = (id: string): boolean => (GC_FLOOR_MEASURES as readonly string[]).includes(id);
   const ids = (laws?.measures ?? []).map((measure) => measure.id);
-  return [...(ids.some((id) => !gc(id)) ? [FLOOR_PLAN] : []), ...(ids.some(gc) ? [GC_FLOOR_PLAN] : [])];
+  const net = laws?.measures.some((measure) => measure.net === true) === true;
+  return [...(ids.some((id) => !gc(id)) ? [FLOOR_PLAN] : []), ...(ids.some(gc) ? [GC_FLOOR_PLAN] : []), ...(net ? [IDLE_PLAN] : [])];
 };
 
 /**
@@ -110,7 +115,7 @@ export const waitingGroups = (waiting: readonly WaitingPlan[], jobs: number = LA
       last.floors = joined;
     } else groups.push({ plans: [plan], floors: new Set(floors) });
   }
-  return groups.map((group) => [...group.plans, ...[FLOOR_PLAN, GC_FLOOR_PLAN].filter((id) => group.floors.has(id))]);
+  return groups.map((group) => [...group.plans, ...[FLOOR_PLAN, GC_FLOOR_PLAN, IDLE_PLAN].filter((id) => group.floors.has(id))]);
 };
 
 /**
@@ -142,7 +147,7 @@ export const waitingSummaryOf = (
     "| --- | --- | --- | --- |",
     ...rows,
     "",
-    `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`.`,
+    `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`. The plan \`${IDLE_PLAN}\` gives the idle base of the net laws.`,
     "",
     "```sh",
     ...commands,
