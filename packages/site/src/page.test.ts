@@ -26,7 +26,9 @@ describe("the home page", () => {
   it("has the section of the parts of the runner, with no number before the page reads a parts file", () => {
     const section = /<section aria-labelledby="parts-title">([\s\S]*?)<\/section>/.exec(page)?.[1] ?? "";
     expect(section).toContain('id="parts"');
-    expect(section.replace(/<[^>]+>/g, "")).not.toMatch(/\d/);
+    const texts = [...section.matchAll(/>([^<]*)/g)].map((match) => match[1] ?? "");
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(text).not.toMatch(/\d/);
   });
 
   it("has the parts of the coverage view: the percent, the CPU model, the bars, the legend and the matrices", () => {
