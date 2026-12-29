@@ -4,7 +4,7 @@
  */
 import type { Composition, Law } from "@mark1russell7/capacity";
 import { FLOOR_LIMIT_JOBS, measuresWithNoLimit } from "./floor-limits.ts";
-import { GC_FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
+import { GC_FLOOR_MEASURES, floorLimit, type FloorMeasure } from "./floor.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, type Plan } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
 
@@ -123,7 +123,7 @@ const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", harness:
  * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
  * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit.
  */
-export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU, noLimit: readonly FloorMeasure[] = measuresWithNoLimit()): string => {
+export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU, noLimit: readonly FloorMeasure[] = measuresWithNoLimit((measure) => floorLimit(measure, cpu))): string => {
   if (waiting.length === 0) return `Each plan with laws has its laws on ${cpu}.\n`;
   const rows = waiting.map((each) => `| \`${each.plan}\` | ${REASONS[each.reason]} | ${each.laws} | ${each.minutes} |`);
   const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu));
