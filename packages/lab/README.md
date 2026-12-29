@@ -364,16 +364,63 @@ The plan `together` moves 8 load variables at the same time (CAP-25). Each ladde
 
 The workflow `laws.yml` does the check when its runs have jobs of the plan `together` (`togetherOf`). It gives a result for `cpu.request`, `memory.high` and `latency.p50` on each CPU model:
 
-1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law is a problem that names the law.
+1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law, or a law of another harness, is a problem that names the law. Then the measure has no verdict.
 2. `heldOutCheck` counts the demands with a measured value in the range of one more run. The composition holds when the count is not too small.
 3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
-4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
+4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares with the id of the run (`togetherSharesOf`).
+5. The summary compares each result with its prediction (`TOGETHER_PREDICTIONS`).
 
-The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. When it is a law file on `main`, the next check takes it as a term. The law keeps the seed of its design in the condition `design`. The points of that design are not held out from the law, thus the check gives no verdict of them. Do these steps:
+
+1. Merge the law of the pair and the compositions.
+2. Change the seed of `TOGETHER_DESIGN` to `together-2`. Write the plan file again from `designCases(TOGETHER_BASE, TOGETHER_DESIGN, TOGETHER_GRID)`. A test compares the two.
+3. Start the plan `together` again, then start `laws.yml` with only that Lab run.
+
+A pair that is not sufficient gives a second law. Its id has the end `.2`.
 
 The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
 
-Start the plans `base-rate`, `heap`, `alloc` and `together` with [24 runs on one CPU model](#the-runs-of-a-law) each. The other ladders also need their laws on the same CPU model.
+#### The laws of the ladders that exist
+
+The command `node src/laws.main.ts waiting --plan together` prints this table. A test compares it with the law files.
+
+The check needs 23 laws on xeon-6975p-c. 0 of them are ready.
+
+| Variable | Ladder | `cpu.request` | `memory.high` | `latency.p50` |
+| --- | --- | --- | --- | --- |
+| rate | `base-rate` | missing | missing | missing |
+| body | `size-body` | missing | missing | missing |
+| alloc | `alloc` | missing | missing | missing |
+| work | `block-work` | missing | no term | missing |
+| wait | `inflight` | missing | missing | missing |
+| reply | `size-reply` | missing | missing | missing |
+| concurrency | `connections` | missing | missing | missing |
+| heap | `heap` | missing | missing | missing |
+
+The laws of the plan `rate` are no part of the check, because its request has no work, no body and no heap. The laws of the collector are no part of it too.
+
+#### The runs of the plan `together`
+
+Start the 8 ladders with [24 runs on one CPU model](#the-runs-of-a-law) each. When their laws are on `main`, start the plan `together`. All these runs must have the same version of the harness.
+
+```sh
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=base-rate,size-body,alloc,block-work,inflight,size-reply,connections,heap,floor -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the ladders>'
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=together -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the plan together>'
+```
+
+These predictions are from before the first run:
+
+| Measure | The composed laws | The first variable | Why |
+| --- | --- | --- | --- |
+| `cpu.request` | hold | `work` | The work is CPU time of the main thread, and it adds to each other part. |
+| `memory.high` | do not hold, with the pair `alloc` and `heap` | `heap` | V8 lets the garbage grow with the live heap before it collects. The noise floor is only 1.7 MB. |
+| `latency.p50` | hold | `wait` | The wait is up to 250 ms. Few of the 40 points have a high rate and a long work, which make a queue. |
+
+#### The share of each variable
+
+No run of the plan `together` has a result. Thus the share of each of the 8 variables is not known.
 
 ### The parts of the runner
 

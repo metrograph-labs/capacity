@@ -130,6 +130,8 @@ describe("the dispatches", () => {
     // the option --plan reaches the command: no other plan is in the table
     const one = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763", "--plan", "together"], { encoding: "utf8" });
     expect(one.stdout.match(/^\| `[^`]+` \|/gm)).toEqual(["| `together` |"]);
+    expect(one.stdout).toContain("The check needs 23 laws on epyc-7763. 0 of them are ready.");
+    expect(result.stdout).toContain("### The laws of the ladders");
     const refused = spawnSync(process.execPath, [command, "waiting", "--plan", "no-plan"], { encoding: "utf8" });
     expect(refused.status).toBe(1);
     expect(refused.stderr).toContain("These plans do not wait for runs: no-plan.");

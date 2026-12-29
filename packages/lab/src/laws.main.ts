@@ -38,7 +38,8 @@
  *   It writes no file. A law with the fault gives the exit code 1.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
- *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait.
+ *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait. When the plan `together` waits, it also gives the state of
+ *   each law of the ladders (`ladderLawsOf`).
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -63,7 +64,7 @@ import { readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
-import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
+import { TOGETHER_PLAN, ladderLawsOf, ladderLawsSummaryOf, togetherOf, togetherSummaryOf } from "./together.ts";
 
 /** This folder holds the plan files of the lab. */
 const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
@@ -267,8 +268,10 @@ const waiting = (args: readonly string[]): void => {
   const manifest: unknown = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const harness = readText(recordOf(manifest, "dependencies")?.["@mark1russell7/harness"]);
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
-  const all = waitingPlans(plansOf(), readLaws(values.laws), { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) });
-  process.stdout.write(waitingSummaryOf(chosenWaiting(all, values.plan), values.cpu));
+  const laws = readLaws(values.laws);
+  const chosen = chosenWaiting(waitingPlans(plansOf(), laws, { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.plan);
+  process.stdout.write(waitingSummaryOf(chosen, values.cpu));
+  if (chosen.some((each) => each.plan === TOGETHER_PLAN)) process.stdout.write(`\n### The laws of the ladders\n\n${ladderLawsSummaryOf(ladderLawsOf(laws, { model: values.cpu, harness }), values.cpu)}`);
 };
 
 const main = (): void => {

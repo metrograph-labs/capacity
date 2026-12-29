@@ -204,7 +204,7 @@ export {
   type Weight,
 } from "./border.ts";
 export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
-export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
+export { DESIGN_CONDITION, LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, TOGETHER_PREDICTIONS, ladderLawsOf, ladderLawsSummaryOf, togetherOf, togetherSharesOf, togetherSummaryOf, type Ladder, type LadderLaw, type LadderState, type Together, type TogetherPrediction, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
 export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";
 export { MANIFEST, TIMED_FORMAT, type LawJob, type Timed, type TimedFiles } from "./manifest.ts";

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,12 +7,30 @@ import { catalogForm, checkComposition, checkLaw, formOf, type Law } from "@mark
 import { describe, expect, it } from "vitest";
 import type { Case } from "./case.ts";
 import { LOAD_UNITS, designCases, designProblems, gridProblems, loadOfCase } from "./grid.ts";
-import { readCompositions, readLawFile } from "./jobs.ts";
+import { readCompositions, readLawFile, readLaws } from "./jobs.ts";
+import { LAW_CPU } from "./law-runs.ts";
 import { BASE, EPYC, OPTIONS, OTHER, runOf, timedOf, wave } from "./law-fixtures.ts";
 import type { LawJob } from "./manifest.ts";
 import { MAX_JOB_MINUTES, planMinutes, readPlans } from "./plan.ts";
 import { RUN_MEASURES, type CaseRecord } from "./record.ts";
-import { LADDERS, RATE_LADDER, TOGETHER_BASE, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_MEASURES, togetherComposition, togetherOf, togetherSummaryOf, type TogetherMeasure } from "./together.ts";
+import {
+  DESIGN_CONDITION,
+  LADDERS,
+  RATE_LADDER,
+  TOGETHER_BASE,
+  TOGETHER_DESIGN,
+  TOGETHER_GRID,
+  TOGETHER_MEASURES,
+  TOGETHER_PLAN,
+  TOGETHER_PREDICTIONS,
+  ladderLawsOf,
+  ladderLawsSummaryOf,
+  togetherComposition,
+  togetherOf,
+  togetherSharesOf,
+  togetherSummaryOf,
+  type TogetherMeasure,
+} from "./together.ts";
 
 const { plans, problems: planFaults } = readPlans(fileURLToPath(new URL("../plans/", import.meta.url)));
 const planOf = (id: string) => plans.find((each) => each.id === id)!;
@@ -53,11 +71,16 @@ const ladderLaw = (measure: TogetherMeasure, { plan, variable, base }: (typeof A
 };
 const LAWS = TOGETHER_MEASURES.flatMap((measure) => ALL.filter((each) => each.measures?.includes(measure) ?? true).map((each) => ladderLaw(measure, each)));
 
+const PLAN_CASES = planOf("together").cases as readonly Case[];
+
+/** This function gives the cases of a design with the seed `seed`. */
+const casesOf = (seed: string): readonly Case[] => designCases({ ...TOGETHER_BASE, arrivals: { arrivals: "poisson", seed } }, { ...TOGETHER_DESIGN, seed }, TOGETHER_GRID);
+
 /** This function gives five jobs of the plan with the true value of each measure and a small noise. */
-const jobsOf = (product: number, cpu = EPYC): readonly LawJob[] =>
+const jobsOf = (product: number, cpu = EPYC, cases = PLAN_CASES, run = 60): readonly LawJob[] =>
   Array.from({ length: 5 }, (_, job) => ({
-    timed: timedOf("together", runOf(60), cpu, `2026-12-22T06:0${job}:00Z`),
-    records: (planOf("together").cases as readonly Case[]).map((value, index): CaseRecord => {
+    timed: timedOf("together", runOf(run), cpu, `2026-12-22T06:0${job}:00Z`),
+    records: cases.map((value, index): CaseRecord => {
       const load = loadOfCase(value, TOGETHER_DESIGN.variables);
       const measures = Object.fromEntries(TOGETHER_MEASURES.map((measure, k) => [measure, { value: at(measure, load, product) * (1 + 0.01 * wave(index, job, k)), unit: MEASURE_UNITS[measure] }]));
       return { ...BASE, case: value, machine: { ...BASE.machine, cpu }, runs: BASE.runs.map((run) => ({ ...run, measures: { ...run.measures, ...measures } })) };
@@ -126,6 +149,67 @@ describe("the check of the composed laws", () => {
     expect(togetherSummaryOf(together)).toContain("body × work");
   });
 
+  it("passes on a design with a new seed when the law of the pair is a term, and fails there with no such term", () => {
+    const product = 0.000_000_01;
+    const pair = togetherOf(jobsOf(product), LAWS, OPTIONS).results[0]!.law!;
+    expect(pair.conditions[DESIGN_CONDITION]).toBe(TOGETHER_DESIGN.seed);
+    const next = jobsOf(product, EPYC, casesOf("together-2"), 61);
+    const cpuOf = (laws: readonly Law[]) => togetherOf(next, laws, OPTIONS).results.find((each) => each.measure === "cpu.request")!;
+    expect(cpuOf(LAWS).check.holds).toBe(false);
+    const passed = cpuOf([...LAWS, pair]);
+    expect(passed.check.holds).toBe(true);
+    expect(passed.law).toBeUndefined();
+    expect(passed.composition.terms.at(-1)).toEqual({ law: pair.id, over: "each" });
+    expect(checkComposition(passed.composition)).toEqual([]);
+    expect(togetherSummaryOf({ results: [passed], skipped: [], problems: [] })).toContain("hold, with the term body × work".replaceAll(",", "\\,"));
+  });
+
+  it("gives a second law its own id when the term of the first pair is not sufficient", () => {
+    const pair = togetherOf(jobsOf(0.000_000_01), LAWS, OPTIONS).results[0]!.law!;
+    // the cost of the pair is three times the cost of the first law
+    const [cpu] = togetherOf(jobsOf(0.000_000_03, EPYC, casesOf("together-2"), 61), [...LAWS, pair], OPTIONS).results;
+    expect(cpu!.check.holds).toBe(false);
+    expect(cpu!.law!.id).toBe(`${pair.id}.2`);
+    expect(checkLaw(cpu!.law!)).toEqual([]);
+    const third = togetherOf(jobsOf(0.000_000_03, EPYC, casesOf("together-3"), 62), [...LAWS, pair, cpu!.law!], OPTIONS).results[0]!;
+    expect(third.terms.map((law) => law.id)).toEqual([pair.id, `${pair.id}.2`]);
+    expect(third.check.holds).toBe(true);
+  });
+
+  it("gives no verdict of the points that gave the law of the pair, and none of the jobs of two designs", () => {
+    const pair = togetherOf(jobsOf(0.000_000_01), LAWS, OPTIONS).results[0]!.law!;
+    // a second run of the same design is also not held out
+    const again = togetherOf(jobsOf(0.000_000_01, EPYC, PLAN_CASES, 61), [...LAWS, pair], OPTIONS);
+    expect(again.results.map((each) => each.measure)).toEqual(["memory.high", "latency.p50"]);
+    expect(again.problems.map((each) => each.message)).toEqual([expect.stringContaining(`The points of the design "together" are not held out: the law ${pair.id}`)]);
+    const mixed = togetherOf([...jobsOf(0), ...jobsOf(0, EPYC, casesOf("together-2"), 61)], LAWS, OPTIONS);
+    expect(mixed.results).toEqual([]);
+    expect(mixed.problems.map((each) => each.message)).toEqual(TOGETHER_MEASURES.map(() => "The jobs are from 2 designs: together, together-2. Give the runs of one design to the fit."));
+  });
+
+  it("gives no verdict from a law of another harness, and names that law", () => {
+    const harness = BASE.machine.harness!;
+    const with_ = (version: string): readonly Law[] => LAWS.map((law) => (law.id.includes("/alloc/") ? { ...law, conditions: { ...law.conditions, harness: version } } : law));
+    expect(togetherOf(jobsOf(0), with_(harness), OPTIONS).results).toHaveLength(TOGETHER_MEASURES.length);
+    const old = togetherOf(jobsOf(0), with_("0.0.1"), OPTIONS);
+    expect(old.results).toEqual([]);
+    expect(old.problems.map((each) => each.message)).toEqual(TOGETHER_MEASURES.map((measure) => `The composition needs the laws of the ladders. These laws are not from the harness ${harness} of the points: node-http/alloc/${MODEL}/${measure}.`));
+  });
+
+  it("compares each result with its prediction", () => {
+    // no pair in the memory: the prediction of a pair is wrong, and the other two are correct
+    const lines = togetherSummaryOf(togetherOf(jobsOf(0), LAWS, OPTIONS)).split("\n");
+    const row = (measure: TogetherMeasure): string => lines.find((line) => line.startsWith(`| ${measure.replace(".", "\\.")} |`))!;
+    expect(row("cpu.request")).toMatch(/\| correct \|$/);
+    expect(row("memory.high")).toMatch(/\| the laws hold \|$/);
+    expect(row("latency.p50")).toMatch(/\| correct \|$/);
+    for (const measure of TOGETHER_MEASURES) {
+      const { holds, pair, first } = TOGETHER_PREDICTIONS[measure];
+      expect(pair === undefined, measure).toBe(holds);
+      expect(TOGETHER_DESIGN.variables).toEqual(expect.arrayContaining([first, ...(pair ?? [])]));
+    }
+  });
+
   it("names each missing law, a job that it did not use, and a CPU model with no id", () => {
     const missing = togetherOf(jobsOf(0), LAWS.filter((law) => !law.id.includes("/heap/")), OPTIONS);
     expect(missing.results).toEqual([]);
@@ -150,6 +234,35 @@ describe("the check of the composed laws", () => {
   it("leaves the work out of the composition of the memory, because its ladder has no law of the memory", () => {
     expect(togetherComposition("node-http", MODEL, "memory.high").terms).toHaveLength(LADDERS.length);
     expect(togetherComposition("node-http", MODEL, "cpu.request").terms).toHaveLength(LADDERS.length + 1);
+  });
+});
+
+describe("the README of the lab on the plan together", () => {
+  const README = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const HARNESS = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { readonly dependencies: Readonly<Record<string, string>> }).dependencies["@mark1russell7/harness"]!;
+  const packageFolder = (name: string): string => fileURLToPath(new URL(`../../capacity/${name}/`, import.meta.url));
+
+  it("tells which laws of the ladders are ready: it changes in the pull request of a new law", () => {
+    const states = ladderLawsOf(readLaws(packageFolder("laws")), { model: LAW_CPU, harness: HARNESS });
+    expect(states).toHaveLength(23);
+    expect(README).toContain(ladderLawsSummaryOf(states, LAW_CPU));
+    // a new law and a law of another harness change the text
+    const law = (measure: TogetherMeasure, harness: string): Law => ({ ...ladderLaw(measure, RATE_LADDER), id: `node-http/base-rate/${LAW_CPU}/${measure}`, conditions: { harness } });
+    const text = ladderLawsSummaryOf(ladderLawsOf([law("cpu.request", HARNESS), law("memory.high", "0.0.1")], { model: LAW_CPU, harness: HARNESS }), LAW_CPU);
+    expect(text).toContain("1 of them are ready.");
+    expect(text).toContain("| rate | `base-rate` | ready | another harness | missing |");
+  });
+
+  it("tells that no run exists until a composition of the plan is on main, and then it has the shares with the id of the run", () => {
+    const none = togetherSharesOf([]);
+    const checked = readCompositions(packageFolder("compositions")).some((each) => each.id.split("/")[1] === TOGETHER_PLAN);
+    if (checked) {
+      expect(README).not.toContain(none);
+      expect(README).toMatch(/^The Lab runs? \d+/m);
+    } else expect(README).toContain(none);
+    const shares = togetherSharesOf(togetherOf(jobsOf(0), LAWS, OPTIONS).results);
+    expect(shares).toContain(`The Lab runs ${runOf(60).url.split("/").at(-1)}, on the CPU`);
+    for (const { id } of TOGETHER_GRID) expect(shares).toMatch(new RegExp(`^\\| ${id} \\|( -?\\d+\\.\\d % / -?\\d+\\.\\d % \\|){3}$`, "m"));
   });
 });
 
