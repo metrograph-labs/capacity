@@ -52,13 +52,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-      - uses: mark1russell7/template/.github/actions/setup-pnpm@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@cbd0104d93686bd284534eb6cbedd17cfbbba329 # main
       # The action give-way needs Node.js 22.18 or later.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: pnpm
-      - uses: mark1russell7/template/.github/actions/pnpm-install@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+      - uses: mark1russell7/template/.github/actions/pnpm-install@cbd0104d93686bd284534eb6cbedd17cfbbba329 # main
       # An error of the plan starts each gate.
       - id: plan
         name: The gates that the change needs
@@ -66,7 +66,7 @@ jobs:
       # One slot: the run waits while one earlier run of this file is open. The run with the lowest id goes first, so
       # the wait ends. At 15 minutes the run goes on, and a notice names the runs that it counted.
       - name: Give way to the earlier runs of pull requests
-        uses: mark1russell7/template/.github/actions/give-way@39524e6593c93fe07035ed2f18caebf990a02a5d # main
+        uses: mark1russell7/template/.github/actions/give-way@cbd0104d93686bd284534eb6cbedd17cfbbba329 # main
         with:
           workflow: pull-request.yml
           events: pull_request
