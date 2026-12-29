@@ -58,8 +58,8 @@ describe("the load of retries for one good answer", () => {
     expect(retryLoad(1, 3)).toEqual({ factor: 3, answered: 0, arrivals: Number.POSITIVE_INFINITY });
   });
 
-  it("holds its laws for each share of failures and each count of tries", () => {
-    fc.assert(
+  it("holds its laws for each share of failures and each count of tries", async () => {
+    await fc.assert(
       fc.property(uniformDouble({ min: 0, max: 0.99 }), uniformDouble({ min: 0, max: 0.99 }), fc.integer({ min: 1, max: 20 }), fc.integer({ min: 1, max: 20 }), (one, other, tries, more) => {
         const load = retryLoad(one, tries);
         // the tries of all requests are the good answers times the tries for one good answer
