@@ -33,7 +33,7 @@ defaults:
 
 jobs:
   ci:
-    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@9347daa39c940331f40e39677ef6e4fb2546db35 # main
+    uses: mark1russell7/template/.github/workflows/reusable-ci.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
     with:
       changesets: ${{ !inputs.draft }}
       release-check: ${{ !inputs.draft }}
@@ -44,7 +44,7 @@ jobs:
   site:
     needs: ci
     if: ${{ !inputs.draft }}
-    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@9347daa39c940331f40e39677ef6e4fb2546db35 # main
+    uses: mark1russell7/template/.github/workflows/reusable-pages-check.yml@39524e6593c93fe07035ed2f18caebf990a02a5d # main
     permissions:
       contents: read
 
