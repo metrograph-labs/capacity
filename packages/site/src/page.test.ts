@@ -23,6 +23,11 @@ describe("the home page", () => {
     for (const id of ["reaches", "scale-log", "scale-log-box", "scale-incidents", "scale-incidents-box"]) expect(page).toContain(`id="${id}"`);
   });
 
+  it("has the section of the changes, with no number before the page reads a changes file", () => {
+    expect(page).toContain('<div id="changes"></div>');
+    expect(page).toContain("What the newer packages changed");
+  });
+
   it("has the section of the parts of the runner, with no number before the page reads a parts file", () => {
     const section = /<section aria-labelledby="parts-title">([\s\S]*?)<\/section>/.exec(page)?.[1] ?? "";
     expect(section).toContain('id="parts"');

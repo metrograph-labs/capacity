@@ -5,6 +5,7 @@
  * ```text
  * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]
  * node src/laws.main.ts history --laws <folder>
+ * node src/laws.main.ts changes [--laws <folder>] [--baselines <folder>]
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]
@@ -39,6 +40,8 @@
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `edges` gives each law with a shape at an end of its search (`lawEdgesOf`), and its state after the rule of `fitLaw` (`newStateOf`).
  *   It writes no file. A law with the fault gives the exit code 1.
+ * - `changes` compares each law with its law from before the last raise of the packages (`changesFilesOf`). It writes the file
+ *   `<laws>/changes/<cpu>.changes.json` of each CPU model. The command `fit` writes these files too.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of other packages than the lockfile (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait. When the plan `together` waits, it also gives the state of
@@ -61,13 +64,14 @@ import { floorLimitsOf, floorLimitsSummaryOf } from "./floor-limits.ts";
 import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
+import { changesFilesOf, changesSummaryOf } from "./law-changes.ts";
 import { lawEdgesOf, lawEdgesSummaryOf, newStateOf } from "./law-edges.ts";
 import { LAW_CPU, chosenWaiting, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
-import { partsFilesOf, partsSumSummaryOf } from "./parts-sum.ts";
+import { partsFilesOf, partsSumSummaryOf, slugOf } from "./parts-sum.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, ladderLawsOf, ladderLawsSummaryOf, togetherOf, togetherSummaryOf } from "./together.ts";
 
@@ -76,6 +80,9 @@ const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
 
 /** This folder holds the law files of the package capacity. The history of a new law starts from its file in this folder. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
+
+/** This folder holds each law from before the last raise of the packages, with the package versions of its runs. Its file `causes.json` has the cause of each larger cost. */
+const BASELINES = fileURLToPath(new URL("../baselines/", import.meta.url));
 
 /** This folder holds the composition files of the package capacity. */
 const COMPOSITIONS = fileURLToPath(new URL("../../capacity/compositions/", import.meta.url));
@@ -86,6 +93,7 @@ const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
 const USAGE =
   "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]\n" +
   "node src/laws.main.ts history --laws <folder>\n" +
+  "node src/laws.main.ts changes [--laws <folder>] [--baselines <folder>]\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
@@ -181,6 +189,12 @@ const fit = (args: readonly string[]): void => {
       summaries.push(agreementSummaryOf(agreement));
     }
   }
+  const slugs = new Set(fresh.map((law) => slugOf(law.id)));
+  const newer = new Map([...catalog, ...fresh].filter((law) => slugs.has(slugOf(law.id))).map((law) => [law.id, law]));
+  for (const [path, value] of changesFilesOf([...newer.values()], readLaws(BASELINES), causesOf(BASELINES))) {
+    writeData(path, value);
+    summaries.push(changesSummaryOf(value));
+  }
   const held = jobs.filter((job) => job.timed.plan === TOGETHER_PLAN);
   if (held.length > 0) {
     const laws = new Map([...catalog, ...fresh].map((law) => [law.id, law]));
@@ -203,6 +217,19 @@ const fit = (args: readonly string[]): void => {
   const file = process.env["GITHUB_STEP_SUMMARY"];
   if (file) appendFileSync(file, summary);
   if (failed || count === 0) process.exitCode = 1;
+};
+
+/** This function reads the causes of the larger costs, by the id of the law. */
+const causesOf = (folder: string): Readonly<Record<string, string>> => JSON.parse(readFileSync(join(folder, "causes.json"), "utf8")) as Readonly<Record<string, string>>;
+
+const changes = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { laws: { type: "string", default: LAWS }, baselines: { type: "string", default: BASELINES } } });
+  for (const [path, value] of changesFilesOf(readLaws(values.laws), readLaws(values.baselines), causesOf(values.baselines))) {
+    const file = join(values.laws, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+    process.stdout.write(changesSummaryOf(value));
+  }
 };
 
 const history = (args: readonly string[]): void => {
@@ -291,6 +318,7 @@ const main = (): void => {
   const [command, ...rest] = process.argv.slice(2);
   if (command === "fit") return fit(rest);
   if (command === "history") return history(rest);
+  if (command === "changes") return changes(rest);
   if (command === "refit") return refit(rest);
   if (command === "held-out") return heldOut(rest);
   if (command === "edges") return edges(rest);

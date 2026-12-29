@@ -722,6 +722,20 @@ A law holds for the packages that ran. Each record has the packages that its pro
 
 A gate does not compare the packages. It measures the new packages against the law of the old ones, and so it can find a slower version.
 
+### The changes after a raise
+
+The folder `baselines` holds each law from before the last raise of the packages. Each file has the package versions of its runs as conditions, and it has no points. The versions come from the lockfile of the commit of each run. The older laws of the service come from the service 0.11.8.
+
+`lawChangeRead` compares a new law with its older law. It reads the two laws at the two ends and at the middle of the loads that they share. Each change has an interval from the replicates of the two laws. The command `fit` writes the changes beside the laws, and the page shows them. This command writes them again:
+
+```sh
+node src/laws.main.ts changes
+```
+
+- The two laws come from different runs. A change names each other condition that differs, for example the duration of a run. Only a pair of runs with the same conditions gives the change of the packages alone.
+- A larger cost needs a cause. Write it into `baselines/causes.json`, with the id of the law as its key. When the cause is not known, write the item of the roadmap that finds it. A test fails for a larger cost with no cause.
+- Before the next raise of a package, replace the files of `baselines` with the laws of `packages/capacity/laws`, and empty `causes.json`.
+
 ### The runs of a law
 
 A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 5 of 12 jobs get the Intel Xeon 6975P-C, the model of the laws. Thus 24 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 5 jobs give them 1 time in 80.

@@ -4,7 +4,8 @@ import "@mark1russell7/site-pages/scroll-cue.css";
 import { curveChart, historyChart, scrolled, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { CELL_STATES, coverage, cpuIdOf, cpuModels, cpuName, dispatchText, familyOf, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
-import { COMPOSITIONS, LAWS, PARTS_FILES, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
+import { changesView } from "./changes-view.ts";
+import { CHANGES_FILES, COMPOSITIONS, LAWS, PARTS_FILES, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
 import { historyOf } from "./history.ts";
 import { partCards, type PartChart } from "./parts-view.ts";
 import { reachRows } from "./reach.ts";
@@ -583,12 +584,39 @@ const showReaches = (cpu: string): void => {
   );
 };
 
+/** This function shows the changes of the laws on a CPU model. It gives some sentences, and a table of the laws with a comparison. */
+const showChanges = (cpu: string): void => {
+  const { sentences, rows } = changesView(CHANGES_FILES, cpu);
+  const text = make("p", "", sentences.join(" "));
+  if (rows.length === 0) return byId("changes").replaceChildren(text);
+  const table = make("table", "constants changes");
+  table.append(make("caption", "", "The change of each cost, with its interval at 95 %"));
+  const head = make("tr");
+  for (const title of ["Law", "Change", "At the low load", "At the middle", "At the high load", "Packages"]) {
+    const cell = make("th", "", title);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  table.append(head);
+  for (const each of rows) {
+    const row = make("tr");
+    const law = make("th", "", each.title);
+    law.scope = "row";
+    if (each.note !== "") law.append(make("span", "quiet", each.note));
+    const points = [0, 1, 2].map((place) => make("td", "", each.points[place] ?? "–"));
+    row.append(law, make("td", `change-${each.state}`, each.word), ...points, make("td", "quiet", each.packages));
+    table.append(row);
+  }
+  byId("changes").replaceChildren(text, scrolled(table));
+};
+
 /** This function shows the page for the selected CPU model. */
 const render = (): void => {
   const matrices = coverage(LAWS, PLANS, select.value);
   showDone(matrices);
   showMatrices(matrices);
   showReaches(select.value);
+  showChanges(select.value);
   loadStacks();
   loadParts();
   loadScale();

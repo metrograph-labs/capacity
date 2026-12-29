@@ -136,9 +136,9 @@ describe("the coverage of the law files of the repository", () => {
 
   it("tells that a plan waits when the command waiting of the lab names it with no law, and gives the same dispatch", () => {
     const { plans } = readPlans(fileURLToPath(new URL("../../lab/plans/", import.meta.url)));
-    // the page does not read the harness of a law: a plan with laws of another harness has laws on the page
-    const files = LAWS.map((each) => ({ id: each.id, conditions: {} })) as unknown as Parameters<typeof waitingPlans>[1];
-    const expected = waitingPlans(plans, files, { harness: "" }).map((each) => each.plan);
+    // the page does not read the packages of a law: a plan with laws of older packages has laws on the page
+    const files = LAWS.map((each) => ({ id: each.id, conditions: { harness: "" } })) as unknown as Parameters<typeof waitingPlans>[1];
+    const expected = waitingPlans(plans, files, { harness: "", of: () => ({}) }).map((each) => each.plan);
     const seen = new Set(matrices.flatMap((each) => each.cells.flat()).flatMap((cell) => cell.waiting.map((each) => each.id)));
     expect([...seen].sort()).toEqual([...expected].sort());
     expect(cpuIdOf(LAWS, models[0]!)).toBe(LAW_CPU);

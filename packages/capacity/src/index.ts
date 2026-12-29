@@ -62,8 +62,8 @@ export type { ConstantInterval, LawValue, LevelOptions, LoadPoint, Range, RunSpr
 export { constantIntervals, lawValue } from "./value.ts";
 export type { DriftVerdict, LawDrift } from "./drift.ts";
 export { lawDrift } from "./drift.ts";
-export type { LawChange } from "./change.ts";
-export { lawChange } from "./change.ts";
+export type { LawChange, LawDifference } from "./change.ts";
+export { lawChange, lawDifference } from "./change.ts";
 export { retryFactor, retryLoad, type RetryLoad } from "./retry.ts";
 export type { PageDevice, PageLoad, PageStartCost, PageStartKnees } from "./page-start.ts";
 export { pageStart, pageStartKnees } from "./page-start.ts";

@@ -1,4 +1,5 @@
 import type { Composition, KneeRule, Law } from "@mark1russell7/capacity";
+import type { ChangesFile } from "./changes-view.ts";
 import type { LawEntry, PlanEntry } from "./coverage.ts";
 import type { PartsFile } from "./parts-view.ts";
 import type { ReachFile } from "./reach.ts";
@@ -89,6 +90,14 @@ const partsFiles = import.meta.glob<PartsFile>("../../capacity/laws/**/*.parts.j
 export const PARTS_FILES: readonly PartsFile[] = Object.keys(partsFiles)
   .sort()
   .map((path) => partsFiles[path]!);
+
+// A changes file is small: the change of each law from the law before the last raise of the packages. The fit of the lab writes it beside the laws.
+const changesFiles = import.meta.glob<ChangesFile>("../../capacity/laws/changes/*.changes.json", { eager: true, import: "default" });
+
+/** These files are the changes files of the catalog, in the order of their paths. */
+export const CHANGES_FILES: readonly ChangesFile[] = Object.keys(changesFiles)
+  .sort()
+  .map((path) => changesFiles[path]!);
 
 /** This function loads the whole law files with the ids, with their replicates. An id with no law file gives an error. */
 export const loadLaws = async (ids: readonly string[]): Promise<readonly Law[]> =>

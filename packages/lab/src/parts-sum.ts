@@ -70,7 +70,7 @@ export interface PartsSumResult {
 }
 
 /** This function gives the slug of the CPU model from the id of a law. */
-const slugOf = (law: string): string => law.split("/")[2] ?? "cpu";
+export const slugOf = (law: string): string => law.split("/")[2] ?? "cpu";
 
 /** This function gives the costs of one part, in the order of its ladders. The count of units comes before the period. */
 const costsOf = (costs: readonly PartCost[], part: PartId): readonly PartCost[] =>
