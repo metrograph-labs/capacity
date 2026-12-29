@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
 import { readLaws } from "./jobs.ts";
-import { changesFilesOf, changesSummaryOf, lawChangeRead, lawsWithNoCause } from "./law-changes.ts";
+import { changesFilesOf, changesSummaryOf, lawChangeRead, lawsWithNoCause, needsCause } from "./law-changes.ts";
 
 const LAWS_FOLDER = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
 const BASELINES_FOLDER = fileURLToPath(new URL("../baselines/", import.meta.url));
@@ -72,7 +72,7 @@ describe("the change of a law", () => {
 
 describe("the changes files", () => {
   it("have one file for each CPU model, with each law", () => {
-    const files = changesFilesOf([laterLaw(1.5)], BASELINES, { [BASE.id]: "The runner has one more loop." });
+    const files = changesFilesOf([laterLaw(1.5)], [BASE], { [BASE.id]: "The runner has one more loop." });
     expect([...files.keys()]).toEqual(["changes/xeon-6975p-c.changes.json"]);
     const [file] = [...files.values()];
     expect(file!.laws.map((each) => [each.law, each.state, each.cause])).toEqual([[BASE.id, "larger", "The runner has one more loop."]]);
@@ -81,11 +81,30 @@ describe("the changes files", () => {
   });
 
   it("name each law with a larger cost and no cause", () => {
-    const [file] = [...changesFilesOf([laterLaw(1.5)], BASELINES).values()];
+    const [file] = [...changesFilesOf([laterLaw(1.5)], [BASE]).values()];
     expect(lawsWithNoCause(file!)).toEqual([BASE.id]);
     expect(changesSummaryOf(file!)).toContain("no cause");
-    const [smaller] = [...changesFilesOf([laterLaw(0.5)], BASELINES).values()];
+    const [smaller] = [...changesFilesOf([laterLaw(0.5)], [BASE]).values()];
     expect(lawsWithNoCause(smaller!)).toEqual([]);
+  });
+
+  it("need a cause for a comparison that fails, because it can hide a larger cost", () => {
+    const later = laterLaw(1.5, { measure: { ...BASE.measure, unit: "s" } });
+    const [file] = [...changesFilesOf([later], [BASE]).values()];
+    expect(file!.laws.map((each) => each.state)).toEqual(["apart"]);
+    expect(lawsWithNoCause(file!)).toEqual([BASE.id]);
+    const [told] = [...changesFilesOf([later], [BASE], { [BASE.id]: "The unit is now s." }).values()];
+    expect(lawsWithNoCause(told!)).toEqual([]);
+  });
+
+  it("name each older law with no new law, and need its cause", () => {
+    const lost = BASELINES.find((law) => law.id === "node-http-service/overhead/xeon-6975p-c/latency.p90.overhead")!;
+    const [file] = [...changesFilesOf([laterLaw(1)], [BASE, lost]).values()];
+    expect(file!.laws.map((each) => [each.law, each.state])).toEqual([[BASE.id, "same"], [lost.id, "gone"]]);
+    expect(lawsWithNoCause(file!)).toEqual([lost.id]);
+    expect(changesSummaryOf(file!)).toContain("- no new law: 1");
+    const [told] = [...changesFilesOf([laterLaw(1)], [BASE, lost], { [lost.id]: "The fit had too few jobs." }).values()];
+    expect(lawsWithNoCause(told!)).toEqual([]);
   });
 
   it("come from the command, and the command needs no run", { timeout: 60_000 }, () => {
@@ -109,10 +128,10 @@ describe("the changes of the repository", () => {
     for (const [path, value] of files) expect(JSON.parse(readFileSync(join(LAWS_FOLDER, path), "utf8")), path).toEqual(JSON.parse(JSON.stringify(value)));
   });
 
-  it("have a cause for each larger cost, and no cause for another law", () => {
+  it("have a cause for each law that needs one, and no cause for another law", () => {
     const laws = [...files.values()].flatMap((file) => file.laws);
     expect([...files.values()].flatMap(lawsWithNoCause)).toEqual([]);
-    const grown = new Set(laws.filter((each) => each.state === "larger" || each.state === "mixed").map((each) => each.law));
+    const grown = new Set(laws.filter(needsCause).map((each) => each.law));
     expect(Object.keys(CAUSES).filter((id) => !grown.has(id))).toEqual([]);
   });
 

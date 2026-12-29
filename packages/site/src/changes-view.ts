@@ -14,7 +14,7 @@ export interface ChangeTerm {
 export interface ChangeEntry {
   readonly law: string;
   readonly title: string;
-  readonly state: "waits" | "new" | "larger" | "smaller" | "mixed" | "same" | "apart";
+  readonly state: "waits" | "new" | "larger" | "smaller" | "mixed" | "same" | "apart" | "gone";
   readonly unit: string;
   readonly packages: readonly { readonly name: string; readonly before: string | null; readonly after: string | null }[];
   readonly conditions: readonly string[];
@@ -54,10 +54,10 @@ export interface ChangesView {
   readonly rows: readonly ChangeRow[];
 }
 
-const WORDS: Readonly<Record<ChangeEntry["state"], string>> = { larger: "Larger", smaller: "Smaller", mixed: "Larger and smaller", same: "No change seen", new: "New", apart: "No comparison", waits: "Waits" };
+const WORDS: Readonly<Record<ChangeEntry["state"], string>> = { larger: "Larger", smaller: "Smaller", mixed: "Larger and smaller", same: "No change seen", new: "New", apart: "No comparison", gone: "No new law", waits: "Waits" };
 
-/** These states come first in the table: a reader looks for a larger cost. */
-const ORDER: readonly ChangeEntry["state"][] = ["larger", "mixed", "smaller", "same", "apart"];
+/** This list is the order of the table. A larger cost is first, then a law whose change is not known. */
+const ORDER: readonly ChangeEntry["state"][] = ["larger", "mixed", "apart", "gone", "smaller", "same"];
 
 const percent = (share: number): string => `${share > 0 ? "+" : ""}${(100 * share).toFixed(1)} %`;
 
@@ -79,7 +79,7 @@ const noteOf = (entry: ChangeEntry): string =>
     ...(entry.why === undefined ? [] : [entry.why]),
     ...(entry.cause === undefined ? [] : [entry.cause]),
     ...(entry.conditions.length === 0 ? [] : [`The two runs also differ in ${entry.conditions.join(", ")}.`]),
-    ...(entry.packages.some((each) => each.name === "service") ? [] : ["This program does not load a new service."]),
+    ...(entry.state === "gone" || entry.packages.some((each) => each.name === "service") ? [] : ["This program does not load a new service."]),
   ].join(" ");
 
 /** This function gives the view of the changes on a CPU model. A CPU model with no file has one sentence and no row. */
@@ -96,8 +96,11 @@ export const changesView = (files: readonly ChangesFile[], cpu: string): Changes
     packages: packagesText(entry.packages),
     note: noteOf(entry),
   }));
+  const compared = count("larger") + count("mixed") + count("smaller") + count("same");
   const sentences = [
-    ...(rows.length === 0 ? [] : [`${lawsText(rows.length)} of ${file.laws.length} have a comparison: ${count("larger") + count("mixed")} larger, ${count("smaller")} smaller and ${count("same")} with no change that the runs show.`]),
+    ...(compared === 0 ? [] : [`${lawsText(compared)} of ${file.laws.length} have a comparison: ${count("larger") + count("mixed")} larger, ${count("smaller")} smaller and ${count("same")} with no change that the runs show.`]),
+    ...(count("apart") === 0 ? [] : [`${lawsText(count("apart"))} ${count("apart") === 1 ? "has" : "have"} no comparison.`]),
+    ...(count("gone") === 0 ? [] : [`${lawsText(count("gone"))} from before the raise ${count("gone") === 1 ? "has" : "have"} no new law.`]),
     ...(count("new") === 0 ? [] : [`${lawsText(count("new"))} had no older law.`]),
     ...(count("waits") === 0 ? [] : [`${lawsText(count("waits"))} still ${count("waits") === 1 ? "comes" : "come"} from the older packages and ${count("waits") === 1 ? "waits" : "wait"} for a new run.`]),
   ];

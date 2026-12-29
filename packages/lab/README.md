@@ -501,7 +501,7 @@ The same summary examines the sum of the parts against [the overhead of the runn
 - The first cost comes from the parts: the request with no part, less the law of `cpu.request` of the bare server.
 - The second cost comes from the pairs of the plan `overhead`. The two costs agree when their intervals have a value in common.
 - The two costs need runs with the same conditions, for example the duration and the harness (`unlikeConditions`). A longer run divides its fixed CPU time by more requests. When a condition is different, the summary names it and gives no verdict.
-- The ladders have runs of 4 s, and the plans `rate` and `overhead` have runs of 1 s. Thus this row has no verdict until the plans have one duration, or until each law is net of its idle base.
+- The ladders and the plan `rate` have runs of 4 s, and the plan `overhead` has runs of 1 s. Thus this row has no verdict until the plans have one duration, or until each law is net of its idle base.
 - The row also gives the cost of the one loop of the service subject. The rest of the cost is not a part, because this service has no limiter and no retry.
 
 ### The runs of a workflow runner
@@ -733,7 +733,8 @@ node src/laws.main.ts changes
 ```
 
 - The two laws come from different runs. A change names each other condition that differs, for example the duration of a run. Only a pair of runs with the same conditions gives the change of the packages alone.
-- A larger cost needs a cause. Write it into `baselines/causes.json`, with the id of the law as its key. When the cause is not known, write the item of the roadmap that finds it. A test fails for a larger cost with no cause.
+- A larger cost needs a cause. A comparison that fails also needs one, because it can hide a larger cost. An older law with no new law has the state `gone`, and it needs a cause too.
+- Write the cause into `baselines/causes.json`, with the id of the law as its key. When the cause is not known, write the item of the roadmap that finds it. A test fails for each law that needs a cause and has none.
 - Before the next raise of a package, replace the files of `baselines` with the laws of `packages/capacity/laws`, and empty `causes.json`.
 
 ### The runs of a law

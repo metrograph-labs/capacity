@@ -39,6 +39,14 @@ describe("the changes of the laws", () => {
     expect(view.sentences).toEqual(["3 laws of 5 have a comparison: 1 larger, 1 smaller and 1 with no change that the runs show.", "1 law had no older law.", "1 law still comes from the older packages and waits for a new run."]);
   });
 
+  it("name a law with no comparison and a law that is gone, before each smaller cost", () => {
+    const gone = entryOf("d", { state: "gone", points: [], packages: [], why: "The new runs gave no law of this cost." });
+    const view = changesView([fileOf(entryOf("a", { state: "smaller" }), entryOf("b"), entryOf("c", { state: "apart", points: [], why: "The two laws have no load in common." }), gone)], CPU);
+    expect(view.rows.map((each) => [each.law, each.word])).toEqual([["b", "Larger"], ["c", "No comparison"], ["d", "No new law"], ["a", "Smaller"]]);
+    expect(view.rows[2]!.note).toBe("The new runs gave no law of this cost.");
+    expect(view.sentences).toEqual(["2 laws of 4 have a comparison: 1 larger, 1 smaller and 0 with no change that the runs show.", "1 law has no comparison.", "1 law from before the raise has no new law."]);
+  });
+
   it("tell each other difference of the two runs, and a program that loads no service", () => {
     const [row] = changesView([fileOf(entryOf("a", { conditions: ["duration", "prober"], packages: [{ name: "lag", before: null, after: "0.6.3" }] }))], CPU).rows;
     expect(row!.note).toBe("The two runs also differ in duration, prober. This program does not load a new service.");
@@ -51,7 +59,7 @@ describe("the changes of the laws", () => {
 
   it("of the repository have each law of the page", () => {
     expect(CHANGES_FILES.length).toBeGreaterThan(0);
-    expect(CHANGES_FILES.flatMap((file) => file.laws.map((each) => each.law)).sort()).toEqual(LAWS.map((law) => law.id).sort());
+    expect(CHANGES_FILES.flatMap((file) => file.laws.filter((each) => each.state !== "gone").map((each) => each.law)).sort()).toEqual(LAWS.map((law) => law.id).sort());
     for (const file of CHANGES_FILES) expect(changesView(CHANGES_FILES, file.cpu).sentences.length).toBeGreaterThan(0);
   });
 });

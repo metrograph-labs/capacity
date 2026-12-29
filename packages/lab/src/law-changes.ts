@@ -44,8 +44,12 @@ export interface ChangePoint {
  * - `mixed`: the cost is larger at one load point and smaller at another.
  * - `same`: each interval holds zero. The runs do not show a change.
  * - `apart`: the two laws have no load point in common, or a law gives a problem. The field `why` tells it.
+ * - `gone`: the older law has no new law of its id. The new runs gave no law.
  */
-export type ChangeState = "waits" | "new" | "larger" | "smaller" | "mixed" | "same" | "apart";
+export type ChangeState = "waits" | "new" | "larger" | "smaller" | "mixed" | "same" | "apart" | "gone";
+
+/** A law with one of these states needs a cause. A comparison that fails, or a law that is gone, can hide a larger cost. */
+const CAUSE_STATES: ReadonlySet<ChangeState> = new Set(["larger", "mixed", "apart", "gone"]);
 
 /** The change of one law. */
 export interface LawChangeRead {
@@ -59,7 +63,7 @@ export interface LawChangeRead {
   readonly conditions: readonly string[];
   readonly points: readonly ChangePoint[];
   readonly why?: string;
-  /** This text is the cause of a larger cost (`causes.json` of the folder of the baselines). */
+  /** This text is the cause of a larger cost, of a comparison that fails or of a law that is gone (`causes.json` of the folder of the baselines). */
   readonly cause?: string;
 }
 
@@ -114,39 +118,58 @@ export const lawChangeRead = (law: Law, before: Law | undefined, cause?: string)
     packages: names.filter((name) => CHECKED_PACKAGES.includes(name)).map((name) => ({ name, before: conditionText(before.conditions[name]), after: conditionText(law.conditions[name]) })),
     conditions: names.filter((name) => !CHECKED_PACKAGES.includes(name)),
   };
+  const reason = cause === undefined ? {} : { cause };
   const loads = sharedLoads(before, law);
-  if (typeof loads === "string") return { ...head, ...facts, state: "apart", points: [], why: loads };
+  if (typeof loads === "string") return { ...head, ...facts, state: "apart", points: [], why: loads, ...reason };
   const points: ChangePoint[] = [];
   for (const load of loads) {
     const read = lawDifference(before, law, load);
-    if (read.tag === "err") return { ...head, ...facts, state: "apart", points: [], why: read.error.message };
+    if (read.tag === "err") return { ...head, ...facts, state: "apart", points: [], why: read.error.message, ...reason };
     const { before: from, after, change, interval, share } = read.value;
     points.push({ load, before: from, after, change: { value: change, interval }, share: share ?? null });
   }
-  return { ...head, ...facts, state: stateOf(points), points, ...(cause === undefined ? {} : { cause }) };
+  return { ...head, ...facts, state: stateOf(points), points, ...reason };
 };
+
+const goneRead = (before: Law, cause: string | undefined): LawChangeRead => ({
+  law: before.id,
+  title: before.title,
+  unit: before.measure.unit,
+  state: "gone",
+  packages: [],
+  conditions: [],
+  points: [],
+  why: "The new runs gave no law of this cost.",
+  ...(cause === undefined ? {} : { cause }),
+});
 
 /**
  * This function gives the changes file of each CPU model with a law, by its path in the folder of the laws: `changes/<cpu>.changes.json`.
- * `causes` holds the cause of a larger cost, by the id of the law.
+ * An older law of the CPU model with no new law has the state `gone`. `causes` holds the cause of each state that needs one, by the id of the law.
  */
 export const changesFilesOf = (laws: readonly Law[], baselines: readonly Law[], causes: Readonly<Record<string, string>> = {}): ReadonlyMap<string, ChangesFile> => {
   const older = new Map(baselines.map((law) => [law.id, law]));
   const files = new Map<string, ChangesFile>();
   for (const slug of [...new Set(laws.map((law) => slugOf(law.id)))].sort()) {
-    const own = laws.filter((law) => slugOf(law.id) === slug).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const own = laws.filter((law) => slugOf(law.id) === slug);
+    const ids = new Set(own.map((law) => law.id));
+    const gone = baselines.filter((law) => slugOf(law.id) === slug && !ids.has(law.id));
+    const reads = [...own.map((law) => lawChangeRead(law, older.get(law.id), causes[law.id])), ...gone.map((law) => goneRead(law, causes[law.id]))];
     files.set(`changes/${slug}${CHANGES_SUFFIX}`, {
       format: CHANGES_FORMAT,
       cpu: String(own[0]!.conditions["cpu.model"]),
       level: 0.95,
-      laws: own.map((law) => lawChangeRead(law, older.get(law.id), causes[law.id])),
+      laws: reads.sort((a, b) => (a.law < b.law ? -1 : 1)),
     });
   }
   return files;
 };
 
-/** This function gives the ids of the laws with a larger cost and no cause. A larger cost needs a cause, or the item that finds it. */
-export const lawsWithNoCause = (file: ChangesFile): readonly string[] => file.laws.filter((each) => (each.state === "larger" || each.state === "mixed") && each.cause === undefined).map((each) => each.law);
+/** This function tells if a law needs a cause: its cost is larger, its comparison fails, or its new runs gave no law. */
+export const needsCause = (read: LawChangeRead): boolean => CAUSE_STATES.has(read.state);
+
+/** This function gives the ids of the laws that need a cause and have none. A cause is a text, or the item that finds it. */
+export const lawsWithNoCause = (file: ChangesFile): readonly string[] => file.laws.filter((each) => needsCause(each) && each.cause === undefined).map((each) => each.law);
 
 /** These texts name each state in a summary. */
 const STATE_TEXTS: Readonly<Record<ChangeState, string>> = {
@@ -156,6 +179,7 @@ const STATE_TEXTS: Readonly<Record<ChangeState, string>> = {
   same: "no change that the runs show",
   new: "new",
   apart: "no comparison",
+  gone: "no new law",
   waits: "waits for its run",
 };
 
@@ -167,7 +191,7 @@ export const changesSummaryOf = (file: ChangesFile): string => {
   const lines = [`### The changes of the laws on ${escapeMarkdown(file.cpu)}`, "", ...counts.map(([state, count]) => `- ${STATE_TEXTS[state]}: ${count}`)];
   if (rows.length > 0) lines.push("", "| Law | Change | At the low load | At the middle | At the high load | Other conditions that differ |", "| --- | --- | --- | --- | --- | --- |", ...rows);
   const open = lawsWithNoCause(file);
-  if (open.length > 0) lines.push("", "These laws have a larger cost and no cause. Write each cause into the file `causes.json` of the baselines:", "", ...open.map((id) => `- ${escapeMarkdown(id)}`));
+  if (open.length > 0) lines.push("", "These laws have no cause for a larger cost, for a comparison that fails or for a law that is gone. Write each cause into the file `causes.json` of the baselines:", "", ...open.map((id) => `- ${escapeMarkdown(id)}`));
   return `${lines.join("\n")}\n`;
 };
 
