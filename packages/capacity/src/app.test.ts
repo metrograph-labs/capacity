@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { appWorkloadProblems, checkApp, fillPlaceholders, metricsGaps, placeholdersOf, requestPath } from "./app-check.ts";
 import { counterIncrease, liveMeasures, observationOf, ratesAsLevels, type SeriesReading } from "./app-metrics.ts";
@@ -227,15 +227,15 @@ describe("the increase of a counter", () => {
     expect(counterIncrease([5, 8, 2, 4])).toBe(7);
   });
 
-  it("is the last value less the first for a counter with no new start, and it adds over a split of the readings (property test)", () => {
+  it("is the last value less the first for a counter with no new start, and it adds over a split of the readings (property test)", async () => {
     const values = fc.array(fc.nat({ max: 1_000_000 }), { minLength: 1, maxLength: 40 });
-    fc.assert(
+    await fc.assert(
       fc.property(values, (steps) => {
         const rising = steps.reduce<number[]>((all, step) => [...all, (all.at(-1) ?? 0) + step], []);
         return counterIncrease(rising) === (rising.at(-1) ?? 0) - (rising[0] ?? 0);
       }),
     );
-    fc.assert(
+    await fc.assert(
       fc.property(values, fc.nat(), (counts, cut) => {
         const at = cut % counts.length;
         return counterIncrease(counts) === counterIncrease(counts.slice(0, at + 1)) + counterIncrease(counts.slice(at));

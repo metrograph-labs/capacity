@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { BODY_TOKENS, bodyMaker, contentFaults, smallestBody } from "./app-body.ts";
 import type { BodyContent } from "./app.ts";
@@ -20,8 +20,8 @@ const LEAST = smallestBody(CONTENT);
 const MS = Date.UTC(2026, 11, 22);
 
 describe("the body maker", () => {
-  it("gives correct JSON with the exact bytes, as many items as fit, and the time and the ids of the request", () => {
-    fc.assert(
+  it("gives correct JSON with the exact bytes, as many items as fit, and the time and the ids of the request", async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: LEAST, max: 20_000 }), fc.nat(1_000_000), (bytes, index) => {
         const maker = bodyMaker(CONTENT, bytes)!;
         const text = maker.bodyOf({ index, ms: MS });

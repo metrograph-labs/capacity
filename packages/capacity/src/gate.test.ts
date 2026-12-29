@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { GATE_ALPHA, GATE_JOBS, gateReadsFor, lawGate, lawRead, type GateCase, type GateJob, type GateRead } from "./gate.ts";
 import type { Law } from "./law.ts";
@@ -226,9 +226,9 @@ describe("lawGate", () => {
     expect(() => lawGate([], options)).toThrow(RangeError);
   });
 
-  it("never blocks reads at the law, and never passes reads far above it, for each count of jobs (property test)", () => {
+  it("never blocks reads at the law, and never passes reads far above it, for each count of jobs (property test)", async () => {
     const law = sampleLaw();
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 2, max: 8 }), fc.integer({ min: 3, max: 8 }), (jobs, count) => {
         const rates = RATES.slice(0, count);
         const at = lawGate([{ law, jobs: Array.from({ length: jobs }, (_, index) => jobOf(law, `job ${index}`, 1, rates)) }]);
@@ -241,9 +241,9 @@ describe("lawGate", () => {
     );
   });
 
-  it("gives the same outcome for each order of the jobs (property test)", () => {
+  it("gives the same outcome for each order of the jobs (property test)", async () => {
     const law = sampleLaw();
-    fc.assert(
+    await fc.assert(
       fc.property(fc.shuffledSubarray([1, 1, 1.5, 1.5, 0.6, 1.02], { minLength: 2 }), (factors) => {
         const forward = lawGate([caseOf(law, factors)]);
         const backward = lawGate([caseOf(law, [...factors].reverse())]);

@@ -9,7 +9,7 @@ import {
   permutationInvariant,
   withinTolerance,
 } from "@mark1russell7/rigor-testkit/metamorphic";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { loadPointOf, mergeDemands, scaleDemand, shareOf, totalRate } from "./demand.ts";
 import type { Law } from "./law.ts";
@@ -105,8 +105,8 @@ const scale = equivariant<Demand, Shape, number>("scale by a factor", {
 });
 
 describe("the laws of one demand", () => {
-  it("holds each law of the scale, the share and the sum with itself", () => {
-    checkRelations<Demand, Shape>(
+  it("holds each law of the scale, the share and the sum with itself", async () => {
+    await checkRelations<Demand, Shape>(
       shapeOf,
       [
         scale,
@@ -134,8 +134,8 @@ describe("the laws of one demand", () => {
     );
   });
 
-  it("gives one demand for a scale by two factors and for a scale by their product", () => {
-    fc.assert(
+  it("gives one demand for a scale by two factors and for a scale by their product", async () => {
+    await fc.assert(
       fc.property(demands, factors, factors, (demand, a, b) => {
         const steps = shapeOf(must(scaleDemand(must(scaleDemand(demand, a)), b)));
         return near(steps, shapeOf(must(scaleDemand(demand, a * b))));
@@ -143,16 +143,16 @@ describe("the laws of one demand", () => {
     );
   });
 
-  it("gives the whole demand for n times the share of one of n instances", () => {
-    fc.assert(
+  it("gives the whole demand for n times the share of one of n instances", async () => {
+    await fc.assert(
       fc.property(demands, counts, (demand, instances) =>
         near(shapeOf(must(scaleDemand(must(shareOf(demand, instances)), instances))), shapeOf(demand)),
       ),
     );
   });
 
-  it("keeps a whole level in the share, and divides the other amounts", () => {
-    fc.assert(
+  it("keeps a whole level in the share, and divides the other amounts", async () => {
+    await fc.assert(
       fc.property(demands, counts, (demand, instances) => {
         const whole = Object.keys(demand.levels).filter((name) => name === "store");
         const share = shapeOf(must(shareOf(demand, instances, { whole })));
@@ -163,9 +163,9 @@ describe("the laws of one demand", () => {
     );
   });
 
-  it("has a total rate that follows the scale", () => {
+  it("has a total rate that follows the scale", async () => {
     const total = (demand: Demand): number => must(totalRate(demand, RATE_UNIT)).value;
-    checkRelations<Demand, number>(
+    await checkRelations<Demand, number>(
       total,
       [
         equivariant<Demand, number, number>("scale by a factor", {
@@ -185,8 +185,8 @@ describe("the laws of one demand", () => {
     );
   });
 
-  it("gives the same total rate in each unit", () => {
-    fc.assert(
+  it("gives the same total rate in each unit", async () => {
+    await fc.assert(
       fc.property(demands, (demand) =>
         near(valueIn(must(totalRate(demand, "{request}/h")), RATE_UNIT), must(totalRate(demand, RATE_UNIT)).value),
       ),
@@ -198,8 +198,8 @@ describe("the laws of a sum of demands", () => {
   const parts = fc.array(demands, { maxLength: 5 });
   const sumShape = (list: readonly Demand[]): Shape => shapeOf(sumOf(list));
 
-  it("does not change with the order or the groups of its parts, and follows the scale", () => {
-    checkRelations<readonly Demand[], Shape>(
+  it("does not change with the order or the groups of its parts, and follows the scale", async () => {
+    await checkRelations<readonly Demand[], Shape>(
       sumShape,
       [
         // The order of the parts: the sum is commutative.
@@ -222,8 +222,8 @@ describe("the laws of a sum of demands", () => {
     );
   });
 
-  it("has a total rate that is the sum of the total rates of its parts", () => {
-    fc.assert(
+  it("has a total rate that is the sum of the total rates of its parts", async () => {
+    await fc.assert(
       fc.property(parts, (list) => {
         const each = list.reduce((total, part) => total + must(totalRate(part, RATE_UNIT)).value, 0);
         return near(must(totalRate(sumOf(list), RATE_UNIT)).value, each);
@@ -231,8 +231,8 @@ describe("the laws of a sum of demands", () => {
     );
   });
 
-  it("gives its classes and its levels in the order of their names", () => {
-    fc.assert(
+  it("gives its classes and its levels in the order of their names", async () => {
+    await fc.assert(
       fc.property(parts, (list) => {
         const sum = sumOf(list);
         const ids = sum.classes.map((entry) => entry.id);
@@ -254,8 +254,8 @@ describe("the load point of a share", () => {
     ],
   });
 
-  it("has the rate divided by the count of instances, and the same request", () => {
-    fc.assert(
+  it("has the rate divided by the count of instances, and the same request", async () => {
+    await fc.assert(
       fc.property(demands, counts, (demand, instances) => {
         const share = must(shareOf(demand, instances));
         for (const entry of demand.classes) {
@@ -270,7 +270,7 @@ describe("the load point of a share", () => {
 });
 
 describe("the control of the laws", () => {
-  it("finds a scale that changes the size of a request", () => {
+  it("finds a scale that changes the size of a request", async () => {
     // A wrong scale: it also multiplies each variable of each request.
     const wrong = (demand: Demand, by: number): Demand => ({
       ...must(scaleDemand(demand, by)),
@@ -280,10 +280,10 @@ describe("the control of the laws", () => {
       })),
     });
     const relation = equivariant<Demand, Shape, number>("a wrong scale", { param: factors, change: wrong, map: scaled, equal: near });
-    expect(() => checkRelations<Demand, Shape>(shapeOf, [relation], demands)).toThrow(/a wrong scale/);
+    await expect(() => checkRelations<Demand, Shape>(shapeOf, [relation], demands)).rejects.toThrow(/a wrong scale/);
   });
 
-  it("finds a sum that keeps the rate of the first demand", () => {
+  it("finds a sum that keeps the rate of the first demand", async () => {
     // A wrong sum: a class of the two demands keeps the rate of the first.
     const wrong = (list: readonly Demand[]): Shape => {
       const rates: Record<string, number> = {};
@@ -293,6 +293,6 @@ describe("the control of the laws", () => {
       return { ...shapeOf(sumOf(list)), rates };
     };
     const order = permutationInvariant<Demand, Shape>({ name: "the order of the parts", equal: near });
-    expect(() => checkRelations<readonly Demand[], Shape>(wrong, [order], fc.array(demands, { maxLength: 5 }))).toThrow(/the order of the parts/);
+    await expect(() => checkRelations<readonly Demand[], Shape>(wrong, [order], fc.array(demands, { maxLength: 5 }))).rejects.toThrow(/the order of the parts/);
   });
 });

@@ -1,5 +1,5 @@
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { costLaw, cpuComposition, memoryLaw, rowsOf } from "./composition.fixture.ts";
 import type { Composition } from "./composition.ts";
@@ -87,10 +87,10 @@ describe("the scale policy", () => {
     expect(scalePolicy(NAME, MODEL, { low: demandOf(1, 1), high: demandOf(-1, 1) })).toMatchObject({ tag: "err", error: { path: "loads.high.classes[0].rate" } });
   });
 
-  it("adds instances until the count holds the load, when a scaler obeys the threshold", () => {
+  it("adds instances until the count holds the load, when a scaler obeys the threshold", async () => {
     // A scaler with the target `threshold` starts `ceil(count * metric / threshold)` instances, as the horizontal autoscaler of Kubernetes.
     const policy = policyOf(demandOf(10, 10), demandOf(9000, 10));
-    fc.assert(
+    await fc.assert(
       fc.property(uniformDouble({ min: 10, max: 9000 }), (rate) => {
         const [step] = policy.steps;
         const cores = (rate * 0.5) / 1000;
