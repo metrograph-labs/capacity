@@ -9,12 +9,16 @@ import { GC_FLOOR_MEASURES } from "./floor.ts";
 import { GC_FLOOR_PLAN, IDLE_PLAN, LAW_CPU, chosenWaiting, dispatchOf, floorPlansOf, waitingGroups, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS } from "./laws.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, readPlans } from "./plan.ts";
+import type { PackageVersions } from "./packages.ts";
 import { TOGETHER_PLAN } from "./together.ts";
 
 const PLANS = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans;
 const LAWS = readLaws(fileURLToPath(new URL("../../capacity/laws/", import.meta.url)));
 const COMPOSITIONS = readCompositions(fileURLToPath(new URL("../../capacity/compositions/", import.meta.url)));
 const planOf = (id: string) => PLANS.find((each) => each.id === id)!;
+
+/** These programs load no package of the check, thus only the harness counts. */
+const of = (): PackageVersions => ({});
 
 /** This function gives the laws of the plan rate with a version of the harness. */
 const rateLaws = (harness: string): readonly Law[] =>
@@ -26,18 +30,20 @@ describe("waitingPlans", () => {
     const laws = rateLaws("1.0.0");
     expect(laws.length).toBeGreaterThan(0);
     // the plan floor has no law set, thus it does not wait
-    expect(waitingPlans(plans, laws, { harness: "1.0.0" })).toEqual([{ plan: "gc-heap", reason: "none", laws: 0, minutes: planMinutes(planOf("gc-heap")), floors: ["floor", "floor-gc"] }]);
-    expect(waitingPlans(plans, laws, { harness: "1.0.1" }).map((each) => [each.plan, each.reason, each.laws])).toEqual([
-      ["rate", "harness", laws.length],
+    expect(waitingPlans(plans, laws, { harness: "1.0.0", of })).toEqual([{ plan: "gc-heap", reason: "none", laws: 0, minutes: planMinutes(planOf("gc-heap")), floors: ["floor", "floor-gc"] }]);
+    expect(waitingPlans(plans, laws, { harness: "1.0.1", of }).map((each) => [each.plan, each.reason, each.laws])).toEqual([
+      ["rate", "packages", laws.length],
       ["gc-heap", "none", 0],
     ]);
-    expect(waitingPlans(plans, laws, { harness: "1.0.0", cpu: "epyc-7763" }).map((each) => each.plan)).toEqual(["rate", "gc-heap"]);
+    expect(waitingPlans(plans, laws, { harness: "1.0.0", of, cpu: "epyc-7763" }).map((each) => each.plan)).toEqual(["rate", "gc-heap"]);
   });
 
-  it("does not give a plan with start laws, because a start law has no harness", () => {
-    const own = LAWS.filter((law) => law.id.split("/")[1] === "alerts-start-incidents");
+  it("gives a plan with start laws for its packages only, because a start law has no harness", () => {
+    const own = LAWS.filter((law) => law.id.split("/")[1] === "alerts-start-incidents").map((law) => ({ ...law, conditions: { ...law.conditions, lag: "0.6.2" } }));
+    const plans = [planOf("alerts-start-incidents")];
     expect(own.length).toBeGreaterThan(0);
-    expect(waitingPlans([planOf("alerts-start-incidents")], own, { harness: "0.0.0" })).toEqual([]);
+    expect(waitingPlans(plans, own, { harness: "0.0.0", of: () => ({ "@mark1russell7/lag": "0.6.2" }) })).toEqual([]);
+    expect(waitingPlans(plans, own, { harness: "0.0.0", of: () => ({ "@mark1russell7/lag": "0.6.3" }) }).map((each) => [each.plan, each.reason, each.laws])).toEqual([["alerts-start-incidents", "packages", own.length]]);
   });
 
   it("gives the plan together at the end, until the CPU model has a composition of its check", () => {

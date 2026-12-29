@@ -69,6 +69,7 @@ import {
   workloadOf,
   type TreeApp,
 } from "./start-app.ts";
+import { startPackages, type PackageVersions } from "./packages.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure } from "./start-record.ts";
 import type { CheckProblem } from "./verdict.ts";
 
@@ -253,6 +254,8 @@ export interface StartRecord {
   readonly at: { readonly started: string; readonly ended: string };
   /** This text is the job of the run: the number of the run of the plan. */
   readonly job: string;
+  /** These versions are the versions of the packages of the start program (`startPackages`). A record of an older lab has none. */
+  readonly packages?: PackageVersions;
   readonly image: StartImage;
   readonly check: TargetCheck;
   readonly trees: readonly StartTree[];
@@ -950,6 +953,7 @@ export const measureStart = async (value: StartCase, options: StartMeasureOption
     },
     at: { started: started.toISOString(), ended: ended.toISOString() },
     job: String(run),
+    packages: startPackages(),
     image,
     check,
     trees,

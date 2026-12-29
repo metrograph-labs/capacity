@@ -714,13 +714,21 @@ The input `runs` of a dispatch is a JSON list of numbers, or a count. Each run o
 gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=control -f runs='[1,2,3,4,5]'
 ```
 
+### The packages of a law
+
+A law holds for the packages that ran. Each record has the packages that its program loads, with their versions (`packages`). The versions come from the bundle of the program, so no list by hand is necessary. A law keeps four of them as conditions: `service`, `lag`, `otel-ts` and `rigor-bench`. A law has a condition only for a package that its program loads. The bare server loads no service, thus its laws have no `service`.
+
+`staleLaws` compares each law with the lockfile. A law from an older package is stale, and a law with no version of a package is stale too. The test `law-packages.test.ts` fails when the repository has a stale law. A raise of one of these packages thus needs a Lab run on its branch, and its new laws.
+
+A gate does not compare the packages. It measures the new packages against the law of the old ones, and so it can find a slower version.
+
 ### The runs of a law
 
 A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 5 of 12 jobs get the Intel Xeon 6975P-C, the model of the laws. Thus 24 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 5 jobs give them 1 time in 80.
 
 The input `models` of a dispatch names the CPU ids that measure (`CPU_IDS`). A job on another CPU model measures nothing. It ends after its setup and keeps its runner for some minutes only.
 
-This command compares the law files with the plans. It gives each plan with no law, each plan with laws of another harness, and the commands that start their runs. It starts no run.
+This command compares the law files with the plans. It gives each plan with no law, each plan with laws from other packages than the lockfile, and the commands that start their runs. It starts no run.
 
 ```sh
 node src/laws.main.ts waiting
@@ -734,7 +742,7 @@ node src/laws.main.ts waiting --plan gc-heap --plan gc-alloc
 
 - One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
 - Each command also starts the plans that give the noise of its laws. The laws of the collector need `floor-gc`, and each other law needs `floor`. A fit with no such job gives no law.
-- The option `--ref` names the branch of the runs. A new harness needs it, because the runs on `main` have the harness of `main`.
+- The option `--ref` names the branch of the runs. A new version of a package needs it, because the runs on `main` have the packages of `main`.
 - The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
 - When a dispatch gives fewer than 5 jobs on the model, start it again. Then give the ids of the two Lab runs to `laws.yml`.
 

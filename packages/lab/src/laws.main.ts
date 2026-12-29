@@ -39,7 +39,7 @@
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
  * - `edges` gives each law with a shape at an end of its search (`lawEdgesOf`), and its state after the rule of `fitLaw` (`newStateOf`).
  *   It writes no file. A law with the fault gives the exit code 1.
- * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
+ * - `waiting` gives the plans with no law on a CPU model, or with a law of other packages than the lockfile (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait. When the plan `together` waits, it also gives the state of
  *   each law of the ladders (`ladderLawsOf`).

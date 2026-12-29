@@ -2,6 +2,7 @@ import { lawValue, retryFactor, type Law, type Range, type Run } from "@mark1rus
 import { canonicalJson } from "@mark1russell7/rigor-generators";
 import { escapeMarkdown } from "@mark1russell7/text";
 import type { LawsProblem } from "./laws.ts";
+import { LAW_PACKAGES } from "./packages.ts";
 import { PART_LADDERS, PART_RATE, partCostsOf, type PartCost, type PartId } from "./parts.ts";
 import { NODE_HTTP, NODE_HTTP_PARTS, NODE_HTTP_SERVICE } from "./subjects.ts";
 
@@ -167,12 +168,13 @@ const FREE_CONDITIONS: ReadonlySet<string> = new Set(["class", "base", "base.fil
 /**
  * This function gives the names of the conditions that are different between two laws of `cpu.request`. The values of such laws are not comparable.
  * A run has a fixed CPU time, for example of its start. A longer run divides it by more requests, thus the duration must be the same.
- * When the two laws are net of their idle base, the duration is free.
+ * When the two laws are net of their idle base, the duration is free. A package that only one of the two subjects loads is not a difference of the load.
  */
 export const unlikeConditions = (a: Law, b: Law): readonly string[] => {
   const net = a.conditions["idle"] === "net" && b.conditions["idle"] === "net";
   const names = new Set([...Object.keys(a.conditions), ...Object.keys(b.conditions)]);
-  return [...names].filter((name) => !FREE_CONDITIONS.has(name) && !(net && name === "duration") && canonicalJson(a.conditions[name] ?? null) !== canonicalJson(b.conditions[name] ?? null)).sort();
+  const oneSided = (name: string): boolean => Object.hasOwn(LAW_PACKAGES, name) && (a.conditions[name] === undefined || b.conditions[name] === undefined);
+  return [...names].filter((name) => !FREE_CONDITIONS.has(name) && !oneSided(name) && !(net && name === "duration") && canonicalJson(a.conditions[name] ?? null) !== canonicalJson(b.conditions[name] ?? null)).sort();
 };
 
 /**
