@@ -106,7 +106,7 @@ describe("the check of the noise floor", () => {
     expect(values["loop.lag.mean.floor"]).toBeLessThan(FLOOR_LIMITS["loop.lag.mean"]);
   });
 
-  it("gives the floors of the GC measures from the plan floor-gc, with no limit", () => {
+  it("gives the floors of the GC measures from the plan floor-gc, and refuses a floor above its limit", () => {
     const pairs = Array.from({ length: FLOOR_PAIRS }, (_, index) => floorPair(index + 1, "floor-gc"));
     const withGc = (id: string, share: number): CaseRecord =>
       eachRun(caseOf(id), (run) => withMeasures(run, { "gc.share": { value: share, unit: "%" }, "gc.pause.max": { value: 4, unit: "ms" } }));
@@ -118,7 +118,9 @@ describe("the check of the noise floor", () => {
     // only the GC measures: the other measures keep the floor of the plan floor
     expect(Object.keys(values).sort()).toEqual([...GC_FLOOR_MEASURES.flatMap((name) => [`${name}.bias`, `${name}.floor`, `${name}.level`]), "lag.max.worst"].sort());
     expect(verdictOf("floor-gc", records).problems).toEqual([]);
-    expect(GC_FLOOR_MEASURES.map(floorLimit)).toEqual([undefined, undefined]);
+    // the differences of the pairs are 1 to 9 points of share: more noise than the limit
+    const noisy = pairs.flatMap(({ a, b }, index) => [withGc(a, 2), withGc(b, 3 + 2 * index)]);
+    expect(verdictOf("floor-gc", noisy).problems.map((each) => `${each.code} ${each.path}`)).toEqual(["limit gc.share.floor"]);
     expect(floorLimit("cpu.request")).toBe(FLOOR_LIMITS["cpu.request"]);
     // a run of a subject with no watch of its collector has the key with no value: a problem
     const silent = records.map((record, index) => (index === 0 ? eachRun(record, (run) => withMeasures(run, { "gc.share": null })) : record));

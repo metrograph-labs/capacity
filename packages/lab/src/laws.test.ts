@@ -628,7 +628,8 @@ describe("the command of the laws", () => {
       expect(result.stdout).not.toContain("The problems:");
       expect(result.status).toBe(0);
       expect(result.stdout).toContain("### The laws of the plan rate");
-      expect(result.stdout).toMatch(/\| `gc\.share` \| 5 \|.*\| 0\.1 to 0\.2 \| 0\.3 \|/);
+      // each measure has a limit of its floor in `FLOOR_LIMITS`, thus 5 floor jobs ask for none
+      expect(result.stdout).not.toContain("### The noise floors with no limit");
       // the summary checks each new law against a held-out job, and the 5 jobs of this test are too few for a read
       const heldOut = result.stdout.split("### The laws against a job that they did not see")[1] ?? "";
       expect(heldOut.match(/^\| node.*no read/gm)).toHaveLength(RATE.laws!.measures.length);
