@@ -356,6 +356,36 @@ The summary of the workflow `laws.yml` gives the CPU time of one round, one poll
 
 Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
+#### The predictions of the parts
+
+These ranges are from before the first run (`PART_PREDICTIONS`). They come from the laws of `cpu.request` on the Intel Xeon 6975P-C. The high end of a range is the cost of one more event at the same count of events each second.
+
+| One unit | Its law over the ladder | The range, in core-microseconds | The number that gives the high end |
+| --- | --- | --- | --- |
+| A round of a loop | A line over the count, and the power −1 over the period | 2 to 33 | One more request to the bare server costs 33, from 100 to 7000 requests each second |
+| A poll of a check | A line over the count, and the power −1 over the period | 3 to 67 | The runner adds 67 for one more request, from 100 to 7000 requests each second |
+| A decision of a limiter | A line over the count of decisions | 0.05 to 2 | No law: a decision is one read of a map and some arithmetic |
+| A retry | A line over the count of retries | 5 to 70 | One more request to the bare server costs 70, from 100 to 1000 requests each second |
+
+The summary of `laws.yml` tells for each cost if the prediction holds or is refuted. A new law does not change a prediction.
+
+#### The load of the retries
+
+`retryLoad` of `@mark1russell7/capacity` gives the requests that arrive for one good answer: `1 / (1 − f)` at a share `f` of failures. The ladder `parts-retries` has the same load. After `r` failed tries and one good one, the share of failures is `r / (r + 1)`, and `r + 1` tries arrived. A test drives the retry of the runner with seeded failures, and it compares the count of tries with this number.
+
+#### The sum of the parts
+
+`partsSumOf` adds the parts that the service subject has. It compares the sum with the measured [overhead of the runner](#the-overhead-of-the-runner), from 100 to 8000 requests each second. The service subject has one round each second, the sweep of its idle connections. It has no check, no limiter and no retry.
+
+- The sum agrees at a rate when the two intervals have a value in common.
+- When it does not agree, the result has the rest with its interval, and it names that cost.
+- A sum that is too small leaves the path of an admitted request. The path has an admission, a deadline timer, a scope, counters and an end.
+- The prediction is that the sum does not agree. At 100 requests each second the loop adds 0.33 core-microseconds or less to a request, and the runner adds 215 to 248. No law of a part holds the other 99 %.
+- The cost of a part is a change of its law. Thus the fixed CPU time of a run is not in it, and the durations of the runs can be different.
+- An overhead law that is net of its idle base holds no loop. Then the loop adds 0 to the sum.
+
+The command `fit` writes the costs, the predictions and the sum into `parts/<cpu>.parts.json` (`partsFilesOf`). The section "The cost of each part of the runner" of the site reads that file. With no file, the section tells that no run is there.
+
 #### The stability border
 
 A service is stable if its load is below `C / (wL · wC)`. The theorem comes from [Metastable Failures in the Wild](https://www.usenix.org/conference/osdi22/presentation/huang-lexiang). The laws of the parts give the numbers (CAP-31).
@@ -376,6 +406,8 @@ The same summary examines the sum of the parts against [the overhead of the runn
 
 - The first cost comes from the parts: the request with no part, less the law of `cpu.request` of the bare server.
 - The second cost comes from the pairs of the plan `overhead`. The two costs agree when their intervals have a value in common.
+- The two costs need runs with the same conditions, for example the duration and the harness (`unlikeConditions`). A longer run divides its fixed CPU time by more requests. When a condition is different, the summary names it and gives no verdict.
+- The ladders have runs of 4 s, and the plans `rate` and `overhead` have runs of 1 s. Thus this row has no verdict until the plans have one duration, or until each law is net of its idle base.
 - The row also gives the cost of the one loop of the service subject. The path of an admitted request gives the rest of the cost, because this service has no limiter and no retry.
 
 ### The runs of a workflow runner

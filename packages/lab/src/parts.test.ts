@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalogForm, checkLaw, formOf, type Law } from "@mark1russell7/capacity";
 import { escapeMarkdown } from "@mark1russell7/text";
@@ -6,7 +10,7 @@ import { CASE_LEVELS, caseLevel, caseProblems, type Case } from "./case.ts";
 import { EPYC, FAST_FORMS, FLOORS, OPTIONS, OTHER, recordFor, runOf, timedOf, wave } from "./law-fixtures.ts";
 import { lawsOf } from "./laws.ts";
 import type { LawJob } from "./manifest.ts";
-import { PART_LADDERS, PART_RATE, RUN_LADDERS, caseUnits, partCostsOf, partSummaryOf, unitsOf, type LadderPart, type PartLadder } from "./parts.ts";
+import { PART_LADDERS, PART_PREDICTIONS, PART_RATE, RUN_LADDERS, caseUnits, holdsPrediction, partCostsOf, partSummaryOf, unitsOf, type LadderPart, type PartLadder } from "./parts.ts";
 import { MAX_JOB_MINUTES, planMinutes, readPlans } from "./plan.ts";
 
 const { plans, problems } = readPlans(fileURLToPath(new URL("../plans/", import.meta.url)));
@@ -117,4 +121,49 @@ describe("the cost of a part", () => {
     expect(few.problems).toMatchObject([{ code: "law", path: law.id }]);
     expect(partSummaryOf(few)).toContain("The problems:");
   });
+
+  it("has a prediction from before the runs, and a cost with no value in its range refutes it", () => {
+    const read = (part: LadderPart, low: number, high: number) => ({ plan: "parts-loops", part, law: "a law", cpu: EPYC, cost: (low + high) / 2, interval: { low, high }, unit: "{core}·us" });
+    for (const [part, { low, high, why }] of Object.entries(PART_PREDICTIONS) as [LadderPart, (typeof PART_PREDICTIONS)["loop"]][]) {
+      expect(low).toBeGreaterThan(0);
+      expect(high).toBeGreaterThan(low);
+      expect(why).not.toBe("");
+      expect(holdsPrediction(read(part, low, high))).toBe(true);
+      // an interval that touches the range holds it, and an interval past an end refutes it
+      expect(holdsPrediction(read(part, high, 2 * high))).toBe(true);
+      expect(holdsPrediction(read(part, high * 1.01, 2 * high))).toBe(false);
+      expect(holdsPrediction(read(part, low / 4, low / 2))).toBe(false);
+    }
+    expect(holdsPrediction(read("run", 1, 2))).toBeUndefined();
+    const text = partSummaryOf({ costs: [read("loop", 11, 13), read("loop", 90, 99), read("step", 1, 2)], problems: [] });
+    expect([...text.matchAll(/(it holds|refuted|none) \|/g)].map(([, word]) => word)).toEqual(["it holds", "refuted", "none"]);
+  });
+
+  it("goes into the parts file of the page with the command fit, and the summary names the laws that the sum needs", () => {
+    const folder = mkdtempSync(join(tmpdir(), "parts-"));
+    try {
+      const own = planOf("parts-retries");
+      const measures = own.laws!.measures.filter((each) => each.id === "cpu.request").map((each) => ({ ...each, forms: FAST_FORMS }));
+      for (const name of ["plans", "records", "before"]) mkdirSync(join(folder, name));
+      writeFileSync(join(folder, "plans", "parts-retries.json"), JSON.stringify({ ...own, laws: { ...own.laws!, measures } }));
+      const jobs = [...jobsOf("parts-retries"), ...FLOORS.map((timed) => ({ timed, records: [] }))];
+      for (const [index, { timed, records }] of jobs.entries()) {
+        const job = join(folder, "records", `job-${index}`);
+        mkdirSync(job);
+        records.forEach((record, at) => writeFileSync(join(job, `record-${at}.json`), JSON.stringify(record)));
+        writeFileSync(join(job, "timed.json"), JSON.stringify({ ...timed, files: records.map((record, at) => ({ case: record.case.id, record: `record-${at}.json`, result: `result-${at}.json` })) }));
+      }
+      const command = fileURLToPath(new URL("./laws.main.ts", import.meta.url));
+      const args = ["fit", "--records", join(folder, "records"), "--out", join(folder, "out"), "--before", join(folder, "before"), "--plans", join(folder, "plans"), "--runs", "200"];
+      const { status, stdout, stderr } = spawnSync(process.execPath, [command, ...args], { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+      expect([status, stderr]).toEqual([0, ""]);
+      expect(stdout).toContain("The cost of the parts of the runner");
+      expect(stdout).toContain("has no sum. These laws are missing");
+      const file = JSON.parse(readFileSync(join(folder, "out", "node-http-parts", "parts", "epyc-7763.parts.json"), "utf8")) as { readonly parts: readonly { readonly cost: { readonly value: number } }[] };
+      expect(file).toMatchObject({ format: "capacity-parts/1", cpu: EPYC, parts: [{ part: "retry", plan: "parts-retries", holds: true }], sum: null });
+      expect(Math.abs(file.parts[0]!.cost.value / TRUE.retry - 1)).toBeLessThan(0.05);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 30_000);
 });
