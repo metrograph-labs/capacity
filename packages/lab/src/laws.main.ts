@@ -3,10 +3,11 @@
  * plan takes minutes.
  *
  * ```text
- * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]
+ * node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]
  * node src/laws.main.ts history --laws <folder>
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
+ * node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>]
  * ```
  *
@@ -17,7 +18,8 @@
  * - The idle records of each job give the idle bases (`idleBasesOf`). A measure with the net mark fits each point net of its base.
  *   The summary tells each bad idle record. A point with no idle base is a problem of its law.
  * - It writes each law into `<out>/<id>.law.json`, then it reads each file again with `readLaw`.
- * - Each law keeps its history: the constants of each run (`withHistory`). The folder `--before` holds the older law files, and
+ * - Each law keeps its history: the constants of each run (`withHistory`). The folder `--plans` holds the plan files, and the default is the folder of the lab.
+ *   The folder `--before` holds the older law files, and
  *   the default is the folder of the laws of `@mark1russell7/capacity`. A run of an older file stays in the history.
  * - The jobs of the plan `together` give a check of the composed laws (`togetherOf`). The check reads the laws of `--before` and the
  *   new laws. It writes the composition of each measure into `<out>/<id>.composition.json`, and the law of a pair of variables where the check finds one.
@@ -32,6 +34,8 @@
  *   Use it after a change of `fitLaw` that changes the form of a law. The default folder is the folder of `@mark1russell7/capacity`.
  * - `held-out` reads each job of a law `--law` against a fit of the other jobs (`heldOutJobs`). It needs no Lab run and writes no file.
  *   The summary of `fit` has the same check of each new law. A law that does not hold is a fact of the summary, not a problem.
+ * - `edges` gives each law with a shape at an end of its search (`lawEdgesOf`), and its state after the rule of `fitLaw` (`newStateOf`).
+ *   It writes no file. A law with the fault gives the exit code 1.
  * - `waiting` gives the plans with no law on a CPU model, or with a law of another harness (`waitingPlans`). It also gives the
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait.
@@ -52,6 +56,7 @@ import { floorLimitsOf, floorLimitsSummaryOf } from "./floor-limits.ts";
 import { heldOutSummaryOf } from "./held-out.ts";
 import { idleBasesOf } from "./idle.ts";
 import { COMPOSITION_SUFFIX, LAW_SUFFIX, readCompositions, readJobs, readLawFile, readLaws } from "./jobs.ts";
+import { lawEdgesOf, lawEdgesSummaryOf, newStateOf } from "./law-edges.ts";
 import { LAW_CPU, chosenWaiting, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
@@ -73,10 +78,11 @@ const COMPOSITIONS = fileURLToPath(new URL("../../capacity/compositions/", impor
 const MANIFEST = fileURLToPath(new URL("../package.json", import.meta.url));
 
 const USAGE =
-  "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>]\n" +
+  "node src/laws.main.ts fit --records <folder> [--records <folder>] --out <folder> [--runs <count>] [--seed <number>] [--before <folder>] [--plans <folder>]\n" +
   "node src/laws.main.ts history --laws <folder>\n" +
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
+  "node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>]";
 
 /** This function writes a law into its file, then it reads the file again. */
@@ -103,8 +109,8 @@ const wholeOf = (name: string, text: string | undefined): number | undefined => 
 };
 
 /** This function gives the plans of the folder, or it throws with each problem of a plan file. */
-const plansOf = (): readonly Plan[] => {
-  const { plans, problems } = readPlans(PLANS);
+const plansOf = (folder: string = PLANS): readonly Plan[] => {
+  const { plans, problems } = readPlans(folder);
   if (problems.length > 0) throw new Error(`The plan files have problems:\n${problems.map((each) => `  ${each.path}: ${each.message}`).join("\n")}`);
   return plans;
 };
@@ -112,13 +118,13 @@ const plansOf = (): readonly Plan[] => {
 const fit = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
-    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" }, before: { type: "string", default: LAWS } },
+    options: { records: { type: "string", multiple: true }, out: { type: "string" }, runs: { type: "string" }, seed: { type: "string" }, before: { type: "string", default: LAWS }, plans: { type: "string", default: PLANS } },
   });
   const { records: folders, out } = values;
   if (folders === undefined || folders.length === 0 || out === undefined) throw new Error(`The command needs --records and --out.\n${USAGE}`);
   const runs = wholeOf("runs", values.runs);
   const seed = wholeOf("seed", values.seed);
-  const plans = plansOf();
+  const plans = plansOf(values.plans);
   const jobs = folders.flatMap((folder) => readJobs(folder));
   const idle = idleBasesOf(jobs);
   const options: LawsOptions = { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }), idle: idle.bases };
@@ -242,6 +248,18 @@ const refit = (args: readonly string[]): void => {
   }
 };
 
+const edges = (args: readonly string[]): void => {
+  const { values } = parseArgs({ args: [...args], options: { laws: { type: "string", default: LAWS }, runs: { type: "string" }, seed: { type: "string" } } });
+  const runs = wholeOf("runs", values.runs);
+  const seed = wholeOf("seed", values.seed);
+  const laws = readLaws(values.laws);
+  const plans = plansOf();
+  const found = lawEdgesOf(laws);
+  const stateOf = (id: string): string => newStateOf(laws.find((law) => law.id === id) as Law, plans, { ...(runs === undefined ? {} : { runs }), ...(seed === undefined ? {} : { seed }) });
+  process.stdout.write(lawEdgesSummaryOf(found, stateOf));
+  if (found.edges.length > 0) process.exitCode = 1;
+};
+
 const waiting = (args: readonly string[]): void => {
   const { values } = parseArgs({ args: [...args], options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS }, plan: { type: "string", multiple: true, default: [] } } });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
@@ -259,8 +277,9 @@ const main = (): void => {
   if (command === "history") return history(rest);
   if (command === "refit") return refit(rest);
   if (command === "held-out") return heldOut(rest);
+  if (command === "edges") return edges(rest);
   if (command === "waiting") return waiting(rest);
-  throw new Error(`The command "${command ?? ""}" is not fit, history, refit, held-out or waiting.\n${USAGE}`);
+  throw new Error(`The command "${command ?? ""}" is not fit, history, refit, held-out, edges or waiting.\n${USAGE}`);
 };
 
 try {

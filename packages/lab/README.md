@@ -687,9 +687,21 @@ The file `bench-limits.json` holds the noise cap of the bench gate. The workflow
 gh workflow run bench-limits.yml -R metrograph-labs/capacity -f runs='<Lab run> <Lab run> <Lab run> <Lab run> <Lab run>'
 ```
 
-- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow.
+- **The runs that count.** This command tells which Lab runs give the cap, and why each other run does not. Its last line is the command that comes next. It also tells how many runs are missing. A run with no folder in `records` is not read, and then the last line downloads it. A run with an empty folder has no bench.
+
+  ```sh
+  gh run list -R metrograph-labs/capacity -w lab.yml --branch main --limit 200 --json databaseId,headBranch > runs.json
+  mkdir -p records/<Lab run>
+  gh run download <Lab run> -R metrograph-labs/capacity -p 'bench-*' -D records/<Lab run>
+  node src/bench-scale.main.ts runs --list runs.json --runs records
+  ```
+
+- **The verdict of a run** has no effect. The A/A pair times the base two times. A choice by the verdict hides the jobs with much noise.
+- **The cap of today.** The 16 Lab runs on `main` with a bench from 7 to 23 December 2026 give 230 jobs of 12 rounds. The worst A/A spread is 0.0741 and the spread is 0.0686, thus the cap is 0.1427. The cap before was 0.2956, from jobs of 6 rounds.
+- **The outliers.** The rule takes out 8 of the 230 jobs. The largest of them has the spread 0.1274, thus none of the 230 jobs is above the cap.
+- **The records.** The workflow reads the artifacts `bench-*` of each run. It refuses a run of another branch or another workflow. A case has a job for each slot, and the label of a job has its slot and its try.
 - **The rounds.** A job of fewer rounds than 12 is an error, because a job of the gate has 12 rounds or more.
-- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it.
+- **The result.** The workflow opens a draft pull request with the new cap and the cap before. A person examines it. The cap of today comes from the command `limits` on the artifacts of the runs. The first run of the workflow itself is left.
 
 ### The bench of the earlier heads
 
@@ -942,11 +954,12 @@ The knee of a latency is the rate where the latency leaves its floor. The plan `
 - **The 99th percentile does not fall.** It goes up from 1.11 ms at 100. The tail count cuts the rates 100 and 300, thus its law starts at 1000.
 - **Why the tail leaves first.** On the Intel Xeon 6975P-C, the 90th and the 99th percentiles are two times their floor between 3000 and 4000. The median is two times its floor near 16000. A delay that stops a share of the requests can cause this, for example a stop of the event loop. A quantile `p` leaves its floor when that share is more than `1 - p`. The records have no measure of garbage collection, thus this cause is not certain.
 - **Each replicate has each rate.** The fall of the 90th percentile rests on the two lowest rates, 100 and 300. A bootstrap of whole rates left out the rate 100 in approximately one third of its replicates. These replicates extrapolated the fall, and 11 of 200 had a value of 0 or less at a low rate. The bootstrap draws whole jobs, thus each replicate has each rate. On the Intel Xeon 6975P-C, no replicate of the three laws has a floor of 0 or less.
-- **No law of the median.** The forms `power` and `fall-power` fit the median best. In each replicate, their exponent is 4: the end of the search of a grid that ends at 3. Thus the interval of the exponent has a width of 0, and `checkLaw` refuses the law with the code `flat`. `fitLaw` gives a reason for a form with a shape at the end of its search, and the next form wins. The next fit of the plan gives the law of the median, and it removes the mark of CAP-57.
+- **The law of the median.** The forms `power` and `fall-power` had the smallest held-out error. In each replicate, their exponent is 4: the end of the search of a grid that ends at 3. `fitLaw` gives a reason for a form with a shape at the end of its search, and the next form wins. That form is `queue`, with the knee 12750 and the interval 12220 to 13180.
+- **The limit of the law of the median.** Its shape is not the shape of the points. At 100 requests each second it gives 0.10 ms, and the jobs measured 0.354 ms. From 6000 to 14000 it is above the jobs, thus its knee comes before the measured one near 16000. At the rate 33000, 6 of the 190 held-out residuals are -1, thus the lower end of its range for one new job is 0. A form that falls and then has a queue is left.
 
 ### A known problem
 
-The field `known` of a measure marks a problem that the fit of the measure gives until an item of the roadmap removes it. The plan `rate` gives the median the mark `{ "item": "CAP-57", "code": "flat" }`.
+The field `known` of a measure marks a problem that the fit of the measure gives until an item of the roadmap removes it. No measure has a mark today. The median of the plan `rate` had one until the first fit with the rule for a shape at an end of its search.
 
 - **The codes.** The code is one of `KNOWN_CODES`, the codes of `checkLaw` that come from the data of a fit. Today the list has only `flat`. Each code of the list refuses the law, thus a measure with a mark has no law file.
 - **A known problem.** The fit puts a problem of the measure with that code into the list `known`, with its item. The summary tells it, and it does not fail the fit.
@@ -970,6 +983,7 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 - Each law keeps its history: the constants of each run. The runs of the law file in the package capacity stay in the history. The option `--before` gives another folder of older law files.
 - `node src/laws.main.ts history --laws <folder>` adds the history to each law file that has the points of its fit and no history. It fits no new law.
 - `node src/laws.main.ts refit --law <id> --laws <folder>` fits a law again from the points in its file, with the forms of its plan. Use it after a change of a rule of the fit. It keeps the points, the conditions, the evidence and the noise. A law with no points needs a Lab run.
+- `node src/laws.main.ts edges` gives each law with a shape at an end of its search, and its state after the rule of `fitLaw`. A law with points gets a new fit. A law with no points needs the records of its Lab runs. A law with the fault gives the exit code 1.
 - `node src/laws.main.ts held-out --law <id>` reads each job of a law against a fit of the other jobs. The law holds when the points of the jobs that a fit did not use are in the range of one more measured value. The summary of `laws.yml` has this check for each new law. A law needs 6 jobs or more for the check.
 - A problem, or no law, gives the exit code 1. A known problem does not. Refer to "A known problem". The summary of the job tells each law, each problem, each known problem and each skipped job.
 - The summary gives the interval of each constant, the range of each law, its values at the ends of the range and its knee. Each interval holds 0.95 of the replicates. It also tells each point that a law leaves out, with its `latency.max` and its share.
