@@ -32,6 +32,9 @@ const PLAN = { id: "alerts-start-log", startLaws: SET };
 const OPTIONS = { runs: 40, seed: 1 };
 const ARMS = ["cloud", "new", "cloud~aa"] as const;
 
+/** These versions are the packages of the start program of each record. */
+const PACKAGES = { "@mark1russell7/service": "0.15.8", "@mark1russell7/lag": "0.6.3", "@mark1russell7/otel-ts": "0.21.12", "@mark1russell7/rigor-bench": "0.5.9", typescript: "7.0.0" };
+
 /** This function gives the time to ready of a start, in ms, on a log of `mib` MiB. The arm 2 is the A/A copy of the arm 0. */
 const readyOf = (mib: number, job: number, arm: number, round: number): number =>
   100 + (3 + 0.5 * wave(job, arm === 2 ? 0 : arm, 1)) * mib + 2 * wave(job, arm * 7 + round, Math.round(mib));
@@ -62,7 +65,7 @@ const recordOf = (job: number, cpu: string, drop: (reading: StartReading) => boo
     }
   });
   const points = value.points.map((point) => ({ id: point.id, sizes: { log: point.at["log"] }, events: 0, time: { value: 1, unit: "s" }, args: [] }));
-  return { format: START_RECORD_FORMAT, case: value, machine: { cpu }, readings, points, failures: [] } as unknown as StartRecord;
+  return { format: START_RECORD_FORMAT, case: value, machine: { cpu }, packages: PACKAGES, readings, points, failures: [] } as unknown as StartRecord;
 };
 
 /** This function gives `count` jobs of the plan, each in its own CI run, with one start record. */
@@ -86,7 +89,7 @@ describe("the laws of the start records", () => {
       // the range of the law is the range of the rungs: 2 MiB to the largest log of the contract, 400,000,000 B
       expect(law.variables[0]).toMatchObject({ id: "log", unit: "MiB", scale: "log", min: 2, max: 400_000_000 / 2 ** 20 });
       expect(Object.keys(law.conditions)).toEqual(expect.arrayContaining([...START_CONDITIONS]));
-      expect(law.conditions).toMatchObject({ "cpu.model": EPYC, start: "first", seeder: CASE.seeder, watch: CASE.watch });
+      expect(law.conditions).toMatchObject({ "cpu.model": EPYC, start: "first", seeder: CASE.seeder, watch: CASE.watch, lag: "0.6.3", service: "0.15.8" });
       expect(law.points).toHaveLength(law.fit.residuals.length);
       expect(law.points?.every((point) => point.run >= 0 && point.load["log"] !== undefined)).toBe(true);
     }

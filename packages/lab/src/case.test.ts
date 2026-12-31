@@ -170,16 +170,16 @@ describe("the check of a case", () => {
     const rate = (value: number, runs: number): Case => ({
       ...CASE,
       demand: { ...CASE.demand, classes: [{ ...CASE.demand.classes[0]!, rate: { value, unit: "{request}/s" } }] },
-      duration: { value: 1, unit: "s" },
+      duration: { value: 4, unit: "s" },
       runs,
     });
     expect(arrivalsOf(CASE)).toBe(200 * 30);
-    expect(arrivalsOf(rate(36_000, 3))).toBe(36_000);
-    // 4 runs of 36000 arrivals are 144000, and 4 runs of 37500 are the limit
+    expect(arrivalsOf(rate(36_000, 3))).toBe(144_000);
+    // 4 runs of 4 s at 36000 requests each second are 576000 arrivals
     expect(caseProblems(rate(36_000, 3))).toEqual([]);
-    expect(caseProblems(rate(MAX_ARRIVALS / 4, 3))).toEqual([]);
+    expect(caseProblems(rate(MAX_ARRIVALS / 16, 3))).toEqual([]);
     expect(caseProblems(rate(40_000, 3))).toEqual([
-      { code: "load", path: "demand", message: `The case plans 160000 arrivals in its 4 runs, with the warm-up run. A case plans at most ${MAX_ARRIVALS}.` },
+      { code: "load", path: "demand", message: `The case plans 640000 arrivals in its 4 runs, with the warm-up run. A case plans at most ${MAX_ARRIVALS}.` },
     ]);
     // two classes add their arrivals
     const two = rate(20_000, 3);

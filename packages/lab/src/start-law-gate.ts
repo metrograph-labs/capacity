@@ -9,6 +9,7 @@ import { canonicalHash } from "@mark1russell7/rigor-generators";
 import type { PlanGate } from "./gate.ts";
 import { CPU_IDS, differences } from "./laws.ts";
 import { jobName, jobProblem, type LawJob, type Timed } from "./manifest.ts";
+import { withNoPackages } from "./packages.ts";
 import type { Plan, PlanProblem } from "./plan.ts";
 import { groupsOf, readingValue, startConditionsOf, type StartGroup, type StartKind, type StartLawMeasure, type StartLawSet } from "./start-laws.ts";
 import { START_RECORD_FORMAT, type StartRecord } from "./start-measure.ts";
@@ -37,12 +38,12 @@ const placeOf = (law: Law): StartLawPlace => {
 /**
  * This function gives the names of the conditions in which a record differs from a law. The commit of the arm can differ,
  * because the gate measures a new commit. Each other fact of the arm must be equal. Thus the function gives the arm the
- * commit of the law, and compares its hash.
+ * commit of the law, and compares its hash. The versions of the packages of the start program can differ too.
  */
 const changedOf = (law: Law, record: StartRecord, arm: StartArm, start: StartKind, set: StartLawSet): readonly string[] => {
   const commit = law.conditions["commit"];
   const asLaw = typeof commit === "string" ? { ...arm, commit } : arm;
-  return differences({ subject: law.subject, conditions: law.conditions }, { subject: record.case.subject, conditions: startConditionsOf(record, asLaw, start, set) });
+  return differences({ subject: law.subject, conditions: withNoPackages(law.conditions) }, { subject: record.case.subject, conditions: startConditionsOf(record, asLaw, start, set) });
 };
 
 /** This function gives the reads of one job for one law, or the reason of no read. */

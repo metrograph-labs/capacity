@@ -17,7 +17,13 @@ const SUFFIX = ".law.json";
  * These folders are the folders of the law files, each `<subject>/<plan>`. A folder that goes away fails the test,
  * because a folder with no file gives no read, not a pass.
  */
-const FOLDERS = ["node-http-service/overhead", "node-http/rate"];
+const FOLDERS = ["node-http-gc/gc-alloc", "node-http-service/overhead", "node-http/rate"];
+
+/**
+ * These measures of a folder have no law, because the fit of the runs refused it. The test fails when such a law comes, and then the
+ * entry must go. In the Lab run 52347290868, the shape of `latency.p90` was at an end of its search in 27 of 1000 replicates. The rule permits 25.
+ */
+const REFUSED: Readonly<Record<string, readonly string[]>> = { "node-http-gc/gc-alloc": ["latency.p90"] };
 
 /**
  * These folders hold the laws of start plans, each `<subject>/<plan>`. Their files are
@@ -109,14 +115,14 @@ describe("the law files of the plans", () => {
     for (const folder of FOLDERS) expect(planOf(folder).laws.measures.length).toBeGreaterThan(0);
   });
 
-  it.each(FOLDERS)("%s has a law of each measure of its law set on each CPU model of the folder, except the measures with a known mark", (folder) => {
+  it.each(FOLDERS)("%s has a law of each measure of its law set on each CPU model of the folder, except the measures with a known mark or a refused fit", (folder) => {
     const plan = planOf(folder);
     const inside = files.filter((name) => folderOf(name) === folder).map((name) => name.slice(folder.length + 1));
     const models = [...new Set(inside.map((name) => name.split("/")[0]!))];
     expect(models.length).toBeGreaterThan(0);
     // Each known code refuses the law, thus a measure with a known mark has no law file until its item removes the mark.
     const measures = plan.laws.measures
-      .filter((measure) => measure.known === undefined)
+      .filter((measure) => measure.known === undefined && !(REFUSED[folder] ?? []).includes(measure.id))
       .map((measure) => `${lawMeasureOf(plan, measure.id)}${SUFFIX}`)
       .sort();
     for (const model of models) expect(inside.filter((name) => name.startsWith(`${model}/`)).map((name) => name.slice(model.length + 1))).toEqual(measures);
@@ -142,6 +148,8 @@ describe("the law files of the plans", () => {
       if (value.tag !== "ok") continue;
       expect([value.value.value, value.value.interval.low, value.value.interval.high].every(Number.isFinite)).toBe(true);
       expect(value.value.outside).toEqual([]);
+      // Only a difference can be below 0. A law of another measure can go below 0 by no more than the noise of its jobs.
+      if (plan.laws.base === undefined) expect(value.value.value).toBeGreaterThan(-(law.noise?.floor ?? 0));
       ends.push(Math.abs(value.value.value));
     }
     const residuals = law.fit.residuals;

@@ -94,6 +94,7 @@ LAW_FORMAT: .#LAW_FORMAT
 LIMITS_FORMAT: .#LIMITS_FORMAT
 type Law: .#Law
 type LawChange: .#LawChange
+type LawDifference: .#LawDifference
 type LawDrift: .#LawDrift
 type LawFit: .#LawFit
 type LawFitOptions: .#LawFitOptions
@@ -171,6 +172,7 @@ type ReadSide: .#ReadSide
 type RequestCost: .#RequestCost
 type ResidualKind: .#ResidualKind
 type ResourceCeiling: .#ResourceCeiling
+type RetryLoad: .#RetryLoad
 type Run: .#Run
 type RunPoint: .#RunPoint
 type RunSpread: .#RunSpread
@@ -255,6 +257,7 @@ isLawTerm: .#isLawTerm
 kneeRuleProblem: .#kneeRuleProblem
 ladderComposition: .#ladderComposition
 lawChange: .#lawChange
+lawDifference: .#lawDifference
 lawDrift: .#lawDrift
 lawGate: .#lawGate
 lawHistory: .#lawHistory
@@ -286,6 +289,7 @@ ratesAsLevels: .#ratesAsLevels
 requestCost: .#requestCost
 requestPath: .#requestPath
 retryFactor: .#retryFactor
+retryLoad: .#retryLoad
 runFits: .#runFits
 scaleDemand: .#scaleDemand
 scaleLadder: .#scaleLadder
@@ -889,6 +893,16 @@ interface LawChange {
   readonly level: number;
 }
 
+### .#LawDifference
+interface LawDifference extends LawChange {
+  readonly before: number;
+  readonly after: number;
+  readonly share?: {
+    readonly value: number;
+    readonly interval: Range;
+  };
+}
+
 ### .#LawDrift
 interface LawDrift {
   readonly variable: string;
@@ -1403,6 +1417,13 @@ export interface ResourceCeiling {
   readonly resource: string;
 }
 
+### .#RetryLoad
+interface RetryLoad {
+  readonly factor: number;
+  readonly answered: number;
+  readonly arrivals: number;
+}
+
 ### .#Run
 export interface Run {
   readonly url: string;
@@ -1800,6 +1821,9 @@ export declare const ladderComposition: (name: Pick<Composition, "id" | "title" 
 ### .#lawChange
 export declare const lawChange: (law: Law, from: LoadPoint, to: LoadPoint, options?: LevelOptions) => Result<LawChange, LawProblem>;
 
+### .#lawDifference
+export declare const lawDifference: (before: Law, after: Law, point: LoadPoint, options?: LevelOptions) => Result<LawDifference, LawProblem>;
+
 ### .#lawDrift
 export declare const lawDrift: (law: Law, options?: LevelOptions) => Result<LawDrift, LawProblem>;
 
@@ -1892,6 +1916,9 @@ export declare const requestPath: (entry: HttpEntry, values: Readonly<Record<str
 
 ### .#retryFactor
 export declare const retryFactor: (failure: number, tries: number) => number;
+
+### .#retryLoad
+export declare const retryLoad: (failure: number, tries: number) => RetryLoad;
 
 ### .#runFits
 export declare const runFits: (law: Law) => readonly LawRunFit[];
