@@ -9,7 +9,7 @@
  * node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]
  * node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]
- * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>] [--ref <branch>]
+ * node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>] [--ref <branch>] [--jobs <count>]
  * ```
  *
  * - `fit` reads each manifest `timed.json` in each folder `--records` and in its subfolders, and the
@@ -46,7 +46,7 @@
  *   commands that start their Lab runs, each with the floor plans of its laws. The default CPU id is `LAW_CPU`. It starts no run.
  *   With `--plan`, it gives only these plans, and it refuses a plan that does not wait. When the plan `together` waits, it also gives the state of
  *   each law of the ladders (`ladderLawsOf`).
- *   `--ref` is the branch of the runs, and the default is `main`.
+ *   `--ref` is the branch of the runs, and the default is `main`. `--jobs` is the count of jobs of each plan, and the default is `LAW_PLAN_JOBS`.
  * - It writes a summary into `GITHUB_STEP_SUMMARY`. A problem, or no law, gives the exit code 1. A known
  *   problem (the field `known` of a measure) does not.
  * - `--runs` is the count of the bootstrap runs of each fit, and `--seed` is the seed of each fit.
@@ -68,7 +68,7 @@ import { changesFilesOf, changesSummaryOf } from "./law-changes.ts";
 import { lawEdgesOf, lawEdgesSummaryOf, newStateOf } from "./law-edges.ts";
 import { LAW_CPU, chosenWaiting, waitingPlans, waitingSummaryOf } from "./law-runs.ts";
 import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } from "./laws.ts";
-import { readPlans, type Plan } from "./plan.ts";
+import { LAW_PLAN_JOBS, readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
 import { partsFilesOf, partsSumSummaryOf, slugOf } from "./parts-sum.ts";
@@ -97,7 +97,7 @@ const USAGE =
   "node src/laws.main.ts refit --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts held-out --law <id> [--law <id>] [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
   "node src/laws.main.ts edges [--laws <folder>] [--runs <count>] [--seed <number>]\n" +
-  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>] [--ref <branch>]";
+  "node src/laws.main.ts waiting [--cpu <id>] [--laws <folder>] [--plan <id>] [--ref <branch>] [--jobs <count>]";
 
 /** This function writes a law into its file, then it reads the file again. */
 const writeLaw = (file: string, law: Law): void => {
@@ -301,7 +301,7 @@ const edges = (args: readonly string[]): void => {
 const waiting = (args: readonly string[]): void => {
   const { values } = parseArgs({
     args: [...args],
-    options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS }, plan: { type: "string", multiple: true, default: [] }, ref: { type: "string", default: "main" } },
+    options: { cpu: { type: "string", default: LAW_CPU }, laws: { type: "string", default: LAWS }, plan: { type: "string", multiple: true, default: [] }, ref: { type: "string", default: "main" }, jobs: { type: "string", default: String(LAW_PLAN_JOBS) } },
   });
   const known = Object.values(CPU_IDS).filter((id) => id !== null);
   if (!known.includes(values.cpu)) throw new Error(`The CPU id ${values.cpu} is not one of ${known.join(", ")}.`);
@@ -310,7 +310,7 @@ const waiting = (args: readonly string[]): void => {
   if (harness === undefined) throw new Error("The package lab has no version of @mark1russell7/harness.");
   const laws = readLaws(values.laws);
   const chosen = chosenWaiting(waitingPlans(plansOf(), laws, { cpu: values.cpu, harness, compositions: readCompositions(COMPOSITIONS) }), values.plan);
-  process.stdout.write(waitingSummaryOf(chosen, values.cpu, undefined, values.ref));
+  process.stdout.write(waitingSummaryOf(chosen, values.cpu, undefined, values.ref, Number(values.jobs)));
   if (chosen.some((each) => each.plan === TOGETHER_PLAN)) process.stdout.write(`\n### The laws of the ladders\n\n${ladderLawsSummaryOf(ladderLawsOf(laws, { model: values.cpu, harness }), values.cpu)}`);
 };
 

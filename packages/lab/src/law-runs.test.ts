@@ -116,7 +116,12 @@ describe("the dispatches", () => {
     expect(waitingSummaryOf(waiting, "epyc-7763")).toContain("The noise floor of `gc.share` and `gc.pause.max` has no limit.");
     expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
     // the runs of a new harness come from the branch that pins it
-    expect(waitingSummaryOf(waiting, LAW_CPU, [], "feat/pin")).toContain("--ref feat/pin -f plans=gc-heap,rate,floor,floor-gc,idle -f runs=24");
+    expect(waitingSummaryOf(waiting, LAW_CPU, [], "feat/pin")).toContain("--ref feat/pin -f plans=gc-heap,rate,floor,floor-gc,idle -f runs=48");
+    expect(waitingSummaryOf(waiting)).toContain("With 48 jobs, a plan gets the jobs of a law 99 times in 100");
+    const fewer = waitingSummaryOf(waiting, LAW_CPU, [], "main", 24);
+    expect(fewer).toContain("With 24 jobs, a plan gets the jobs of a law 65 times in 100");
+    expect(fewer).toContain("-f runs=24");
+    expect(() => waitingSummaryOf(waiting, LAW_CPU, [], "main", Number("x"))).toThrow(RangeError);
     expect(dispatchOf(["rate"])).toContain("--ref main ");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });

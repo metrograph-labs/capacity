@@ -285,7 +285,7 @@ The two law sets have these measures:
 
 - Each measure has a knee rule. Thus each law names its knee, or its page tells that the range has none. The plans of the size for HTTP/2, TLS and WebSocket have the same rules.
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
-- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
+- The plans have no trigger: a person starts each one with [48 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
 
 ### The heap and the garbage collector
 
@@ -307,7 +307,7 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
   - The last rung is 232 MiB. Thus the prediction is that the law has no knee in its range.
 - The summary of `laws.yml` compares the prediction with the interval of the knee (`readPrediction`). A knee with its full interval below 236 MiB refutes the prediction.
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
-- The plans have no trigger. A person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
+- The plans have no trigger. A person starts each one with [48 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
 
 #### The first run of the collector
 
@@ -403,12 +403,13 @@ The laws of the plan `rate` are no part of the check, because its request has no
 
 #### The runs of the plan `together`
 
-Start the 8 ladders with [24 runs on one CPU model](#the-runs-of-a-law) each. When their laws are on `main`, start the plan `together`. All these runs must have the same version of the harness.
+Start the 8 ladders with [48 runs on one CPU model](#the-runs-of-a-law) each. When their laws are on `main`, start the plan `together`. All these runs must have the same version of the harness.
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=base-rate,size-body,alloc,block-work,inflight,size-reply,connections,heap,floor -f runs=24 -f models=xeon-6975p-c -f bench=none
-gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the ladders>'
-gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=together -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=base-rate,size-body,alloc,block-work,floor -f runs=48 -f models=xeon-6975p-c -f bench=none
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=inflight,size-reply,connections,heap,floor -f runs=48 -f models=xeon-6975p-c -f bench=none
+gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<the two Lab runs of the ladders>'
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=together -f runs=48 -f models=xeon-6975p-c -f bench=none
 gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the plan together>'
 ```
 
@@ -445,7 +446,7 @@ Six plans give the laws of the parts of the service runner (CAP-30). The subject
 
 The summary of the workflow `laws.yml` gives the CPU time of one round, one poll, one decision and one retry (`partCostsOf`). It divides the change of the law of `cpu.request` by the units that the ladder adds. A loop and a check have two ladders, thus their cost comes in two ways. When the two costs are different, the count or the period has a cost of its own.
 
-Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
+Start each plan with [48 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 #### The predictions of the parts
 
@@ -523,7 +524,7 @@ Four plans give the laws of the workflow runner `@mark1russell7/workflow-runner`
 
 The summary of the workflow `laws.yml` gives the CPU time of one read of an open run, one run and one more step (`partCostsOf`). The load of a service is the sum of its parts. For example, 300 open runs with a sweep each 20 s are 15 reads each second.
 
-Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
+Start each plan with [48 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 ### The process age
 
@@ -739,7 +740,7 @@ node src/laws.main.ts changes
 
 ### The runs of a law
 
-A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 5 of 12 jobs get the Intel Xeon 6975P-C, the model of the laws. Thus 24 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 5 jobs give them 1 time in 80.
+A law needs 5 jobs on one CPU model, and a runner gets its CPU model at random. 92 of the 408 jobs of three Lab runs got the Intel Xeon 6975P-C, the model of the laws (`LAW_RUN_CPU_SHARE`). Thus 48 jobs give the 5 jobs 99 times in 100 (`LAW_PLAN_JOBS`). 24 jobs give them 2 times in 3: in these runs, 11 of 17 plans got 5 jobs.
 
 The input `models` of a dispatch names the CPU ids that measure (`CPU_IDS`). A job on another CPU model measures nothing. It ends after its setup and keeps its runner for some minutes only.
 
@@ -755,7 +756,8 @@ The option `--plan` gives the command for the named plans only. A plan that does
 node src/laws.main.ts waiting --plan gc-heap --plan gc-alloc
 ```
 
-- One dispatch starts at most 256 jobs, thus at most 10 plans with 24 runs.
+- One dispatch starts at most 256 jobs, thus at most 5 plans with 48 runs.
+- The option `--jobs` gives another count of jobs for each plan. A plan with long jobs can start with 24, and a second run then adds the jobs that it needs.
 - Each command also starts the plans that give the noise of its laws. The laws of the collector need `floor-gc`, and each other law needs `floor`. A fit with no such job gives no law.
 - The option `--ref` names the branch of the runs. A new version of a package needs it, because the runs on `main` have the packages of `main`.
 - The plan `together` comes last, until its CPU model has a composition of its check. The check needs the laws of each ladder. Merge the laws of the earlier runs before its fit.
@@ -766,7 +768,7 @@ node src/laws.main.ts waiting --plan gc-heap --plan gc-alloc
 The subjects run on the image `NODE_IMAGE`. The input `node` of a dispatch gives another image of Node to the subjects of its plans (`withNode`):
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity -f plans=rate,floor -f runs=24 -f bench=none -f models=xeon-6975p-c -f node='node:<version>-alpine@sha256:<digest>'
+gh workflow run lab.yml -R metrograph-labs/capacity -f plans=rate,floor -f runs=48 -f bench=none -f models=xeon-6975p-c -f node='node:<version>-alpine@sha256:<digest>'
 ```
 
 - **The image.** It is the full version on Alpine with the digest of its index, for Node 22.19 or later. An index has the images of x64 and arm64. The command `docker buildx imagetools inspect node:<version>-alpine` prints the digest.
@@ -1050,7 +1052,7 @@ The law sets have these measures:
 | `block-work` and `block-rate` | `latency.p50` and `latency.p90` with the forms `constant`, `linear`, `power`, `hinge` and `queue`, and `cpu.request` |
 
 - The check `rate` judges the records, as for the plans of the request size.
-- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law).
+- The plans have no trigger: a person starts each one with [48 runs on one CPU model](#the-runs-of-a-law).
 
 ## The laws
 
@@ -1157,17 +1159,17 @@ gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<run of the plan r
 Each law has the version of `@mark1russell7/harness` as a condition. Thus one pull request moves the pin and the laws together. The test `harness-pin.test.ts` is red until the two agree.
 
 1. On a branch, put the new exact version in `packages/lab/package.json` and in the lockfile. Then push the branch.
-2. Start `lab.yml` on the branch, with the plans `rate`, `overhead`, `floor` and `idle`, with 24 runs and with no bench. The command `waiting --ref <branch>` gives the line.
+2. Start `lab.yml` on the branch, with the plans `rate`, `overhead`, `floor` and `idle`, with 48 runs and with no bench. The command `waiting --ref <branch>` gives the line.
 3. Start `laws.yml` on the same branch, with the id of the Lab run.
 4. Examine each law that moved in the draft pull request of the workflow. Its base is the same branch.
 5. Add the idle terms of the net laws to the compositions of Node ([the idle terms](#the-idle-terms-of-the-compositions-of-node)). Then merge it into the branch. The gate plans of the pull request then compare new records with the new laws.
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor,idle -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run lab.yml -R metrograph-labs/capacity --ref <branch> -f plans=rate,overhead,floor,idle -f runs=48 -f models=xeon-6975p-c -f bench=none
 gh workflow run laws.yml -R metrograph-labs/capacity --ref <branch> -f runs='<Lab run>'
 ```
 
-- **The count of the runs.** A law needs 5 jobs on its CPU model, and 5 of 12 jobs get the model of the laws. `gateJobsFor(LAW_CPU_SHARE, GATE_MISS, 5)` gives 24 jobs. A plan with 5 jobs gets the 5 only 1 time in 80.
+- **The count of the runs.** A law needs 5 jobs on its CPU model, and 92 of 408 jobs got the model of the laws. `gateJobsFor(LAW_RUN_CPU_SHARE, GATE_MISS, 5)` gives 48 jobs. A plan with 24 jobs gets the 5 only 2 times in 3.
 - **Too few jobs.** Start the Lab run again, and give the ids of the two runs to `laws.yml`. The fit pools their jobs.
 - **A measure with no new law.** Its old file stays, and the test stays red. Do not write the new version into the old file: the condition tells what measured the law.
 
@@ -1233,6 +1235,8 @@ A runner gets its CPU model at random, and a side of a law needs 2 jobs on the C
 | 13 | 0.009 |
 
 Thus a gate plan has 13 jobs. `planProblems` refuses a gate plan with fewer. A noise floor over its limit also gives no read of a job, and the target does not include it.
+
+The share 5/12 comes from 12 jobs only. In the 408 jobs of three later Lab runs, the share was 0.23 (`LAW_RUN_CPU_SHARE`). At that share, 13 jobs give fewer than 2 such jobs 17 times in 100, and the target needs 27 jobs. The gates keep 13 jobs, because 27 jobs need more of the shared runners. A person makes that choice.
 
 ### The early end of a gate plan
 
@@ -2184,7 +2188,7 @@ The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-proce
 - The latency of a request on a new connection includes the connect and the handshake.
 - The driver on Node is not the client `load`. Compare the CPU time and the memory of the subject. Do not compare a latency with a latency of `load`.
 
-Start each plan with [24 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
+Start each plan with [48 runs on one CPU model](#the-runs-of-a-law). A person starts them, because the plans have no trigger.
 
 ## The subjects of the document service
 

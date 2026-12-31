@@ -21,6 +21,8 @@ import {
   PLAN_FORMAT,
   SETUP_MINUTES,
   LAW_PLAN_JOBS,
+  LAW_RUN_CPU_SHARE,
+  lawChance,
   gateJobsFor,
   gatePlanProblems,
   matrixOf,
@@ -558,9 +560,15 @@ describe("the count of jobs of a gate plan", () => {
     expect(miss(6, LAW_CPU_SHARE)).toBeCloseTo(0.208, 3);
   });
 
-  it("gives 24 jobs for the 5 jobs of a law: 5 jobs get them 1 time in 80", () => {
-    expect(LAW_PLAN_JOBS).toBe(24);
-    expect(LAW_CPU_SHARE ** 5).toBeCloseTo(1 / 80, 3);
+  it("gives 48 jobs for the 5 jobs of a law, at the share of the Lab runs: 24 jobs miss them 1 time in 3", () => {
+    expect(LAW_RUN_CPU_SHARE).toBe((21 + 22 + 49) / (72 + 96 + 240));
+    expect(LAW_PLAN_JOBS).toBe(48);
+    expect(lawChance(LAW_PLAN_JOBS)).toBeGreaterThan(1 - GATE_MISS);
+    expect(lawChance(LAW_PLAN_JOBS - 1)).toBeLessThanOrEqual(1 - GATE_MISS);
+    // 11 of the 17 plans of these three runs got their 5 jobs from 24
+    expect(lawChance(24)).toBeCloseTo(11 / 17, 1);
+    // the share of the gates does not agree with these runs
+    expect(binomialTest(92, 408, LAW_CPU_SHARE, "less")).toBeLessThan(1e-6);
   });
 
   it("gives the least count: each count below it misses more often than the chance", () => {
@@ -665,7 +673,7 @@ describe("the matrix of the workflow", () => {
     expect(runsOf("")).toBeUndefined();
     expect(runsOf("[3,1]")).toEqual([3, 1]);
     expect(runsOf("3")).toEqual([1, 2, 3]);
-    expect(matrixOf([PLAN], runsOf(String(LAW_PLAN_JOBS))).include).toHaveLength(24);
+    expect(matrixOf([PLAN], runsOf(String(LAW_PLAN_JOBS))).include).toHaveLength(LAW_PLAN_JOBS);
     for (const text of ["0", "1.5", String(MAX_JOBS + 1), "x", "{}", '"2"']) expect(() => runsOf(text)).toThrow(/not a JSON list or a count/);
   });
 

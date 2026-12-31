@@ -6,7 +6,7 @@ import type { Composition, Law } from "@mark1russell7/capacity";
 import { FLOOR_LIMIT_JOBS, measuresWithNoLimit } from "./floor-limits.ts";
 import { GC_FLOOR_MEASURES, floorLimit, type FloorMeasure } from "./floor.ts";
 import { staleLaws, type LockedPackages } from "./law-packages.ts";
-import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, type Plan } from "./plan.ts";
+import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, lawChance, planMinutes, type Plan } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
 
 /** This text is the CPU id of the model with laws: the Intel Xeon 6975P-C of `CPU_IDS`. */
@@ -128,17 +128,19 @@ const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", packages
 
 /**
  * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
- * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit. The commands start the runs of the branch `ref`.
+ * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit. The commands start `jobs` runs of each plan, of the branch `ref`.
+ * The summary gives the chance that a plan then gets the jobs of a law (`lawChance`).
  */
 export const waitingSummaryOf = (
   waiting: readonly WaitingPlan[],
   cpu: string = LAW_CPU,
   noLimit: readonly FloorMeasure[] = measuresWithNoLimit((measure) => floorLimit(measure, cpu)),
   ref: string = "main",
+  jobs: number = LAW_PLAN_JOBS,
 ): string => {
   if (waiting.length === 0) return `Each plan with laws has its laws on ${cpu}.\n`;
   const rows = waiting.map((each) => `| \`${each.plan}\` | ${REASONS[each.reason]} | ${each.laws} | ${each.minutes} |`);
-  const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu, LAW_PLAN_JOBS, ref));
+  const commands = waitingGroups(waiting, jobs).map((ids) => dispatchOf(ids, cpu, jobs, ref));
   return [
     `### The plans that wait for runs on ${cpu}: ${waiting.length}`,
     "",
@@ -147,6 +149,8 @@ export const waitingSummaryOf = (
     ...rows,
     "",
     `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`. The plan \`${IDLE_PLAN}\` gives the idle base of the net laws.`,
+    "",
+    `With ${jobs} jobs, a plan gets the jobs of a law ${Math.floor(lawChance(jobs) * 100)} times in 100, at the share of the CPU model ${LAW_CPU}. When a plan gets too few, start it again, and give \`laws.yml\` the two runs.`,
     "",
     "```sh",
     ...commands,

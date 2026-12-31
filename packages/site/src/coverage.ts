@@ -304,7 +304,7 @@ export const cpuIdOf = (laws: readonly LawEntry[], cpu: string): string | undefi
 const FLOOR = { plain: "floor", gc: "floor-gc" } as const;
 
 /** This count is the jobs of each plan of a dispatch (`LAW_PLAN_JOBS` of the lab). A test holds the two equal. */
-const LAW_JOBS = 24;
+const LAW_JOBS = 48;
 
 /**
  * This function gives the command that starts the Lab runs of some plans on one CPU model. The command also names the plans

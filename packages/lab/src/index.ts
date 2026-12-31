@@ -154,6 +154,7 @@ export {
 } from "./laws.ts";
 export {
   LAW_PLAN_JOBS,
+  LAW_RUN_CPU_SHARE,
   MAX_JOB_MINUTES,
   MAX_JOBS,
   PLAN_FORMAT,
