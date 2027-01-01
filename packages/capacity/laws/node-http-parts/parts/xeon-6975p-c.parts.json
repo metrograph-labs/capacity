@@ -1,0 +1,251 @@
+{
+  "format": "capacity-parts/1",
+  "subject": "node-http-parts",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "unit": "{core}·us",
+  "rate": 100,
+  "parts": [
+    {
+      "part": "loop",
+      "plan": "parts-loops",
+      "law": "node-http-parts/parts-loops/xeon-6975p-c/cpu.request",
+      "cost": {
+        "value": 17.418503638512476,
+        "interval": {
+          "low": 16.37610277152625,
+          "high": 18.5738604007468
+        }
+      },
+      "prediction": {
+        "low": 2,
+        "high": 33,
+        "why": "One more request to the bare server costs 33 us from 100 to 7000 requests each second. A round starts a timer at the same rate, and it has no socket and no reply."
+      },
+      "holds": true
+    },
+    {
+      "part": "check",
+      "plan": "parts-checks",
+      "law": "node-http-parts/parts-checks/xeon-6975p-c/cpu.request",
+      "cost": {
+        "value": 31.843102440476382,
+        "interval": {
+          "low": 29.517944704183506,
+          "high": 34.184932689224794
+        }
+      },
+      "prediction": {
+        "low": 3,
+        "high": 67,
+        "why": "The runner adds 67 us for one more request from 100 to 7000 requests each second, with a deadline timer. A poll has two timers and no request."
+      },
+      "holds": true
+    },
+    {
+      "part": "decision",
+      "plan": "parts-decisions",
+      "law": "node-http-parts/parts-decisions/xeon-6975p-c/cpu.request",
+      "cost": {
+        "value": 0.3646644186768579,
+        "interval": {
+          "low": 0.33624163615848895,
+          "high": 0.40563331591521606
+        }
+      },
+      "prediction": {
+        "low": 0.05,
+        "high": 2,
+        "why": "A decision is one read of a map and some arithmetic in the same call. It has no timer and no promise."
+      },
+      "holds": true
+    }
+  ],
+  "sum": {
+    "cpu": "Intel(R) Xeon(R) 6975P-C",
+    "points": [
+      {
+        "rate": 100,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 248.58908571646654,
+          "interval": {
+            "low": 235.44301121566923,
+            "high": 266.5546990723116
+          }
+        },
+        "rest": {
+          "value": 248.58908571646654,
+          "interval": {
+            "low": 235.44301121566923,
+            "high": 266.5546990723116
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 200,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 213.0486035505183,
+          "interval": {
+            "low": 203.2372144494811,
+            "high": 224.58311524687392
+          }
+        },
+        "rest": {
+          "value": 213.0486035505183,
+          "interval": {
+            "low": 203.2372144494811,
+            "high": 224.58311524687392
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 500,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 171.29087643999836,
+          "interval": {
+            "low": 164.69219542990868,
+            "high": 177.86141945981808
+          }
+        },
+        "rest": {
+          "value": 171.29087643999836,
+          "interval": {
+            "low": 164.69219542990868,
+            "high": 177.86141945981808
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 1000,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 143.23302829935415,
+          "interval": {
+            "low": 138.3355995215449,
+            "high": 148.39952074251804
+          }
+        },
+        "rest": {
+          "value": 143.23302829935415,
+          "interval": {
+            "low": 138.3355995215449,
+            "high": 148.39952074251804
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 2000,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 117.89124061003422,
+          "interval": {
+            "low": 114.24212738390544,
+            "high": 122.32782876425897
+          }
+        },
+        "rest": {
+          "value": 117.89124061003422,
+          "interval": {
+            "low": 114.24212738390544,
+            "high": 122.32782876425897
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 4000,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 95.00259283949198,
+          "interval": {
+            "low": 91.95049768925107,
+            "high": 98.77142994682394
+          }
+        },
+        "rest": {
+          "value": 95.00259283949198,
+          "interval": {
+            "low": 91.95049768925107,
+            "high": 98.77142994682394
+          }
+        },
+        "agrees": false
+      },
+      {
+        "rate": 8000,
+        "sum": {
+          "value": 0,
+          "interval": {
+            "low": 0,
+            "high": 0
+          }
+        },
+        "overhead": {
+          "value": 74.32961573201126,
+          "interval": {
+            "low": 71.17912554617797,
+            "high": 77.66899542020937
+          }
+        },
+        "rest": {
+          "value": 74.32961573201126,
+          "interval": {
+            "low": 71.17912554617797,
+            "high": 77.66899542020937
+          }
+        },
+        "agrees": false
+      }
+    ],
+    "agrees": false,
+    "rest": [
+      "a cost that falls with the rate: the fixed CPU time of a run, the idle work of the runner, and the work that requests share",
+      "at most the rest at the highest rate, for the path of an admitted request: its admission, its deadline timer, its scope, its counters and its end"
+    ],
+    "laws": [
+      "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead"
+    ]
+  }
+}
