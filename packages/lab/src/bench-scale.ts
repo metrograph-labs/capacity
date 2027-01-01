@@ -255,17 +255,37 @@ export interface BenchCaseRead {
   readonly jobs: readonly GateJobRead[];
   /** This number is the rounds of the look that decides the case. It is undefined when no look decides the case. */
   readonly look: number | undefined;
-  /** This number is the largest A/A noise of a job of the case, on a log scale. */
+  /** This number is the largest A/A noise of a job of the case, on a log scale. Only the jobs whose rounds the read uses count. */
   readonly noise: number;
-  /** These numbers are the rounds of the case in each slot, from slot 1 to `BENCH_SLOTS`. */
+  /** These numbers are the rounds of the case in each slot, from slot 1 to `BENCH_SLOTS`. The rounds of a replaced job do not count. */
   readonly slots: readonly number[];
-  /** This flag tells that the A/A noise of a job is above the noise cap, so the case cannot decide. More rounds do not lower it. */
+  /** This flag tells that the A/A noise of a job is above the noise cap, so the case cannot decide. More rounds of that job do not lower it: only a new job replaces it. */
   readonly capped: boolean;
   readonly outcome: LimitOutcome;
   /** This text is the reason of the outcome, in one sentence. */
   readonly reason: string;
   /** This flag tells that the base and the head give the same value. It is undefined when the bench did not compare them. */
   readonly same: boolean | undefined;
+}
+
+/**
+ * The use of a noisy job in the read of its case. A later try can replace the job. The rounds of a job can also come after the
+ * look that decides the case. The read then does not use them, and their noise has no effect.
+ */
+export type BenchNoisyUse = "in the read" | "replaced" | "after the read";
+
+/** A bench job of one case with an A/A noise above the noise cap, and the machine that gave it. */
+export interface BenchNoisyJob {
+  readonly case: string;
+  readonly slot: number;
+  readonly try: number;
+  /** This number is the count of the rounds of the job. */
+  readonly rounds: number;
+  /** This number is the A/A noise of the job, on a log scale. */
+  readonly noise: number;
+  readonly use: BenchNoisyUse;
+  /** This value is the computer of the job. It is undefined when the job did not record it. */
+  readonly env?: BenchEnv;
 }
 
 /** The read of a bench: the limit and its margin, the level and the looks of the gate, and the read of each case. */
@@ -280,6 +300,10 @@ export interface BenchRead {
   readonly cases: readonly BenchCaseRead[];
   /** These cases have no outcome yet, each with the rounds of its next look. The list is empty when the read is final. */
   readonly more: readonly BudgetMore[];
+  /** This number is the noise cap of the read, on a log scale. It is undefined when the read has no cap. */
+  readonly noiseCap: number | undefined;
+  /** These jobs have an A/A noise above the noise cap, also each job that a later try replaced. */
+  readonly noisy: readonly BenchNoisyJob[];
   /** This flag tells that the read holds the claim in the two directions (`bothWaysRead`). */
   readonly bothWays?: boolean;
 }
@@ -292,6 +316,8 @@ export interface BenchJob {
   readonly try: number;
   readonly processes: readonly ArmProcess[];
   readonly aa: readonly PairedTime[];
+  /** This value is the computer of the job. The summary names it for a job above the noise cap. */
+  readonly env?: BenchEnv;
 }
 
 /** The options of the read of a bench. */
@@ -306,6 +332,46 @@ export interface BenchReadOptions {
 
 /** This function gives the round after the last round of the records. The next job of a slot starts at this round. */
 const nextRound = (records: readonly PairedTime[]): number => records.reduce((most, each) => Math.max(most, each.round + 1), 0);
+
+/** This function gives the count of the rounds of a case in one job. */
+const jobRounds = (job: BenchJob, id: string): number => nextRound(pairedTimes(job.processes.filter((child) => child.case === id)));
+
+/**
+ * This function gives each job of each case with an A/A noise above the noise cap. A job is replaced when a later try has
+ * records of the same case in the same slot. `benchAgainOf` gives that later job all the rounds of the slot, thus the read loses no round.
+ */
+const noisyJobs = (jobs: readonly BenchJob[], cap: number | undefined): readonly BenchNoisyJob[] =>
+  jobs.flatMap((job) =>
+    (cap === undefined || job.aa.length === 0 ? [] : aaStats(job.aa))
+      .filter((each) => cap !== undefined && each.spread > cap)
+      .map((each) => ({
+        case: each.case,
+        slot: job.slot,
+        try: job.try,
+        rounds: jobRounds(job, each.case),
+        noise: each.spread,
+        use: jobs.some((later) => later.slot === job.slot && later.try > job.try && later.processes.some((child) => child.case === each.case)) ? "replaced" : "in the read",
+        ...(job.env === undefined ? {} : { env: job.env }),
+      })),
+  );
+
+/** This function gives the jobs without the records of each replaced job. */
+const keptJobs = (jobs: readonly BenchJob[], noisy: readonly BenchNoisyJob[]): readonly BenchJob[] => {
+  const keyOf = (id: string, job: { readonly slot: number; readonly try: number }): string => JSON.stringify([id, job.slot, job.try]);
+  const out = new Set(noisy.filter((each) => each.use === "replaced").map((each) => keyOf(each.case, each)));
+  return jobs.map((job) => ({
+    ...job,
+    processes: job.processes.filter((each) => !out.has(keyOf(each.case, job))),
+    aa: job.aa.filter((each) => !out.has(keyOf(each.case, job))),
+  }));
+};
+
+/**
+ * This function tells if the rounds of a job are in the read of a case. The rounds of a slot follow its tries, and the look that
+ * decides the case uses only the first rounds. A case with no such look uses each round.
+ */
+const inRead = (jobs: readonly BenchJob[], job: { readonly slot: number; readonly try: number }, id: string, look: number | undefined): boolean =>
+  look === undefined || jobs.filter((each) => each.slot === job.slot && each.try < job.try).reduce((sum, each) => sum + jobRounds(each, id), 0) < look;
 
 /** This function gives the label of the jobs of a slot. */
 const slotLabel = (slot: number): string => `slot ${slot}`;
@@ -340,7 +406,7 @@ export const slotJobs = (jobs: readonly BenchJob[]): readonly JobRecords[] => {
 /** This function gives the rounds of each slot of a case, from slot 1 to `BENCH_SLOTS`. A slot with no job has 0 rounds. */
 export const slotRounds = (jobs: readonly BenchJob[], id: string): readonly number[] =>
   Array.from({ length: BENCH_SLOTS }, (_, index) =>
-    jobs.filter((each) => each.slot === index + 1).reduce((sum, each) => sum + nextRound(pairedTimes(each.processes.filter((child) => child.case === id))), 0),
+    jobs.filter((each) => each.slot === index + 1).reduce((sum, each) => sum + jobRounds(each, id), 0),
   );
 
 /**
@@ -348,10 +414,17 @@ export const slotRounds = (jobs: readonly BenchJob[], id: string): readonly numb
  * more than the limit". `notSlowerVerdict` of `@mark1russell7/rigor-bench` answers it with a one-sided sign test in each job.
  * The case needs a read in each of its `BENCH_SLOTS` jobs. The gate reads at the looks of `GATE_LOOKS`, with Holm over the cases. A job with an A/A noise above
  * the noise cap makes its case `cannot decide`. The gate passes only when each case is `within`.
+ *
+ * The cap reads only the jobs whose rounds the deciding look uses.
+ * When a later try measured the slot of a noisy job again, the read uses only the later job. The choice reads the A/A
+ * noise and not the time of the head. A case with a noisy job in its read does not pass, thus a new job adds no chance of a false pass.
  */
-export const benchRead = (jobs: readonly BenchJob[], options: BenchReadOptions = {}): BenchRead => {
+export const benchRead = (all: readonly BenchJob[], options: BenchReadOptions = {}): BenchRead => {
   const limit = options.limit ?? BENCH_LIMIT;
   const margin = Math.log(limit);
+  const cap = options.noiseCap;
+  const above = noisyJobs(all, cap);
+  const jobs = keptJobs(all, above);
   const slots = slotJobs(jobs);
   const verdict = notSlowerVerdict(slots, { margin, jobs: BENCH_SLOTS });
   const processes = jobs.flatMap((each) => each.processes);
@@ -361,13 +434,12 @@ export const benchRead = (jobs: readonly BenchJob[], options: BenchReadOptions =
   const cases = ids.flatMap((id): BenchCaseRead[] => {
     const found = verdict.cases.find((each) => each.case === id);
     if (found === undefined) return [];
-    // The A/A statistics of each job: one runner gives the noise of its own rounds.
-    const stats = jobs.flatMap((job) => {
+    // The A/A statistics of each job in the read: one runner gives the noise of its own rounds.
+    const stats = jobs.filter((job) => inRead(jobs, job, id, found.look)).flatMap((job) => {
       const own = job.aa.filter((record) => record.case === id);
       return own.length === 0 ? [] : aaStats(own);
     });
     const noise = Math.max(0, ...stats.map((each) => each.spread));
-    const cap = options.noiseCap;
     const capped = cap !== undefined && found.outcome === "within" && noise > cap;
     const baseMs = timeOfArm(BASE_ARM, id);
     const headMs = timeOfArm(HEAD_ARM, id);
@@ -389,7 +461,11 @@ export const benchRead = (jobs: readonly BenchJob[], options: BenchReadOptions =
     ];
   });
   const gate = gateOf(cases.map((each) => ({ case: each.case, outcome: each.outcome })));
-  return { limit, margin, level: verdict.level, looks: verdict.looks, gate, cases, more: verdict.more };
+  const noisy = above.map((each): BenchNoisyJob => {
+    const look = cases.find((found) => found.case === each.case)?.look;
+    return each.use === "in the read" && !inRead(jobs, each, each.case, look) ? { ...each, use: "after the read" } : each;
+  });
+  return { limit, margin, level: verdict.level, looks: verdict.looks, gate, cases, more: verdict.more, noiseCap: cap, noisy };
 };
 
 /** This function gives the jobs of a bench with the names of the base and the head exchanged. The A/A pair does not change. */
@@ -414,10 +490,12 @@ export const bothWaysRead = (jobs: readonly BenchJob[], options: BenchReadOption
     const other = back.cases.find((found) => found.case === each.case);
     if (other === undefined || other.outcome === "within" || each.outcome === "beyond") return each;
     if (each.outcome === "cannot decide" && other.outcome !== "beyond") return each;
-    return { ...each, jobs: other.jobs, look: other.look, capped: other.capped, outcome: other.outcome, reason: `The base against the head: ${other.reason}` };
+    return { ...each, jobs: other.jobs, look: other.look, noise: other.noise, capped: other.capped, outcome: other.outcome, reason: `The base against the head: ${other.reason}` };
   });
   const more = [...read.more, ...back.more.filter((each) => !read.more.some((found) => found.case === each.case))];
-  return { ...read, cases, more, gate: gateOf(cases.map((each) => ({ case: each.case, outcome: each.outcome }))), bothWays: true };
+  // The two directions have the same jobs in the same order. A job that one direction uses is in the read.
+  const noisy = read.noisy.map((each, index) => (back.noisy[index]?.use === "in the read" ? back.noisy[index] : each));
+  return { ...read, cases, more, noisy, gate: gateOf(cases.map((each) => ({ case: each.case, outcome: each.outcome }))), bothWays: true };
 };
 
 const fixed = (value: number, digits: number): string => (Number.isFinite(value) ? value.toFixed(digits) : "none");
@@ -575,7 +653,7 @@ export const benchGate = (records: readonly BenchRecord[], cases: readonly strin
   // Two arms of one commit are an A/A proof: a head that is too fast is a fault of the bench too.
   const readOf = first.commits.base === first.commits.head ? bothWaysRead : benchRead;
   const read = readOf(
-    timed.map((each) => ({ slot: each.slot ?? 1, try: each.try ?? 1, processes: each.processes, aa: each.aa })),
+    timed.map((each) => ({ slot: each.slot ?? 1, try: each.try ?? 1, processes: each.processes, aa: each.aa, env: each.env })),
     { ...readOptions, same },
   );
   const used = new Set(intended.map((each) => changeOf(each)));
@@ -608,21 +686,29 @@ export interface BenchAgainJob {
  *
  * - A case with no outcome gets one fresh job for each slot with fewer rounds than the next look of the case. The job measures the rounds that the slot lacks.
  * - The last try, `BENCH_TRIES`, takes such a case to the last look. Thus a case with a lost job does not stop before that look.
+ * - A job with an A/A noise above the noise cap comes from a noisy machine. Its rounds do not count, thus its slot gets a
+ *   new job with all its rounds. Each job of GitHub has a new runner, thus the new job is on another machine.
+ * - A case that is within the limit, but above the noise cap, gets its new job up to the look of that read. In the last try,
+ *   its quiet slot gets more rounds too, because the new job can need a later look.
+ * - A case gets new jobs in the tries 2 and 3 only. A case above the noise cap after them does not pass.
  * - A case with no read at the last look gets no job. No look comes after it, and the gate does not pass.
  * - A case with no record gets `BENCH_SLOTS` jobs of `BENCH_ROUNDS` rounds.
- * - The function gives no job when the gate passes or when a case is beyond the limit or above the noise cap.
+ * - The function gives no job when the gate passes or when a case is beyond the limit. The noise of that case has no effect.
  * - It gives no job when a change of value has no reason. A new job cannot change those verdicts.
  */
 export const benchAgainOf = (gate: BenchGate, ids: readonly string[], tried = 2): readonly BenchAgainJob[] => {
   if (gate.read.gate.outcome === "pass" && gate.missing.length === 0) return [];
-  if (gate.unexplained.length > 0 || gate.read.cases.some((each) => each.outcome === "beyond" || each.capped)) return [];
+  if (gate.unexplained.length > 0 || gate.read.cases.some((each) => each.outcome === "beyond")) return [];
   const lacking = (id: string): readonly number[] => {
     if (gate.missing.includes(id)) return Array.from({ length: BENCH_SLOTS }, () => BENCH_ROUNDS);
+    const read = gate.read.cases.find((each) => each.case === id);
     const more = gate.read.more.find((each) => each.case === id);
-    if (more === undefined) return [];
-    const slots = gate.read.cases.find((each) => each.case === id)?.slots ?? [];
-    const target = tried >= BENCH_TRIES ? Math.max(more.rounds, ...gate.read.looks) : more.rounds;
-    return Array.from({ length: BENCH_SLOTS }, (_, index) => target - (slots[index] ?? 0));
+    const next = Math.max(more?.rounds ?? 0, read?.capped === true ? (read.look ?? 0) : 0);
+    if (next === 0) return [];
+    const target = tried >= BENCH_TRIES ? Math.max(next, ...gate.read.looks) : next;
+    const noisy = gate.read.noisy.filter((each) => each.case === id && each.use !== "replaced");
+    const lost = (slot: number): number => noisy.filter((each) => each.slot === slot).reduce((sum, each) => sum + each.rounds, 0);
+    return Array.from({ length: BENCH_SLOTS }, (_, index) => target - ((read?.slots[index] ?? 0) - lost(index + 1)));
   };
   const jobs: BenchAgainJob[] = [];
   for (const id of ids) {
@@ -631,9 +717,24 @@ export const benchAgainOf = (gate: BenchGate, ids: readonly string[], tried = 2)
   return jobs;
 };
 
-/** This function gives the notes of a gate after its table: the changes of value, and the cases with no record. */
+/** This function gives the text of the computer of a job: its CPU model and the name of its runner. */
+const machineText = (env: BenchEnv | undefined): string => (env === undefined ? "not recorded" : [env.cpu, env.runner ?? "no runner name"].join(", "));
+
+/** This function gives the notes of a gate after its table: the noisy jobs, the changes of value, and the cases with no record. */
 export const benchNotesOf = (gate: BenchGate): string => {
   const lines: string[] = [];
+  if (gate.read.noisy.length > 0) {
+    lines.push(
+      `The A/A noise of these jobs is above the noise cap ${gate.read.noiseCap}. A case does not pass with such a job in its read. A job of a later try replaces it.`,
+      "",
+      "| Noisy case | Slot | Try | A/A noise | Machine | Use |",
+      "| --- | --- | --- | --- | --- | --- |",
+      ...gate.read.noisy.map(
+        (each) => `| ${escapeMarkdown(each.case)} | ${each.slot} | ${each.try} | ${fixed(each.noise, 4)} | ${escapeMarkdown(machineText(each.env))} | ${each.use} |`,
+      ),
+      "",
+    );
+  }
   if (gate.intended.length > 0) {
     lines.push(
       "The head changes the value of these cases on purpose. Their times compare different work, so the gate does not compare them with the base.",

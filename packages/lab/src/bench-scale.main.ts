@@ -26,7 +26,7 @@
  *   The gate does not time such a case against the base. A change of value that the file does not name gives the exit code 1.
  * - With `--again-out`, a gate with no read of some cases does not decide. It writes the matrix `again` of `benchAgainOf` into the
  *   file of the outputs of the job. Its fresh jobs take each slot of these cases to their next look.
- *   A case beyond the limit is not measured again.
+ *   A job above the noise cap gets a new job on a new runner, which replaces it. A case beyond the limit is not measured again.
  * - With `--again`, the gate adds the records of that folder to the rounds of their slots.
  * - With `--again` and `--again-out`, the gate is the gate of the second try. Its matrix `again` is the last try, `BENCH_TRIES`,
  *   and it takes each case with no read to the last look. The gate after the last try has no `--again-out`, thus it decides.
@@ -151,7 +151,8 @@ const gate = (args: readonly string[]): void => {
   const againOut = values["again-out"];
   const again = againOut === undefined ? [] : benchAgainOf(result, ids, values.again === undefined ? 2 : BENCH_TRIES);
   const againCases = [...new Set(again.map((each) => each.case))];
-  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} take their slots to a later look: ${againCases.join(", ")}.`, ""];
+  const replaces = result.read.noisy.some((each) => each.use === "in the read" && againCases.includes(each.case)) ? "replace each noisy job and " : "";
+  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} ${replaces}take their slots to a later look: ${againCases.join(", ")}.`, ""];
   const text = [benchSummaryOf(result.read, result.commits), benchNotesOf(result), ...againNote].join("\n");
   process.stdout.write(text);
   const summary = process.env["GITHUB_STEP_SUMMARY"];

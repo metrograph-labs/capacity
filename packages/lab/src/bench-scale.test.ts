@@ -34,6 +34,7 @@ import {
   readsRate,
   resultHash,
   slotJobs,
+  type BenchAgainJob,
   type BenchCaseRead,
   type BenchJob,
   type BenchChange,
@@ -84,6 +85,22 @@ const recordOf = (id: string, factor: number, same = true, commits = { base: "a"
 
 /** This function gives the records of the first try of a case: one record for each slot. */
 const pairOf = (id: string, factor: number, same = true): BenchRecord[] => Array.from({ length: BENCH_SLOTS }, (_, index) => recordOf(id, factor, same, undefined, index + 1));
+
+/** This number is the noise cap of the gate, from the file of the limits. */
+const NOISE_CAP = readBenchLimits(fileURLToPath(new URL("../bench-limits.json", import.meta.url)))?.noiseCap.limit ?? Number.NaN;
+
+/** This noise is above the cap by a small share, as on the runner that made the gate red. */
+const NOISE = 1.02 * NOISE_CAP;
+
+/** This function gives the record of a job on a noisy machine: each A/A pair is approximately `noise` apart on a log scale. */
+const noisyOf = (record: BenchRecord, noise: number): BenchRecord => ({
+  ...record,
+  env: { ...ENV, cpu: "Noisy CPU", runner: "runner-7" },
+  aa: record.aa.map((each, index) => ({ ...each, b: each.a * Math.exp(index % 2 === 0 ? noise : -noise) })),
+});
+
+/** The rounds of a slot at the last look of the gate. */
+const LAST_LOOK = GATE_LOOKS.at(-1) ?? 48;
 
 let folder = "";
 afterEach(() => {
@@ -256,16 +273,110 @@ describe("benchAgainOf", () => {
     expect(benchAgainOf(changed, IDS)).toEqual([]);
   });
 
-  it("gives no job when a case is beyond the limit or above the noise cap", () => {
+  it("gives no job when a case is beyond the limit, also when its noise is above the noise cap", () => {
     expect(benchAgainOf(benchGate([...pairOf("x", 0.5), ...pairOf("y", 3)], IDS), IDS)).toEqual([]);
-    const [first, second] = pairOf("x", 0.5);
-    const noisy = { ...(first as BenchRecord), aa: (first as BenchRecord).aa.map((each, index) => ({ ...each, b: each.b * (index % 2 === 0 ? 1.5 : 0.7) })) };
-    expect(benchAgainOf(benchGate([noisy, second as BenchRecord], IDS, { noiseCap: 0.05 }), IDS)).toEqual([]);
+    const beyond = benchGate(pairOf("x", 3).map((each) => noisyOf(each, NOISE)), IDS, { noiseCap: NOISE_CAP });
+    expect([beyond.read.cases[0]?.outcome, beyond.read.noisy.length]).toEqual(["beyond", BENCH_SLOTS]);
+    expect(benchAgainOf(beyond, IDS)).toEqual([]);
   });
 });
 
-/** The rounds of a slot at the last look of the gate. */
-const LAST_LOOK = GATE_LOOKS.at(-1) ?? 48;
+describe("a case above the noise cap", () => {
+  // The bench has nine cases, and the gate corrects its level over all of them.
+  const QUIET = Array.from({ length: 8 }, (_, index) => `quiet-${index + 1}`);
+  const ids = ["x", ...QUIET];
+  const quiet = QUIET.flatMap((id) => pairOf(id, 0.5));
+  const gateOfNoise = (records: readonly BenchRecord[], others: readonly BenchRecord[] = quiet): ReturnType<typeof benchGate> => benchGate([...others, ...records], ids, { noiseCap: NOISE_CAP });
+  const xOf = (gate: ReturnType<typeof benchGate>): BenchCaseRead | undefined => gate.read.cases.find((each) => each.case === "x");
+
+  /** This function gives the record of each job of a later try, as its runner gives it. A job that `isNoisy` names is on a noisy machine. */
+  const recordsOfJobs = (jobs: readonly BenchAgainJob[], isNoisy: (slot: number, tried: number) => boolean): BenchRecord[] =>
+    jobs.map((job) => {
+      const record = { ...recordOf(job.case, 0.5, true, undefined, job.slot, job.try), rounds: job.rounds, ...processesOf(job.case, 0.5, job.rounds) };
+      return isNoisy(job.slot, job.try) ? noisyOf(record, NOISE) : record;
+    });
+
+  /** This function starts the tries as the workflow does: each gate gives the jobs of the next try, and the gate after the last try decides. */
+  const runTries = (isNoisy: (slot: number, tried: number) => boolean): { readonly gate: ReturnType<typeof benchGate>; readonly tries: readonly (readonly BenchAgainJob[])[] } => {
+    const records = recordsOfJobs([1, 2].map((slot, index) => ({ case: "x", index, slot, try: 1, rounds: BENCH_ROUNDS })), isNoisy);
+    const tries: (readonly BenchAgainJob[])[] = [];
+    for (let tried = 2; tried <= BENCH_TRIES; tried += 1) {
+      const jobs = benchAgainOf(gateOfNoise(records), ids, tried);
+      if (jobs.length === 0) break;
+      tries.push(jobs);
+      records.push(...recordsOfJobs(jobs, isNoisy));
+    }
+    return { gate: gateOfNoise(records), tries };
+  };
+
+  it("gets one new job for its noisy slot, and passes when the new machine is quiet", () => {
+    const { gate, tries } = runTries((slot, tried) => slot === 2 && tried === 1);
+    expect(tries).toEqual([[{ case: "x", index: 0, slot: 2, try: 2, rounds: BENCH_ROUNDS }]]);
+    expect([gate.read.gate.outcome, xOf(gate)?.outcome, xOf(gate)?.slots]).toEqual(["pass", "within", [BENCH_ROUNDS, BENCH_ROUNDS]]);
+    expect(xOf(gate)?.noise).toBeLessThan(NOISE_CAP);
+    expect(gate.read.noisy.map((each) => [each.slot, each.try, each.use])).toEqual([[2, 1, "replaced"]]);
+  });
+
+  it("gets new jobs two times at most, and the gate is red when each machine is noisy", () => {
+    const { gate, tries } = runTries((slot) => slot === 2);
+    expect(tries.map((jobs) => jobs.map((job) => [job.slot, job.try, job.rounds]))).toEqual([
+      [[2, 2, BENCH_ROUNDS]],
+      [
+        [1, 3, LAST_LOOK - BENCH_ROUNDS],
+        [2, 3, LAST_LOOK],
+      ],
+    ]);
+    expect([gate.read.gate.outcome, xOf(gate)?.outcome, xOf(gate)?.capped]).toEqual(["no read", "cannot decide", true]);
+    expect(gate.read.noisy.map((each) => [each.slot, each.try, each.use])).toEqual([
+      [2, 1, "replaced"],
+      [2, 2, "replaced"],
+      [2, 3, "in the read"],
+    ]);
+  });
+
+  it("passes only when no job of its read is noisy, for each choice of the noisy jobs of the three tries", () => {
+    const jobs = [1, 2].flatMap((slot) => [1, 2, 3].map((tried) => `${slot}.${tried}`));
+    for (let choice = 0; choice < 2 ** jobs.length; choice += 1) {
+      const noisy = new Set(jobs.filter((_, index) => (choice >> index) % 2 === 1));
+      const { gate, tries } = runTries((slot, tried) => noisy.has(`${slot}.${tried}`));
+      // The first look decides this case, thus each slot needs one quiet job. A later noisy job of a quiet slot is after the read.
+      const passes = [1, 2].every((slot) => [1, 2, 3].some((tried) => !noisy.has(`${slot}.${tried}`)));
+      expect([[...noisy], gate.read.gate.outcome]).toEqual([[...noisy], passes ? "pass" : "no read"]);
+      expect(tries.length).toBeLessThan(BENCH_TRIES);
+    }
+  });
+
+  it("does not pass when a later look needs the rounds of a noisy job of the last try", () => {
+    const job = (slot: number, tried: number, rounds: number): BenchAgainJob => ({ case: "x", index: 0, slot, try: tried, rounds });
+    const [quietFirst, noisyLast, quietLast] = recordsOfJobs([job(1, 1, 12), job(1, 3, 36), job(2, 3, 48)], (slot) => slot === 1) as [BenchRecord, BenchRecord, BenchRecord];
+    const one = { ...quietFirst, ...processesOf("x", 0.5, 12) };
+    expect(xOf(gateOfNoise([one, noisyLast, quietLast]))?.outcome).toBe("within");
+    // Two slow rounds of slot 2 move the case to a later look, which uses the noisy rounds of slot 1.
+    const slow = { ...quietLast, processes: quietLast.processes.map((each) => (each.arm === HEAD_ARM && each.round < 2 ? { ...each, ms: each.ms * 3 } : each)) };
+    const gate = gateOfNoise([one, noisyLast, slow]);
+    expect([gate.read.gate.outcome, xOf(gate)?.capped, gate.read.noisy.map((each) => each.use)]).toEqual(["no read", true, ["in the read"]]);
+  });
+
+  it("does not stop the next try of another case, and its noisy job is replaced also when the case has no read", () => {
+    const first = quiet.filter((each) => !(each.case === "quiet-1" && each.slot === 2));
+    const split = [noisyOf(recordOf("x", 1.1, true, undefined, 1), NOISE), recordOf("x", 0.5, true, undefined, 2)];
+    const gate = gateOfNoise(split, first);
+    expect([xOf(gate)?.outcome, xOf(gate)?.capped]).toEqual(["cannot decide", false]);
+    expect(benchAgainOf(gate, ids).map((job) => [job.case, job.slot, job.rounds])).toEqual([
+      ["x", 1, 24],
+      ["x", 2, 12],
+      ["quiet-1", 2, 12],
+    ]);
+  });
+
+  it("is in the notes of the summary with its noise and its machine", () => {
+    const { gate } = runTries((slot, tried) => slot === 2 && tried === 1);
+    const notes = benchNotesOf(gate);
+    expect(notes).toContain(`above the noise cap ${NOISE_CAP}.`);
+    expect(notes).toContain(`| x | 2 | 1 | ${NOISE.toFixed(4)} | Noisy CPU\\, runner\\-7 | replaced |`);
+    expect(benchNotesOf(runTries(() => false).gate)).toBe("");
+  });
+});
 
 /**
  * This function gives a record of a slot with some rounds of a head that is 1.3 times slower than the base, from the first
@@ -340,6 +451,25 @@ describe("the command gate of bench-scale.main.ts", () => {
   const start = (args: readonly string[]): SpawnSyncReturns<string> =>
     spawnSync(process.execPath, [fileURLToPath(new URL("./bench-scale.main.ts", import.meta.url)), "gate", ...args], { encoding: "utf8", env: { PATH: process.env["PATH"] ?? "", GATE_RECORD_DIR: join(folder, "records") } });
 
+  it("a noisy case gets a new job with the cap of bench-limits.json, and a case that is noisy each time fails the last gate", { timeout: 60_000 }, () => {
+    folder = mkdtempSync(join(tmpdir(), "bench-noise-"));
+    const quiet = ids.slice(1).flatMap((other) => pairOf(other, 0.5));
+    const noisyTry = (tried: number): BenchRecord => named(noisyOf(recordOf("x", 0.5, true, undefined, 2, tried), NOISE));
+    const records = write("bench", [named(recordOf("x", 0.5)), noisyTry(1), ...quiet]);
+    const out = join(folder, "output");
+    const handed = start(["--records", records, "--again-out", out, "--latest"]);
+    expect([handed.status, handed.stderr]).toEqual([0, ""]);
+    expect(JSON.parse(readFileSync(out, "utf8").replace("again=", ""))).toEqual([{ case: id, index: 0, slot: 2, try: 2, rounds: BENCH_ROUNDS }]);
+    expect(handed.stdout).toContain("| Noisy CPU\\, runner\\-7 | in the read |");
+    expect(handed.stdout).toContain("1 fresh jobs of the try 2 replace each noisy job and take their slots");
+    const again = write("bench-again", [noisyTry(2), noisyTry(3)]);
+    const last = start(["--records", records, "--again", again, "--latest"]);
+    expect(last.status).toBe(1);
+    expect(last.stdout.match(/\| Noisy CPU\\, runner\\-7 \|/g)).toHaveLength(3);
+    const quietAgain = write("quiet-again", [named(recordOf("x", 0.5, true, undefined, 2, 2))]);
+    expect(start(["--records", records, "--again", quietAgain, "--latest"]).status).toBe(0);
+  });
+
   it("the gate of the second try hands a case with no read to the last try, and the gate with no --again-out fails", { timeout: 60_000 }, () => {
     folder = mkdtempSync(join(tmpdir(), "bench-tries-"));
     const quiet = ids.slice(1).flatMap((other) => [1, 2].map((slot) => slowRecordOf(other, slot, 1, 12, 0)));
@@ -349,6 +479,7 @@ describe("the command gate of bench-scale.main.ts", () => {
     const handed = start(["--records", records, "--again", again, "--again-out", out, "--latest"]);
     expect([handed.status, handed.stderr]).toEqual([0, ""]);
     expect(JSON.parse(readFileSync(out, "utf8").replace("again=", ""))).toEqual([1, 2].map((slot, index) => ({ case: id, index, slot, try: 3, rounds: 24 })));
+    expect(handed.stdout).toContain("2 fresh jobs of the try 3 take their slots");
     expect(existsSync(join(folder, "records"))).toBe(false);
     const last = start(["--records", records, "--again", again, "--latest"]);
     expect(last.status).toBe(1);
