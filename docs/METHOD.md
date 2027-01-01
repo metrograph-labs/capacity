@@ -50,10 +50,10 @@ plan file  ->  Lab run (lab.yml)  ->  records  ->  fit (laws.yml)  ->  law file 
 6. **The check.** `checkLaw` examines each law before the workflow writes it. The workflow uploads the files as the artifact `laws-<run>`.
 7. **The pull request.** A pull request puts the files into `packages/capacity/laws/<subject>/<plan>/<cpu>/<measure>.law.json`. A test reads each file.
 
-A law needs 40 points or more and 5 jobs or more on one CPU model. A runner gets its CPU model at random, thus 5 runs are seldom sufficient. With 24 runs, a plan gets the 5 jobs 99 times in 100:
+A law needs 40 points or more and 5 jobs or more on one CPU model. A runner gets its CPU model at random, thus 5 runs are seldom sufficient. With 48 runs, a plan gets the 5 jobs 99 times in 100:
 
 ```sh
-gh workflow run lab.yml -R metrograph-labs/capacity -f plans=<plan> -f runs="[$(seq -s, 24)]"
+gh workflow run lab.yml -R metrograph-labs/capacity -f plans=<plan> -f runs="[$(seq -s, 48)]"
 gh workflow run laws.yml -R metrograph-labs/capacity -f runs='<Lab run> <more Lab runs>'
 ```
 

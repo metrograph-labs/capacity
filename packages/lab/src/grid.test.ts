@@ -31,7 +31,7 @@ describe("the grid of load variables", () => {
   });
 
   it("reads the amount of each load variable of a base case, with 0 for a field or a level that the case does not name", () => {
-    expect(loadOfCase(base, LOAD_VARIABLE_IDS)).toEqual({ rate: 100, body: 0, alloc: 0, work: 0, wait: 0, reply: 0, concurrency: 64, heap: 0, age: 1000 });
+    expect(loadOfCase(base, LOAD_VARIABLE_IDS)).toEqual({ rate: 100, body: 0, alloc: 0, work: 0, wait: 0, reply: 0, concurrency: 64, heap: 0, age: 4000 });
     expect(() => loadOfCase({ ...base, connections: { mode: "pipeline" } }, ["concurrency"])).toThrow(/no pool of connections/);
     expect(() => loadOfCase({ ...base, demand: { ...base.demand, classes: [...base.demand.classes, ...base.demand.classes] } }, ["rate"])).toThrow(/2 classes/);
   });
@@ -88,7 +88,7 @@ describe("a load design", () => {
   it("moves only the variables that the design names, in their order", () => {
     const sizes = designCases(base, { seed: "sizes", variables: ["reply", "body"], alone: 3, together: 0 });
     expect(sizes.map((each) => each.id)).toEqual(["rate/100/reply/1", "rate/100/reply/2", "rate/100/reply/3", "rate/100/body/1", "rate/100/body/2", "rate/100/body/3"]);
-    expect(sizes.every((each) => each.demand.classes[0]?.rate.value === 100 && each.duration.value === 1)).toBe(true);
+    expect(sizes.every((each) => each.demand.classes[0]?.rate.value === 100 && each.duration.value === 4)).toBe(true);
   });
 
   it("gives the problems of a design with a bad shape, and of each case that breaks a limit of the lab", () => {

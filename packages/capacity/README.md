@@ -927,6 +927,7 @@ retryFactor(0.1, 3); // 1.11
 const more = scaleDemand(demand, retryFactor(0.1, 3)); // the demand of the service with the retries
 ```
 
+- `retryLoad(failure, tries)` gives the load for each good answer. `arrivals` is the count of tries that arrive at the service for one good answer: `1 / (1 − f)`. The count of tries is not in it, and `answered` is the share of the requests with a good answer.
 - The factors of layers multiply. Three layers with 3 tries send 27 requests when each try fails.
 - The function takes each failure as independent. In an overload, more load makes more failures. Thus the factor is the least load of an overload.
 

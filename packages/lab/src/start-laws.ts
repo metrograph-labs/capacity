@@ -29,6 +29,7 @@ import {
   type LawsProblem,
   type LawVariable,
 } from "./laws.ts";
+import { LAW_PACKAGES, packageConditionsOf } from "./packages.ts";
 import type { StartReading, StartRecord } from "./start-measure.ts";
 import { START_MEASURES, START_RECORD_FORMAT, type StartMeasure } from "./start-record.ts";
 import type { HeapPhase } from "./subject/heap-stop.ts";
@@ -74,9 +75,10 @@ export type StartKind = "first" | "second";
 
 /**
  * These names are the conditions of a start law that come from the records. The hash `target` holds each fact of the target,
- * and the hash `arm` holds each fact of the arm. The other names show the main facts in plain values.
+ * and the hash `arm` holds each fact of the arm. The other names show the main facts in plain values. The last names are the
+ * packages of the start program (`packageConditionsOf`).
  */
-export const START_CONDITIONS: readonly string[] = ["cpu.model", "node", "image", "memory.limit", "swap.limit", "cpus.limit", "heap.limit", "target", "seeder", "commit", "arm", "start", "watch"];
+export const START_CONDITIONS: readonly string[] = ["cpu.model", "node", "image", "memory.limit", "swap.limit", "cpus.limit", "heap.limit", "target", "seeder", "commit", "arm", "start", "watch", ...Object.keys(LAW_PACKAGES)];
 
 /** This function gives the problems of one measure of a start law set. `seen` holds the ids and `laws` holds the slugs. */
 const startMeasureProblems = (value: unknown, path: string, seen: Set<string>, laws: Set<string>): readonly LawSetProblem[] => {
@@ -142,7 +144,7 @@ export const startLawSetProblems = (laws: unknown, cases: readonly (Case | Start
   return problems;
 };
 
-/** This function gives the conditions of a start law from one record, one arm and one kind of start (`START_CONDITIONS`). */
+/** This function gives the conditions of a start law from one record, one arm and one kind of start (`START_CONDITIONS`), with no package. */
 export const startConditionsOf = (record: StartRecord, arm: StartArm, start: StartKind, set: StartLawSet): Readonly<Record<string, ConditionValue>> => {
   const { target } = record.case;
   return {
@@ -266,7 +268,7 @@ export const groupsOf = (set: StartLawSet, base: string, jobs: readonly { readon
   /** This function gives the group of an arm and a kind of start, or undefined. A record with other facts than the group is a problem. */
   const groupOf = (record: StartRecord, arm: StartArm, start: StartKind, job: string): StartGroup | undefined => {
     const key = `${arm.id}/${start}`;
-    const facts: Facts = { subject: record.case.subject, conditions: startConditionsOf(record, arm, start, set) };
+    const facts: Facts = { subject: record.case.subject, conditions: { ...startConditionsOf(record, arm, start, set), ...packageConditionsOf(record.packages) } };
     const group = groups.get(key) ?? { arm: arm.id, start, facts, first: job, points: [], bounds: [] };
     groups.set(key, group);
     const changed = differences(group.facts, facts);

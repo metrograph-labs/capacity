@@ -18,9 +18,20 @@ import { TIMED_FORMAT, type LawJob, type Timed } from "./manifest.ts";
 export const BASE = JSON.parse(readFileSync(new URL("../test/fixtures/control-base.record.json", import.meta.url), "utf8")) as CaseRecord;
 
 export const RATE: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "rate")!;
-/** These rates are rates of the plan that the tests do not use. The noise and the counts of the tests are for the other 25 rates. */
-const LEFT_OUT: ReadonlySet<string> = new Set(["rate/200", "rate/400", "rate/550", "rate/750"]);
-export const CASES: readonly Case[] = (RATE.cases as readonly Case[]).filter((each) => !LEFT_OUT.has(each.id));
+/**
+ * The fixtures have 25 rates: 100, 300, and the rates of the plan from 1000. The noise and the counts of the tests are for these rates.
+ * Their runs have a duration of 1 s, because the largest latency of `recordOf` is for this time. The runs of the plan are longer.
+ */
+export const CASES: readonly Case[] = [100, 300, ...(RATE.cases as readonly Case[]).map((each) => each.demand.classes[0]!.rate.value).filter((rate) => rate >= 1000)].map((rate): Case => {
+  const first = RATE.cases[0] as Case;
+  return {
+    ...first,
+    id: `rate/${rate}`,
+    title: `The bare request at ${rate} requests each second`,
+    demand: { ...first.demand, classes: [{ ...first.demand.classes[0]!, rate: { value: rate, unit: "{request}/s" } }] },
+    duration: { value: 1, unit: "s" },
+  };
+});
 
 export const EPYC = "AMD EPYC 7763 64-Core Processor";
 export const XEON = "Intel(R) Xeon(R) 6975P-C";
@@ -154,10 +165,10 @@ export const floorOf = (run: Run, cpu: string, scale: number, problems: Timed["v
 /** The plan `overhead` has 8 pairs, from 100 to 8000 requests each second. Each pair has a case of the bare subject and a case of the service subject. */
 export const OVERHEAD: Plan = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "overhead")!;
 
-/** The overhead law set with the fast forms, for three measures. */
+/** The overhead law set with the fast forms, for three measures. It has gross values, because the jobs of `overheadJobsOf` have no idle base. */
 export const OVERHEAD_SET: LawSet = {
   ...OVERHEAD.laws!,
-  measures: OVERHEAD.laws!.measures.filter((measure) => ["cpu.request", "memory", "memory.high"].includes(measure.id)).map((measure) => ({ ...measure, forms: FAST_FORMS })),
+  measures: OVERHEAD.laws!.measures.filter((measure) => ["cpu.request", "memory", "memory.high"].includes(measure.id)).map(({ net: _, ...measure }) => ({ ...measure, forms: FAST_FORMS })),
 };
 
 /**
@@ -207,3 +218,26 @@ export const idleBaseAt = (cpu: string, subject = "node-http"): JobIdleBase => (
   job: "an idle job",
   cpu,
 });
+
+/** The case `idle/bare` of the plan `idle`, as its file has it. */
+const IDLE_BARE = readPlans(fileURLToPath(new URL("../plans/", import.meta.url))).plans.find((each) => each.id === "idle")!.cases.find((each) => (each as Case).id === "idle/bare") as Case;
+
+/** This function gives a job of the plan `idle` on the CPU `cpu`, with one record of its bare case. The measures of each run are the measures of `idleBaseAt`. */
+export const idleJobAt = (cpu: string, run: Run): LawJob => {
+  const { measures } = idleBaseAt(cpu);
+  const load = recordFor(CASES[0]!, 0, 1, cpu);
+  const runs = load.runs.map((each): RunRecord => ({
+    ...each,
+    measures: {
+      ...each.measures,
+      elapsed: { value: 61, unit: "s" },
+      cpu: { value: 61 * measures["cpu.rate"].value, unit: "{core}·s" },
+      "memory.own": measures["memory.own"],
+      "memory.own.high": measures["memory.own.high"],
+      planned: { value: 0, unit: "{request}" },
+      answered: { value: 0, unit: "{request}" },
+      "cpu.request": null,
+    },
+  }));
+  return { timed: timedOf("idle", run, cpu, "2026-11-20T07:00:00Z"), records: [{ ...load, case: IDLE_BARE, runs }] };
+};

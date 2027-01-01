@@ -1,0 +1,556 @@
+{
+  "format": "capacity-changes/1",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "level": 0.95,
+  "laws": [
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU cores of the process over the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap in the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/heap",
+      "title": "The used heap at ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-gc/gc-alloc/xeon-6975p-c/gc.pause.max",
+      "title": "The longest pause of the garbage collector in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-gc/gc-alloc/xeon-6975p-c/gc.share",
+      "title": "The share of time in garbage collection, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead",
+      "title": "The CPU time of one request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p50.overhead",
+      "title": "The median latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p90.overhead",
+      "title": "The 90th percentile of the latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p99.overhead",
+      "title": "The 99th percentile of the latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.busy.overhead",
+      "title": "The busy part of the event loop of the subject: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.max.overhead",
+      "title": "The largest lag of the event loop of the subject in a run: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.mean.overhead",
+      "title": "The mean lag of the event loop of the subject: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/memory.high.overhead",
+      "title": "The highest memory of the subject in a run: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/memory.overhead",
+      "title": "The memory of the subject at the end of a run: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/cpu.request",
+      "title": "The CPU time of one request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p50",
+      "title": "The median latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p90",
+      "title": "The 90th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p99",
+      "title": "The 99th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/memory",
+      "title": "The memory of the subject at the end of a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/memory.high",
+      "title": "The highest memory of the subject in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    }
+  ]
+}

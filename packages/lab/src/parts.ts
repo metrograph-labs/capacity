@@ -86,6 +86,34 @@ export const unitsOf = (ladder: PartLadder, rung: number): number => {
 /** This function gives the count of units of a part for each request of a case. */
 export const caseUnits = (ladder: PartLadder, value: Case): number => unitsOf(ladder, caseLevel(value, ladder.variable));
 
+/** A cost prediction is the range of the CPU time of one unit of a part, from before the runs, in core-microseconds. A cost with no value in the range refutes it. */
+export interface CostPrediction {
+  readonly low: number;
+  readonly high: number;
+  /** This text tells which measured laws or which work give the range. */
+  readonly why: string;
+}
+
+/**
+ * These predictions come from the laws of the Intel Xeon 6975P-C on 2026-12-29, before the first run of a ladder of the parts. A new law
+ * does not change them. The high end is the cost of one more event at the same count of events each second, from the law of a request.
+ */
+export const PART_PREDICTIONS: Readonly<Record<PartId, CostPrediction>> = {
+  loop: { low: 2, high: 33, why: "One more request to the bare server costs 33 us from 100 to 7000 requests each second. A round starts a timer at the same rate, and it has no socket and no reply." },
+  check: { low: 3, high: 67, why: "The runner adds 67 us for one more request from 100 to 7000 requests each second, with a deadline timer. A poll has two timers and no request." },
+  decision: { low: 0.05, high: 2, why: "A decision is one read of a map and some arithmetic in the same call. It has no timer and no promise." },
+  retry: { low: 5, high: 70, why: "One more request to the bare server costs 70 us from 100 to 1000 requests each second. A retry has a timer, an error and some promises, and no socket." },
+};
+
+/** This function gives the prediction of the cost of a part, or undefined for a part of a workflow runner. */
+const predictionOf = (part: LadderPart): CostPrediction | undefined => (Object.hasOwn(PART_PREDICTIONS, part) ? PART_PREDICTIONS[part as PartId] : undefined);
+
+/** This function tells if a cost holds the prediction of its part: the interval and the range have a value in common. A part with no prediction gives undefined. */
+export const holdsPrediction = ({ part, interval }: Pick<PartCost, "part" | "interval">): boolean | undefined => {
+  const range = predictionOf(part);
+  return range === undefined ? undefined : interval.low <= range.high && range.low <= interval.high;
+};
+
 /** A part cost is the CPU time of one unit of a part on one CPU model, from the law of one ladder. */
 export interface PartCost {
   readonly plan: string;
@@ -149,9 +177,12 @@ export const partCostsOf = (laws: readonly Law[]): PartCosts => {
 export const partSummaryOf = ({ costs, problems }: PartCosts): string => {
   const lines = ["### The cost of the parts of the runner", ""];
   if (costs.length > 0) {
-    lines.push("| One unit | Plan | CPU | CPU time | Interval |", "| --- | --- | --- | --- | --- |");
-    for (const { part, plan, cpu, cost, interval, unit } of costs) {
-      lines.push(`| ${[UNIT_TITLES[part], plan, cpu, `${cost.toPrecision(3)} ${unit}`, `${interval.low.toPrecision(3)} to ${interval.high.toPrecision(3)}`].map((cell) => escapeMarkdown(cell)).join(" | ")} |`);
+    lines.push("| One unit | Plan | CPU | CPU time | Interval | Prediction |", "| --- | --- | --- | --- | --- | --- |");
+    for (const each of costs) {
+      const { part, plan, cpu, cost, interval, unit } = each;
+      const range = predictionOf(part);
+      const verdict = range === undefined ? "none" : `${range.low} to ${range.high}, ${holdsPrediction(each) === true ? "it holds" : "refuted"}`;
+      lines.push(`| ${[UNIT_TITLES[part], plan, cpu, `${cost.toPrecision(3)} ${unit}`, `${interval.low.toPrecision(3)} to ${interval.high.toPrecision(3)}`, verdict].map((cell) => escapeMarkdown(cell)).join(" | ")} |`);
     }
     lines.push("");
   }

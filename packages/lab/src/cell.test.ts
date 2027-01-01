@@ -24,6 +24,18 @@ const CASE: Case = {
   runs: 5,
 };
 
+describe("the prober of a cell", () => {
+  it("is off for a case of load and for an idle case, and the harness takes the two cells", () => {
+    const [work] = CASE.demand.classes;
+    const idle: Case = { ...CASE, id: "node-http/idle", idle: true, demand: { ...CASE.demand, classes: [{ ...work!, rate: { value: 0, unit: "{request}/s" } }] } };
+    for (const value of [CASE, idle]) {
+      const cell = cellOf(value, { cpus: 4 });
+      expect(cell.prober).toBe(false);
+      expect(environmentProblems(cell)).toEqual([]);
+    }
+  });
+});
+
 describe("the CPU sets of a cell", () => {
   it("gives the subject one CPU for each started core, and the other CPUs to the driver", () => {
     expect(cpuSetsOf(1, 4)).toEqual({ subject: "0", others: "1-3" });
@@ -138,6 +150,7 @@ describe("the cell of a case", () => {
       runs: 5,
       environments: 1,
       concurrency: 1,
+      prober: false,
       clientLimits: { cpuset: "1-3" },
       resources: { period: READING_PERIOD, cpuset: "1-3" },
     });
