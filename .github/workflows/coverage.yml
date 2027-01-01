@@ -1,0 +1,35 @@
+# The function report of the tests on main, as the artifact coverage (the action coverage of the template).
+# A push to main starts no run of ci.yml, so the shared job coverage of ci.yml never starts there.
+# This file has one job. A failed test gives a warning and no red run, because the pull request passed the tests.
+name: Coverage
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One run at a time. GitHub keeps only the newest run that waits, and the report of the newest commit is sufficient.
+concurrency:
+  group: coverage-main
+  cancel-in-progress: false
+
+jobs:
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: mark1russell7/template/.github/actions/coverage@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+        with:
+          strict: "false"

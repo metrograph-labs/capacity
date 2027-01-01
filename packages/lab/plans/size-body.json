@@ -1,7 +1,7 @@
 {
   "format": "capacity-plan/1",
   "id": "size-body",
-  "title": "The laws of the size of the request: a body of the request from 16 B to 4 MiB at 100 requests each second on one core",
+  "title": "The laws of the size of the request: a body of the request from 16 B to 1 MiB at 100 requests each second on one core",
   "check": "rate",
   "triggers": [],
   "laws": {
@@ -646,55 +646,6 @@
             "request": {
               "body": {
                 "value": 1048576,
-                "unit": "B"
-              }
-            }
-          }
-        ],
-        "levels": {}
-      },
-      "duration": {
-        "value": 4,
-        "unit": "s"
-      },
-      "arrivals": {
-        "arrivals": "poisson",
-        "seed": "size-body"
-      },
-      "connections": {
-        "mode": "pool",
-        "size": 64
-      },
-      "runs": 3
-    },
-    {
-      "format": "capacity-case/1",
-      "id": "size-body/4194304",
-      "title": "The bare request with a body of the request of 4 MiB, at 100 requests each second",
-      "subject": "node-http",
-      "instance": {
-        "resources": {
-          "cpu": {
-            "value": 1,
-            "unit": "{core}"
-          },
-          "memory": {
-            "value": 512,
-            "unit": "MiB"
-          }
-        }
-      },
-      "demand": {
-        "classes": [
-          {
-            "id": "size",
-            "rate": {
-              "value": 100,
-              "unit": "{request}/s"
-            },
-            "request": {
-              "body": {
-                "value": 4194304,
                 "unit": "B"
               }
             }

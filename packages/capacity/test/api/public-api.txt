@@ -912,6 +912,7 @@ interface LawFitOptions {
   readonly groups?: readonly SeparableGroup[];
   readonly bootstrapGroups?: readonly SeparableGroup[];
   readonly atLeast?: readonly boolean[];
+  readonly intervals?: boolean;
   readonly runs?: number;
   readonly seed?: number;
 }

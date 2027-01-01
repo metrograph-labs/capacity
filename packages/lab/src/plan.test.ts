@@ -32,7 +32,9 @@ import {
   selectPlans,
   type Plan,
 } from "./plan.ts";
+import { startRecordOf } from "./start-fixtures.ts";
 import type { StartLawSet } from "./start-laws.ts";
+import { startRecordProblems, type StartRecord } from "./start-measure.ts";
 import { isStartCase, startWindowOf, type StartCase } from "./start.ts";
 
 const PLANS = fileURLToPath(new URL("../plans/", import.meta.url));
@@ -244,6 +246,7 @@ describe("the plan files of the lab", () => {
       ["alerts-start-log", ["alerts-start-log/ladder"], ["main"]],
       ["alerts-start-log-1gb", ["alerts-start-log-1gb/ladder"], ["main"]],
       ["alerts-start-incidents-3000", ["alerts-start-incidents-3000/ladder"], ["main"]],
+      ["alerts-start-crowd", ["alerts-start-crowd/limits", "alerts-start-crowd/room"], ["main"]],
       ["alerts-fold", ["alerts-fold/low", "alerts-fold/high"], ["main"]],
       ["alerts-start-burst", ["alerts-start-burst/ladder"], ["main"]],
       ["alerts-start-bytes-mean", ["alerts-start/bytes-mean"], ["main"]],
@@ -261,6 +264,37 @@ describe("the plan files of the lab", () => {
       const seconds = values.reduce((sum, value) => sum + valueIn(startWindowOf(value), "s"), 0);
       expect(planMinutes(start!)).toBe(SETUP_MINUTES + Math.ceil(seconds / 60));
       expect(planMinutes(start!)).toBeLessThanOrEqual(MAX_JOB_MINUTES);
+    }
+  });
+
+  it("have a crowd plan of alerts: 1000 open incidents for 1000 and 3000 persons, with limits that fail a job", () => {
+    const plan = readPlans(PLANS).plans.find((each) => each.id === "alerts-start-crowd");
+    const [limits, room] = (plan?.cases ?? []).filter(isStartCase);
+    expect(limits!.points.map((point) => [point.at["persons"]?.value, point.at["incidents"]?.value])).toEqual([[1000, 1000], [3000, 1000]]);
+    // With no swap, the container stops a start that passes its memory. Thus a ready start has its peak below the limit.
+    expect([valueIn(limits!.target.memory, "B"), valueIn(limits!.target.swap, "B")]).toEqual([1_011_425_280, 0]);
+    // The second case has the same starts of the same commit in a large container, and no limit.
+    expect([room!.points, room!.arms, room!.seeder, room!.seed]).toEqual([limits!.points, limits!.arms, limits!.seeder, limits!.seed]);
+    expect(valueIn(room!.target.heapLimit!, "B")).toBeGreaterThan(4 * valueIn(limits!.target.heapLimit!, "B"));
+    expect(room!.observed).toEqual([]);
+
+    // 3000 persons have a limit of memory and not of time. Thus their window is the time limit of a start, above 3 min for each million routes.
+    expect([limits!.limit, limits!.windows.at(-1), limits!.observed[1]?.window].map((each) => valueIn(each!, "s"))).toEqual([900, 900, 900]);
+
+    // A record of starts that are ready in 15 s has no problem. Each other record fails its job at the point of the limit.
+    const ready = (ms: number): StartRecord => {
+      const record = startRecordOf(0, limits);
+      return { ...record, pairs: ["main~aa"], readings: record.readings.map((each) => ({ ...each, measures: { ...each.measures, readiness: { value: ms, unit: "ms" } } })) };
+    };
+    const observed = (record: StartRecord): string[] => startRecordProblems(record).filter((each) => each.code === "observed").map((each) => each.path);
+    const small = "alerts-start-crowd/limits: main on persons-1000-incidents-1000 in 20 s";
+    const large = "alerts-start-crowd/limits: main on persons-3000-incidents-1000 in 15 min";
+    expect(observed(ready(15_000))).toEqual([]);
+    expect(observed(ready(20_000))).toEqual([small]);
+    for (const kind of ["heap", "memory"] as const) {
+      const record = ready(15_000);
+      const failures = limits!.points.map((point) => ({ arm: "main", case: point.id, round: 0, reason: `ran out of ${kind}`, kind }));
+      expect(observed({ ...record, readings: record.readings.filter((each) => each.arm !== "main"), failures })).toEqual([small, large]);
     }
   });
 
