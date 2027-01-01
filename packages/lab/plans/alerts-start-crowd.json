@@ -162,7 +162,7 @@
     {
       "format": "capacity-start/1",
       "id": "alerts-start-crowd/room",
-      "title": "The same starts in a container of 8 GiB. This case has no limit. It gives the peak and the time of a start that does not fit in the small heap.",
+      "title": "The same starts in a container of 8 GiB. This case has no goal. It gives the peak and the time of a start that fits in a heap of 2.35 GB and is ready in 900 s.",
       "subject": "alerts-runtime",
       "app": "https://github.com/metrograph-labs/alerts.git",
       "arms": [
