@@ -266,6 +266,12 @@ describe("the idle base of a point", () => {
     // three versions of the subject: a record with the digest "new" takes only the base of its version
     const versions = [baseOf("a", CPU, 1), { ...baseOf("b", CPU, 2), files: "old" }, { ...baseOf("c", CPU, 4), files: "new" }];
     expect(idleBaseFor(versions, { ...POOLED, files: "new" }, "e")).toMatchObject({ rule: "cpu", count: 1, base: { measures: versions[2]!.measures } });
+    // a base from a cell with a prober does not go to a record with none, and the base of a record keeps the value
+    const quiet = { ...POOLED, prober: false as const };
+    expect(idleBaseFor([baseOf("a", POOLED.machine.cpu, 1)], quiet, "e")).toBeUndefined();
+    expect(idleBaseFor([{ ...baseOf("a", POOLED.machine.cpu, 1), prober: false }], quiet, "e")).toMatchObject({ rule: "cpu", count: 1 });
+    expect((idleBaseOf({ ...idleOf(BARE!), prober: false }) as IdleBase).prober).toBe(false);
+    expect(idleBaseOf(idleOf(BARE!))).not.toHaveProperty("prober");
     expect(idleBaseFor(versions, POOLED, "e")).toMatchObject({ rule: "cpu", count: 1, base: { measures: versions[0]!.measures } });
     expect(idleBaseFor(versions, { ...POOLED, files: "other" }, "e")).toBeUndefined();
     expect((idleBaseOf({ ...idleOf(BARE!), files: "new" }) as IdleBase).files).toBe("new");

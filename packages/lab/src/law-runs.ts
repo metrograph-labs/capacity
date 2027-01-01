@@ -1,10 +1,11 @@
 /**
  * The Lab runs that the laws wait for. A plan with a law set needs jobs on one CPU model, and its laws hold for one version of
- * the harness. This module compares the plans with the law files, and it gives the dispatches that make the runs.
+ * each package that ran. This module compares the plans with the law files, and it gives the dispatches that make the runs.
  */
 import type { Composition, Law } from "@mark1russell7/capacity";
 import { FLOOR_LIMIT_JOBS, measuresWithNoLimit } from "./floor-limits.ts";
-import { GC_FLOOR_MEASURES, type FloorMeasure } from "./floor.ts";
+import { GC_FLOOR_MEASURES, floorLimit, type FloorMeasure } from "./floor.ts";
+import { staleLaws, type LockedPackages } from "./law-packages.ts";
 import { FLOOR_PLAN, LAW_PLAN_JOBS, MAX_JOBS, planMinutes, type Plan } from "./plan.ts";
 import { TOGETHER_PLAN } from "./together.ts";
 
@@ -14,11 +15,14 @@ export const LAW_CPU = "xeon-6975p-c";
 /** This id is the id of the plan that gives the noise floor of the GC measures (`GC_FLOOR_MEASURES`). */
 export const GC_FLOOR_PLAN = "floor-gc";
 
+/** This id is the plan that gives the idle base of each net measure (`LawMeasure.net`). */
+export const IDLE_PLAN = "idle";
+
 /**
- * The reason that a plan waits for runs. It has no law on the CPU model, or one of its laws is from another harness.
+ * The reason that a plan waits for runs. It has no law on the CPU model, or one of its laws is from other packages (`staleLaws`).
  * The plan `together` has no law set. It has the reason `composition` when the CPU model has no composition of its check.
  */
-export type WaitReason = "none" | "harness" | "composition";
+export type WaitReason = "none" | "packages" | "composition";
 
 /** A plan that waits for the runs of its laws. */
 export interface WaitingPlan {
@@ -28,16 +32,14 @@ export interface WaitingPlan {
   readonly laws: number;
   /** This number is the time limit of one job of the plan, in minutes (`planMinutes`). */
   readonly minutes: number;
-  /** These ids are the plans that give the noise of its laws (`floorPlansOf`). A fit with no job of them gives no law. */
+  /** These ids are the plans that give the noise and the idle base of its laws (`floorPlansOf`). A fit with no job of them gives no law. */
   readonly floors: readonly string[];
 }
 
 /** The facts that `waitingPlans` compares the laws with. */
-export interface LawState {
+export interface LawState extends LockedPackages {
   /** This text is the CPU id of the laws. The default is `LAW_CPU`. */
   readonly cpu?: string;
-  /** This text is the version of `@mark1russell7/harness` of the lab. */
-  readonly harness: string;
   /** These compositions are the compositions of the catalog. With none given, the function does not examine the plan `together`. */
   readonly compositions?: readonly Composition[];
 }
@@ -45,12 +47,14 @@ export interface LawState {
 /**
  * This function gives the ids of the plans that give the noise of the laws of a plan. The GC measures get their noise from
  * the plan `floor-gc`, and each other measure gets it from the plan `floor`. The start laws and the plan `together` need none:
- * the A/A pairs of the base give the noise of a start law.
+ * the A/A pairs of the base give the noise of a start law. A net measure (`LawMeasure.net`) also needs the plan `idle`.
+ * A fit with no idle job has no idle base, thus it gives no law of that measure.
  */
 export const floorPlansOf = ({ laws }: Pick<Plan, "laws">): readonly string[] => {
   const gc = (id: string): boolean => (GC_FLOOR_MEASURES as readonly string[]).includes(id);
   const ids = (laws?.measures ?? []).map((measure) => measure.id);
-  return [...(ids.some((id) => !gc(id)) ? [FLOOR_PLAN] : []), ...(ids.some(gc) ? [GC_FLOOR_PLAN] : [])];
+  const net = laws?.measures.some((measure) => measure.net === true) === true;
+  return [...(ids.some((id) => !gc(id)) ? [FLOOR_PLAN] : []), ...(ids.some(gc) ? [GC_FLOOR_PLAN] : []), ...(net ? [IDLE_PLAN] : [])];
 };
 
 /**
@@ -58,13 +62,13 @@ export const floorPlansOf = ({ laws }: Pick<Plan, "laws">): readonly string[] =>
  * `together` comes last, because its check reads the laws of the other plans.
  *
  * - A plan with no law on the CPU model has the reason `none`.
- * - A plan with a law from another version of the harness has the reason `harness`. A start law has no such condition.
+ * - A plan with a law from other packages than the lockfile has the reason `packages` (`staleLaws`).
  * - The plan `together` has the reason `composition` when no composition of the CPU model comes from it.
  *
  * The id of a law starts with `<subject>/<plan>/<cpu>/`. The function does not examine the measures of a plan.
  * A fit can give no law for one measure.
  */
-export const waitingPlans = (plans: readonly Plan[], laws: readonly Law[], { cpu = LAW_CPU, harness, compositions }: LawState): readonly WaitingPlan[] => {
+export const waitingPlans = (plans: readonly Plan[], laws: readonly Law[], { cpu = LAW_CPU, compositions, ...locked }: LawState): readonly WaitingPlan[] => {
   const isOf = (id: string, plan: string): boolean => {
     const [, name, model] = id.split("/");
     return name === plan && model === cpu;
@@ -74,8 +78,8 @@ export const waitingPlans = (plans: readonly Plan[], laws: readonly Law[], { cpu
     const own = laws.filter((law) => isOf(law.id, plan.id));
     const facts = { minutes: planMinutes(plan), floors: floorPlansOf(plan) };
     if (own.length === 0) return [{ plan: plan.id, reason: "none", laws: 0, ...facts }];
-    const old = own.filter((law) => law.conditions["harness"] !== undefined && law.conditions["harness"] !== harness);
-    return old.length === 0 ? [] : [{ plan: plan.id, reason: "harness", laws: old.length, ...facts }];
+    const old = new Set(staleLaws(own, locked).map((each) => each.law));
+    return old.size === 0 ? [] : [{ plan: plan.id, reason: "packages", laws: old.size, ...facts }];
   });
   const together = plans.find((plan) => plan.id === TOGETHER_PLAN);
   if (together === undefined || compositions === undefined || compositions.some((each) => isOf(each.id, TOGETHER_PLAN))) return ladders;
@@ -110,23 +114,31 @@ export const waitingGroups = (waiting: readonly WaitingPlan[], jobs: number = LA
       last.floors = joined;
     } else groups.push({ plans: [plan], floors: new Set(floors) });
   }
-  return groups.map((group) => [...group.plans, ...[FLOOR_PLAN, GC_FLOOR_PLAN].filter((id) => group.floors.has(id))]);
+  return groups.map((group) => [...group.plans, ...[FLOOR_PLAN, GC_FLOOR_PLAN, IDLE_PLAN].filter((id) => group.floors.has(id))]);
 };
 
-/** This function gives the command that starts the Lab runs of some plans on one CPU model, with no bench. */
-export const dispatchOf = (ids: readonly string[], cpu: string = LAW_CPU, jobs: number = LAW_PLAN_JOBS): string =>
-  `gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=${ids.join(",")} -f runs=${jobs} -f models=${cpu} -f bench=none`;
+/**
+ * This function gives the command that starts the Lab runs of some plans on one CPU model, with no bench. The branch `ref` gives the code
+ * and the harness of the runs. The default is `main`. A new harness needs the runs of its own branch.
+ */
+export const dispatchOf = (ids: readonly string[], cpu: string = LAW_CPU, jobs: number = LAW_PLAN_JOBS, ref: string = "main"): string =>
+  `gh workflow run lab.yml -R metrograph-labs/capacity --ref ${ref} -f plans=${ids.join(",")} -f runs=${jobs} -f models=${cpu} -f bench=none`;
 
-const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", harness: "Another harness", composition: "No composition" };
+const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", packages: "Other packages", composition: "No composition" };
 
 /**
  * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
- * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit.
+ * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit. The commands start the runs of the branch `ref`.
  */
-export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = LAW_CPU, noLimit: readonly FloorMeasure[] = measuresWithNoLimit()): string => {
+export const waitingSummaryOf = (
+  waiting: readonly WaitingPlan[],
+  cpu: string = LAW_CPU,
+  noLimit: readonly FloorMeasure[] = measuresWithNoLimit((measure) => floorLimit(measure, cpu)),
+  ref: string = "main",
+): string => {
   if (waiting.length === 0) return `Each plan with laws has its laws on ${cpu}.\n`;
   const rows = waiting.map((each) => `| \`${each.plan}\` | ${REASONS[each.reason]} | ${each.laws} | ${each.minutes} |`);
-  const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu));
+  const commands = waitingGroups(waiting).map((ids) => dispatchOf(ids, cpu, LAW_PLAN_JOBS, ref));
   return [
     `### The plans that wait for runs on ${cpu}: ${waiting.length}`,
     "",
@@ -134,7 +146,7 @@ export const waitingSummaryOf = (waiting: readonly WaitingPlan[], cpu: string = 
     "| --- | --- | --- | --- |",
     ...rows,
     "",
-    `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`.`,
+    `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`. The plan \`${IDLE_PLAN}\` gives the idle base of the net laws.`,
     "",
     "```sh",
     ...commands,

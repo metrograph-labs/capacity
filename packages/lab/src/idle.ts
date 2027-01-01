@@ -38,6 +38,8 @@ export interface IdleBase {
   readonly load: string;
   /** This text is the digest of the files of the subject (`CaseRecord.files`). A base of an older record has none. */
   readonly files?: string;
+  /** This value tells that the cell of the base had no prober (`CaseRecord.prober`). A prober uses CPU time of the host, thus a base applies only to a record with the same value. */
+  readonly prober?: false;
   readonly measures: Readonly<Record<IdleMeasure, Quantity>>;
 }
 
@@ -97,7 +99,7 @@ export const idleBaseOf = (record: CaseRecord): IdleBase | readonly CheckProblem
   const measures = Object.fromEntries(
     NAMES.map((name) => [name, quantity(median(runs.map((each) => (each[name] as Quantity).value)), IDLE_MEASURES[name])]),
   ) as Record<IdleMeasure, Quantity>;
-  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, load: loadOf(record.case), ...(record.files === undefined ? {} : { files: record.files }), measures };
+  return { subject: record.case.subject, case: record.case.id, runs: record.runs.length, load: loadOf(record.case), ...(record.files === undefined ? {} : { files: record.files }), ...(record.prober === undefined ? {} : { prober: record.prober }), measures };
 };
 
 /**
@@ -237,7 +239,7 @@ export const lawIdleBase = (law: LawBase): IdleBase | undefined => {
 
 /**
  * This function gives the idle base of a record of load in the job `job` (CAP-83). Each base must have the subject and the
- * load (`loadOf`) of the record. The rules apply in this sequence:
+ * load (`loadOf`) of the record. A base and its record both have a prober, or both have none. The rules apply in this sequence:
  *
  * 1. **`job`:** the base of the same job.
  * 2. **`law`:** the idle base of the law `law` (`lawIdleBase`), when the law has the subject and the load of the record.
@@ -249,7 +251,7 @@ export const lawIdleBase = (law: LawBase): IdleBase | undefined => {
  */
 export const idleBaseFor = (bases: readonly JobIdleBase[], record: CaseRecord, job: string, law?: LawBase): PointBase | undefined => {
   const load = loadOf(record.case);
-  const fits = bases.filter((each) => each.subject === record.case.subject && each.load === load);
+  const fits = bases.filter((each) => each.subject === record.case.subject && each.load === load && each.prober === record.prober);
   const own = fits.find((each) => each.job === job);
   if (own !== undefined) return { base: own, rule: "job", count: 1 };
   const kept = law === undefined ? undefined : lawIdleBase(law);

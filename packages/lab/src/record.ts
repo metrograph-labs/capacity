@@ -13,7 +13,8 @@ import {
 import { quantity, valueIn, type Quantity } from "@mark1russell7/quantity";
 import { latencyQuantile } from "@mark1russell7/rigor-chaos";
 import { labSubjectOf, type Case } from "./case.ts";
-import { subjectDigest } from "./subjects.ts";
+import type { PackageVersions } from "./packages.ts";
+import { subjectDigest, subjectPackages } from "./subjects.ts";
 
 /** This text is the format of the record of a case. */
 export const RECORD_FORMAT = "capacity-record/1";
@@ -208,6 +209,10 @@ export interface CaseRecord {
   readonly machine: Machine;
   /** This text is the digest of the files of the subject (`subjectDigest`). A record of an older lab has none. */
   readonly files?: string;
+  /** These versions are the versions of the packages that the subject loads (`subjectPackages`). A record of an older lab has none. */
+  readonly packages?: PackageVersions;
+  /** This value tells that the cell had no prober (`Cell.prober`). A record of an older lab has no value: its cell had a prober. */
+  readonly prober?: false;
   readonly at: { readonly started: string; readonly ended: string };
   /** This count is the number of warm-up runs before the counted runs. */
   readonly warmups: number;
@@ -424,7 +429,8 @@ export const recordOf = (value: Case, result: CellResult, host: Host): CaseRecor
       docker: manifest.docker,
       harness: manifest.harness.version ?? null,
     },
-    ...(subject === undefined ? {} : { files: subjectDigest(subject) }),
+    ...(subject === undefined ? {} : { files: subjectDigest(subject), packages: subjectPackages(subject) }),
+    ...(result.cell.prober === false ? { prober: false as const } : {}),
     at: result.at,
     warmups: result.warmups.length,
     runs: result.runs.map(runRecordOf),
