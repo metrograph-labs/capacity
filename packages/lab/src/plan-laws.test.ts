@@ -105,17 +105,14 @@ describe("the knees of the laws of the size", () => {
 });
 
 describe("the bodies that the driver sends", () => {
-  /** These subjects have a driver of their own, with more than one process. */
-  const OWN_DRIVER = ["node-http2", "node-tls", "node-websocket"];
   /**
-   * The most bytes of bodies that the one process of the driver sent in time in each of the 6 jobs of the Lab run 52604271719: 100 bodies of 1 MiB
+   * The most bytes of bodies that the driver sent in time in each of the 6 jobs of the Lab run 52604271719: 100 bodies of 1 MiB
    * each second. The median lag of a job was 4.8 ms or less. At 400 MiB each second it was 21 to 94 ms, and 5 jobs had a run past the limit of 30.9 ms.
    */
   const SENT_IN_TIME = 100 * 1_048_576;
 
   it("are at or below the load that the driver sent in time, because a late run voids each point of its job", () => {
     const loads = PLANS.flatMap(({ cases }) => cases.flatMap((each) => (isStartCase(each) ? [] : [each])))
-      .filter(({ subject }) => !OWN_DRIVER.includes(subject))
       .map(({ id, demand }) => ({ id, bytes: demand.classes.reduce((sum, { rate, request }) => sum + rate.value * (request["body"]?.value ?? 0), 0) }));
     expect(loads.filter(({ bytes }) => bytes > SENT_IN_TIME)).toEqual([]);
     // The largest body of the ladder is at that load, thus its law reaches as far as the driver does.

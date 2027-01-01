@@ -276,7 +276,7 @@ The body of the request ends at 1 MiB, because the driver cannot send 400 MB eac
 
 - **The loss.** The laws do not use a job with a problem. Thus the one late case voided each other size of these 5 jobs, and only the job on the Xeon 6975P-C passed.
 - **The gate.** A test of `plan-laws.test.ts` refuses a plan whose driver sends more than 100 MiB of bodies each second.
-- **The other protocols.** The body plans of TLS, HTTP/2 and WebSocket still end at 4 MiB. Their driver has 3 processes, and no Lab run has measured its lag at that size.
+- **The other protocols.** The body plans of TLS, HTTP/2 and WebSocket also end at 1 MiB, because their laws have the law of `size-body` as their base.
 
 The two law sets have these measures:
 
@@ -2028,7 +2028,7 @@ The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-proce
 | Plans | The variable | The connections |
 | --- | --- | --- |
 | `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 36000 requests each second: the ladder of the plan `rate` | A pool of 64 |
-| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
+| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 1 MiB | A pool of 64 |
 | `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
 | `fresh-rate` | 100 to 14000 requests each second to `node-http` | A new TCP connection for each request |
 | `tls-fresh-rate` | 20 to 3200 requests each second to `node-tls` | A new connection and a full handshake for each request |
