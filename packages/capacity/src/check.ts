@@ -13,6 +13,35 @@ const COMMIT = /^[0-9a-f]{40}$/;
  */
 const FLAT_SHARE = 1e-9;
 
+/**
+ * This function gives each constant that has no interval in the full range of its replicates. Such a constant is outside each of its replicates, or it has the
+ * same value in each replicate. Each replicate has one finite number for each constant.
+ *
+ * `checkLaw` refuses a law for each of these problems. The option `intervals` of `fitLaw` uses the same rule, thus the two agree.
+ */
+export const intervalProblems = ({ constants, replicates }: Pick<Law, "constants" | "replicates">): readonly LawProblem[] =>
+  constants.flatMap((constant, index): readonly LawProblem[] => {
+    const column = replicates.map((row) => row[index] as number);
+    const low = Math.min(...column);
+    const high = Math.max(...column);
+    const outside = finite(constant.value) && (constant.value < low || constant.value > high);
+    const flat = high - low <= FLAT_SHARE * Math.max(Math.abs(low), Math.abs(high));
+    return [
+      ...(outside ? [{ code: "replicates" as const, path: `constants[${index}].value`, message: `The constant "${constant.id}" is outside each of its replicates.` }] : []),
+      ...(flat
+        ? [
+            {
+              code: "flat" as const,
+              path: `constants[${index}]`,
+              message:
+                `Each replicate of the constant "${constant.id}" has the value ${low}, thus its interval has a width of 0. ` +
+                "A shape at the edge of its search in each fit gives this.",
+            },
+          ]
+        : []),
+    ];
+  });
+
 /** This function gives the middle of the range of a variable, on its scale. */
 const middleOf = (variable: Variable): number =>
   variable.scale === "log" ? Math.sqrt(variable.min * variable.max) : (variable.min + variable.max) / 2;
@@ -111,22 +140,7 @@ export const checkLaw = (law: Law): readonly LawProblem[] => {
   if (!rowsAreGood) {
     add("replicates", `replicates[${badRow}]`, `The replicate ${badRow} does not have one finite number for each constant.`);
   } else if (law.replicates.length > 0) {
-    law.constants.forEach((constant, index) => {
-      const column = law.replicates.map((row) => row[index] as number);
-      const low = Math.min(...column);
-      const high = Math.max(...column);
-      if (finite(constant.value) && (constant.value < low || constant.value > high)) {
-        add("replicates", `constants[${index}].value`, `The constant "${constant.id}" is outside each of its replicates.`);
-      }
-      if (high - low <= FLAT_SHARE * Math.max(Math.abs(low), Math.abs(high))) {
-        add(
-          "flat",
-          `constants[${index}]`,
-          `Each replicate of the constant "${constant.id}" has the value ${low}, thus its interval has a width of 0. ` +
-            "A shape at the edge of its search in each fit gives this.",
-        );
-      }
-    });
+    problems.push(...intervalProblems(law));
   }
 
   // The program: a Vex expression that reads each variable and each constant of this law, and no other name.
