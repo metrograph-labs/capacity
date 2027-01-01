@@ -12,6 +12,8 @@ import { readLaw } from "./schema.ts";
 
 const SIZES = [10, 30, 100, 300, 1000, 3000, 10_000];
 const ROUNDS = 8;
+/** The runs of each bootstrap. The level 0.95 needs 40 replicates, and a bootstrap with more runs makes a slow test, not a stricter one. */
+const RUNS = 60;
 
 const formsOf = (...ids: readonly string[]): readonly CatalogForm[] => FORMS.filter((form) => ids.includes(form.id));
 const BENCH_FORMS = formsOf("linear", "power", "hinge");
@@ -35,7 +37,7 @@ const measured = roundsOf((_, index) => MEASURED[index] as number, 0.01, sine);
 /** A cost that is almost flat, with a small extra cost at the smallest size. The exponent of a power is at an end of its search in many replicates. */
 const flat = roundsOf((size) => 1 + 0.5 * (size / 10) ** -1.4, 0.05, sine);
 
-const optionsOf = ({ rounds }: Rounds): LawFitOptions => ({ forms: BENCH_FORMS, binding: { variable: "rate" }, residual: "relative", bootstrapGroups: rounds, runs: 200 });
+const optionsOf = ({ rounds }: Rounds): LawFitOptions => ({ forms: BENCH_FORMS, binding: { variable: "rate" }, residual: "relative", bootstrapGroups: rounds, runs: RUNS });
 
 /** This function puts a fit into the sample law. The range of its variable is the range of the points. */
 const lawOf = (fit: LawFit, points: Points, scale: "linear" | "log" = "log"): Law => {
@@ -63,11 +65,13 @@ const fitted = (points: Points, options: LawFitOptions): LawFit => {
 };
 
 describe("the option intervals of fitLaw", () => {
-  it("leaves out the hinge of the measured medians, whose knee is at one size in each replicate", () => {
+  it("does not change the default: the hinge of the measured medians wins, and readLaw refuses it", () => {
     const plain = fitted(measured, optionsOf(measured));
     expect(plain.form.id).toBe("hinge");
     expect(problemsOf(plain, measured)).toEqual(["flat constants[3]"]);
+  });
 
+  it("leaves out the hinge of the measured medians, whose knee is at one size in each replicate", () => {
     const fit = fitted(measured, { ...optionsOf(measured), intervals: true });
     expect(fit.form.id).not.toBe("hinge");
     expect(problemsOf(fit, measured)).toEqual([]);
@@ -83,11 +87,14 @@ describe("the option intervals of fitLaw", () => {
     expect([fit.form, fit.constants, fit.replicates, fit.fit.residuals, fit.fit.losers]).toEqual([others.form, others.constants, others.replicates, others.fit.residuals, others.fit.losers]);
   });
 
+  it("does not change the default: a winner with a shape at an end of its search in many replicates is an error", () => {
+    expect(fitLaw(flat, optionsOf(flat))).toMatchObject({ tag: "err", error: expect.stringMatching(/^The form "power" has a shape at an end of its search in \d+ of 60 replicates\./) });
+  });
+
   it("leaves out a form with a shape at an end of its search in many replicates", () => {
-    expect(fitLaw(flat, optionsOf(flat))).toMatchObject({ tag: "err", error: expect.stringMatching(/^The form "power" has a shape at an end of its search in \d+ of 200 replicates\./) });
     const fit = fitted(flat, { ...optionsOf(flat), intervals: true });
     expect(fit.form.id).not.toBe("power");
-    expect(fit.ranks.find((rank) => rank.form === "power")?.reason).toMatch(/^The form "power" has a shape at an end of its search in \d+ of 200 replicates\./);
+    expect(fit.ranks.find((rank) => rank.form === "power")?.reason).toMatch(/^The form "power" has a shape at an end of its search in \d+ of 60 replicates\./);
     expect(problemsOf(fit, flat)).toEqual([]);
   });
 
