@@ -273,7 +273,7 @@ The options, the search and the fields `edge`, `search` and `outside` are as in 
 - The law has a finite value at each corner and at the middle of its ranges.
 - The law has 40 replicates and 40 residuals or more. Each replicate has one finite number for each constant.
 - Each constant is in the range of its replicates.
-- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this. `fitLaw` gives a different form or an error for such a shape.
+- The replicates of each constant have a width. A column of one value gives the code `flat`. A shape at the edge of its search in each fit gives this. `fitLaw` with the option `intervals` gives a different form or an error for such a constant.
 - Each form that lost has an error, and the form of the law is not in that list.
 - The evidence names one run or more, each with an `https` address, a full commit and a UTC time.
 - A law with points has one point for each residual. Each point gives a finite value of each variable in its range, a finite value and the index of a run of the evidence.
@@ -352,6 +352,8 @@ if (result.tag === "ok") {
 - **The losers:** the record keeps each other form with a held-out prediction at each point. The list `ranks` also keeps each form with no fit, with its reason.
 - **A relative fit:** with `residual: "relative"`, the fit uses the weights `1 / y^2`. Thus it fits the ratios, not the differences.
 - **The interval of a knee:** `constantIntervals` gives the interval of each constant from the replicates. For a hinge, this is the interval of its knee.
+
+- **A law with its intervals:** the best form can have a constant with the same value in each replicate. An example is a hinge with its knee at the same load in each fit. `readLaw` refuses such a law. With `intervals: true`, this form does not win, and the next form does. The list `ranks` tells the reason. With no such form, or with fewer than 40 measured points, the fit gives an error.
 
 A test fits a hinge with its knee between two loads. The interval of the knee holds the true knee, and `checkLaw` finds no problem in the law.
 
