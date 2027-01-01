@@ -1781,7 +1781,7 @@ The plan `alerts-start-crowd` starts alerts at 1000 open incidents, for 1000 and
 - **The fail.** The field `observed` holds the limits. In this plan, an observation is a limit of the app and not a fact of a machine. A late start, or a start with no memory left, fails its job.
 - **The margin of the probe.** A start is in a window when its readiness and one probe of 500 ms are in it. Thus the first limit accepts a readiness of 19.5 s or less.
 - **No swap.** The container stops a start that passes 1011 MB. With swap, a start can pass the memory and be ready.
-- **The commit.** The plan pins a commit of alerts that writes one hold for all persons of an incident and makes the routes in parts. To measure a later commit, change the arm and the `seeder`.
+- **The commit.** The plan pins a commit of alerts that puts up to 1000 persons of an incident in one hold, and makes the routes in parts. To measure a later commit, change the arm and the `seeder`.
 - **The run.** The plan has no trigger. A person starts it with `gh workflow run lab.yml -f plans=alerts-start-crowd -f bench=none`.
 
 ### The machine model
