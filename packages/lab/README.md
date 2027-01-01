@@ -847,6 +847,21 @@ This read took the runs of 21 to 28 December 2026 by hand, with the same command
 - **What is not sufficient.** With 9 jobs in place of the sum of 17, the peak is 44. That is still above 36. To stay at 36, the workflows must hold 16 jobs less.
 - **The decision.** Only a person changes the share. Until then, the refresh gives a warning each week, and it opens no pull request.
 
+##### The first timed refresh
+
+The first Wednesday run of `runner-load.yml` ([52823545789](https://github.com/metrograph-labs/capacity/actions/runs/52823545789), 30 December 2026) is green. It read 361 stays from 23 to 30 December 2026. The rule counts 51 jobs, and the share is still 36. Thus the run gave its warning, and it opened no pull request.
+
+| Class | The third read | The first timed refresh |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 14 jobs, 8 measured runs from 161 runs | 11 jobs, 5 measured runs from 136 runs |
+| All classes `push`, and `queue.yml@pull` | 14 jobs | 14 jobs |
+| The measured classes `other` | 17 jobs | 19 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The cause.** The pull requests hold 3 jobs less than in the third read. `lab.yml` had 3 runs at one time and counts 7 jobs, and `runner-load.yml` itself is a new class with 1 job.
+- **The trend.** The four reads give 40, 47, 52 and 51 jobs. Each read is above the share.
+- **What is not sufficient.** With no class `other` at all, the peak is 25. With the measured classes `other` only, it is 44. To stay at 36, the workflows must hold 15 jobs less.
+
 ### The folder of a run
 
 | File | What it is |
