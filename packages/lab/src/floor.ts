@@ -52,7 +52,7 @@ export const FLOOR_MEASURES: readonly PlainMeasure[] = [
 ];
 
 /** These measures are the measures that get a noise floor from the plan `floor-gc`, in the order of the summary. */
-export const GC_FLOOR_MEASURES: readonly GcMeasure[] = ["gc.share", "gc.pause.max"];
+export const GC_FLOOR_MEASURES: readonly Exclude<GcMeasure, "gc.heap.limit">[] = ["gc.share", "gc.pause.max"];
 
 /** These measures are the measures that a law can have: each measure with a noise floor. */
 export const LAW_MEASURES: readonly FloorMeasure[] = [...FLOOR_MEASURES, ...GC_FLOOR_MEASURES];
@@ -72,8 +72,11 @@ export const FLOOR_CHECKS: readonly string[] = ["floor", "floor-gc"];
  *
  * The limit of `loop.busy` comes from 20 nights of `main`, 2026-11-25 to 2026-12-24 (`test/fixtures/floor-nights.json`). The
  * limit of the first 5 runs, 0.801, refused 2 of these nights. Each other limit accepts each night.
+ *
+ * The limits of the GC measures come from the 7 jobs of the plan `floor-gc` in the Lab run 52347290868 at b4a5238. Each job used the
+ * Intel Xeon 6975P-C, thus these two limits hold only for that model (`FLOOR_LIMIT_CPUS`).
  */
-export const FLOOR_LIMITS: Readonly<Record<PlainMeasure, number>> = {
+export const FLOOR_LIMITS: Readonly<Record<Exclude<FloorMeasure, "gc.heap.limit">, number>> = {
   // the floors 0.011546 to 0.079390 ms, spread 0.067844: 0.147233
   "cpu.request": 0.148,
   // the floors 1137509 to 1414011 B, spread 276503: 1690514
@@ -96,13 +99,21 @@ export const FLOOR_LIMITS: Readonly<Record<PlainMeasure, number>> = {
   "loop.lag.max": 3.102,
   // the floors 0.091365 to 1.063633 %, spread 0.972268: 2.035901
   "loop.busy": 2.036,
+  // the floors 0.263059 to 1.907469 %, spread 1.644410: 3.551879. The level is 1.5 to 2.0 %, thus a job sees only a large change.
+  "gc.share": 3.552,
+  // the floors 2.522273 to 12.979527 ms, spread 10.457254: 23.436782
+  "gc.pause.max": 23.437,
 };
 
+/** These texts are the part of the name and of the id of the CPU model that a limit holds for. A measure that is not here has one limit for each CPU model. */
+export const FLOOR_LIMIT_CPUS: Readonly<Partial<Record<FloorMeasure, string>>> = { "gc.share": "6975p-c", "gc.pause.max": "6975p-c" };
+
 /**
- * This function gives the limit of the noise floor of a measure (`FLOOR_LIMITS`), or undefined. The GC measures have no limit
- * until runs of the plan `floor-gc` give one.
+ * This function gives the limit of the noise floor of a measure (`FLOOR_LIMITS`) on the CPU `cpu`, a name or an id. A measure with no limit gives undefined.
+ * A limit from the runs of one CPU model gives undefined on each other model (`FLOOR_LIMIT_CPUS`).
  */
-export const floorLimit = (measure: FloorMeasure): number | undefined => (FLOOR_LIMITS as Readonly<Partial<Record<FloorMeasure, number>>>)[measure];
+export const floorLimit = (measure: FloorMeasure, cpu: string): number | undefined =>
+  cpu.toLowerCase().includes(FLOOR_LIMIT_CPUS[measure] ?? "") ? (FLOOR_LIMITS as Readonly<Partial<Record<FloorMeasure, number>>>)[measure] : undefined;
 
 /** The ids of the two cases of one A/A pair. */
 export interface FloorPair {
@@ -158,7 +169,7 @@ const pairFloors = (records: readonly CaseRecord[], plan: string, measures: read
     values[`${name}.floor`] = floor;
     values[`${name}.level`] = median(levels);
     values[`${name}.bias`] = mean(differences);
-    const limit = floorLimit(name);
+    const limit = floorLimit(name, cases[0]!.machine.cpu);
     if (limit !== undefined && !(floor <= limit)) problems.push({ code: "limit", path: `${name}.floor`, message: `The noise floor of ${name} is ${floor}. Its limit is ${limit}.` });
   }
   const lag = worstLag(cases);
@@ -186,7 +197,7 @@ export const floorCheck: Check = (records) => pairFloors(records, "floor", FLOOR
 /**
  * This check is the check of the noise floor of the GC measures. The plan `floor-gc` has `FLOOR_PAIRS` A/A pairs of the subject
  * `node-http-gc`. Their live heap and their allocation are in the middle of the plans `gc-heap` and `gc-alloc`. The check has the
- * rules and the values of `floorCheck` for the measures of `GC_FLOOR_MEASURES`. A record with no read of the collector is a problem,
+ * rules and the values of `floorCheck` for the measures of `GC_FLOOR_MEASURES`. Their limits hold on one CPU model (`FLOOR_LIMIT_CPUS`). A record with no read of the collector is a problem,
  * and a heap limit of V8 that `heapLimitOf` refuses is a problem.
  */
 export const gcFloorCheck: Check = (records) => pairFloors(records, "floor-gc", GC_FLOOR_MEASURES);

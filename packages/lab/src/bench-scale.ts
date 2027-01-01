@@ -389,7 +389,13 @@ export const benchRead = (jobs: readonly BenchJob[], options: BenchReadOptions =
     ];
   });
   const gate = gateOf(cases.map((each) => ({ case: each.case, outcome: each.outcome })));
-  return { limit, margin, level: verdict.level, looks: verdict.looks, gate, cases, more: verdict.more };
+  // The verdict counts only the jobs with a record of the case. The bench needs a read in each slot, thus a slot with no record lacks the first look.
+  const more = verdict.cases.flatMap(({ case: id, outcome }) => {
+    const slots = slotRounds(jobs, id);
+    const next = outcome === "cannot decide" ? verdict.looks.find((rounds) => slots.some((each) => each < rounds)) : undefined;
+    return next === undefined ? [] : [{ case: id, rounds: next }];
+  });
+  return { limit, margin, level: verdict.level, looks: verdict.looks, gate, cases, more };
 };
 
 /** This function gives the jobs of a bench with the names of the base and the head exchanged. The A/A pair does not change. */

@@ -166,7 +166,8 @@ export const windowOf = (value: Case): Quantity =>
  * - The runs of the case go in one environment, after one warm-up run.
  * - An idle case (`Case.idle`) holds its duration with no request (`idleBefore`), between the two readings of each run.
  *   Each stream has the rate 0. After the hold, the cell waits for the driver for the drain only.
- *
+ * - The cell has no prober (`prober: false`). The prober keeps the records of each TCP segment, and the record of a case reads none
+ *   of them. The prober also uses CPU time of the host. Thus the record tells that its cell had none (`CaseRecord.prober`).
  * - A cell on TLS has a new key and a new certificate (`selfSigned`). The subject gets the two as files, and the driver gets only the
  *   certificate. The cell holds the private key, thus `withNoKey` comes before a write of the cell.
  *
@@ -206,6 +207,7 @@ export const cellOf = (value: Case, options: CellOptions): Cell => {
     runs: value.runs,
     environments: 1,
     concurrency: 1,
+    prober: false,
     clientLimits: { cpuset: sets.others },
     resources: { period: READING_PERIOD, cpuset: sets.others },
   };

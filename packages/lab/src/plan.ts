@@ -181,7 +181,17 @@ export const GATE_PREFIX = "gate-";
  */
 export const LAW_CPU_SHARE: number = 5 / 12;
 
-/** This chance is the largest chance that a gate plan gets fewer than `GATE_JOBS` jobs on the CPU model with laws: 1 in 100. */
+/**
+ * This share is the share of the jobs on the CPU model with laws, in the Lab runs that measure on this model only. Its 95 % interval is
+ * 0.19 to 0.27. The source is 92 of 408 jobs of the Lab runs 52331672361 (21 of 72), 52347290868 (22 of 96) and 52631422863 (49 of 240).
+ * It is lower than `LAW_CPU_SHARE`, which comes from 12 jobs. The gate plans keep that share, because more jobs of a gate need more of the shared runners.
+ */
+export const LAW_RUN_CPU_SHARE: number = 92 / 408;
+
+/**
+ * This chance is the largest chance that a gate plan gets fewer than `GATE_JOBS` jobs on the CPU model with laws: 1 in 100. It holds at the
+ * share `LAW_CPU_SHARE`. At the share of the newest Lab runs (`LAW_RUN_CPU_SHARE`), the 13 jobs of a gate plan miss 17 times in 100.
+ */
 export const GATE_MISS: number = 0.01;
 
 /**
@@ -204,9 +214,12 @@ export const gateJobsFor = (share: number, miss: number = GATE_MISS, need: numbe
 
 /**
  * This count is the jobs of a dispatch that gives the laws of a plan. A law needs `leastGroups` jobs on one CPU model, and
- * `gateJobsFor` gives the count for that need. It is 24. With only 5 jobs, a plan gets its 5 jobs on that CPU model 1 time in 80.
+ * `gateJobsFor` gives the count for that need at the share `LAW_RUN_CPU_SHARE`. It is 48. With 24 jobs, a plan gets no law 1 time in 3.
  */
-export const LAW_PLAN_JOBS: number = gateJobsFor(LAW_CPU_SHARE, GATE_MISS, leastGroups(DEFAULT_LEVEL));
+export const LAW_PLAN_JOBS: number = gateJobsFor(LAW_RUN_CPU_SHARE, GATE_MISS, leastGroups(DEFAULT_LEVEL));
+
+/** This function gives the chance that a plan with `jobs` jobs gets the jobs of a law (`leastGroups`), at the share `LAW_RUN_CPU_SHARE`. */
+export const lawChance = (jobs: number): number => 1 - binomialTest(leastGroups(DEFAULT_LEVEL) - 1, jobs, LAW_RUN_CPU_SHARE, "less");
 
 /** This count is the least count of jobs of a gate plan: `gateJobsFor` of `LAW_CPU_SHARE`. It is 13. */
 export const GATE_PLAN_JOBS: number = gateJobsFor(LAW_CPU_SHARE);
@@ -225,7 +238,7 @@ const gateShapeProblems = (plan: Plan): readonly PlanProblem[] => {
   if (plan.startLaws !== undefined) problems.push(problem("gate", "startLaws", "A gate plan has no start law set. It compares the records with the laws of another plan."));
   if ((plan.jobs ?? 1) < GATE_PLAN_JOBS) {
     const why = `A side of a law needs ${GATE_JOBS} jobs on the CPU model with laws, and ${LAW_CPU_SHARE.toFixed(2)} of the jobs have that CPU model.`;
-    problems.push(problem("gate", "jobs", `A gate plan has ${GATE_PLAN_JOBS} jobs or more (gateJobsFor). ${why} Fewer jobs give no read more than 1 time in ${Math.round(1 / GATE_MISS)}.`));
+    problems.push(problem("gate", "jobs", `A gate plan has ${GATE_PLAN_JOBS} jobs or more (gateJobsFor). ${why} At that share, fewer jobs give no read more than 1 time in ${Math.round(1 / GATE_MISS)}.`));
   }
   return problems;
 };
