@@ -269,10 +269,22 @@ The plans `size-body` and `size-reply` give the laws of the request size (CAP-21
 
 | Part | The value | Why |
 | --- | --- | --- |
-| The sizes | 16 B, 64 B, 256 B, 1 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB, 1 MiB and 4 MiB | The buffers of Node and of the socket are from 16 KiB to 64 KiB. Thus the sizes near them have small steps, and the knees are between two sizes. |
-| The rate | 100 requests each second | At 4 MiB, the subject moves 400 MB each second. The rate keeps the core of the subject below its limit. Thus the cost of a byte is not a cost of a queue. |
+| The sizes | 16 B, 64 B, 256 B, 1 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB and 1 MiB, and for the reply also 4 MiB | The buffers of Node and of the socket are from 16 KiB to 64 KiB. Thus the sizes near them have small steps, and the knees are between two sizes. |
+| The rate | 100 requests each second | At a reply of 4 MiB, the subject moves 400 MB each second. The rate keeps the core of the subject below its limit. Thus the cost of a byte is not a cost of a queue. |
 | The connections, the arrivals and the runs | A pool of 64, Poisson arrivals, 3 runs after one warm-up run | These values are the values of the plan `rate`. Each plan has its own seed. |
 | The duration | 4 s | A run has 400 requests. Thus the median of a run is stable at a light rate. |
+
+The body of the request ends at 1 MiB, because the driver cannot send 400 MB each second in time. The Lab run [52604271719](https://github.com/metrograph-labs/capacity/actions/runs/52604271719) had 6 jobs of each plan on 5 CPU models:
+
+| Case | The median lag of the driver in each job | Jobs with a run past the limit of 30.9 ms |
+| --- | --- | --- |
+| `size-body/1048576` | 2.8 to 4.8 ms | 0 of 6 |
+| `size-body/4194304` | 21 to 94 ms | 5 of 6 |
+| `size-reply/4194304` | 1.9 to 4.1 ms | 0 of 6 |
+
+- **The loss.** The laws do not use a job with a problem. Thus the one late case voided each other size of these 5 jobs, and only the job on the Xeon 6975P-C passed.
+- **The gate.** A test of `plan-laws.test.ts` refuses a plan whose driver sends more than 100 MiB of bodies each second.
+- **The other protocols.** The body plans of TLS, HTTP/2 and WebSocket also end at 1 MiB, because their laws have the law of `size-body` as their base.
 
 The two law sets have these measures:
 
@@ -285,7 +297,7 @@ The two law sets have these measures:
 
 - Each measure has a knee rule. Thus each law names its knee, or its page tells that the range has none. The plans of the size for HTTP/2, TLS and WebSocket have the same rules.
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
-- The plans have no trigger: a person starts each one with [48 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
+- The plans have no trigger: a person starts each one with [48 runs on one CPU model](#the-runs-of-a-law). The time limit of a job is 51 minutes for `size-body` and 53 minutes for `size-reply`.
 
 ### The heap and the garbage collector
 
@@ -1011,6 +1023,21 @@ This read took the runs of 21 to 28 December 2026 by hand, with the same command
 - **The trend.** The three reads give 40, 47 and 52 jobs. The growth comes from the classes `push` and `other`. The pull requests stay at 14 or 15 jobs.
 - **What is not sufficient.** With 9 jobs in place of the sum of 17, the peak is 44. That is still above 36. To stay at 36, the workflows must hold 16 jobs less.
 - **The decision.** Only a person changes the share. Until then, the refresh gives a warning each week, and it opens no pull request.
+
+##### The first timed refresh
+
+The first Wednesday run of `runner-load.yml` ([52823545789](https://github.com/metrograph-labs/capacity/actions/runs/52823545789), 30 December 2026) is green. It read 361 stays from 23 to 30 December 2026. The rule counts 51 jobs, and the share is still 36. Thus the run gave its warning, and it opened no pull request.
+
+| Class | The third read | The first timed refresh |
+| --- | --- | --- |
+| `pull-request.yml@pull` | 14 jobs, 8 measured runs from 161 runs | 11 jobs, 5 measured runs from 136 runs |
+| All classes `push`, and `queue.yml@pull` | 14 jobs | 14 jobs |
+| The measured classes `other` | 17 jobs | 19 jobs |
+| A dispatch of `release.yml`, the largest other class | 7 jobs | 7 jobs |
+
+- **The cause.** The pull requests hold 3 jobs less than in the third read. `lab.yml` had 3 runs at one time and counts 7 jobs, and `runner-load.yml` itself is a new class with 1 job.
+- **The trend.** The four reads give 40, 47, 52 and 51 jobs. Each read is above the share.
+- **What is not sufficient.** With no class `other` at all, the peak is 25. With the measured classes `other` only, it is 44. To stay at 36, the workflows must hold 15 jobs less.
 
 ### The folder of a run
 
@@ -1766,7 +1793,7 @@ gh workflow run start-limits.yml -R metrograph-labs/capacity --ref main -f deriv
 
 ##### The pin of the app
 
-An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. The workflow `start-pin.yml` moves it with no person. The test `workflow-scripts.test.ts` runs the scripts of the workflow on the limits files of this repository.
+An app calls `start-gate.yml` at a commit of this repository, and the gate reads the limits files at that commit. Thus new limits act only after the app moves its pin. A test of `workflow-scripts.test.ts` does the gate before and after the move. The workflow `start-pin.yml` moves it with no person. The test `workflow-scripts.test.ts` runs the scripts of the workflow on the limits files of this repository.
 
 - **The trigger.** A push to `main` that changes a limits file starts the workflow. A person can also start it by hand.
 - **The comparison.** The job reads the pin in the workflow `start-gate.yml` of each app. It compares the limits files of the app at the pin with the files of `main` (`changedLimits`). A change of only the layout, a new file or a file of another app moves no pin.
@@ -1905,6 +1932,26 @@ The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU mod
 - **The step.** At 1.17 GB, the heap peak was 0.73 of the limit at 183000 routes. Each of the 20 starts at 208000 routes failed. Thus a start does not fail near the limit slowly. It fails in one step.
 - **The cloud target.** At 556 MB, 1 of 20 starts at 68000 routes reached the heap limit of V8. Each start at 78000 routes in the same shape held. Thus the hold is 60480, below each point with a failure.
 - **The headroom.** Each hold is below the headroom of 0.2. The step comes first. Thus the line is the hold, and a copy keeps its routes at the hold or below.
+
+#### The limits of a crowd
+
+The plan `alerts-start-crowd` starts alerts at 1000 open incidents, for 1000 and for 3000 persons. Each person watches the place of each incident, thus a start has 1 or 3 million routes.
+
+| Case | Target | What it gives |
+| --- | --- | --- |
+| `alerts-start-crowd/limits` | 1011 MB of memory, no swap, a heap limit of 556 MB | A pass or a fail |
+| `alerts-start-crowd/room` | A container of 8 GiB, a heap limit of 2.35 GB | The peak and the time of the same starts, with no goal |
+
+- **The two limits.** The plan asks that 1000 persons are ready in 20 s, and that 3000 persons do not run out of memory. The limits are goals, not results.
+- **The time of 3000 persons.** Their window is the time limit of a start, 900 s. Thus a slow start passes, and a start with no memory left fails.
+- **The text of a fail.** The problem of a fail tells that "the machine was ready", because the field `observed` holds facts of a machine in other plans. Here it tells that alerts missed a goal.
+- **The large container.** A start that passes the heap limit of 2.35 GB or the time limit gives no reading, and its job does not fail. The record tells the cause in `failures`.
+- **No result.** No run of the lab has measured the plan. On 2027-01-01, one start at each point ran at `633b317` on a shared machine with no container. With a heap limit of 530 MB, the two starts ran out of heap. Thus expect a fail of the first case at this commit.
+- **The fail.** The field `observed` holds the limits. In this plan, an observation is a limit of the app and not a fact of a machine. A late start, or a start with no memory left, fails its job.
+- **The margin of the probe.** A start is in a window when its readiness and one probe of 500 ms are in it. Thus the first limit accepts a readiness of 19.5 s or less.
+- **No swap.** The container stops a start that passes 1011 MB. With swap, a start can pass the memory and be ready.
+- **The commit.** The plan pins a commit of alerts that puts up to 1000 persons of an incident in one hold, and makes the routes in parts. To measure a later commit, change the arm and the `seeder`.
+- **The run.** The plan has no trigger. A person starts it with `gh workflow run lab.yml -f plans=alerts-start-crowd -f bench=none`.
 
 ### The machine model
 
@@ -2175,7 +2222,7 @@ The driver has 3 processes on a runner with 4 CPUs (`--processes`, `driver-proce
 | Plans | The variable | The connections |
 | --- | --- | --- |
 | `tls-rate`, `http2-rate`, `websocket-rate` | 100 to 36000 requests each second: the ladder of the plan `rate` | A pool of 64 |
-| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 4 MiB | A pool of 64 |
+| `tls-body`, `http2-body`, `websocket-body` | A body of 16 B to 1 MiB | A pool of 64 |
 | `tls-reply`, `http2-reply`, `websocket-reply` | A reply of 16 B to 4 MiB | A pool of 64 |
 | `fresh-rate` | 100 to 14000 requests each second to `node-http` | A new TCP connection for each request |
 | `tls-fresh-rate` | 20 to 3200 requests each second to `node-tls` | A new connection and a full handshake for each request |

@@ -4,10 +4,15 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { LIMITS_FORMAT } from "@mark1russell7/capacity";
 import { parseWorkflow } from "@mark1russell7/conventions";
+import { quantity } from "@mark1russell7/quantity";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "./pull-plan.ts";
-import { COMMAND_TIME } from "./start-fixtures.ts";
+import { COMMAND_TIME, START_GATE_PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
+import { startCaseOf, startLimitsOf } from "./start-limits.ts";
+import { pinnedCommitOf } from "./start-pin.ts";
+import { withArmCommit } from "./plan.ts";
 
 /** This folder has the workflows of the repository. */
 const WORKFLOWS = join(ROOT, ".github", "workflows");
@@ -103,6 +108,73 @@ describe("the workflow of the pin (start-pin.yml)", () => {
     expect(ran.status).toBe(1);
     expect(ran.text).toContain(`::error::The pin ${pin} is not a commit before ${head}.`);
     expect(readFileSync(path, "utf8")).toContain(pin);
+  });
+});
+
+describe("the limits that the start gate of an app reads (start-gate.yml)", () => {
+  const LIMITS = join("packages", "capacity", "limits");
+  const START = "alerts-start-gate.limits.json";
+  const HEAD = "a".repeat(40);
+  const text = readFileSync(join(WORKFLOWS, "start-gate.yml"), "utf8");
+  const checkouts = parseWorkflow("start-gate.yml", text).jobs.flatMap((job) => job.steps.filter((step) => step.uses === "actions/checkout").map((step) => ({ job: job.id, ref: step.with["ref"] })));
+
+  /** This function gives the text of the limits file of the fixture, with a budget of the peak memory at each point. */
+  const limitsText = (peak: number): string => {
+    const limits = startLimitsOf(START_GATE_PLAN, startLimitJobsOf());
+    const points = limits.points.map((each) => each.id);
+    const ceiling = { kind: "amount", amount: quantity(peak, "B") };
+    return JSON.stringify({ ...limits, budgets: [{ points, limits: { format: LIMITS_FORMAT, id: "budget", title: "The budget of the app", limits: [{ id: "start.peak", measure: "start.peak", ceiling, headroom: 0 }] } }] });
+  };
+
+  it("checks out this repository at the pin of the app in each job", () => {
+    expect(text).toContain("\n  CAPACITY: ${{ inputs.capacity || github.sha }}\n");
+    expect(checkouts.map(({ job }) => job)).toEqual(["plan", "lab", "gate"]);
+    for (const { ref } of checkouts) expect(ref).toBe("${{ env.CAPACITY }}");
+  });
+
+  it("reads new limits only after the pin of the app moves", { timeout: COMMAND_TIME }, () => {
+    // The repository has two commits: the peaks of the head are 300 to 308 MB, thus the first budget holds them and the second does not.
+    const origin = makeFolder();
+    mkdirSync(join(origin, LIMITS), { recursive: true });
+    const commit = (peak: number): string => {
+      writeFileSync(join(origin, LIMITS, START), limitsText(peak));
+      git(origin, "add", ".");
+      git(origin, "commit", "-q", "-m", String(peak));
+      return git(origin, "rev-parse", "HEAD");
+    };
+    git(origin, "init", "-q");
+    const first = commit(400_000_000);
+    const path = join(origin, "app", ".github", "workflows", "start-gate.yml");
+    mkdirSync(join(path, ".."), { recursive: true });
+    writeFileSync(path, `jobs:\n  gate:\n    uses: metrograph-labs/capacity/.github/workflows/start-gate.yml@${first}\n    with:\n      capacity: ${first}\n`);
+    const pin = (): string => pinnedCommitOf([{ path, text: readFileSync(path, "utf8") }]);
+
+    const records = makeFolder();
+    const armed = startCaseOf(withArmCommit(START_GATE_PLAN, { arm: "main", commit: HEAD }), START_GATE_PLAN.cases[0]!.id);
+    writeStartJobs(records, startJobsOf(5, 60, (record) => ({ ...record, case: armed })));
+    const script = scriptOf("start-gate.yml", "gate", "The start gate").replaceAll("packages/lab/src/start-gate.main.ts", join(ROOT, "packages/lab/src/start-gate.main.ts"));
+    /** This function does the job gate of the app: a checkout at the ref of the workflow, and then the script of the gate in it. */
+    const gate = (): Ran => {
+      const checkout = makeFolder();
+      const ref = checkouts.find(({ job }) => job === "gate")?.ref === "${{ env.CAPACITY }}" ? pin() : "HEAD";
+      git(checkout, "clone", "-q", "--no-checkout", origin, ".");
+      git(checkout, "checkout", "-q", ref);
+      return runScript(script, checkout, { RECORDS: records, COMMIT: HEAD, BASE: "", COUNT: "5", LIMITS: START, ACCEPT: "false", START_MAIN: "main", RECORD: join(checkout, "start-gate.record.json") });
+    };
+    const before = gate();
+    expect([before.status, before.text]).toEqual([0, expect.stringContaining("in 5 runs: pass")]);
+
+    // The new limits are on main, and the app still has its pin: the gate gives the same verdict.
+    const second = commit(200_000_000);
+    expect(pin()).toBe(first);
+    expect(gate().text).toBe(before.text);
+
+    const move = scriptOf("start-pin.yml", "move", "The move of the pins").replaceAll("packages/lab/src/start-pin.main.ts", join(ROOT, "packages/lab/src/start-pin.main.ts"));
+    const moved = runScript(move, origin, { APP: "https://github.com/metrograph-labs/alerts.git", GITHUB_SHA: second });
+    expect([moved.status, moved.output]).toEqual([0, `changed=["${START}"]\n`]);
+    expect(pin()).toBe(second);
+    const after = gate();
+    expect([after.status, after.text]).toEqual([1, expect.stringContaining("above the budget of the app\\, 200000000 B")]);
   });
 });
 
