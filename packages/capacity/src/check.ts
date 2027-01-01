@@ -14,7 +14,7 @@ const COMMIT = /^[0-9a-f]{40}$/;
 const FLAT_SHARE = 1e-9;
 
 /**
- * This function gives each constant that has no interval. Such a constant is outside each of its replicates, or it has the
+ * This function gives each constant that has no interval in the full range of its replicates. Such a constant is outside each of its replicates, or it has the
  * same value in each replicate. Each replicate has one finite number for each constant.
  *
  * `checkLaw` refuses a law for each of these problems. The option `intervals` of `fitLaw` uses the same rule, thus the two agree.

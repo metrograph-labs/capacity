@@ -1,6 +1,7 @@
 import { uniformDouble } from "@mark1russell7/rigor-testkit/arbitrary";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
+import { intervalProblems } from "./check.ts";
 import { fitLaw, type LawFit, type LawFitOptions } from "./fit.ts";
 import { FORMS, type CatalogForm, type Points } from "./forms.ts";
 import type { Law } from "./law.ts";
@@ -105,6 +106,14 @@ describe("the option intervals of fitLaw", () => {
       tag: "err",
       error: expect.stringMatching(/^No form has an interval for each of its constants\. The form "power" has a shape at an end of its search/),
     });
+  });
+
+  it("uses the rule of readLaw: one replicate with a different value is a range, and a constant outside the range is not in it", () => {
+    const replicates = Array.from({ length: 200 }, (_, row) => [row === 0 ? 101 : 100, 5 + wave(row, 1)]);
+    const problemsFor = (knee: number, bend: number) => intervalProblems({ constants: [{ id: "knee", value: knee }, { id: "bend", value: bend }], replicates }).map(({ code, path }) => `${code} ${path}`);
+    expect(problemsFor(100, 5)).toEqual([]);
+    expect(problemsFor(100, 6.1)).toEqual(["replicates constants[1].value"]);
+    expect(intervalProblems({ constants: [{ id: "knee", value: 100 }], replicates: replicates.slice(1) }).map(({ code }) => code)).toEqual(["flat"]);
   });
 
   it("gives an error for fewer measured points than the residuals that readLaw needs", () => {

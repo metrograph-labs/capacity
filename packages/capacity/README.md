@@ -353,7 +353,7 @@ if (result.tag === "ok") {
 - **A relative fit:** with `residual: "relative"`, the fit uses the weights `1 / y^2`. Thus it fits the ratios, not the differences.
 - **The interval of a knee:** `constantIntervals` gives the interval of each constant from the replicates. For a hinge, this is the interval of its knee.
 
-- **A law with its intervals:** the best form can have a constant with the same value in each replicate. An example is a hinge with its knee at the same load in each fit. `readLaw` refuses such a law. With `intervals: true`, this form does not win, and the next form does. The list `ranks` tells the reason. With no such form, or with fewer than 40 measured points, the fit gives an error.
+- **A law with its intervals:** the best form can have a constant with the same value in each replicate. An example is a hinge with its knee at the same load in each fit. `readLaw` refuses such a law. With `intervals: true`, this form does not win, and the next form does. The list `ranks` tells the reason. The rule is the rule of `readLaw`: it reads the full range of the replicates, not the interval of a level. With no such form, or with fewer than 40 measured points, the fit gives an error.
 
 A test fits a hinge with its knee between two loads. The interval of the knee holds the true knee, and `checkLaw` finds no problem in the law.
 

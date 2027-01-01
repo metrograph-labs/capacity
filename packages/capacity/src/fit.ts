@@ -46,9 +46,13 @@ export interface LawFitOptions {
    */
   readonly atLeast?: readonly boolean[];
   /**
-   * The value `true` tells that each constant of the law needs an interval of the level 0.95. A form with no such interval then
-   * cannot win, its rank tells the reason, and the next form wins. An example is a hinge with its knee at the same load in
-   * each replicate. Thus `readLaw` finds no problem in the constants, the replicates and the residuals of the law.
+   * The value `true` tells that the constants must pass the rule of `readLaw`. The replicates of each constant then have two
+   * values or more, and the constant is in their range. A form that does not pass cannot win. Its rank tells the reason, and
+   * the next form wins. An example is a hinge with its knee at the same load in each replicate. Thus `readLaw` finds no
+   * problem in the constants, the replicates and the residuals of the law.
+   *
+   * The rule reads the full range of the replicates. Thus a form can win when almost all replicates have one value.
+   * `constantIntervals` can then give an interval with a width of 0 at the level 0.95.
    *
    * With no such form, or with too few measured points for `readLaw`, the function gives an error. The default is `false`:
    * the best form then wins, also when `readLaw` refuses its constants.
@@ -102,8 +106,8 @@ const edgeReason = (rank: SeparableRank, model: SeparableModel<number>): string 
  * The next form wins, and the rank of the form tells the reason. The function gives an error when the interval of the level 0.95 of
  * the winner cannot leave out each replicate at an end.
  *
- * With the option `intervals`, a form with such an interval, or with a constant that has no interval, does not win. The next form
- * wins, and the rank of the refused form tells the reason.
+ * With the option `intervals`, a form with such an interval does not win, and a form with a constant that `readLaw` refuses does
+ * not win. The next form wins, and the rank of the refused form tells the reason.
  *
  * The function gives an error for points that a fit cannot use, and when no form has a held-out prediction at each point.
  * It gives an error for fewer groups of the bootstrap than `leastGroups` of the level 0.95, because their draws are too few for an interval.
