@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { runOf, wave } from "./law-fixtures.ts";
 import { OVERHEAD_SUFFIX } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
+import { isStartCase } from "./start.ts";
 
 /** This folder holds the law files of the plans. A pull request puts them into the package capacity: `<subject>/<plan>/<cpu>/<measure>.law.json`. */
 const LAWS = fileURLToPath(new URL("../../capacity/laws/", import.meta.url));
@@ -100,6 +101,22 @@ describe("the knees of the laws of the size", () => {
       const flat = lawKnee(wireLaw(plan, 0), variable.id, rule!);
       expect(flat.tag === "ok" && flat.value.knee.value).toBeNull();
     }
+  });
+});
+
+describe("the bodies that the driver sends", () => {
+  /**
+   * The most bytes of bodies that the driver sent in time in each of the 6 jobs of the Lab run 52604271719: 100 bodies of 1 MiB
+   * each second. The median lag of a job was 4.8 ms or less. At 400 MiB each second it was 21 to 94 ms, and 5 jobs had a run past the limit of 30.9 ms.
+   */
+  const SENT_IN_TIME = 100 * 1_048_576;
+
+  it("are at or below the load that the driver sent in time, because a late run voids each point of its job", () => {
+    const loads = PLANS.flatMap(({ cases }) => cases.flatMap((each) => (isStartCase(each) ? [] : [each])))
+      .map(({ id, demand }) => ({ id, bytes: demand.classes.reduce((sum, { rate, request }) => sum + rate.value * (request["body"]?.value ?? 0), 0) }));
+    expect(loads.filter(({ bytes }) => bytes > SENT_IN_TIME)).toEqual([]);
+    // The largest body of the ladder is at that load, thus its law reaches as far as the driver does.
+    expect(Math.max(...loads.map(({ bytes }) => bytes))).toBe(SENT_IN_TIME);
   });
 });
 
