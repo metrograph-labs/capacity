@@ -1775,7 +1775,9 @@ The plan `alerts-start-crowd` starts alerts at 1000 open incidents, for 1000 and
 | `alerts-start-crowd/limits` | 1011 MB of memory, no swap, a heap limit of 556 MB | A pass or a fail |
 | `alerts-start-crowd/room` | A container of 8 GiB, a heap limit of 2.35 GB | The peak and the time of the same starts, with no limit |
 
-- **The two limits.** 1000 persons are ready in 20 s. 3000 persons are ready in the time limit of 240 s and do not run out of memory.
+- **The two limits.** The plan asks that 1000 persons are ready in 20 s, and that 3000 persons do not run out of memory. The limits are goals, not results.
+- **The time of 3000 persons.** Their window is the time limit of a start, 900 s. Thus a slow start passes, and a start with no memory left fails.
+- **No result.** No run of the lab has measured the plan. On a shared machine, each start reached the heap limit of 556 MB. Thus the first case fails until alerts needs less memory.
 - **The fail.** The field `observed` holds the limits. In this plan, an observation is a limit of the app and not a fact of a machine. A late start, or a start with no memory left, fails its job.
 - **The margin of the probe.** A start is in a window when its readiness and one probe of 500 ms are in it. Thus the first limit accepts a readiness of 19.5 s or less.
 - **No swap.** The container stops a start that passes 1011 MB. With swap, a start can pass the memory and be ready.

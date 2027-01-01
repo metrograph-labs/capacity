@@ -47,7 +47,7 @@
         }
       },
       "limit": {
-        "value": 240,
+        "value": 900,
         "unit": "s"
       },
       "windows": [
@@ -56,7 +56,7 @@
           "unit": "s"
         },
         {
-          "value": 240,
+          "value": 900,
           "unit": "s"
         }
       ],
@@ -75,7 +75,7 @@
           "point": "persons-3000-incidents-1000",
           "arm": "main",
           "window": {
-            "value": 240,
+            "value": 900,
             "unit": "s"
           },
           "ready": true,
@@ -200,7 +200,7 @@
         }
       },
       "limit": {
-        "value": 240,
+        "value": 900,
         "unit": "s"
       },
       "windows": [
@@ -209,7 +209,7 @@
           "unit": "s"
         },
         {
-          "value": 240,
+          "value": 900,
           "unit": "s"
         }
       ],

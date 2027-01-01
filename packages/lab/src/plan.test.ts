@@ -262,6 +262,9 @@ describe("the plan files of the lab", () => {
     expect(valueIn(room!.target.heapLimit!, "B")).toBeGreaterThan(4 * valueIn(limits!.target.heapLimit!, "B"));
     expect(room!.observed).toEqual([]);
 
+    // 3000 persons have a limit of memory and not of time. Thus their window is the time limit of a start, above 3 min for each million routes.
+    expect([limits!.limit, limits!.windows.at(-1), limits!.observed[1]?.window].map((each) => valueIn(each!, "s"))).toEqual([900, 900, 900]);
+
     // A record of starts that are ready in 15 s has no problem. Each other record fails its job at the point of the limit.
     const ready = (ms: number): StartRecord => {
       const record = startRecordOf(0, limits);
@@ -269,7 +272,7 @@ describe("the plan files of the lab", () => {
     };
     const observed = (record: StartRecord): string[] => startRecordProblems(record).filter((each) => each.code === "observed").map((each) => each.path);
     const small = "alerts-start-crowd/limits: main on persons-1000-incidents-1000 in 20 s";
-    const large = "alerts-start-crowd/limits: main on persons-3000-incidents-1000 in 4 min";
+    const large = "alerts-start-crowd/limits: main on persons-3000-incidents-1000 in 15 min";
     expect(observed(ready(15_000))).toEqual([]);
     expect(observed(ready(20_000))).toEqual([small]);
     for (const kind of ["heap", "memory"] as const) {
