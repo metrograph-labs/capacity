@@ -1766,6 +1766,26 @@ The Lab runs 46331249632 and 46353047697 give the brackets: 10 jobs on 6 CPU mod
 - **The cloud target.** At 556 MB, 1 of 20 starts at 68000 routes reached the heap limit of V8. Each start at 78000 routes in the same shape held. Thus the hold is 60480, below each point with a failure.
 - **The headroom.** Each hold is below the headroom of 0.2. The step comes first. Thus the line is the hold, and a copy keeps its routes at the hold or below.
 
+#### The limits of a crowd
+
+The plan `alerts-start-crowd` starts alerts at 1000 open incidents, for 1000 and for 3000 persons. Each person watches the place of each incident, thus a start has 1 or 3 million routes.
+
+| Case | Target | What it gives |
+| --- | --- | --- |
+| `alerts-start-crowd/limits` | 1011 MB of memory, no swap, a heap limit of 556 MB | A pass or a fail |
+| `alerts-start-crowd/room` | A container of 8 GiB, a heap limit of 2.35 GB | The peak and the time of the same starts, with no goal |
+
+- **The two limits.** The plan asks that 1000 persons are ready in 20 s, and that 3000 persons do not run out of memory. The limits are goals, not results.
+- **The time of 3000 persons.** Their window is the time limit of a start, 900 s. Thus a slow start passes, and a start with no memory left fails.
+- **The text of a fail.** The problem of a fail tells that "the machine was ready", because the field `observed` holds facts of a machine in other plans. Here it tells that alerts missed a goal.
+- **The large container.** A start that passes the heap limit of 2.35 GB or the time limit gives no reading, and its job does not fail. The record tells the cause in `failures`.
+- **No result.** No run of the lab has measured the plan. On 2027-01-01, one start at each point ran at `633b317` on a shared machine with no container. With a heap limit of 530 MB, the two starts ran out of heap. Thus expect a fail of the first case at this commit.
+- **The fail.** The field `observed` holds the limits. In this plan, an observation is a limit of the app and not a fact of a machine. A late start, or a start with no memory left, fails its job.
+- **The margin of the probe.** A start is in a window when its readiness and one probe of 500 ms are in it. Thus the first limit accepts a readiness of 19.5 s or less.
+- **No swap.** The container stops a start that passes 1011 MB. With swap, a start can pass the memory and be ready.
+- **The commit.** The plan pins a commit of alerts that puts up to 1000 persons of an incident in one hold, and makes the routes in parts. To measure a later commit, change the arm and the `seeder`.
+- **The run.** The plan has no trigger. A person starts it with `gh workflow run lab.yml -f plans=alerts-start-crowd -f bench=none`.
+
 ### The machine model
 
 A start case can also model the disk, the page cache and the other processes of the target machine. With none of them, a child has the fast disk of the host of the lab.
