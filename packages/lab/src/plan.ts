@@ -188,7 +188,10 @@ export const LAW_CPU_SHARE: number = 5 / 12;
  */
 export const LAW_RUN_CPU_SHARE: number = 92 / 408;
 
-/** This chance is the largest chance that a gate plan gets fewer than `GATE_JOBS` jobs on the CPU model with laws: 1 in 100. */
+/**
+ * This chance is the largest chance that a gate plan gets fewer than `GATE_JOBS` jobs on the CPU model with laws: 1 in 100. It holds at the
+ * share `LAW_CPU_SHARE`. At the share of the newest Lab runs (`LAW_RUN_CPU_SHARE`), the 13 jobs of a gate plan miss 17 times in 100.
+ */
 export const GATE_MISS: number = 0.01;
 
 /**
@@ -235,7 +238,7 @@ const gateShapeProblems = (plan: Plan): readonly PlanProblem[] => {
   if (plan.startLaws !== undefined) problems.push(problem("gate", "startLaws", "A gate plan has no start law set. It compares the records with the laws of another plan."));
   if ((plan.jobs ?? 1) < GATE_PLAN_JOBS) {
     const why = `A side of a law needs ${GATE_JOBS} jobs on the CPU model with laws, and ${LAW_CPU_SHARE.toFixed(2)} of the jobs have that CPU model.`;
-    problems.push(problem("gate", "jobs", `A gate plan has ${GATE_PLAN_JOBS} jobs or more (gateJobsFor). ${why} Fewer jobs give no read more than 1 time in ${Math.round(1 / GATE_MISS)}.`));
+    problems.push(problem("gate", "jobs", `A gate plan has ${GATE_PLAN_JOBS} jobs or more (gateJobsFor). ${why} At that share, fewer jobs give no read more than 1 time in ${Math.round(1 / GATE_MISS)}.`));
   }
   return problems;
 };

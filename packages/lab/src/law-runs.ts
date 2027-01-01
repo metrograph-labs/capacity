@@ -129,7 +129,7 @@ const REASONS: Readonly<Record<WaitReason, string>> = { none: "No law", packages
 /**
  * This function gives the plans that wait as Markdown: a table, and one command for each group of plans (`waitingGroups`). A list with a plan
  * of the GC measures also names each measure `noLimit`, which has a noise floor with no limit. The commands start `jobs` runs of each plan, of the branch `ref`.
- * The summary gives the chance that a plan then gets the jobs of a law (`lawChance`).
+ * The summary gives the chance that a plan then gets the jobs of a law (`lawChance`). Only the CPU model `LAW_CPU` has a known share.
  */
 export const waitingSummaryOf = (
   waiting: readonly WaitingPlan[],
@@ -150,7 +150,7 @@ export const waitingSummaryOf = (
     "",
     `Each command also starts the plans that give the noise of its laws: \`${FLOOR_PLAN}\` and \`${GC_FLOOR_PLAN}\`. The plan \`${IDLE_PLAN}\` gives the idle base of the net laws.`,
     "",
-    `With ${jobs} jobs, a plan gets the jobs of a law ${Math.floor(lawChance(jobs) * 100)} times in 100, at the share of the CPU model ${LAW_CPU}. When a plan gets too few, start it again, and give \`laws.yml\` the two runs.`,
+    `${cpu === LAW_CPU ? `With ${jobs} jobs, a plan gets the jobs of a law ${Math.floor(lawChance(jobs) * 100)} times in 100.` : `The share of the jobs on ${cpu} is not known, thus ${jobs} jobs can be too few for a law.`} When a plan gets too few, start it again, and give \`laws.yml\` the two runs.`,
     "",
     "```sh",
     ...commands,

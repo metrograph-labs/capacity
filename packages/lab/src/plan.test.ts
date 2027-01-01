@@ -567,6 +567,8 @@ describe("the count of jobs of a gate plan", () => {
     expect(lawChance(LAW_PLAN_JOBS - 1)).toBeLessThanOrEqual(1 - GATE_MISS);
     // 11 of the 17 plans of these three runs got their 5 jobs from 24
     expect(lawChance(24)).toBeCloseTo(11 / 17, 1);
+    // the gates keep 13 jobs: at the share of these runs, they miss 17 times in 100
+    expect(miss(GATE_PLAN_JOBS, LAW_RUN_CPU_SHARE)).toBeCloseTo(0.17, 2);
     // the share of the gates does not agree with these runs
     expect(binomialTest(92, 408, LAW_CPU_SHARE, "less")).toBeLessThan(1e-6);
   });

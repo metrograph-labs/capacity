@@ -145,12 +145,21 @@ describe("the dispatches", () => {
     const result = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763"], { encoding: "utf8" });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("-f models=epyc-7763");
+    // the share comes from the jobs on the CPU model of the laws, thus another CPU model gets no chance
+    expect(result.stdout).toContain("The share of the jobs on epyc-7763 is not known");
+    expect(result.stdout).not.toContain("times in 100");
     expect(result.stdout).toContain("| `together` | No composition | 0 |");
     // the option --plan reaches the command: no other plan is in the table
     const one = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763", "--plan", "together"], { encoding: "utf8" });
     expect(one.stdout.match(/^\| `[^`]+` \|/gm)).toEqual(["| `together` |"]);
     expect(one.stdout).toContain("The check needs 23 laws on epyc-7763. 0 of them are ready.");
     expect(result.stdout).toContain("### The laws of the ladders");
+    // the option --jobs reaches the commands, and a text that is no count stops the command
+    const few = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763", "--jobs", "24"], { encoding: "utf8" });
+    expect(new Set(few.stdout.match(/-f runs=\d+/g))).toEqual(new Set(["-f runs=24"]));
+    const wrong = spawnSync(process.execPath, [command, "waiting", "--jobs", "many"], { encoding: "utf8" });
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain("is not a whole number from 1 to 256");
     const refused = spawnSync(process.execPath, [command, "waiting", "--plan", "no-plan"], { encoding: "utf8" });
     expect(refused.status).toBe(1);
     expect(refused.stderr).toContain("These plans do not wait for runs: no-plan.");
