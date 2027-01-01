@@ -688,6 +688,7 @@ The gate of the bench reads each case at 12, 24 and 48 rounds in each of its two
 - **No read is not a pass.** A gate with a next try gives its cases with no read to that try. A case with no read at 48 rounds fails `bench-final`.
 - **A noisy job is not a pass.** A job with an A/A noise above the noise cap comes from a noisy machine. The next try measures its slot again on a new runner.
   - The new job has all the rounds of the slot, and the read leaves out the noisy job. The quiet jobs of the case stay.
+  - The cap reads only the jobs whose rounds the deciding look uses. In the last try, a quiet slot gets more rounds for a later look, and their noise counts only when that look decides.
   - A case gets new jobs at most two times, in the tries 2 and 3. A case above the noise cap after them fails `bench-final`.
   - The choice reads only the A/A noise. A case beyond the limit gets no new job, also when its noise is above the cap.
   - The summary of each gate names each noisy job: its case, slot, try, noise, CPU model and runner.

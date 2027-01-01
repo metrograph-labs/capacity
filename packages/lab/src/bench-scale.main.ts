@@ -151,7 +151,8 @@ const gate = (args: readonly string[]): void => {
   const againOut = values["again-out"];
   const again = againOut === undefined ? [] : benchAgainOf(result, ids, values.again === undefined ? 2 : BENCH_TRIES);
   const againCases = [...new Set(again.map((each) => each.case))];
-  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} replace their noisy jobs and take their slots to a later look: ${againCases.join(", ")}.`, ""];
+  const replaces = result.read.noisy.some((each) => each.use === "in the read" && againCases.includes(each.case)) ? "replace each noisy job and " : "";
+  const againNote = again.length === 0 ? [] : [`The gate has no read of ${againCases.length} cases yet, so ${again.length} fresh jobs of the try ${again[0]?.try} ${replaces}take their slots to a later look: ${againCases.join(", ")}.`, ""];
   const text = [benchSummaryOf(result.read, result.commits), benchNotesOf(result), ...againNote].join("\n");
   process.stdout.write(text);
   const summary = process.env["GITHUB_STEP_SUMMARY"];
