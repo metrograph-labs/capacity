@@ -159,7 +159,7 @@ export const CPU_IDS: Readonly<Record<string, string | null>> & { readonly other
 };
 
 /** These names are the conditions that come from the records. The conditions of a law set cannot have them. */
-export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "subject.files"];
+export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "prober", "subject.files"];
 
 /** These starts of a name are the conditions of the resources, the request and the levels of a case. */
 const CONDITION_STARTS = ["request.", "level."] as const;
@@ -504,7 +504,8 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
  * This function gives the conditions of the load of one record. They are the class, the CPU model, the
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
  * and the version of the harness are conditions too. A case with an image of Node (`Case.node`) also gives the version of Node. Each amount of the request and each level of the demand, other than
- * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
+ * the variable, is a condition too. A record of a cell with no prober has the condition `prober` with the value false, because
+ * a prober uses CPU time of the host. The time of each run is not a condition of a law of `AGE_VARIABLE`.
  * The size of the pool is not a condition of a law of `POOL_VARIABLE`.
  * The digest of the files of the subject is not one of them (`conditionsOf`).
  */
@@ -518,6 +519,7 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
   conditions["connections"] = connections.mode;
   if (connections.mode === "pool" && set.variable.id !== POOL_VARIABLE) conditions["connections.size"] = connections.size;
   if (record.machine.harness !== null) conditions["harness"] = record.machine.harness;
+  if (record.prober === false) conditions["prober"] = false;
   const node = value.node === undefined ? undefined : nodeVersionOf(value.node);
   if (node !== undefined) conditions["node"] = node.version;
   const request = value.demand.classes.find((entry) => entry.id === set.class)?.request ?? {};
@@ -876,13 +878,14 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
  * `bases`. Each of them has the subject `subject`, the load of the records and the CPU model `cpu`. The model of a base is its id in `CPU_IDS`
  * (`cpuEntry`). The law keeps this base, thus a gate run with no idle case reads the law net of it. The function gives a
  * problem for records with two loads, and for no base. A base of a different version of the subject (`files`) is not one of them.
+ * A base from a cell with a prober is not one of them when the records have none (`prober`).
  */
 export const lawIdleOf = (id: string, subject: string, cpu: string, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): LawIdle | LawsProblem => {
   const loads = [...new Set(records.map((record) => loadOf(record.case)))];
   const [load] = loads;
   if (load === undefined || loads.length > 1) return { code: "read", path: id, message: `The points of the law have ${loads.length} loads. The idle base of a law needs one load.` };
   const model = cpuEntry(CPU_IDS, cpu).value;
-  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
+  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && each.prober === records[0]?.prober && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
   if (found.length === 0) {
     return { code: "read", path: id, message: `No idle base has the subject ${subject}, the load of the points and the CPU model ${cpu}. A net law keeps the idle base of its fit.` };
   }

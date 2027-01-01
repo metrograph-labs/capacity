@@ -208,6 +208,8 @@ export interface CaseRecord {
   readonly machine: Machine;
   /** This text is the digest of the files of the subject (`subjectDigest`). A record of an older lab has none. */
   readonly files?: string;
+  /** This value tells that the cell had no prober (`Cell.prober`). A record of an older lab has no value: its cell had a prober. */
+  readonly prober?: false;
   readonly at: { readonly started: string; readonly ended: string };
   /** This count is the number of warm-up runs before the counted runs. */
   readonly warmups: number;
@@ -425,6 +427,7 @@ export const recordOf = (value: Case, result: CellResult, host: Host): CaseRecor
       harness: manifest.harness.version ?? null,
     },
     ...(subject === undefined ? {} : { files: subjectDigest(subject) }),
+    ...(result.cell.prober === false ? { prober: false as const } : {}),
     at: result.at,
     warmups: result.warmups.length,
     runs: result.runs.map(runRecordOf),

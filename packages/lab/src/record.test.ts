@@ -341,6 +341,13 @@ describe("the record of a case", () => {
     expect(record.files).toBe(subjectDigest(SUBJECTS[CASE.subject]!));
   });
 
+  it("tells that the cell had no prober, and gives no field for the cell of an older lab", () => {
+    const result = resultOf([run(0)]);
+    expect(recordOf(CASE, result, { cpu: "x", cores: 2 }).prober).toBe(false);
+    const { prober: _off, ...older } = result.cell;
+    expect(recordOf(CASE, { ...result, cell: older }, { cpu: "x", cores: 2 })).not.toHaveProperty("prober");
+  });
+
   it("refuses a result with no manifest", () => {
     expect(() => recordOf(CASE, resultOf([], []), { cpu: "x", cores: 2 })).toThrow(/has no manifest/);
   });
