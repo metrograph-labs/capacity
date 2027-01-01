@@ -261,10 +261,22 @@ The plans `size-body` and `size-reply` give the laws of the request size (CAP-21
 
 | Part | The value | Why |
 | --- | --- | --- |
-| The sizes | 16 B, 64 B, 256 B, 1 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB, 1 MiB and 4 MiB | The buffers of Node and of the socket are from 16 KiB to 64 KiB. Thus the sizes near them have small steps, and the knees are between two sizes. |
-| The rate | 100 requests each second | At 4 MiB, the subject moves 400 MB each second. The rate keeps the core of the subject below its limit. Thus the cost of a byte is not a cost of a queue. |
+| The sizes | 16 B, 64 B, 256 B, 1 KiB, 4 KiB, 8 KiB, 16 KiB, 32 KiB, 64 KiB, 128 KiB, 256 KiB and 1 MiB, and for the reply also 4 MiB | The buffers of Node and of the socket are from 16 KiB to 64 KiB. Thus the sizes near them have small steps, and the knees are between two sizes. |
+| The rate | 100 requests each second | At a reply of 4 MiB, the subject moves 400 MB each second. The rate keeps the core of the subject below its limit. Thus the cost of a byte is not a cost of a queue. |
 | The connections, the arrivals and the runs | A pool of 64, Poisson arrivals, 3 runs after one warm-up run | These values are the values of the plan `rate`. Each plan has its own seed. |
 | The duration | 4 s | A run has 400 requests. Thus the median of a run is stable at a light rate. |
+
+The body of the request ends at 1 MiB, because the driver cannot send 400 MB each second in time. The Lab run [52604271719](https://github.com/metrograph-labs/capacity/actions/runs/52604271719) had 6 jobs of each plan on 5 CPU models:
+
+| Case | The median lag of the driver in each job | Jobs with a run past the limit of 30.9 ms |
+| --- | --- | --- |
+| `size-body/1048576` | 2.8 to 4.8 ms | 0 of 6 |
+| `size-body/4194304` | 21 to 94 ms | 5 of 6 |
+| `size-reply/4194304` | 1.9 to 4.1 ms | 0 of 6 |
+
+- **The loss.** The laws do not use a job with a problem. Thus the one late case voided each other size of these 5 jobs, and only the job on the Xeon 6975P-C passed.
+- **The gate.** A test of `plan-laws.test.ts` refuses a plan whose driver sends more than 100 MiB of bodies each second.
+- **The other protocols.** The body plans of TLS, HTTP/2 and WebSocket still end at 4 MiB. Their driver has 3 processes, and no Lab run has measured its lag at that size.
 
 The two law sets have these measures:
 
@@ -277,7 +289,7 @@ The two law sets have these measures:
 
 - Each measure has a knee rule. Thus each law names its knee, or its page tells that the range has none. The plans of the size for HTTP/2, TLS and WebSocket have the same rules.
 - The check `rate` judges the records. Each request must have an answer, and the lag of the driver must be `RATE_LAG_LIMIT` or less.
-- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of each job is 53 minutes.
+- The plans have no trigger: a person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). The time limit of a job is 51 minutes for `size-body` and 53 minutes for `size-reply`.
 
 ### The heap and the garbage collector
 
