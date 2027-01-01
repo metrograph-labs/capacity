@@ -62,7 +62,8 @@ const fitted = (points: Points, options: LawFitOptions): LawFit => {
   return result.value;
 };
 
-describe("the option intervals of fitLaw", () => {
+// Each case fits all forms to 200 replicates. That is seconds of work on a busy runner, and no case is a speed gate.
+describe("the option intervals of fitLaw", { timeout: 60_000 }, () => {
   it("leaves out the hinge of the measured medians, whose knee is at one size in each replicate", () => {
     const plain = fitted(measured, optionsOf(measured));
     expect(plain.form.id).toBe("hinge");
