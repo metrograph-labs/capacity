@@ -1,0 +1,40 @@
+--- a/.github/workflows/lab.yml
++++ b/.github/workflows/lab.yml
+@@ -516,7 +516,8 @@
+   # The gate of the bench (CAP-89): each case must be not slower than the A/A arm by more than 1.1 times. The sign test of
+   # each job reads the rounds at the looks 12, 24 and 48, and the case needs a read in its two jobs. A case with no read yet,
+   # or with no record, is not a pass: the job bench-again takes its slots to the next look, and the job bench-again-gate reads them.
+-  # A case beyond the limit, a case above the noise cap or a change of value with no reason fails this job.
++  # A job above the noise cap is on a noisy machine: the job bench-again measures its slot again on a new runner.
++  # A case beyond the limit or a change of value with no reason fails this job.
+   bench-gate:
+     needs: [plan, bench]
+     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.bench != '[]' }}
+@@ -554,7 +555,8 @@
+           mode: upload
+ 
+   # The second try of the cases with no read (CAP-89). A fresh runner measures the rounds that each slot of the case lacks
+-  # for its next look. The gate adds the rounds of each job to its slot, so the case keeps its two jobs.
++  # for its next look. The gate adds the rounds of each job to its slot, so the case keeps its two jobs. A job above the noise
++  # cap gives no rounds, so its slot gets a new job with all the rounds.
+   bench-again:
+     needs: [plan, bench-gate]
+     if: ${{ !cancelled() && needs.bench-gate.result == 'success' && needs.bench-gate.outputs.again != '' && needs.bench-gate.outputs.again != '[]' }}
+@@ -644,6 +646,8 @@
+ 
+   # The last try of the cases with no read. A fresh runner measures the rounds that each slot of the case lacks for the last look.
+   # A third try costs less machine time than a second try up to the last look: most cases have a read at the second look.
++  # A slot whose two jobs were noisy measures all 48 rounds here. The case fit takes approximately 50 s for each round on a
++  # slow runner, so such a job takes 41 minutes or more.
+   bench-last:
+     needs: [plan, bench-again-gate]
+     if: ${{ !cancelled() && needs.bench-again-gate.result == 'success' && needs.bench-again-gate.outputs.again != '' && needs.bench-again-gate.outputs.again != '[]' }}
+@@ -654,7 +658,7 @@
+       matrix:
+         include: ${{ fromJSON(needs.bench-again-gate.outputs.again) }}
+     runs-on: ubuntu-26.04
+-    timeout-minutes: 45
++    timeout-minutes: 75
+     steps:
+       # the worktree of the base commit needs the history
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

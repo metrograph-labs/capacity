@@ -682,10 +682,15 @@ The gate of the bench reads each case at 12, 24 and 48 rounds in each of its two
 | Try | Jobs | Rounds of each slot after it | The gate after it |
 | --- | --- | --- | --- |
 | 1 | `bench` | 12 | `bench-gate` |
-| 2 | `bench-again`, only for a case with no read | 24 | `bench-again-gate` |
-| 3 | `bench-last`, only for a case with no read | 48 | `bench-final` |
+| 2 | `bench-again`, only for a case with no read or with a noisy job | 24 | `bench-again-gate` |
+| 3 | `bench-last`, only for a case with no read or with a noisy job | 48 | `bench-final` |
 
 - **No read is not a pass.** A gate with a next try gives its cases with no read to that try. A case with no read at 48 rounds fails `bench-final`.
+- **A noisy job is not a pass.** A job with an A/A noise above the noise cap comes from a noisy machine. The next try measures its slot again on a new runner.
+  - The new job has all the rounds of the slot, and the read leaves out the noisy job. The quiet jobs of the case stay.
+  - A case gets new jobs at most two times, in the tries 2 and 3. A case above the noise cap after them fails `bench-final`.
+  - The choice reads only the A/A noise. A case beyond the limit gets no new job, also when its noise is above the cap.
+  - The summary of each gate names each noisy job: its case, slot, try, noise, CPU model and runner.
 - **The cost.** A round of a short case takes approximately 4.8 s, and the fixed steps of a job take 27 s.
   - A second try with 36 rounds costs 229 s more for each case with no read at 12 rounds.
   - A third try costs 283 s for each case with no read at 24 rounds, and one more gate of 24 s.
