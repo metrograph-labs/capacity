@@ -54,14 +54,18 @@ describe("cloudBudget", () => {
 describe("machineFactors", () => {
   const all = readLaws(fileURLToPath(new URL("../../capacity/laws/node-http/", import.meta.url)));
   const cpu = all[0]!.conditions["cpu.model"] as string;
-  /** This function gives the laws of a machine that is `by` times slower: each constant that is not a load is times the factor. */
+  /**
+   * This function gives the laws of a machine that is `by` times slower: each constant that is not a load is times the factor.
+   * A factor does not move the idle base of a machine. Thus the other machine gets an equal idle base, as its own runs give one.
+   */
   const slower = (law: Law, by: number): Law => {
+    const { idle, ...bare } = law;
     const factor = { from: cpu, to: "Cloud CPU", factor: by, interval: { low: by, high: by }, level: 0.95, replicates: [by], shape: { low: 1, high: 1 } };
-    const moved = moveLaw(law, factor, law.id.replace(/[^/]+(?=\/[^/]+$)/, "cloud"));
+    const moved = moveLaw(bare, factor, law.id.replace(/[^/]+(?=\/[^/]+$)/, "cloud"));
     if (moved.tag === "err") throw new Error(moved.error.message);
     // a measured law has no condition of a move
     const { "cpu.measured": _measured, ...conditions } = moved.value.conditions;
-    return { ...moved.value, conditions };
+    return { ...moved.value, conditions, ...(idle === undefined ? {} : { idle }) };
   };
   const measured = all.filter((law) => law.measure.id === "cpu.request");
 

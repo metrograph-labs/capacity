@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { Wire } from "@capacity/documents";
 import { canonicalHash } from "@mark1russell7/rigor-generators";
 import { buildSync } from "esbuild";
+import { loadedPackages, type PackageVersions } from "./packages.ts";
 import type { Protocol } from "./protocol-links.ts";
 import type { TlsIdentity } from "./subject/node-tls.ts";
 
@@ -257,7 +258,13 @@ const DYNAMIC_REQUIRE = "Dynamic require of";
 const withRequire = (text: string): string =>
   text.includes(DYNAMIC_REQUIRE) ? `import { createRequire as nodeRequire } from "node:module";\nconst require = nodeRequire(import.meta.url);\n${text}` : text;
 
-const installs = new Map<string, Readonly<Record<string, string>>>();
+/** The install of a list of exports: the files of the container, and the versions of the packages in them. */
+interface Install {
+  readonly files: Readonly<Record<string, string>>;
+  readonly packages: PackageVersions;
+}
+
+const installs = new Map<string, Install>();
 
 /**
  * This function gives the files of the packages that a subject imports, in its folder `node_modules`. It gives the
@@ -271,7 +278,7 @@ const installs = new Map<string, Readonly<Record<string, string>>>();
  *
  * The function makes the files of one list of exports one time.
  */
-export const packageFiles = (entries: readonly string[]): Readonly<Record<string, string>> => {
+const installOf = (entries: readonly string[]): Install => {
   const key = entries.join(" ");
   const known = installs.get(key);
   if (known !== undefined) return known;
@@ -292,6 +299,7 @@ export const packageFiles = (entries: readonly string[]): Readonly<Record<string
     outExtension: { ".js": ".mjs" },
     chunkNames: ".chunks/[name]-[hash]",
     write: false,
+    metafile: true,
     logLevel: "silent",
   });
   const files: Record<string, string> = {};
@@ -300,9 +308,16 @@ export const packageFiles = (entries: readonly string[]): Readonly<Record<string
     const map = Object.fromEntries(exports.filter((each) => each.name === name).map((each) => [each.path, `./${each.file}.mjs`]));
     files[`${SUBJECT_FOLDER}/node_modules/${name}/package.json`] = `${JSON.stringify({ name, type: "module", exports: map }, null, 2)}\n`;
   }
-  installs.set(key, files);
-  return files;
+  const install = { files, packages: loadedPackages(result.metafile, folder) };
+  installs.set(key, install);
+  return install;
 };
+
+/** This function gives the files of the packages that a subject imports (`installOf`), by the path of each file in the container. */
+export const packageFiles = (entries: readonly string[]): Readonly<Record<string, string>> => installOf(entries).files;
+
+/** This function gives the version of each package that a subject loads, also a package that another package imports. */
+export const subjectPackages = (subject: LabSubject): PackageVersions => (subject.packages === undefined ? {} : installOf(subject.packages).packages);
 
 /**
  * This function gives the files of a subject for its container: the path of each file in the

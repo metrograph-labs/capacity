@@ -10,12 +10,12 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { caseLevel, type Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
+import { HELD_OUT_LIMIT, heldOutError, AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawDifferences, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { readPrediction } from "./prediction.ts";
 import { isStartCase } from "./start.ts";
-import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, wave, FAST_FORMS } from "./law-fixtures.ts";
+import { BASE, RATE, CASES, EPYC, XEON, OTHER, KNEE, SET, PLAN, FAST, FAST_PLAN, SERVED, recordOf, runOf, timedOf, jobOf, jobsOf, TAIL, tailJobs, floorOf, FLOORS, OPTIONS, OVERHEAD, OVERHEAD_SET, overheadJobsOf, recordFor, NET_PLAN, PAGE_CACHE, idleBaseAt, idleJobAt, wave, FAST_FORMS } from "./law-fixtures.ts";
 import type { LawJob, Timed } from "./manifest.ts";
 
 describe("the laws of a plan", () => {
@@ -106,6 +106,23 @@ describe("the laws of a plan", () => {
     expect(loadConditionsOf({ ...recordOf(0, 1, EPYC), files: "a".repeat(64) }, set)).not.toHaveProperty(["subject.files"]);
     const given = lawSetProblems({ ...SET, conditions: { "subject.files": "a", "base.files": "b" } }, CASES);
     expect(given.map((each) => each.path)).toEqual(["laws.conditions.subject.files", "laws.conditions.base.files"]);
+  });
+
+  it("refuses to pool the runs with a prober and the runs with none, and names the prober", () => {
+    const withNone = (jobs: readonly LawJob[]): readonly LawJob[] => jobs.map((job) => ({ ...job, records: job.records.map((record) => ({ ...(record as CaseRecord), prober: false as const })) }));
+    const [older, later] = [jobsOf(runOf(1), EPYC, 1, 3), withNone(jobsOf(runOf(2), EPYC, 4, 3))];
+    expect(conditionsOf(later[0]!.records[0]!, SET)["prober"]).toBe(false);
+    expect(conditionsOf(older[0]!.records[0]!, SET)).not.toHaveProperty("prober");
+    // the condition comes only from the records: a law set with it would mix the two kinds of record
+    expect(lawSetProblems({ ...SET, conditions: { prober: false } }, CASES).map((each) => each.path)).toEqual(["laws.conditions.prober"]);
+    const same = lawsOf(FAST_PLAN, withNone([...older, ...later]), FLOORS, OPTIONS);
+    expect(same.problems).toEqual([]);
+    expect(same.laws.map(({ law }) => law.conditions["prober"])).toEqual([false, false]);
+    const { laws, problems } = lawsOf(FAST_PLAN, [...older, ...later], FLOORS, OPTIONS);
+    expect(laws).toEqual([]);
+    expect(problems.every((each) => each.code === "case" && each.message.endsWith("in prober."))).toBe(true);
+    // a gate does not read a law of the runs with a prober from a record with none
+    expect(lawDifferences(lawsOf(FAST_PLAN, jobsOf(runOf(1), EPYC, 1, 5), FLOORS, OPTIONS).laws[0]!.law, later[0]!.records[0]!, SET)).toEqual(["prober"]);
   });
 
   it("refuses to pool the runs of two versions of a subject, and names the files", () => {
@@ -216,6 +233,21 @@ describe("the laws of a plan", () => {
     expect(laws.map(({ law }) => [law.id, law.noise.floor])).toEqual([["node-http/rate/epyc-7763/cpu.request", 0.02]]);
     expect(problems).toEqual([{ code: "noise", path: "node-http/rate/epyc-7763/memory", message: "No floor job with no problem has a noise floor of memory." }]);
     expect(skipped.map((each) => each.code)).toEqual(["noise"]);
+  });
+
+  it("gives no law whose held-out error is at the limit or above it, and the laws of the other measures", () => {
+    // In the other half of the loads, the memory is 1000 times as large. No form of one variable tells the value of a load that it did not see.
+    const jobs = jobsOf(runOf(1), EPYC, 1).map((job) => ({
+      ...job,
+      records: job.records.map((record, index) =>
+        index % 2 === 0 ? record : { ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, memory: { ...run.measures["memory"]!, value: run.measures["memory"]!.value * 1000 } } })) },
+      ),
+    }));
+    const { laws, problems } = lawsOf(FAST_PLAN, jobs, FLOORS, OPTIONS);
+    expect(laws.map(({ law }) => law.id)).toEqual(["node-http/rate/epyc-7763/cpu.request"]);
+    expect(problems.map((each) => [each.code, each.path])).toEqual([["fit", "node-http/rate/epyc-7763/memory"]]);
+    expect(problems[0]!.message).toMatch(/^The held-out residuals have a root mean square of [\d.e+]+, and the limit is 1\. /);
+    expect(heldOutError(laws[0]!.law)).toBeLessThan(HELD_OUT_LIMIT);
   });
 
   it("gives no law when two cases differ in a condition", () => {
@@ -610,6 +642,8 @@ describe("the command of the laws", () => {
     try {
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(folder, `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8)));
       writeJob(folder, "lab-floor-1-1", FLOORS[0]!, []);
+      const idle = idleJobAt(EPYC, runOf(1));
+      writeJob(folder, "lab-idle-1-1", idle.timed, idle.records);
       [0.1, 0.12, 0.2, 0.15, 0.11].forEach((floor, k) =>
         writeJob(folder, `lab-floor-gc-${k + 1}-1`, timedOf("floor-gc", runOf(k + 30), EPYC, `2026-12-22T05:0${k}:00Z`, { check: "floor-gc", values: { "gc.share.floor": floor }, problems: [] }), []),
       );
@@ -641,6 +675,9 @@ describe("the command of the laws", () => {
         const [older, own] = law.tag === "ok" ? (law.value.history ?? []) : [];
         expect(own).toMatchObject({ run: runOf(1), form: law.tag === "ok" ? law.value.form.id : "", points: 40 });
         expect(older).toMatchObject({ run: { url: OLD.url }, conditions: { node: "v24.0.0" } });
+        // a measure with an idle part is net, and its law keeps the idle base of the job of the plan idle
+        const net = NET_MEASURES.some((measure) => name === `${measure}.law.json`);
+        expect(law.tag === "ok" ? [law.value.conditions["idle"], law.value.idle === undefined] : name).toEqual(net ? ["net", false] : [undefined, true]);
       }
     } finally {
       rmSync(folder, { recursive: true, force: true });
@@ -659,6 +696,8 @@ describe("the command of the laws", () => {
       const flat = (record: CaseRecord): CaseRecord => ({ ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, "latency.p50": { value: 0.3, unit: "ms" } } })) });
       jobsOf(runOf(1), EPYC, 1).forEach((job, index) => writeJob(join(folder, "records"), `lab-rate-${index + 1}-1`, job.timed, job.records.slice(0, 8).map(flat)));
       writeJob(join(folder, "records"), "lab-floor-1-1", FLOORS[0]!, []);
+      const idle = idleJobAt(EPYC, runOf(1));
+      writeJob(join(folder, "records"), "lab-idle-1-1", idle.timed, idle.records);
       const out = join(folder, "out");
       const result = spawnSync(process.execPath, [COMMAND, "fit", "--records", join(folder, "records"), "--out", out, "--runs", "40", "--before", join(folder, "none"), "--plans", plansFolder], { encoding: "utf8" });
       expect([result.status, result.stderr]).toEqual([0, ""]);
@@ -771,7 +810,7 @@ describe("the laws net of the idle base", () => {
       const measures = Object.fromEntries(Object.entries(base.measures).map(([name, amount]) => [name, { ...amount, value: amount.value * scale }]));
       return { ...base, job, measures: measures as JobIdleBase["measures"] };
     };
-    const bases = [scaled("i1", EPYC, 1), scaled("i2", EPYC, 2), scaled("i3", EPYC, 4), scaled("i4", XEON, 100), scaled("i5", EPYC, 100, "node-http-service")];
+    const bases = [scaled("i1", EPYC, 0.5), scaled("i2", EPYC, 1), scaled("i3", EPYC, 2), scaled("i4", XEON, 100), scaled("i5", EPYC, 100, "node-http-service")];
     const net = lawsOf(NET_PLAN, JOBS, FLOORS, { ...OPTIONS, idle: bases });
     expect(net.problems).toEqual([]);
     for (const { law } of net.laws) {
@@ -785,6 +824,10 @@ describe("the laws net of the idle base", () => {
     expect(lawIdleOf("a law", "node-http", EPYC, [record, pooled], IDLE)).toEqual({ code: "read", path: "a law", message: "The points of the law have 2 loads. The idle base of a law needs one load." });
     expect(lawIdleOf("a law", "node-http", EPYC, [record], [idleBaseAt(XEON), idleBaseAt(EPYC, "node-http-service")])).toMatchObject({ code: "read", path: "a law" });
     expect(lawIdleOf("a law", "node-http", OTHER, [record], [idleBaseAt(OTHER)])).toMatchObject({ code: "read", path: "a law" });
+    // a base from a cell with a prober does not go to records with none
+    const quiet = { ...record, prober: false as const };
+    expect(lawIdleOf("a law", "node-http", EPYC, [quiet], [idleBaseAt(EPYC)])).toMatchObject({ code: "read", path: "a law" });
+    expect(lawIdleOf("a law", "node-http", EPYC, [quiet], [idleBaseAt(EPYC), { ...idleBaseAt(EPYC), prober: false }])).toMatchObject({ bases: 1 });
   });
 
   it("gives a problem of each law with no idle base, and no law", () => {

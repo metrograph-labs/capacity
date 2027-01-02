@@ -11,6 +11,11 @@
     {
       "law": "node-http/rate/xeon-6975p-c/memory.high",
       "over": "instance"
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/memory.high",
+      "over": "instance",
+      "idle": "memory.own.high"
     }
   ]
 }

@@ -22,15 +22,20 @@ export interface FloorLimitRead {
 }
 
 /** These measures have a noise floor and no limit of it. */
-export const measuresWithNoLimit = (limit: (measure: FloorMeasure) => number | undefined = floorLimit): readonly FloorMeasure[] =>
+export const measuresWithNoLimit = (limit: (measure: FloorMeasure) => number | undefined): readonly FloorMeasure[] =>
   LAW_MEASURES.filter((measure) => limit(measure) === undefined);
 
 /**
  * This function gives the limit of each measure with no limit from the floor jobs. The limit is the worst floor plus the spread of the
  * floors (the highest less the lowest), rounded outward: the rule of `FLOOR_LIMITS`. A job with a problem gives no floor, and it goes
  * into `skipped`. The function reads only the jobs of the checks that give these measures.
+ *
+ * With no `measures`, the function reads only the jobs on a CPU model that has no limit of a measure.
  */
-export const floorLimitsOf = (floors: readonly Timed[], measures: readonly FloorMeasure[] = measuresWithNoLimit(), skipped: LawsProblem[] = []): readonly FloorLimitRead[] => {
+export const floorLimitsOf = (all: readonly Timed[], own?: readonly FloorMeasure[], skipped: LawsProblem[] = []): readonly FloorLimitRead[] => {
+  const missing = (timed: Timed): readonly FloorMeasure[] => measuresWithNoLimit((measure) => floorLimit(measure, timed.machine?.cpu ?? ""));
+  const floors = own === undefined ? all.filter((timed) => missing(timed).length > 0) : all;
+  const measures = own ?? LAW_MEASURES.filter((measure) => floors.some((timed) => missing(timed).includes(measure)));
   const checks = new Set<string>(measures.map((measure) => ((GC_FLOOR_MEASURES as readonly string[]).includes(measure) ? "floor-gc" : "floor")));
   const jobs = floorJobs(floors.filter(({ verdict }) => verdict.check !== null && checks.has(verdict.check)), skipped);
   return measures.flatMap((measure): FloorLimitRead[] => {
@@ -50,7 +55,7 @@ export const floorLimitsSummaryOf = (reads: readonly FloorLimitRead[], skipped: 
   return [
     "### The noise floors with no limit",
     "",
-    "Write each limit into `FLOOR_LIMITS` of `floor.ts`. A limit holds only for the CPU models of its jobs. A measure that the type of the constant does not have needs its name there too.",
+    "Write each limit into `FLOOR_LIMITS` of `floor.ts`. A limit holds only for the CPU models of its jobs (`FLOOR_LIMIT_CPUS`). A measure that the type of the constant does not have needs its name there too.",
     "",
     ...(rows.length === 0 ? ["No floor job gave a floor.", ""] : ["| Measure | Jobs | CPU models | The floors | The limit |", "| --- | --- | --- | --- | --- |", ...rows, ""]),
     ...(skipped.length === 0 ? [] : ["These floor jobs gave no floor:", "", ...skipped.map((each) => `- ${escapeMarkdown(each.path)}: ${escapeMarkdown(each.message)}`), ""]),

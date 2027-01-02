@@ -3,9 +3,10 @@ import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalogForm, formOf, lawKnee, lawValue, type Law } from "@mark1russell7/capacity";
 import { readLaw } from "@mark1russell7/capacity/schema";
+import { median } from "@mark1russell7/rigor-statistics";
 import { describe, expect, it } from "vitest";
 import { runOf, wave } from "./law-fixtures.ts";
-import { OVERHEAD_SUFFIX } from "./laws.ts";
+import { HELD_OUT_LIMIT, heldOutError, OVERHEAD_SUFFIX } from "./laws.ts";
 import { readPlans, type Plan } from "./plan.ts";
 import { isStartCase } from "./start.ts";
 
@@ -18,20 +19,21 @@ const SUFFIX = ".law.json";
  * These folders are the folders of the law files, each `<subject>/<plan>`. A folder that goes away fails the test,
  * because a folder with no file gives no read, not a pass.
  */
-const FOLDERS = ["node-http-service/overhead", "node-http/rate"];
+const FOLDERS = ["node-http-gc/gc-alloc", "node-http-gc/gc-heap", "node-http-parts/parts-checks", "node-http-parts/parts-decisions", "node-http-parts/parts-loops", "node-http-service/overhead", "node-http/rate"];
+
+/**
+ * These measures of a folder have no law, because the fit of the runs refused it. The test fails when such a law comes, and then the
+ * entry must go. Each reason is from the Lab runs 52631422863 and 53171429553:
+ * - `latency.p90` has held-out residuals with a root mean square of 2.94 in `gc-alloc` and of 1275 in `gc-heap`. The limit is `HELD_OUT_LIMIT`.
+ * - `gc.share` of `gc-heap` has a shape at an end of its search in 410 of 1000 replicates. The rule permits 25.
+ */
+const REFUSED: Readonly<Record<string, readonly string[]>> = { "node-http-gc/gc-alloc": ["latency.p90"], "node-http-gc/gc-heap": ["gc.share", "latency.p90"] };
 
 /**
  * These folders hold the laws of start plans, each `<subject>/<plan>`. Their files are
  * `<cpu>/<arm>/<start>/<law>.law.json`, and the start law set of the plan names each law.
  */
 const START_FOLDERS = ["alerts-runtime/alerts-start-event", "alerts-runtime/alerts-start-feeds", "alerts-runtime/alerts-start-incidents", "alerts-runtime/alerts-start-log", "alerts-runtime/alerts-start-persons", "alerts-runtime/alerts-start-routes"];
-
-/**
- * This number is the largest root mean square of the relative held-out residuals of a law.
- * Before the cut, the latency laws had 1.60, 1.25 and 0.70. Thus a law of 1 or more is a regression.
- * For absolute residuals, the limit is this number times the largest value of the law at an end of its range.
- */
-const HELD_OUT_LIMIT = 1;
 
 const files = readdirSync(LAWS, { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(SUFFIX))
@@ -51,6 +53,15 @@ const lawOf = (name: string): Law => {
   const result = readLaw(JSON.parse(readFileSync(join(LAWS, name), "utf8")));
   if (result.tag === "err") throw new Error(result.error.map((each) => `${each.path}: ${each.message}`).join("\n"));
   return result.value;
+};
+
+/** This function gives the smallest middle value of the runs at one load, and the highest middle value from that load to the end of the range. */
+const riseOf = (law: Law): { readonly floor: number; readonly highest: number } => {
+  const variable = law.variables[0]!.id;
+  const loads = Map.groupBy(law.points ?? [], (point) => point.load[variable] as number);
+  const middles = [...loads].sort(([one], [other]) => one - other).map(([, points]) => median(points.map((point) => point.value)));
+  const floor = Math.min(...middles);
+  return { floor, highest: Math.max(...middles.slice(middles.indexOf(floor))) };
 };
 
 /** This function gives the plan of a folder. It throws when no plan has a law set with the id of the folder. */
@@ -126,14 +137,14 @@ describe("the law files of the plans", () => {
     for (const folder of FOLDERS) expect(planOf(folder).laws.measures.length).toBeGreaterThan(0);
   });
 
-  it.each(FOLDERS)("%s has a law of each measure of its law set on each CPU model of the folder, except the measures with a known mark", (folder) => {
+  it.each(FOLDERS)("%s has a law of each measure of its law set on each CPU model of the folder, except the measures with a known mark or a refused fit", (folder) => {
     const plan = planOf(folder);
     const inside = files.filter((name) => folderOf(name) === folder).map((name) => name.slice(folder.length + 1));
     const models = [...new Set(inside.map((name) => name.split("/")[0]!))];
     expect(models.length).toBeGreaterThan(0);
     // Each known code refuses the law, thus a measure with a known mark has no law file until its item removes the mark.
     const measures = plan.laws.measures
-      .filter((measure) => measure.known === undefined)
+      .filter((measure) => measure.known === undefined && !(REFUSED[folder] ?? []).includes(measure.id))
       .map((measure) => `${lawMeasureOf(plan, measure.id)}${SUFFIX}`)
       .sort();
     for (const model of models) expect(inside.filter((name) => name.startsWith(`${model}/`)).map((name) => name.slice(model.length + 1))).toEqual(measures);
@@ -152,23 +163,30 @@ describe("the law files of the plans", () => {
       expect([law.conditions["base"], law.fit.residual]).toEqual([base?.subject, "absolute"]);
     }
     const variable = law.variables[0]!;
-    const ends: number[] = [];
     for (const load of [variable.min, variable.max]) {
       const value = lawValue(law, { [variable.id]: load });
       expect(value.tag === "err" ? value.error : []).toEqual([]);
       if (value.tag !== "ok") continue;
       expect([value.value.value, value.value.interval.low, value.value.interval.high].every(Number.isFinite)).toBe(true);
       expect(value.value.outside).toEqual([]);
-      ends.push(Math.abs(value.value.value));
+      // Only a difference can be below 0. A law of another measure can go below 0 by no more than the noise of its jobs.
+      if (plan.laws.base === undefined) expect(value.value.value).toBeGreaterThan(-(law.noise?.floor ?? 0));
     }
-    const residuals = law.fit.residuals;
-    const rms = Math.sqrt(residuals.reduce((sum, residual) => sum + residual * residual, 0) / residuals.length);
-    expect(rms).toBeLessThan(law.fit.residual === "relative" ? HELD_OUT_LIMIT : HELD_OUT_LIMIT * Math.max(...ends));
+    expect(heldOutError(law)).toBeLessThan(HELD_OUT_LIMIT);
     if (measure.knee === undefined) return;
     const knee = lawKnee(law, variable.id, measure.knee);
     expect(knee.tag === "err" ? knee.error : []).toEqual([]);
     if (knee.tag !== "ok") return;
     const { value, interval } = knee.value.knee;
+    // A law can have no knee only when its runs agree: from the floor to the end of the range, no middle value gets to the value of the knee.
+    if (value === null) {
+      if (measure.knee.kind !== "floor") throw new Error(`The rule ${measure.knee.kind} of ${name} has no check of a range with no knee.`);
+      // A law with no points gives no read, not a pass.
+      expect(law.points?.length ?? 0).toBeGreaterThan(0);
+      const { floor, highest } = riseOf(law);
+      expect(highest).toBeLessThan((1 + measure.knee.share) * floor);
+      return;
+    }
     // The knee and its interval are in the range of the law, and the range has no pole. A knee at the start of the range is not a knee.
     for (const load of [value, interval.low, interval.high]) {
       expect(load).not.toBeNull();
@@ -195,16 +213,12 @@ describe("the law files of the start plans", () => {
     expect(law.fit.residual).toBe(measure.residual);
     const variable = law.variables[0]!;
     expect([law.variables.length, variable.id]).toEqual([1, plan.startLaws.variable.id]);
-    const ends: number[] = [];
     for (const load of [variable.min, variable.max]) {
       const value = lawValue(law, { [variable.id]: load });
       expect(value.tag === "err" ? value.error : []).toEqual([]);
       if (value.tag !== "ok") continue;
       expect([value.value.value, value.value.interval.low, value.value.interval.high].every(Number.isFinite)).toBe(true);
-      ends.push(Math.abs(value.value.value));
     }
-    const residuals = law.fit.residuals;
-    const rms = Math.sqrt(residuals.reduce((sum, residual) => sum + residual * residual, 0) / residuals.length);
-    expect(rms).toBeLessThan(law.fit.residual === "relative" ? HELD_OUT_LIMIT : HELD_OUT_LIMIT * Math.max(...ends));
+    expect(heldOutError(law)).toBeLessThan(HELD_OUT_LIMIT);
   });
 });

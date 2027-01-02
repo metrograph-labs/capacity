@@ -637,6 +637,21 @@ select {
   font-size: 1rem;
 }
 
+/* The cards of the parts of the runner: each part has its charts one below the other, thus the bands of the parts stay apart. */
+.part-card {
+  min-width: 0;
+}
+
+.part-card p {
+  margin: 0 0 0.5rem;
+}
+
+.part-chart h4 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .curve-legend {
   display: flex;
   flex-wrap: wrap;
@@ -906,6 +921,22 @@ select {
   .scale-fill {
     transition: none;
   }
+}
+
+/* The changes of the laws: the name of the law, then its note below it. */
+.changes th,
+.changes td {
+  vertical-align: top;
+}
+
+.changes th > .quiet {
+  display: block;
+  font-weight: 400;
+}
+
+.changes .change-larger,
+.changes .change-mixed {
+  font-weight: 700;
 }
 
 /* The reach of the laws: the answer, its state and its interval, one below the other. */

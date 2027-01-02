@@ -69,8 +69,14 @@ const demandAt = (composition: Composition, amount: number): Demand => {
 const basedOf = (composition: Composition): readonly { readonly term: LawTerm; readonly law: Law }[] =>
   composition.terms.flatMap((term) => ("law" in term && term.base !== undefined ? laws.filter((law) => law.id === term.law).map((law) => ({ term, law })) : []));
 
-/** This function gives the conditions of a law with no `base`. */
-const withoutBase = (law: Law): Law["conditions"] => Object.fromEntries(Object.entries(law.conditions).filter(([key]) => key !== "base"));
+/**
+ * This function gives the conditions of the base side of an overhead law. The files of that side are in `base.files`.
+ * The base side does not start the service runner, thus it has no version of `service`.
+ */
+const baseSideOf = (law: Law): Law["conditions"] => {
+  const { base: _, service: __, "base.files": files, "subject.files": ___, ...same } = law.conditions;
+  return files === undefined ? same : { ...same, "subject.files": files };
+};
 
 describe("the composition files", () => {
   it("has a composition file or more", () => {
@@ -126,7 +132,7 @@ describe("the composition files", () => {
     for (const overhead of overheads) {
       const bases = composition.terms.flatMap((term) => ("composition" in term ? lawsOf(compositions.find((each) => each.id === term.composition)!) : []));
       expect(bases.length).toBeGreaterThan(0);
-      for (const base of bases) expect([base.subject, base.conditions]).toEqual([overhead.conditions["base"], withoutBase(overhead)]);
+      for (const base of bases) expect([base.subject, base.conditions]).toEqual([overhead.conditions["base"], baseSideOf(overhead)]);
     }
   });
 });
@@ -148,7 +154,8 @@ describe("the compositions of the service runner", () => {
     for (const rate of [min, max]) {
       const result = compositionValue(composition, CATALOG, demandAt(composition, rate));
       if (result.tag !== "ok") throw new Error(result.error.message);
-      const overhead = result.value.parts.filter((part) => part.kind === "law");
+      // A part with an idle measure is the idle base of a layer, and not the value of the overhead law.
+      const overhead = result.value.parts.filter((part) => part.kind === "law" && part.idle === undefined);
       expect(overhead.length).toBe(1);
       expect(overhead[0]!.interval.low).toBeGreaterThan(0);
     }

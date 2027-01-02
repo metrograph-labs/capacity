@@ -40,6 +40,7 @@ import { LOAD_UNITS } from "./grid.ts";
 import { idleBaseFor, loadOf, medianMeasures, netRequestCpu, type JobIdleBase, type LawBase } from "./idle.ts";
 import { median } from "@mark1russell7/rigor-statistics";
 import { predictionProblems, readPrediction, type KneePrediction } from "./prediction.ts";
+import { LAW_PACKAGES, packageConditionsOf, withNoPackages } from "./packages.ts";
 import { nodeVersionOf } from "./subjects.ts";
 import { caseValue, runValues } from "./reads.ts";
 import { CPUSET_MEASURES, GC_MEASURES, LOAD_MEASURES, LOOP_MEASURES, QUANTILE_MEASURES, RECORD_FORMAT, RUN_MEASURES, type CaseRecord, type QuantileMeasure } from "./record.ts";
@@ -159,7 +160,7 @@ export const CPU_IDS: Readonly<Record<string, string | null>> & { readonly other
 };
 
 /** These names are the conditions that come from the records. The conditions of a law set cannot have them. */
-export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "subject.files"];
+export const RECORD_CONDITIONS: readonly string[] = ["class", "cpu.model", "duration", "arrivals", "connections", "connections.size", "harness", "prober", "subject.files", ...Object.keys(LAW_PACKAGES)];
 
 /** These starts of a name are the conditions of the resources, the request and the levels of a case. */
 const CONDITION_STARTS = ["request.", "level."] as const;
@@ -504,7 +505,8 @@ export const isProblems = <T extends object>(value: T | readonly LawsProblem[]):
  * This function gives the conditions of the load of one record. They are the class, the CPU model, the
  * limit of each resource of the instance, and the time and the arrivals of each run. The connections
  * and the version of the harness are conditions too. A case with an image of Node (`Case.node`) also gives the version of Node. Each amount of the request and each level of the demand, other than
- * the variable, is a condition too. The time of each run is not a condition of a law of `AGE_VARIABLE`.
+ * the variable, is a condition too. A record of a cell with no prober has the condition `prober` with the value false, because
+ * a prober uses CPU time of the host. The time of each run is not a condition of a law of `AGE_VARIABLE`.
  * The size of the pool is not a condition of a law of `POOL_VARIABLE`.
  * The digest of the files of the subject is not one of them (`conditionsOf`).
  */
@@ -518,6 +520,7 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
   conditions["connections"] = connections.mode;
   if (connections.mode === "pool" && set.variable.id !== POOL_VARIABLE) conditions["connections.size"] = connections.size;
   if (record.machine.harness !== null) conditions["harness"] = record.machine.harness;
+  if (record.prober === false) conditions["prober"] = false;
   const node = value.node === undefined ? undefined : nodeVersionOf(value.node);
   if (node !== undefined) conditions["node"] = node.version;
   const request = value.demand.classes.find((entry) => entry.id === set.class)?.request ?? {};
@@ -529,11 +532,13 @@ export const loadConditionsOf = (record: CaseRecord, set: LawSet): Readonly<Reco
 /**
  * This function gives the conditions of a law from one record. They are the conditions of its load (`loadConditionsOf`) and
  * the digest of the files of its subject (`subject.files`). Thus a fit refuses the runs of two versions of a subject. A record of an
- * older lab has no digest. Thus a fit also refuses to pool it with a record that has one.
+ * older lab has no digest. Thus a fit also refuses to pool it with a record that has one. The versions of the packages of the
+ * subject are conditions too (`LAW_PACKAGES`), thus `staleLaws` can compare a law with the lockfile.
  */
 export const conditionsOf = (record: CaseRecord, set: LawSet): Readonly<Record<string, ConditionValue>> => ({
   ...loadConditionsOf(record, set),
   ...(record.files === undefined ? {} : { "subject.files": record.files }),
+  ...packageConditionsOf(record.packages),
 });
 
 /** The facts of one record that each point of a law must share: the subject and the conditions. */
@@ -559,11 +564,11 @@ export const RULE_CONDITIONS: readonly string[] = ["served", "tail", "base", "ba
  * This function gives the names of the facts of a record that differ from the facts of a law. The facts are the subject
  * and each condition of its load (`loadConditionsOf`). An empty list tells a record in the conditions of the law.
  *
- * It does not compare the conditions of `RULE_CONDITIONS`. It also does not compare the digest of the files of the subject. A
- * gate measures a new version of the subject against the law of an older version, thus the two digests can differ.
+ * It does not compare the conditions of `RULE_CONDITIONS`. It also does not compare the digest of the files of the subject and the
+ * versions of its packages. A gate measures a new version of the subject against the law of an older version, thus they can differ.
  */
 export const lawDifferences = (law: Law, record: CaseRecord, set: LawSet): readonly string[] => {
-  const conditions = Object.fromEntries(Object.entries(law.conditions).filter(([name]) => name !== "subject.files" && !RULE_CONDITIONS.includes(name)));
+  const conditions = Object.fromEntries(Object.entries(withNoPackages(law.conditions)).filter(([name]) => name !== "subject.files" && !RULE_CONDITIONS.includes(name)));
   return differences({ subject: law.subject, conditions }, { subject: record.case.subject, conditions: loadConditionsOf(record, set) });
 };
 
@@ -824,9 +829,39 @@ export const runPointsOf = (input: Pick<LawInput, "variable" | "x" | "y" | "jobs
   });
 
 /**
+ * This number is the largest held-out error of a law. Before the cut, the latency laws had 1.60, 1.25 and 0.70.
+ * Thus a law of 1 or more does not tell the value of a new run.
+ */
+export const HELD_OUT_LIMIT = 1;
+
+/**
+ * This function gives the held-out error of a law: the root mean square of its held-out residuals.
+ * For absolute residuals, it is the part of the largest value of the law at an end of its range.
+ */
+export const heldOutError = (law: Law): number => {
+  const { residual, residuals } = law.fit;
+  const rms = Math.sqrt(residuals.reduce((sum, each) => sum + each * each, 0) / residuals.length);
+  if (residual === "relative") return rms;
+  const variable = law.variables[0]!;
+  const ends = [variable.min, variable.max].map((load) => lawValue(law, { [variable.id]: load }));
+  return rms / Math.max(...ends.map((end) => (end.tag === "ok" ? Math.abs(end.value.value) : 0)));
+};
+
+/**
+ * This function gives the problem of a law whose held-out error is at `HELD_OUT_LIMIT` or above it, or undefined.
+ * The fit of the plan `gc-heap` gave a law with an error of 1275, because the ranks only compare the forms.
+ * An overhead has absolute residuals. Its value can be 0 within its noise, and that is a good result, not a bad fit.
+ */
+const heldOutProblem = (law: Law): LawsProblem | undefined => {
+  const error = heldOutError(law);
+  if (law.fit.residual !== "relative" || error < HELD_OUT_LIMIT) return undefined;
+  return { code: "fit", path: law.id, message: `The held-out residuals have a root mean square of ${error.toPrecision(3)}, and the limit is ${HELD_OUT_LIMIT}. The law does not tell the value of a new run.` };
+};
+
+/**
  * This function gives the law of one input with `fitLaw` of `@mark1russell7/capacity`, and the rank of each form that competed.
  * The law keeps each form that lost, and each point of the fit (`runPointsOf`). `checkLaw` examines the law, and each problem
- * that it finds is a problem with the code `law`.
+ * that it finds is a problem with the code `law`. A law with a large held-out error is a problem with the code `fit` (`heldOutProblem`).
  *
  * The fit reads each point of `bounds` as a lower bound (`atLeast`), and the law keeps these points in its own field `bounds`.
  * The range of the variable is the range of the measured points, because a bound does not tell the value at its load.
@@ -868,7 +903,9 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
     ...(input.idle === undefined ? {} : { idle: input.idle }),
   };
   const found = checkLaw(law);
-  return found.length > 0 ? found.map((each) => ({ code: "law" as const, check: each.code, path: input.id, message: `${each.path}: ${each.message}` })) : { law, ranks };
+  if (found.length > 0) return found.map((each) => ({ code: "law" as const, check: each.code, path: input.id, message: `${each.path}: ${each.message}` }));
+  const heldOut = heldOutProblem(law);
+  return heldOut === undefined ? { law, ranks } : [heldOut];
 };
 
 /**
@@ -876,13 +913,14 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
  * `bases`. Each of them has the subject `subject`, the load of the records and the CPU model `cpu`. The model of a base is its id in `CPU_IDS`
  * (`cpuEntry`). The law keeps this base, thus a gate run with no idle case reads the law net of it. The function gives a
  * problem for records with two loads, and for no base. A base of a different version of the subject (`files`) is not one of them.
+ * A base from a cell with a prober is not one of them when the records have none (`prober`).
  */
 export const lawIdleOf = (id: string, subject: string, cpu: string, records: readonly CaseRecord[], bases: readonly JobIdleBase[]): LawIdle | LawsProblem => {
   const loads = [...new Set(records.map((record) => loadOf(record.case)))];
   const [load] = loads;
   if (load === undefined || loads.length > 1) return { code: "read", path: id, message: `The points of the law have ${loads.length} loads. The idle base of a law needs one load.` };
   const model = cpuEntry(CPU_IDS, cpu).value;
-  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
+  const found = bases.filter((each) => each.subject === subject && each.load === load && each.files === records[0]?.files && each.prober === records[0]?.prober && model !== null && cpuEntry(CPU_IDS, each.cpu).value === model);
   if (found.length === 0) {
     return { code: "read", path: id, message: `No idle base has the subject ${subject}, the load of the points and the CPU model ${cpu}. A net law keeps the idle base of its fit.` };
   }

@@ -1,0 +1,1957 @@
+{
+  "format": "capacity-changes/1",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "level": 0.95,
+  "laws": [
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU cores of the process over the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap in the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-event/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch, under the load of the events, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-feeds/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-incidents/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/heap",
+      "title": "The used heap at ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-log/xeon-6975p-c/main/second/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the second start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-cores",
+      "title": "The CPU time of the process in the watch after ready, over the time of the watch, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-heap-peak",
+      "title": "The highest used heap of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-persons/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/heap",
+      "title": "The used heap at ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/heap-peak",
+      "title": "The highest used heap from the start of the process to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/peak",
+      "title": "The highest memory of the process from its start to ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/ready",
+      "title": "The time from the start of the process to the ready line, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "alerts-runtime/alerts-start-routes/xeon-6975p-c/main/first/watch-peak",
+      "title": "The highest memory of the process in the watch after ready, of the arm main at the first start, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-gc/gc-alloc/xeon-6975p-c/gc.pause.max",
+      "title": "The longest pause of the garbage collector in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.4",
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "prober",
+        "subject.files"
+      ],
+      "state": "same",
+      "points": [
+        {
+          "load": {
+            "alloc": 131072
+          },
+          "before": -0.3601202430512722,
+          "after": 0.7645673898161017,
+          "change": {
+            "value": 1.1246876328673738,
+            "interval": {
+              "low": -0.07537240231010056,
+              "high": 1.9782538171638633
+            }
+          },
+          "share": null
+        },
+        {
+          "load": {
+            "alloc": 1482910.4003789306
+          },
+          "before": 4.174648253800081,
+          "after": 4.109381891828962,
+          "change": {
+            "value": -0.06526636197111912,
+            "interval": {
+              "low": -0.8238149432517882,
+              "high": 2.944139597891332
+            }
+          },
+          "share": {
+            "value": -0.015633978721850097,
+            "interval": {
+              "low": -0.17907773867388294,
+              "high": 0.672818553603194
+            }
+          }
+        },
+        {
+          "load": {
+            "alloc": 16777216
+          },
+          "before": 14.661090093779187,
+          "after": 13.648808628947123,
+          "change": {
+            "value": -1.0122814648320642,
+            "interval": {
+              "low": -2.6529209511914167,
+              "high": 1.3142309591100134
+            }
+          },
+          "share": {
+            "value": -0.06904544330312676,
+            "interval": {
+              "low": -0.17599476695306693,
+              "high": 0.09186947895900727
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http-gc/gc-alloc/xeon-6975p-c/gc.share",
+      "title": "The share of time in garbage collection, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.4",
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "prober",
+        "subject.files"
+      ],
+      "state": "same",
+      "points": [
+        {
+          "load": {
+            "alloc": 131072
+          },
+          "before": 0.25240312039348894,
+          "after": 0.25313054796027795,
+          "change": {
+            "value": 0.0007274275667890073,
+            "interval": {
+              "low": -0.3224085291941408,
+              "high": 0.3681591329210803
+            }
+          },
+          "share": null
+        },
+        {
+          "load": {
+            "alloc": 1482910.4003789306
+          },
+          "before": 2.2643900679904965,
+          "after": 2.470411079300163,
+          "change": {
+            "value": 0.20602101130966632,
+            "interval": {
+              "low": -0.00690789239181886,
+              "high": 0.40103500048784374
+            }
+          },
+          "share": {
+            "value": 0.0909830043074235,
+            "interval": {
+              "low": -0.0029668537683819347,
+              "high": 0.18466155955818395
+            }
+          }
+        },
+        {
+          "load": {
+            "alloc": 16777216
+          },
+          "before": 12.388120083311879,
+          "after": 12.357508224741569,
+          "change": {
+            "value": -0.030611858570310346,
+            "interval": {
+              "low": -0.8877846556147444,
+              "high": 0.917645860671824
+            }
+          },
+          "share": {
+            "value": -0.0024710656955568094,
+            "interval": {
+              "low": -0.0694486091099073,
+              "high": 0.07785856118995041
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http-gc/gc-heap/xeon-6975p-c/gc.pause.max",
+      "title": "The longest pause of the garbage collector in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-checks/xeon-6975p-c/cpu.request",
+      "title": "The CPU time of the subject for each request, with the work of the parts, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-checks/xeon-6975p-c/latency.p50",
+      "title": "The median latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-checks/xeon-6975p-c/loop.busy",
+      "title": "The busy share of the event loop, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-checks/xeon-6975p-c/memory.high",
+      "title": "The highest memory of the subject in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-decisions/xeon-6975p-c/cpu.request",
+      "title": "The CPU time of the subject for each request, with the work of the parts, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-decisions/xeon-6975p-c/latency.p50",
+      "title": "The median latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-decisions/xeon-6975p-c/loop.busy",
+      "title": "The busy share of the event loop, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-decisions/xeon-6975p-c/memory.high",
+      "title": "The highest memory of the subject in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-loops/xeon-6975p-c/cpu.request",
+      "title": "The CPU time of the subject for each request, with the work of the parts, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-loops/xeon-6975p-c/latency.p50",
+      "title": "The median latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-loops/xeon-6975p-c/loop.busy",
+      "title": "The busy share of the event loop, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-parts/parts-loops/xeon-6975p-c/memory.high",
+      "title": "The highest memory of the subject in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "new",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead",
+      "title": "The CPU time of one request: the overhead over node-http, net of the idle base, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "idle",
+        "prober",
+        "subject.files"
+      ],
+      "state": "larger",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 0.23206922567690688,
+          "after": 0.24858908571646654,
+          "change": {
+            "value": 0.01651986003955966,
+            "interval": {
+              "low": -0.0049779938891189425,
+              "high": 0.04221454896379846
+            }
+          },
+          "share": {
+            "value": 0.07118505261252976,
+            "interval": {
+              "low": -0.020480817544281636,
+              "high": 0.19326900213029385
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 0.1482413563672733,
+          "after": 0.14755867123769978,
+          "change": {
+            "value": -0.0006826851295735348,
+            "interval": {
+              "low": -0.008784522954951171,
+              "high": 0.007619816697110914
+            }
+          },
+          "share": {
+            "value": -0.00460522722068299,
+            "interval": {
+              "low": -0.05708955768240838,
+              "high": 0.05283127991392711
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 0.06441348705763977,
+          "after": 0.07432961573201126,
+          "change": {
+            "value": 0.009916128674371485,
+            "interval": {
+              "low": 0.0043932230877141145,
+              "high": 0.015326115048870714
+            }
+          },
+          "share": {
+            "value": 0.15394491320580325,
+            "interval": {
+              "low": 0.06486837930648738,
+              "high": 0.25142064638748557
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p50.overhead",
+      "title": "The median latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.3",
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 0.09285236851849246,
+          "after": 0.10212115036755567,
+          "change": {
+            "value": 0.009268781849063212,
+            "interval": {
+              "low": -0.0009618506165865092,
+              "high": 0.020916485872459582
+            }
+          },
+          "share": {
+            "value": 0.09982278316591615,
+            "interval": {
+              "low": -0.010289903975884805,
+              "high": 0.2311728069457153
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 0.10321025425362329,
+          "after": 0.09929434792303855,
+          "change": {
+            "value": -0.003915906330584737,
+            "interval": {
+              "low": -0.010762416981843652,
+              "high": 0.003797795440160449
+            }
+          },
+          "share": {
+            "value": -0.037941058850237894,
+            "interval": {
+              "low": -0.10239473953756661,
+              "high": 0.037269274124869196
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 1.357561668923372,
+          "after": 0.3916522627176929,
+          "change": {
+            "value": -0.9659094062056792,
+            "interval": {
+              "low": -1.1366992941814476,
+              "high": -0.7826264354870279
+            }
+          },
+          "share": {
+            "value": -0.7115031518028226,
+            "interval": {
+              "low": -0.7659794216707313,
+              "high": -0.6450926212685748
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p90.overhead",
+      "title": "The 90th percentile of the latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": -0.0391187863018132,
+          "after": -0.19330574988881077,
+          "change": {
+            "value": -0.15418696358699757,
+            "interval": {
+              "low": -0.43111922632484634,
+              "high": 0.14035132785424725
+            }
+          },
+          "share": null
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 0.46806224873308366,
+          "after": 0.11872393193099764,
+          "change": {
+            "value": -0.34933831680208605,
+            "interval": {
+              "low": -0.43630009583544227,
+              "high": -0.24791822980831918
+            }
+          },
+          "share": {
+            "value": -0.7463501227617677,
+            "interval": {
+              "low": -0.8615776562714819,
+              "high": -0.5637694379241295
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 10.42545682503883,
+          "after": 11.833595043044014,
+          "change": {
+            "value": 1.408138218005183,
+            "interval": {
+              "low": -0.22429644830509038,
+              "high": 3.043462239537285
+            }
+          },
+          "share": {
+            "value": 0.13506729169155024,
+            "interval": {
+              "low": -0.01901165800205632,
+              "high": 0.3101644166102009
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/latency.p99.overhead",
+      "title": "The 99th percentile of the latency of a request: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "larger",
+      "points": [
+        {
+          "load": {
+            "rate": 1000
+          },
+          "before": 1.0387159343071417,
+          "after": 2.9022886021614394,
+          "change": {
+            "value": 1.8635726678542976,
+            "interval": {
+              "low": 1.1211398384392413,
+              "high": 2.534986733932338
+            }
+          },
+          "share": {
+            "value": 1.794111947553171,
+            "interval": {
+              "low": 0.8138974480520084,
+              "high": 4.281477046205494
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 2828.42712474619
+          },
+          "before": 7.356392841204688,
+          "after": 7.219882346799119,
+          "change": {
+            "value": -0.1365104944055684,
+            "interval": {
+              "low": -0.9414769081567543,
+              "high": 0.6682574204437375
+            }
+          },
+          "share": {
+            "value": -0.01855671622659202,
+            "interval": {
+              "low": -0.12374089821862407,
+              "high": 0.09386453463839059
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 13.67406974810224,
+          "after": 19.431881607766808,
+          "change": {
+            "value": 5.757811859664567,
+            "interval": {
+              "low": 3.458807705973576,
+              "high": 7.887132213551335
+            }
+          },
+          "share": {
+            "value": 0.4210752150407648,
+            "interval": {
+              "low": 0.25096410723493157,
+              "high": 0.5965651882036521
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.busy.overhead",
+      "title": "The busy part of the event loop of the subject: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "%",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.3",
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "larger",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 2.839197343731679,
+          "after": 2.782736069527382,
+          "change": {
+            "value": -0.05646127420429714,
+            "interval": {
+              "low": -0.9087154267492047,
+              "high": 0.28831133424927563
+            }
+          },
+          "share": {
+            "value": -0.019886350742385404,
+            "interval": {
+              "low": -0.3151467825969635,
+              "high": 0.10284503602844138
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 9.600133084977145,
+          "after": 9.708635804126983,
+          "change": {
+            "value": 0.108502719149838,
+            "interval": {
+              "low": -0.3158454576156556,
+              "high": 0.5374878783420203
+            }
+          },
+          "share": {
+            "value": 0.01130220989536379,
+            "interval": {
+              "low": -0.03258478782842845,
+              "high": 0.056653014806481404
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 46.73271545529164,
+          "after": 48.75355071464568,
+          "change": {
+            "value": 2.020835259354037,
+            "interval": {
+              "low": 0.43336571436721893,
+              "high": 3.576961348869854
+            }
+          },
+          "share": {
+            "value": 0.043242410368542226,
+            "interval": {
+              "low": 0.009279709545765786,
+              "high": 0.07778063735340676
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.max.overhead",
+      "title": "The largest lag of the event loop of the subject in a run: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.3",
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "larger",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": -0.4986306339544867,
+          "after": -0.21942277044914738,
+          "change": {
+            "value": 0.2792078635053393,
+            "interval": {
+              "low": -0.4598188630635594,
+              "high": 1.1208755467000124
+            }
+          },
+          "share": null
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 1.0017231418709533,
+          "after": 1.7600885620549636,
+          "change": {
+            "value": 0.7583654201840102,
+            "interval": {
+              "low": 0.16090555472555615,
+              "high": 1.4145793373334308
+            }
+          },
+          "share": {
+            "value": 0.75706089685378,
+            "interval": {
+              "low": 0.13158742238797513,
+              "high": 2.0013431900675753
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 6.770786084948595,
+          "after": 9.016319783077902,
+          "change": {
+            "value": 2.2455336981293073,
+            "interval": {
+              "low": 0.9391753755085752,
+              "high": 4.225382056468362
+            }
+          },
+          "share": {
+            "value": 0.3316503682077789,
+            "interval": {
+              "low": 0.1289856679691088,
+              "high": 0.6864575078730406
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.mean.overhead",
+      "title": "The mean lag of the event loop of the subject: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": "0.5.3",
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": -0.04466515381727174,
+          "after": -0.03199891898588983,
+          "change": {
+            "value": 0.012666234831381913,
+            "interval": {
+              "low": -0.006691088946849913,
+              "high": 0.03369103332294704
+            }
+          },
+          "share": null
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 0.0217819566945801,
+          "after": 0.025711842401485697,
+          "change": {
+            "value": 0.003929885706905598,
+            "interval": {
+              "low": -0.012439769069311678,
+              "high": 0.02007522489739879
+            }
+          },
+          "share": {
+            "value": 0.18041931503258624,
+            "interval": {
+              "low": -0.43453858534327783,
+              "high": 1.685892176800782
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 0.6161029807463464,
+          "after": 0.5418925843832527,
+          "change": {
+            "value": -0.07421039636309368,
+            "interval": {
+              "low": -0.13138642125315236,
+              "high": -0.023039431002663403
+            }
+          },
+          "share": {
+            "value": -0.12045128603856987,
+            "interval": {
+              "low": -0.203626228460531,
+              "high": -0.038950188309501435
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/memory.high.overhead",
+      "title": "The highest memory of the subject in a run: the overhead over node-http, net of the idle base, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        },
+        {
+          "name": "service",
+          "before": "0.11.8",
+          "after": "0.15.8"
+        }
+      ],
+      "conditions": [
+        "base.files",
+        "idle",
+        "prober",
+        "subject.files"
+      ],
+      "state": "larger",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 1174186.6397722282,
+          "after": 2751829.338788634,
+          "change": {
+            "value": 1577642.699016406,
+            "interval": {
+              "low": 1166216.5217765416,
+              "high": 2934272.1901577567
+            }
+          },
+          "share": {
+            "value": 1.3436047094884687,
+            "interval": {
+              "low": 0.765037684875571,
+              "high": 3.0600595198660856
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 894.4271909999159
+          },
+          "before": 10959473.989510717,
+          "after": 11621286.491797263,
+          "change": {
+            "value": 661812.5022865459,
+            "interval": {
+              "low": -853686.7983828998,
+              "high": 1446912.082985402
+            }
+          },
+          "share": {
+            "value": 0.06038725060344729,
+            "interval": {
+              "low": -0.07662585551946212,
+              "high": 0.1404627931851524
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 8000
+          },
+          "before": 10362072.424804062,
+          "after": 11385097.478963733,
+          "change": {
+            "value": 1023025.0541596711,
+            "interval": {
+              "low": -173508.46347551377,
+              "high": 1767785.7956121012
+            }
+          },
+          "share": {
+            "value": 0.0987278424835962,
+            "interval": {
+              "low": -0.015915624911990243,
+              "high": 0.17479970173465925
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/memory.overhead",
+      "title": "The memory of the subject at the end of a run: the overhead over node-http, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "state": "waits",
+      "packages": [],
+      "conditions": [],
+      "points": []
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/cpu.request",
+      "title": "The CPU time of one request, net of the idle base, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "{core}·ms/{request}",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "idle",
+        "prober",
+        "subject.files"
+      ],
+      "state": "mixed",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 0.269108210426036,
+          "after": 0.17212221343688897,
+          "change": {
+            "value": -0.09698599698914703,
+            "interval": {
+              "low": -0.11142051588746009,
+              "high": -0.07557090255353317
+            }
+          },
+          "share": {
+            "value": -0.36039776280182834,
+            "interval": {
+              "low": -0.4096868081932146,
+              "high": -0.28484409647292863
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 1897.3665961010277
+          },
+          "before": 0.0669191984782952,
+          "after": 0.04482010782347064,
+          "change": {
+            "value": -0.022099090654824557,
+            "interval": {
+              "low": -0.02353684882302802,
+              "high": -0.02074626681456415
+            }
+          },
+          "share": {
+            "value": -0.330235435530392,
+            "interval": {
+              "low": -0.3481894764844766,
+              "high": -0.3125332098285246
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 36000
+          },
+          "before": 0.0177840310059318,
+          "after": 0.01939947275336961,
+          "change": {
+            "value": 0.0016154417474378117,
+            "interval": {
+              "low": 0.0013553650977249877,
+              "high": 0.0019055576597427583
+            }
+          },
+          "share": {
+            "value": 0.09083664704020067,
+            "interval": {
+              "low": 0.07586767726063455,
+              "high": 0.10799551032227485
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change."
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p50",
+      "title": "The median latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "prober",
+        "subject.files"
+      ],
+      "state": "mixed",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 0.09955727334890012,
+          "after": 0.24474362312486697,
+          "change": {
+            "value": 0.14518634977596684,
+            "interval": {
+              "low": 0.13180160516928555,
+              "high": 0.16441163677764561
+            }
+          },
+          "share": {
+            "value": 1.458319868475695,
+            "interval": {
+              "low": 1.3161438238988048,
+              "high": 1.6576647027361173
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 1816.590212458495
+          },
+          "before": 0.1084911994233723,
+          "after": 0.12058394689405408,
+          "change": {
+            "value": 0.012092747470681772,
+            "interval": {
+              "low": 0.011199593621940585,
+              "high": 0.012930773182862511
+            }
+          },
+          "share": {
+            "value": 0.1114629346431267,
+            "interval": {
+              "low": 0.10258103234708384,
+              "high": 0.11999198875788579
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 33000
+          },
+          "before": 5.289088381983527,
+          "after": 0.10507176698853125,
+          "change": {
+            "value": -5.184016614994996,
+            "interval": {
+              "low": -7.648015982000653,
+              "high": -4.227267887720024
+            }
+          },
+          "share": {
+            "value": -0.980134238757204,
+            "interval": {
+              "low": -0.9864787199476894,
+              "high": -0.9757911898446756
+            }
+          }
+        }
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change."
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p90",
+      "title": "The 90th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 0.5696942396370933,
+          "after": 0.5159332223656153,
+          "change": {
+            "value": -0.05376101727147797,
+            "interval": {
+              "low": -0.09633446628668908,
+              "high": -0.009635209708981685
+            }
+          },
+          "share": {
+            "value": -0.0943681953072315,
+            "interval": {
+              "low": -0.16085212779453428,
+              "high": -0.017683692206705723
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 1816.590212458495
+          },
+          "before": 0.2994048163659132,
+          "after": 0.16257898154926376,
+          "change": {
+            "value": -0.13682583481664945,
+            "interval": {
+              "low": -0.15069285268141488,
+              "high": -0.12321792910707945
+            }
+          },
+          "share": {
+            "value": -0.45699276477045636,
+            "interval": {
+              "low": -0.48120951451043587,
+              "high": -0.43178192222037387
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 33000
+          },
+          "before": 5.413334785548,
+          "after": 0.3664030208654826,
+          "change": {
+            "value": -5.046931764682517,
+            "interval": {
+              "low": -5.374381051938524,
+              "high": -4.832954575528552
+            }
+          },
+          "share": {
+            "value": -0.932314731051981,
+            "interval": {
+              "low": -0.9358115421190176,
+              "high": -0.9284812797131567
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/latency.p99",
+      "title": "The 99th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "ms",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 1000
+          },
+          "before": 1.4574928857365221,
+          "after": 0.5131596688685274,
+          "change": {
+            "value": -0.9443332168679948,
+            "interval": {
+              "low": -1.1335052412061413,
+              "high": -0.7848513110931501
+            }
+          },
+          "share": {
+            "value": -0.6479161758589238,
+            "interval": {
+              "low": -0.6931959476603663,
+              "high": -0.599275902448694
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 5744.562646538028
+          },
+          "before": 2.6415638357499533,
+          "after": 0.5820261310270373,
+          "change": {
+            "value": -2.059537704722916,
+            "interval": {
+              "low": -2.120193867756496,
+              "high": -1.9943114599071
+            }
+          },
+          "share": {
+            "value": -0.7796660738801351,
+            "interval": {
+              "low": -0.7869908993684156,
+              "high": -0.7704097534596452
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 33000
+          },
+          "before": 16.443294146781028,
+          "after": 3.0465732083759782,
+          "change": {
+            "value": -13.39672093840505,
+            "interval": {
+              "low": -17.06809810791035,
+              "high": -10.769106527032115
+            }
+          },
+          "share": {
+            "value": -0.8147224527408712,
+            "interval": {
+              "low": -0.8492324077637056,
+              "high": -0.7780387915520542
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/memory",
+      "title": "The memory of the subject at the end of a run, net of the idle base, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "idle",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 30538883.88404116,
+          "after": 503955.9860688948,
+          "change": {
+            "value": -30034927.897972267,
+            "interval": {
+              "low": -30088984.095422436,
+              "high": -29987210.95306014
+            }
+          },
+          "share": {
+            "value": -0.9834978911481357,
+            "interval": {
+              "low": -0.9852597838310552,
+              "high": -0.9819545853906254
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 1897.3665961010277
+          },
+          "before": 30682967.342916068,
+          "after": 703916.9983813107,
+          "change": {
+            "value": -29979050.34453476,
+            "interval": {
+              "low": -30023219.650171094,
+              "high": -29826522.327913865
+            }
+          },
+          "share": {
+            "value": -0.9770583793114187,
+            "interval": {
+              "low": -0.9777698460506751,
+              "high": -0.9728369275426667
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 36000
+          },
+          "before": 31470962.818902645,
+          "after": 1284428.239279712,
+          "change": {
+            "value": -30186534.57962293,
+            "interval": {
+              "low": -30357418.177731235,
+              "high": -30003013.27121694
+            }
+          },
+          "share": {
+            "value": -0.959186878181298,
+            "interval": {
+              "low": -0.9615664076210048,
+              "high": -0.956712340465308
+            }
+          }
+        }
+      ]
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/memory.high",
+      "title": "The highest memory of the subject in a run, net of the idle base, on the CPU Intel(R) Xeon(R) 6975P-C",
+      "unit": "B",
+      "packages": [
+        {
+          "name": "harness",
+          "before": "0.16.23",
+          "after": "0.16.47"
+        },
+        {
+          "name": "lag",
+          "before": null,
+          "after": "0.6.3"
+        }
+      ],
+      "conditions": [
+        "duration",
+        "idle",
+        "prober",
+        "subject.files"
+      ],
+      "state": "smaller",
+      "points": [
+        {
+          "load": {
+            "rate": 100
+          },
+          "before": 31518231.709352527,
+          "after": 1185228.4707200527,
+          "change": {
+            "value": -30333003.238632474,
+            "interval": {
+              "low": -30373501.28272231,
+              "high": -30277800.61256287
+            }
+          },
+          "share": {
+            "value": -0.9623954642617735,
+            "interval": {
+              "low": -0.9643021315208086,
+              "high": -0.9605051544608585
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 1897.3665961010277
+          },
+          "before": 31653718.5437105,
+          "after": 1338444.31261364,
+          "change": {
+            "value": -30315274.23109686,
+            "interval": {
+              "low": -30375078.132365294,
+              "high": -30053470.74949777
+            }
+          },
+          "share": {
+            "value": -0.9577160480919362,
+            "interval": {
+              "low": -0.9587865120545899,
+              "high": -0.9501555468819998
+            }
+          }
+        },
+        {
+          "load": {
+            "rate": 36000
+          },
+          "before": 32382376.997103132,
+          "after": 1877195.0249554743,
+          "change": {
+            "value": -30505181.97214766,
+            "interval": {
+              "low": -30772619.29701729,
+              "high": -30339506.135615166
+            }
+          },
+          "share": {
+            "value": -0.9420303511035214,
+            "interval": {
+              "low": -0.9493716922817076,
+              "high": -0.9386286482275581
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

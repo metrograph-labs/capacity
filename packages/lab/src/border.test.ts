@@ -1,6 +1,6 @@
 import { formOf, catalogForm, type Law } from "@mark1russell7/capacity";
 import { describe, expect, it } from "vitest";
-import { BORDER_FORMAT, agreementSummaryOf, borderLawsOf, borderOf, borderPathOf, borderSummaryOf, borderWeightsOf, overheadAgreementOf, type BorderWeights, type ServiceParts } from "./border.ts";
+import { BORDER_FORMAT, agreementSummaryOf, borderLawsOf, borderOf, borderPathOf, borderSummaryOf, borderWeightsOf, overheadAgreementOf, unlikeConditions, type BorderWeights, type ServiceParts } from "./border.ts";
 import { CASE_LEVELS } from "./case.ts";
 import { EPYC, runOf, wave } from "./law-fixtures.ts";
 import { PART_LADDERS, unitsOf, type PartId } from "./parts.ts";
@@ -92,25 +92,39 @@ describe("the cost of the runner from its parts and from its pairs", () => {
 
   it("agrees when the pairs give the cost of the request less the bare request, and it does not agree for a part that is counted two times", () => {
     // the request with no part is 300 us, thus a bare request of 220 us leaves 80 us
-    const { agreements, missing, problems } = overheadAgreementOf(weights, [rateLaw(BARE, 220), rateLaw(PAIRS, 80)]);
-    expect([missing, problems]).toEqual([[], []]);
+    const { agreements, unlike, missing, problems } = overheadAgreementOf(weights, [...ladders, rateLaw(BARE, 220), rateLaw(PAIRS, 80)]);
+    expect([unlike, missing, problems]).toEqual([[], [], []]);
     expect(agreements).toMatchObject([{ cpu: EPYC, agrees: true, laws: [BARE, PAIRS] }]);
     const [own] = agreements;
     expect(own!.parts.value).toBeCloseTo(80, 6);
     expect(own!.overhead.value).toBeCloseTo(80, 6);
     // one round each second is a hundredth of a round for each of 100 requests
     expect(own!.loops.value).toBeCloseTo(TRUE.loop / 100, 6);
-    expect(agreementSummaryOf({ agreements, missing, problems })).toContain("| agrees |");
-    const twice = overheadAgreementOf(weights, [rateLaw(BARE, 220), rateLaw(PAIRS, 160)]);
+    expect(agreementSummaryOf({ agreements, unlike, missing, problems })).toContain("| agrees |");
+    const twice = overheadAgreementOf(weights, [...ladders, rateLaw(BARE, 220), rateLaw(PAIRS, 160)]);
     expect(twice.agreements).toMatchObject([{ agrees: false }]);
     expect(agreementSummaryOf(twice)).toContain("| does not agree |");
   });
 
   it("names the laws that a CPU model does not have, and gives a problem for a law that has no value at the rate of the parts", () => {
-    expect(overheadAgreementOf(weights, [rateLaw(BARE, 220)])).toEqual({ agreements: [], missing: [{ cpu: EPYC, laws: [PAIRS] }], problems: [] });
+    expect(overheadAgreementOf(weights, [...ladders, rateLaw(BARE, 220)])).toEqual({ agreements: [], unlike: [], missing: [{ cpu: EPYC, laws: [PAIRS] }], problems: [] });
     expect(agreementSummaryOf(overheadAgreementOf(weights, []))).toContain("These laws are missing");
     const few = { ...rateLaw(PAIRS, 80), replicates: [] };
-    expect(overheadAgreementOf(weights, [rateLaw(BARE, 220), few])).toMatchObject({ agreements: [], problems: [{ code: "law", path: PAIRS }] });
+    expect(overheadAgreementOf(weights, [...ladders, rateLaw(BARE, 220), few])).toMatchObject({ agreements: [], problems: [{ code: "law", path: PAIRS }] });
+  });
+
+  it("gives no agreement for a law with another duration, and names that condition", () => {
+    // a run of 1 s divides its fixed CPU time by 100 requests, and a run of 4 s divides it by 400
+    const timed = (law: Law, seconds: number, idle?: "net"): Law => ({ ...law, conditions: { ...law.conditions, duration: { value: seconds, unit: "s" }, ...(idle === undefined ? {} : { idle }) } });
+    const long = ladders.map((law) => timed(law, 4));
+    const result = overheadAgreementOf(weights, [...long, timed(rateLaw(BARE, 220), 4), timed(rateLaw(PAIRS, 80), 1)]);
+    expect(result).toEqual({ agreements: [], unlike: [{ cpu: EPYC, law: PAIRS, conditions: ["duration"] }], missing: [], problems: [] });
+    expect(agreementSummaryOf(result)).toContain("These conditions are not the same: duration.");
+    // a net value holds no fixed CPU time, thus the duration is free when the two laws are net
+    const [ladder] = ladders as [Law];
+    expect(unlikeConditions(timed(ladder, 4, "net"), timed(rateLaw(PAIRS, 80), 1, "net"))).toEqual([]);
+    expect(unlikeConditions(timed(ladder, 4), timed(rateLaw(PAIRS, 80), 1, "net"))).toEqual(["duration", "idle"]);
+    expect(unlikeConditions(ladder, { ...ladder, conditions: { ...ladder.conditions, class: "rate", base: "node-http", "base.files": "a digest", "subject.files": "other" } })).toEqual([]);
   });
 
   it("reads the ladders of two fits with one harness, and no law of another harness", () => {
