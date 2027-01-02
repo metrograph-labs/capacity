@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -356,6 +356,88 @@ describe("the value of a cell under a law of the watch block with spikes (CAP-11
   });
 });
 
+/** These jobs are the jobs of the second look: the runs of the CI run 61, with the head at the commit HEAD. */
+const secondJobsOf = (count = 5, change: (record: StartRecord, job: number) => StartRecord = (record) => record) => startJobsOf(count, 61, (record, job) => change({ ...record, case: ARMED }, job));
+
+/** This function gives the record with an A/A copy `part` above or below the head in turn: the noise band of its paired claim is then too wide for a decision. */
+const noisy = (record: StartRecord, part = 0.03): StartRecord => scaled(record, ["main~aa"], null, "live", (round) => (round % 2 === 0 ? 1 + part : 1 - part));
+
+/** This function gives the record with each live heap changed by a seeded part, at most `part` up or down: the noise of a runner. */
+const shaken = (record: StartRecord, seed: string, part: number): StartRecord => {
+  const r = random(seed);
+  const arms = [...new Set(record.readings.map((each) => each.arm))];
+  return scaled(record, arms, null, "live", () => 1 + part * (2 * r.next() - 1));
+};
+
+/** These jobs are the first look of a head equal to its base, with one noisy runner: the job 1. */
+const oneNoisyJob = () => headJobsOf(5, (record, job) => (job === 1 ? shaken(record, "the noisy runner", 0.06) : record));
+
+describe("the second look of the start gate (CAP-145)", () => {
+  const FIRST = { commit: HEAD, looks: 2 };
+  const EARLIER_LINE = "This look is a later look. Its paired claims also read the 5 runs of the earlier looks.";
+  const AGAIN_LINE = "Only the noise of the paired claims stops the decision. The next look measures new runs, and it decides the gate.";
+
+  it("starts only when the noise of the paired claims alone stops the first look", () => {
+    const first = startGateOf(LIMITS, PLAN, headJobsOf(5, (record) => noisy(record)), FIRST);
+    expect([first.outcome, first.again]).toEqual(["no-read", true]);
+    expect(startGateSummaryOf(first)).toContain(AGAIN_LINE);
+    // A gate of one look has no next look.
+    const only = startGateOf(LIMITS, PLAN, headJobsOf(5, (record) => noisy(record)), { commit: HEAD });
+    expect([only.outcome, only.again]).toEqual(["no-read", undefined]);
+    expect(startGateSummaryOf(only)).not.toContain(AGAIN_LINE);
+    // A pass, a block, a lost run and a record of another commit need no new runs.
+    const pass = startGateOf(LIMITS, PLAN, headJobsOf(), FIRST);
+    expect([pass.outcome, pass.again, pass.earlier]).toEqual(["pass", undefined, undefined]);
+    const block = startGateOf(LIMITS, PLAN, headJobsOf(5, (record, job) => (job >= 2 ? withReading(noisy(record), "live-1844", "live", quantity(200_000_000, "B")) : noisy(record))), FIRST);
+    expect([block.outcome, block.again]).toEqual(["block", undefined]);
+    const lost = startGateOf(LIMITS, PLAN, headJobsOf(3), FIRST);
+    expect([lost.outcome, lost.again]).toEqual(["no-read", undefined]);
+    const other = startGateOf(LIMITS, PLAN, [...headJobsOf(5, (record) => noisy(record)), ...startJobsOf(1, 62)], FIRST);
+    expect(other.findings.map((each) => each.run)).toEqual(["62/1/1", null]);
+    expect([other.outcome, other.again]).toEqual(["no-read", undefined]);
+  });
+
+  it("decides the paired claims with the runs of both looks, and reads the ceilings in the new runs only", () => {
+    const earlier = oneNoisyJob();
+    const first = startGateOf(LIMITS, PLAN, earlier, FIRST);
+    expect([first.outcome, first.again]).toEqual(["no-read", true]);
+    const second = startGateOf(LIMITS, PLAN, secondJobsOf(), { ...FIRST, earlier: [earlier] });
+    expect([second.outcome, second.again]).toEqual(["pass", undefined]);
+    expect(second.runs.map((each) => each.id)).toEqual([1, 2, 3, 4, 5].map((job) => `61/${job}/1`));
+    expect(second.earlier?.map((each) => each.id)).toEqual([1, 2, 3, 4, 5].map((job) => `60/${job}/1`));
+    expect(new Set(second.uses.map((each) => each.run.slice(0, 3)))).toEqual(new Set(["61/"]));
+    expect(startGateSummaryOf(second)).toContain(EARLIER_LINE);
+    // A head 3 % above its base in both looks is beyond the limit, also with noise in the first look.
+    const grown = (record: StartRecord): StartRecord => scaled(record, ["main", "main~aa"], "routes-40000", "live", () => 1.03);
+    const beyond = startGateOf(LIMITS, PLAN, secondJobsOf(5, grown), { ...FIRST, earlier: [headJobsOf(5, grown)] });
+    expect([beyond.outcome, beyond.pairs[0]?.outcome, beyond.again]).toEqual(["block", "beyond", undefined]);
+  });
+
+  it("gives no read and no third look when the noise stops both looks", () => {
+    const second = startGateOf(LIMITS, PLAN, secondJobsOf(5, (record) => noisy(record)), { ...FIRST, earlier: [headJobsOf(5, (record) => noisy(record))] });
+    expect([second.outcome, second.again]).toEqual(["no-read", undefined]);
+    expect(second.findings.map((each) => each.message)).toEqual([`The paired claim of start.live cannot decide. ${second.pairs[0]?.reason}`]);
+  });
+
+  it("shares one error budget between the looks: a look of two has a wider band than the one look of a gate", () => {
+    const jobs = headJobsOf(10, (record, job) => shaken(record, `job ${job}`, 0.008));
+    const bounds = (looks: number): readonly number[] => startGateOf(LIMITS, PLAN, jobs, { commit: HEAD, looks }).pairs[0]!.points.map((each) => each.bound!);
+    const one = bounds(1);
+    const two = bounds(2);
+    expect(one.length).toBeGreaterThan(0);
+    for (const [place, bound] of two.entries()) expect(bound).toBeGreaterThan(one[place]!);
+  });
+
+  it("gives no read for a run that is in both looks, and refuses a count of looks that leaves no look", () => {
+    const twice = startGateOf(LIMITS, PLAN, headJobsOf(), { ...FIRST, earlier: [headJobsOf(1)] });
+    expect(twice.outcome).toBe("no-read");
+    expect(twice.findings[0]).toEqual({ kind: "no-read", run: "60/1/1", point: null, message: "The run 60/1/1 is in the records two times." });
+    expect(twice.again).toBeUndefined();
+    for (const looks of [0, 1.5, Number.NaN]) expect(() => startGateOf(LIMITS, PLAN, headJobsOf(), { commit: HEAD, looks })).toThrow(RangeError);
+    expect(() => startGateOf(LIMITS, PLAN, secondJobsOf(), { commit: HEAD, earlier: [headJobsOf()] })).toThrow("The gate has 1 looks, and the jobs of 1 earlier looks leave no look.");
+  });
+});
+
 describe("the records of an earlier attempt", () => {
   it("give the finding earlier and the same outcome, and the summary tells it first", () => {
     const fresh = startGateOf(LIMITS, PLAN, headJobsOf(), { commit: HEAD, attempt: 1 });
@@ -403,4 +485,35 @@ describe("the command of the start gate", () => {
       rmSync(folder, { recursive: true, force: true });
     }
   }, COMMAND_TIME);
+
+  it("writes again=true for a second look and passes, and the second look decides with the runs of both", () => {
+    const folder = mkdtempSync(join(tmpdir(), "capacity-start-looks-"));
+    try {
+      const limits = join(folder, "limits.json");
+      writeFileSync(limits, JSON.stringify(LIMITS));
+      const out = join(folder, "output");
+      const run = (runs: string, ...more: string[]) => {
+        writeFileSync(out, "");
+        const args = [COMMAND, "gate", "--limits", limits, "--runs", join(folder, runs), "--commit", HEAD, "--looks", "2", ...more];
+        const { status, stdout, stderr } = spawnSync(process.execPath, args, { encoding: "utf8", env: { ...process.env, GITHUB_STEP_SUMMARY: "" } });
+        return { status, stdout, stderr, output: readFileSync(out, "utf8") };
+      };
+      writeStartJobs(join(folder, "noisy"), oneNoisyJob());
+      writeStartJobs(join(folder, "pass"), headJobsOf());
+      writeStartJobs(join(folder, "block"), headJobsOf(5, (record) => scaled(record, ["main", "main~aa"], "routes-40000", "live", () => 1.03)));
+      writeStartJobs(join(folder, "second"), secondJobsOf());
+      writeStartJobs(join(folder, "second-noisy"), secondJobsOf(5, (record) => noisy(record)));
+      expect(run("noisy", "--again-out", out)).toMatchObject({ status: 0, stderr: "", output: "again=true\n" });
+      expect(run("pass", "--again-out", out)).toMatchObject({ status: 0, output: "again=false\n" });
+      expect(run("block", "--again-out", out)).toMatchObject({ status: 1, output: "again=false\n" });
+      // With no output, no job can start the second look. Then a no read fails the command.
+      expect(run("noisy")).toMatchObject({ status: 1, output: "" });
+      const second = run("second", "--earlier", join(folder, "noisy"));
+      expect([second.status, second.stderr]).toEqual([0, ""]);
+      expect(second.stdout).toContain("in 5 runs: pass");
+      expect(run("second-noisy", "--earlier", join(folder, "noisy")).status).toBe(1);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }, 2 * COMMAND_TIME);
 });

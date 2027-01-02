@@ -10,6 +10,7 @@ import { quantity } from "@mark1russell7/quantity";
 import { afterEach, describe, expect, it } from "vitest";
 import { ROOT } from "./pull-plan.ts";
 import { COMMAND_TIME, START_GATE_PLAN, startJobsOf, startLimitJobsOf, writeStartJobs } from "./start-fixtures.ts";
+import type { StartGate } from "./start-gate.ts";
 import { startCaseOf, startLimitsOf } from "./start-limits.ts";
 import { pinnedCommitOf } from "./start-pin.ts";
 import { withArmCommit } from "./plan.ts";
@@ -128,7 +129,7 @@ describe("the limits that the start gate of an app reads (start-gate.yml)", () =
 
   it("checks out this repository at the pin of the app in each job", () => {
     expect(text).toContain("\n  CAPACITY: ${{ inputs.capacity || github.sha }}\n");
-    expect(checkouts.map(({ job }) => job)).toEqual(["plan", "lab", "gate"]);
+    expect(checkouts.map(({ job }) => job)).toEqual(["plan", "lab", "gate", "lab-again", "gate-again"]);
     for (const { ref } of checkouts) expect(ref).toBe("${{ env.CAPACITY }}");
   });
 
@@ -163,6 +164,7 @@ describe("the limits that the start gate of an app reads (start-gate.yml)", () =
     };
     const before = gate();
     expect([before.status, before.text]).toEqual([0, expect.stringContaining("in 5 runs: pass")]);
+    expect(before.output).toBe("again=false\n");
 
     // The new limits are on main, and the app still has its pin: the gate gives the same verdict.
     const second = commit(200_000_000);
@@ -175,6 +177,35 @@ describe("the limits that the start gate of an app reads (start-gate.yml)", () =
     expect(pin()).toBe(second);
     const after = gate();
     expect([after.status, after.text]).toEqual([1, expect.stringContaining("above the budget of the app\\, 200000000 B")]);
+  });
+
+  it("starts the second look only for a gate that writes again=true, and its runs and records have names of their own", () => {
+    const jobs = new Map(parseWorkflow("start-gate.yml", text).jobs.map((job) => [job.id, job]));
+    const second = "${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.again == 'true' }}";
+    expect(text.split("\n").filter((line) => line.trim() === `if: ${second}`)).toHaveLength(2);
+    expect(text).toContain("\n      again: ${{ steps.gate.outputs.again }}\n");
+    const namesOf = (job: string, action: string, key: string): readonly (string | undefined)[] => (jobs.get(job)?.steps ?? []).filter((step) => step.uses === action).map((step) => step.with[key]);
+    const first = "lab-${{ matrix.plan }}-${{ matrix.run }}-${{ github.run_attempt }}";
+    expect(namesOf("lab", "actions/upload-artifact", "name")).toEqual([first]);
+    expect(namesOf("lab-again", "actions/upload-artifact", "name")).toEqual([`lab-again-${first.slice("lab-".length)}`]);
+    // The pattern of the first look does not match a record of the second look: no plan has the name "again".
+    expect(namesOf("gate", "actions/download-artifact", "pattern")).toEqual(["lab-${{ needs.plan.outputs.plan }}-*"]);
+    expect(namesOf("gate-again", "actions/download-artifact", "pattern")).toEqual(["lab-${{ needs.plan.outputs.plan }}-*", "lab-again-${{ needs.plan.outputs.plan }}-*"]);
+  });
+
+  it("decides the second look with the records of both looks", { timeout: COMMAND_TIME }, () => {
+    const temp = makeFolder();
+    const armed = startCaseOf(withArmCommit(START_GATE_PLAN, { arm: "main", commit: HEAD }), START_GATE_PLAN.cases[0]!.id);
+    for (const [folder, run] of [["first-records", 60], ["start-records", 61]] as const) writeStartJobs(join(temp, folder), startJobsOf(5, run, (record) => ({ ...record, case: armed })));
+    const checkout = makeFolder();
+    mkdirSync(join(checkout, LIMITS), { recursive: true });
+    writeFileSync(join(checkout, LIMITS, START), limitsText(400_000_000));
+    const script = scriptOf("start-gate.yml", "gate-again", "The start gate after the second look").replaceAll("packages/lab/src/start-gate.main.ts", join(ROOT, "packages/lab/src/start-gate.main.ts"));
+    const record = join(checkout, "start-gate.record.json");
+    const ran = runScript(script, checkout, { EARLIER: join(temp, "first-records"), RECORDS: join(temp, "start-records"), COMMIT: HEAD, BASE: "", COUNT: "5", LIMITS: START, ACCEPT: "false", START_MAIN: "main", RECORD: record });
+    expect([ran.status, ran.text, ran.output]).toEqual([0, expect.stringContaining("in 5 runs: pass"), ""]);
+    const { gate } = JSON.parse(readFileSync(record, "utf8")) as { readonly gate: StartGate };
+    expect(gate.earlier?.map((each) => each.id)).toEqual([1, 2, 3, 4, 5].map((job) => `60/${job}/1`));
   });
 });
 
