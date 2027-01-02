@@ -4,8 +4,9 @@ import "@mark1russell7/site-pages/scroll-cue.css";
 import { curveChart, historyChart, scrolled, stackChart, stepChart, type StepChart } from "./chart.ts";
 import { CELL_STATES, coverage, cpuIdOf, cpuModels, cpuName, dispatchText, familyOf, goalCells, kneeRuleOf, nextItem, tally, type Cell, type SubjectMatrix } from "./coverage.ts";
 import { amountText, curveOf, significant as amount, unitWords } from "./curves.ts";
-import { COMPOSITIONS, LAWS, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
+import { COMPOSITIONS, LAWS, PARTS_FILES, PLANS, REACHES, loadLaw, loadLaws } from "./data.ts";
 import { historyOf } from "./history.ts";
+import { partCards, type PartChart } from "./parts-view.ts";
 import { reachRows } from "./reach.ts";
 import {
   DEFAULT_SETTING,
@@ -321,6 +322,51 @@ whenNear(stacks, () => {
   loadStacks();
 });
 
+const partsBox = byId<HTMLDivElement>("parts");
+
+/** This function gives the chart of a part. A law loads its file, and the chart then takes the place of the text. */
+const partFigure = (chart: PartChart): HTMLElement => {
+  const box = make("div", "part-chart");
+  box.append(make("h4", "", chart.title));
+  if (chart.kind === "curve") {
+    box.append(curveChart(chart.curve, chart.title));
+    return box;
+  }
+  const wait = make("p", "quiet", "The law file loads.");
+  box.append(wait);
+  loadLaw(chart.law).then(
+    (law) => {
+      const curve = curveOf(law, undefined);
+      wait.replaceWith(typeof curve === "string" ? make("p", "quiet", curve) : curveChart({ ...curve, noKnee: chart.caption }, chart.law.title));
+    },
+    (error: unknown) => {
+      wait.textContent = `The law file did not load: ${String(error)}`;
+    },
+  );
+  return box;
+};
+
+/** This function shows the card of each part of the runner and of their sum on a CPU model. A card with no run has only its text. */
+const showParts = (cpu: string): void => {
+  partsBox.replaceChildren(
+    ...partCards(PARTS_FILES, LAWS, cpu).map(({ title, text, charts }) => {
+      const card = make("article", "stack part-card");
+      card.append(make("h3", "", title), make("p", charts.length === 0 ? "quiet" : "", text), ...charts.map(partFigure));
+      return card;
+    }),
+  );
+};
+
+// The laws of the parts load when their section comes near the screen, not before.
+let partsSeen = false;
+const loadParts = (): void => {
+  if (partsSeen) showParts(select.value);
+};
+whenNear(partsBox, () => {
+  partsSeen = true;
+  loadParts();
+});
+
 const scaleBox = byId<HTMLDivElement>("scale");
 const scaleSubject = byId<HTMLSelectElement>("scale-subject");
 // A subject with one load has no choice of the level, thus its box is hidden.
@@ -544,6 +590,7 @@ const render = (): void => {
   showMatrices(matrices);
   showReaches(select.value);
   loadStacks();
+  loadParts();
   loadScale();
 };
 

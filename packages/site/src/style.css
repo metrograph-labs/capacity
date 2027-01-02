@@ -637,6 +637,21 @@ select {
   font-size: 1rem;
 }
 
+/* The cards of the parts of the runner: each part has its charts one below the other, thus the bands of the parts stay apart. */
+.part-card {
+  min-width: 0;
+}
+
+.part-card p {
+  margin: 0 0 0.5rem;
+}
+
+.part-chart h4 {
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
 .curve-legend {
   display: flex;
   flex-wrap: wrap;

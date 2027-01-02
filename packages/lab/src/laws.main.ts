@@ -28,6 +28,9 @@
  * - When a CPU model has a law of each part, the command writes the weights of the stability border into `<out>/<subject>/border/<cpu>.border.json` (`borderWeightsOf`).
  *   The laws of the parts can come from this fit and from the folder `--before`. The summary then compares the cost of the runner from its
  *   parts with the cost from the pairs of the plan `overhead` (`overheadAgreementOf`). A cost that does not agree is a fact, not a problem.
+ * - For each CPU model with a law of a part, the command writes the file `<out>/<subject>/parts/<cpu>.parts.json` (`partsFilesOf`).
+ *   A new law of a part or of the overhead gives a new file, and the other laws come from the folder `--before`.
+ *   It has the costs, their predictions and their sum, and the page of the site reads it. The summary names the cost that no law of a part holds.
  * - A noise floor with no limit gets its limit in the summary, from 5 floor jobs or more (`floorLimitsOf`).
  * - `history` adds the history to each law file of a folder that has the points of its fit and no history. It fits no new law.
  * - `refit` fits each law `--law` again from the points of its own file (`refitLaw`), and writes the file. It needs no Lab run.
@@ -62,6 +65,7 @@ import { CPU_IDS, lawsOf, lawsSummaryOf, type LawsOptions, type LawsProblem } fr
 import { readPlans, type Plan } from "./plan.ts";
 import { lawFormsOf, refitLaw, type RefitOptions } from "./refit.ts";
 import { startLawsOf } from "./start-laws.ts";
+import { partsFilesOf, partsSumSummaryOf } from "./parts-sum.ts";
 import { partCostsOf, partSummaryOf } from "./parts.ts";
 import { TOGETHER_PLAN, togetherOf, togetherSummaryOf } from "./together.ts";
 
@@ -154,14 +158,19 @@ const fit = (args: readonly string[]): void => {
   const parts = partCostsOf(fresh);
   if (parts.costs.length + parts.problems.length > 0) summaries.push(partSummaryOf(parts));
   failed ||= parts.problems.length > 0;
+  const writeData = (path: string, value: object): void => {
+    const file = join(out, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+  };
+  const { files, sums } = partsFilesOf(fresh, catalog);
+  for (const [path, value] of files) writeData(path, value);
+  if (files.size > 0) summaries.push(partsSumSummaryOf(sums));
+  failed ||= sums.problems.length > 0;
   if (parts.costs.length > 0) {
     const read = borderLawsOf(fresh, catalog);
     const border = borderWeightsOf(read);
-    for (const weights of border.weights) {
-      const file = join(out, borderPathOf(weights));
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, `${JSON.stringify(weights, null, 2)}\n`);
-    }
+    for (const weights of border.weights) writeData(borderPathOf(weights), weights);
     failed ||= border.problems.length > 0;
     summaries.push(borderSummaryOf(border));
     if (border.weights.length > 0) {

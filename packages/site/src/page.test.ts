@@ -23,6 +23,14 @@ describe("the home page", () => {
     for (const id of ["reaches", "scale-log", "scale-log-box", "scale-incidents", "scale-incidents-box"]) expect(page).toContain(`id="${id}"`);
   });
 
+  it("has the section of the parts of the runner, with no number before the page reads a parts file", () => {
+    const section = /<section aria-labelledby="parts-title">([\s\S]*?)<\/section>/.exec(page)?.[1] ?? "";
+    expect(section).toContain('id="parts"');
+    const texts = [...section.matchAll(/>([^<]*)/g)].map((match) => match[1] ?? "");
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) expect(text).not.toMatch(/\d/);
+  });
+
   it("has the parts of the coverage view: the percent, the CPU model, the bars, the legend and the matrices", () => {
     for (const id of ["percent", "done-text", "cpu", "bars", "matrices"]) expect(page).toContain(`id="${id}"`);
     expect(page).toContain("How much of the goal is done");

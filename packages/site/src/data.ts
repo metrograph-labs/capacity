@@ -1,5 +1,6 @@
 import type { Composition, KneeRule, Law } from "@mark1russell7/capacity";
 import type { LawEntry, PlanEntry } from "./coverage.ts";
+import type { PartsFile } from "./parts-view.ts";
 import type { ReachFile } from "./reach.ts";
 
 // Each glob imports one field of each law file. The build keeps only these fields in the page, and not the replicates.
@@ -80,6 +81,14 @@ const reachFiles = import.meta.glob<ReachFile>("../../capacity/limits/*.reach.js
 export const REACHES: readonly ReachFile[] = Object.keys(reachFiles)
   .sort()
   .map((path) => reachFiles[path]!);
+
+// A parts file is small: the cost of one unit of each part of the runner, and the sum. The fit of the lab writes it beside the laws.
+const partsFiles = import.meta.glob<PartsFile>("../../capacity/laws/**/*.parts.json", { eager: true, import: "default" });
+
+/** These files are the parts files of the catalog, in the order of their paths. The list is empty before the first run of the parts. */
+export const PARTS_FILES: readonly PartsFile[] = Object.keys(partsFiles)
+  .sort()
+  .map((path) => partsFiles[path]!);
 
 /** This function loads the whole law files with the ids, with their replicates. An id with no law file gives an error. */
 export const loadLaws = async (ids: readonly string[]): Promise<readonly Law[]> =>

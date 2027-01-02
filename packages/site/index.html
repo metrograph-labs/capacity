@@ -46,6 +46,12 @@
     <div id="stacks" class="stacks"><p class="quiet">The law files of the charts load.</p></div>
   </section>
 
+  <section aria-labelledby="parts-title">
+    <h2 id="parts-title">The cost of each part of the runner</h2>
+    <p class="note">The runner has loops, checks, limiters and retries. Each part has its own law, and the band is the interval of the law. The last card adds the parts and compares them with the measured cost of the runner.</p>
+    <div id="parts" class="stacks parts"></div>
+  </section>
+
   <section aria-labelledby="scale-title">
     <h2 id="scale-title">How many instances a load needs</h2>
     <p class="note">Set the size of one instance, then move the load. The page finds the lowest count of instances that keeps each resource below its headroom. The laws give the count and its interval.</p>

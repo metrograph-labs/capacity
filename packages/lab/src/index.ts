@@ -194,6 +194,7 @@ export {
   borderSummaryOf,
   borderWeightsOf,
   overheadAgreementOf,
+  unlikeConditions,
   type AgreementResult,
   type OverheadAgreement,
   type Border,
@@ -203,7 +204,24 @@ export {
   type Term,
   type Weight,
 } from "./border.ts";
-export { PART_LADDERS, PART_RATE, partCostsOf, partSummaryOf, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
+export {
+  ADMITTED_PATH,
+  COUNTED_TWICE,
+  FALLING_COST,
+  PARTS_FORMAT,
+  PARTS_SUFFIX,
+  SERVICE_UNITS,
+  partsFilesOf,
+  partsSumOf,
+  partsSumSummaryOf,
+  type PartRead,
+  type PartsFile,
+  type PartsFiles,
+  type PartsSum,
+  type PartsSumResult,
+  type SumPoint,
+} from "./parts-sum.ts";
+export { PART_LADDERS, PART_PREDICTIONS, PART_RATE, holdsPrediction, partCostsOf, partSummaryOf, type CostPrediction, type PartCost, type PartCosts, type PartId, type PartLadder } from "./parts.ts";
 export { LADDERS, RATE_LADDER, TOGETHER_DESIGN, TOGETHER_GRID, TOGETHER_PLAN, togetherOf, togetherSummaryOf, type Ladder, type Together, type TogetherResult } from "./together.ts";
 export { filesOf, runOf, summaryOf, timePlan, utcOf, type Environment, type TimeOptions } from "./timed.ts";
 export { recordProblems, type Check, type CheckProblem, type CheckProblemCode, type Verdict } from "./verdict.ts";
