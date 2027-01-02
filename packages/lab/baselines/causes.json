@@ -1,1 +1,9 @@
-{}
+{
+  "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package.",
+  "node-http-service/overhead/xeon-6975p-c/latency.p99.overhead": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package.",
+  "node-http-service/overhead/xeon-6975p-c/loop.busy.overhead": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package.",
+  "node-http-service/overhead/xeon-6975p-c/loop.lag.max.overhead": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package.",
+  "node-http-service/overhead/xeon-6975p-c/memory.high.overhead": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package.",
+  "node-http/rate/xeon-6975p-c/cpu.request": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change.",
+  "node-http/rate/xeon-6975p-c/latency.p50": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change."
+}

@@ -788,7 +788,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
     },
     {
       "law": "node-http-service/overhead/xeon-6975p-c/latency.p50.overhead",
@@ -1061,7 +1062,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
     },
     {
       "law": "node-http-service/overhead/xeon-6975p-c/loop.busy.overhead",
@@ -1154,7 +1156,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
     },
     {
       "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.max.overhead",
@@ -1241,7 +1244,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
     },
     {
       "law": "node-http-service/overhead/xeon-6975p-c/loop.lag.mean.overhead",
@@ -1422,7 +1426,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The service went from 0.11.8 to 0.15.8 and the harness from 0.16.23 to 0.16.47 between the two runs, so the change is not of one package."
     },
     {
       "law": "node-http-service/overhead/xeon-6975p-c/memory.overhead",
@@ -1520,7 +1525,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change."
     },
     {
       "law": "node-http/rate/xeon-6975p-c/latency.p50",
@@ -1608,7 +1614,8 @@
             }
           }
         }
-      ]
+      ],
+      "cause": "The cause is not known. CAP-146 finds it. The harness went from 0.16.23 to 0.16.47 and a run went from 1 s to 4 s between the two runs, so the two laws do not compare one change."
     },
     {
       "law": "node-http/rate/xeon-6975p-c/latency.p90",
