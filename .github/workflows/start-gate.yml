@@ -5,6 +5,9 @@
 # - The gate fails when the head passes a ceiling that its base holds, when the head passes a paired limit against its base
 #   (START_PAIRED_LIMITS of start-gate.ts), when a child does not fit the target, and when the records cannot decide.
 #   A no read is not a pass.
+# - The gate has two looks (CAP-145). When only the noise of the paired claims stops the first look, the job lab-again
+#   measures the same count of new runs, and the job gate-again decides with the runs of both looks. The two looks share
+#   one error budget. Each other no read fails at the first look.
 # - When the base also passes a ceiling, main moved: the gate tells a drift, it does not block, and the limits need a new derivation.
 # - The input accept accepts a change of the start: a limit that the head passes does not block, and the summary tells it.
 # - Each budget of a limits file is an absolute ceiling at the points that it names. The app sets it (CAP-131). A head that passes it blocks on any base,
@@ -129,6 +132,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
+      second: ${{ steps.plan.outputs.second }}
       plan: ${{ steps.plan.outputs.plan }}
       arm: ${{ steps.plan.outputs.arm }}
       base: ${{ steps.plan.outputs.base }}
@@ -179,6 +183,10 @@ jobs:
           matrix=$(node packages/lab/src/timed.main.ts plan --event workflow_dispatch --plans "$id" --runs "$runs" "${arms[@]}")
           echo "$matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          # the runs of the second look have the next numbers, thus no two runs of the gate have one id
+          later="[$(seq -s, "$((COUNT + 1))" "$((2 * COUNT))")]"
+          second=$(node packages/lab/src/timed.main.ts plan --event workflow_dispatch --plans "$id" --runs "$later" "${arms[@]}")
+          echo "second=$second" >> "$GITHUB_OUTPUT"
           echo "plan=$id" >> "$GITHUB_OUTPUT"
           echo "arm=$arm" >> "$GITHUB_OUTPUT"
           echo "base=$base" >> "$GITHUB_OUTPUT"
@@ -242,6 +250,8 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.gate != false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      again: ${{ steps.gate.outputs.again }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -259,7 +269,9 @@ jobs:
         with:
           pattern: lab-${{ needs.plan.outputs.plan }}-*
           path: ${{ runner.temp }}/start-records
+      # a gate that only the noise of its paired claims stops writes again=true, and this job passes: the second look decides
       - name: The start gate
+        id: gate
         env:
           RECORDS: ${{ runner.temp }}/start-records
           COMMIT: ${{ inputs.commit }}
@@ -270,7 +282,7 @@ jobs:
           # the default branch of the app: a head on it is a commit of main (start-drift.ts)
           START_MAIN: ${{ github.event.repository.default_branch }}
           RECORD: ${{ runner.temp }}/start-gate/start-gate.record.json
-        run: node packages/lab/src/start-gate.main.ts gate --limits "packages/capacity/limits/$LIMITS" --runs "$RECORDS" --commit "$COMMIT" --base "$BASE" --count "$COUNT" --accept "$ACCEPT" --record "$RECORD"
+        run: node packages/lab/src/start-gate.main.ts gate --limits "packages/capacity/limits/$LIMITS" --runs "$RECORDS" --commit "$COMMIT" --base "$BASE" --count "$COUNT" --accept "$ACCEPT" --record "$RECORD" --looks 2 --again-out "$GITHUB_OUTPUT"
       - name: The record of the gate
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -279,4 +291,111 @@ jobs:
           path: ${{ runner.temp }}/start-gate
           if-no-files-found: warn
           # a rerun of the gate replaces the record of the earlier try
+          overwrite: true
+
+  # The second look of a gate that only the noise of its paired claims stops (CAP-145): the same count of new runs.
+  lab-again:
+    needs: [plan, gate]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.again == 'true' }}
+    strategy:
+      # each run gives its records, also when another run fails
+      fail-fast: false
+      # the convention of the shared runners: at most 3 jobs of a matrix at once
+      max-parallel: 3
+      matrix: ${{ fromJSON(needs.plan.outputs.second) }}
+    # the runner of lab.yml: the subject has the first CPUs, and the driver and the reader have the others
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ matrix.minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: metrograph-labs/capacity
+          ref: ${{ env.CAPACITY }}
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - name: The swap of the targets of the plan
+        if: ${{ matrix.swap > 0 }}
+        env:
+          SWAP: ${{ matrix.swap }}
+        run: node packages/lab/src/swap.main.ts "$SWAP"
+      - name: The memory and the swap of the runner
+        run: |
+          free -b
+          swapon --show
+          docker info --format 'cgroup {{.CgroupVersion}}, memory limit {{.MemoryLimit}}, swap limit {{.SwapLimit}}'
+      - name: The timed run of the plan at the commit of the app and at its base
+        env:
+          PLAN: ${{ matrix.plan }}
+          RUN: ${{ matrix.run }}
+          OUT: ${{ runner.temp }}/lab-records
+          ARM: ${{ needs.plan.outputs.arm }}
+          COMMIT: ${{ inputs.commit }}
+          BASE: ${{ needs.plan.outputs.base }}
+        run: |
+          arms=(--arm "$ARM=$COMMIT")
+          if [ -n "$BASE" ]; then arms+=(--arm "base=$BASE"); fi
+          node packages/lab/src/timed.main.ts measure --plan "$PLAN" --out "$OUT" --run "$RUN" "${arms[@]}"
+      - name: The records of the run
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lab-again-${{ matrix.plan }}-${{ matrix.run }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/lab-records
+          if-no-files-found: warn
+
+  # The gate after the second look. The ceilings read the new runs, and the paired claims read the runs of both looks.
+  gate-again:
+    needs: [plan, gate, lab-again]
+    # also after a job that failed: the gate tells each run with no record, and a no read fails the job
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.gate.outputs.again == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: metrograph-labs/capacity
+          ref: ${{ env.CAPACITY }}
+          persist-credentials: false
+      - uses: mark1russell7/template/.github/actions/setup-pnpm@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: mark1russell7/template/.github/actions/pnpm-install@ca945514a1cbabebc74d5382ae0dcc376ce54aee # main
+      - name: The records of the first look
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-${{ needs.plan.outputs.plan }}-*
+          path: ${{ runner.temp }}/first-records
+      - name: The records of the second look
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-again-${{ needs.plan.outputs.plan }}-*
+          path: ${{ runner.temp }}/start-records
+      - name: The start gate after the second look
+        env:
+          EARLIER: ${{ runner.temp }}/first-records
+          RECORDS: ${{ runner.temp }}/start-records
+          COMMIT: ${{ inputs.commit }}
+          BASE: ${{ needs.plan.outputs.base }}
+          COUNT: ${{ inputs.runs }}
+          LIMITS: ${{ inputs.limits }}
+          ACCEPT: ${{ inputs.accept }}
+          # the default branch of the app: a head on it is a commit of main (start-drift.ts)
+          START_MAIN: ${{ github.event.repository.default_branch }}
+          RECORD: ${{ runner.temp }}/start-gate/start-gate.record.json
+        run: node packages/lab/src/start-gate.main.ts gate --limits "packages/capacity/limits/$LIMITS" --runs "$RECORDS" --commit "$COMMIT" --base "$BASE" --count "$COUNT" --accept "$ACCEPT" --record "$RECORD" --looks 2 --earlier "$EARLIER"
+      - name: The record of the gate
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start-gate-${{ inputs.limits }}
+          path: ${{ runner.temp }}/start-gate
+          if-no-files-found: warn
+          # the record of the second look replaces the record of the first look
           overwrite: true

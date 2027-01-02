@@ -27,6 +27,19 @@ export const START_BASE_ARM = "base";
 export const START_PAIRED_LIMITS: Readonly<Record<string, number>> = { "start.live": 1.02 };
 
 /**
+ * This level is the confidence of each paired claim over all looks of the gate. Its error budget is `1 - START_PAIRED_LEVEL`.
+ *
+ * Each look gets an equal share of the budget (CAP-145). Thus a gate of two looks gives a false verdict as seldom as a gate
+ * of one look. A replay used the records of 24 start gates of alerts from 2026-12-31 to 2027-01-01, each with 5 runs:
+ *
+ * - One look at 0.95 cannot decide 4 of the 24 gates, each from the case `routes-40000`.
+ * - The first of two looks at 0.975 cannot decide 7 gates. With the runs of another gate as the second look, 153 of 161
+ *   pairs pass. Thus 1.4 % of the gates end with no read, not 17 %. No pair gives a block.
+ * - The shares 0.04 and 0.01 start fewer second looks, 4 of 24, and 3.1 % of the gates end with no read.
+ */
+export const START_PAIRED_LEVEL = 0.95;
+
+/**
  * A head blocks on a measure when it passes a ceiling of the measure in this count of runs or more (CAP-119, CAP-141).
  *
  * The limits are the worst value of 10 to 15 runs plus the spread. Thus one slow runner of 5 passes a ceiling
@@ -159,6 +172,13 @@ export interface StartGate {
   /** These pairs are the paired claims of `START_PAIRED_LIMITS`. A gate with too few runs has no pair. */
   readonly pairs: readonly StartGatePair[];
   readonly findings: readonly StartGateFinding[];
+  /** These runs are the runs of the earlier looks that the paired claims read. A gate of the first look has no such field. */
+  readonly earlier?: readonly StartLimitRun[];
+  /**
+   * This flag tells that only the paired claims have no read, and that a look remains. Thus new runs can decide the gate.
+   * A gate with another outcome, or at its last look, has no such field.
+   */
+  readonly again?: true;
 }
 
 /** The options of `startGateOf`. */
@@ -173,6 +193,14 @@ export interface StartGateOptions {
   readonly accept?: boolean;
   /** This number is the try of the CI run of the gate. A record of an earlier try gives the finding `earlier`. */
   readonly attempt?: number;
+  /** This count is the most looks of the gate. The looks share the error budget of the paired claims. The default is 1. */
+  readonly looks?: number;
+  /**
+   * These jobs are the jobs of each earlier look, one list for each look. The default is no list: this look is the first.
+   * The paired claims read them together with the jobs of this look. The ceilings and the budgets do not, because the
+   * earlier look decided them.
+   */
+  readonly earlier?: readonly (readonly LawJob[])[];
 }
 
 /** The ceilings of the limits are amounts, thus the instance of the gate has no resource. */
@@ -260,7 +288,11 @@ const nearOf = (limits: StartLimits, who: string, group: readonly StartGateUse[]
  *   measure with a drift give no `near`. A `near` needs the records of `runs` runs, and it does not block.
  * - With `accept`, a ceiling or a paired limit that the head passes does not block. The finding `accepted` tells it.
  * - These give no read: a record of another version of the case, a record with a problem and a point with no value.
- *   Fewer runs than `runs` also give no read.
+ *   Fewer runs than `runs` in a look also give no read.
+ * - A gate of more than one look has `again` when only its paired claims have no read and a look remains. The next look
+ *   measures new runs. Its paired claims read the runs of all looks, each at its share of the error budget of
+ *   `START_PAIRED_LEVEL`. Its ceilings and budgets read only the new runs, thus the rule of `START_BLOCK_RUNS` keeps its
+ *   count of runs.
  *
  * It throws an `Error` when the case of the plan is not the case of the limits, or has no arm `START_BASE_ARM`.
  */
@@ -279,6 +311,10 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   if (!same) throw new Error(`The case "${limits.case}" of the plan is not the case of the limits. Derive the limits again with start-limits.main.ts.`);
   const baseArm = base.arms.find((each) => each.id === START_BASE_ARM);
   if (baseArm === undefined) throw new Error(`The case "${limits.case}" has no arm "${START_BASE_ARM}". A start gate compares the head with its base in the same job.`);
+  const looks = options.looks ?? 1;
+  const before = options.earlier ?? [];
+  if (!Number.isSafeInteger(looks) || looks < 1) throw new RangeError(`The count of looks is not a whole number above 0: ${looks}.`);
+  if (before.length >= looks) throw new RangeError(`The gate has ${looks} looks, and the jobs of ${before.length} earlier looks leave no look.`);
   const baseCommit = options.base ?? baseArm.commit;
   const accept = options.accept ?? false;
   const armed = withArmCommit(withArmCommit(plan, { arm: limits.arm, commit: options.commit }), { arm: START_BASE_ARM, commit: baseCommit });
@@ -287,50 +323,57 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
   const findings: StartGateFinding[] = [];
   const uses: StartGateUse[] = [];
   const budget: StartGateUse[] = [];
+  const earlierRead: { readonly run: StartLimitRun; readonly record: StartRecord }[] = [];
   const read: { readonly run: StartLimitRun; readonly record: StartRecord }[] = [];
   const add = (kind: StartGateFinding["kind"], run: string | null, point: string | null, message: string): void => void findings.push({ kind, run, point, message });
-  for (const job of jobs.filter((each) => each.timed.plan === plan.id)) {
-    for (const record of (job.starts ?? []).filter((each) => each.case.id === limits.case)) {
-      const run = startLimitRunOf(job, record);
-      if (read.some((each) => each.run.id === run.id)) {
-        add("no-read", run.id, null, `The run ${run.id} is in the records two times.`);
-        continue;
-      }
-      if (canonicalJson(record.case) !== expected) {
-        add("no-read", run.id, null, `The record measures another version of the case, the arm "${limits.arm}" at another commit than ${options.commit}, or the arm "${START_BASE_ARM}" at another commit than ${baseCommit}.`);
-        continue;
-      }
-      const problems = startRecordProblems(record);
-      if (problems.length > 0) {
-        add("no-read", run.id, null, `The record has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}`);
-        continue;
-      }
-      read.push({ run, record });
-      for (const failure of record.failures) {
-        add("block", run.id, null, `The child of ${failure.arm} on ${failure.case}, round ${failure.round}, did not fit the target: ${failure.kind}.`);
-      }
-      for (const point of limits.points) {
-        for (const arm of [limits.arm, START_BASE_ARM]) {
-          const values: Record<string, Quantity> = {};
-          const missing: string[] = [];
-          for (const measure of limits.measures) {
-            const found = startValueOf(record, point.id, arm, measure);
-            if (found === undefined) missing.push(measure.reading);
-            else values[measure.id] = quantity(found, measure.unit);
-          }
-          if (missing.length > 0) {
-            add("no-read", run.id, point.id, `The arm ${arm} has no reading of ${missing.join(", ")}.`);
-            continue;
-          }
-          const found = limitUses(point.limits.limits, NO_RESOURCES, values);
-          if (found.tag === "err") add("no-read", run.id, point.id, `${found.error.path}: ${found.error.message}`);
-          else for (const use of found.value) uses.push({ run: run.id, arm, point: point.id, use });
-          const own = arm === limits.arm ? limits.budgets?.find((each) => each.points.includes(point.id)) : undefined;
-          if (own === undefined) continue;
-          const spent = limitUses(own.limits.limits, NO_RESOURCES, values);
-          if (spent.tag === "err") add("no-read", run.id, point.id, `budget ${spent.error.path}: ${spent.error.message}`);
-          else for (const use of spent.value) budget.push({ run: run.id, arm, point: point.id, use });
+  /** This function gives the jobs of a look that measured the case, each with its record. */
+  const startsOf = (look: readonly LawJob[]): { readonly run: StartLimitRun; readonly record: StartRecord }[] =>
+    look.filter((each) => each.timed.plan === plan.id).flatMap((job) => (job.starts ?? []).filter((each) => each.case.id === limits.case).map((record) => ({ run: startLimitRunOf(job, record), record })));
+  /** This function tells why the gate does not read a record, or undefined when it reads the record. */
+  const faultOf = (run: StartLimitRun, record: StartRecord): string | undefined => {
+    if ([...earlierRead, ...read].some((each) => each.run.id === run.id)) return `The run ${run.id} is in the records two times.`;
+    if (canonicalJson(record.case) !== expected) {
+      return `The record measures another version of the case, the arm "${limits.arm}" at another commit than ${options.commit}, or the arm "${START_BASE_ARM}" at another commit than ${baseCommit}.`;
+    }
+    const problems = startRecordProblems(record);
+    return problems.length > 0 ? `The record has problems: ${problems.map((each) => `${each.path}: ${each.message}`).join(" ")}` : undefined;
+  };
+  for (const { run, record } of before.flatMap(startsOf)) {
+    const fault = faultOf(run, record);
+    if (fault === undefined) earlierRead.push({ run, record });
+    else add("no-read", run.id, null, fault);
+  }
+  for (const { run, record } of startsOf(jobs)) {
+    const fault = faultOf(run, record);
+    if (fault !== undefined) {
+      add("no-read", run.id, null, fault);
+      continue;
+    }
+    read.push({ run, record });
+    for (const failure of record.failures) {
+      add("block", run.id, null, `The child of ${failure.arm} on ${failure.case}, round ${failure.round}, did not fit the target: ${failure.kind}.`);
+    }
+    for (const point of limits.points) {
+      for (const arm of [limits.arm, START_BASE_ARM]) {
+        const values: Record<string, Quantity> = {};
+        const missing: string[] = [];
+        for (const measure of limits.measures) {
+          const found = startValueOf(record, point.id, arm, measure);
+          if (found === undefined) missing.push(measure.reading);
+          else values[measure.id] = quantity(found, measure.unit);
         }
+        if (missing.length > 0) {
+          add("no-read", run.id, point.id, `The arm ${arm} has no reading of ${missing.join(", ")}.`);
+          continue;
+        }
+        const found = limitUses(point.limits.limits, NO_RESOURCES, values);
+        if (found.tag === "err") add("no-read", run.id, point.id, `${found.error.path}: ${found.error.message}`);
+        else for (const use of found.value) uses.push({ run: run.id, arm, point: point.id, use });
+        const own = arm === limits.arm ? limits.budgets?.find((each) => each.points.includes(point.id)) : undefined;
+        if (own === undefined) continue;
+        const spent = limitUses(own.limits.limits, NO_RESOURCES, values);
+        if (spent.tag === "err") add("no-read", run.id, point.id, `budget ${spent.error.path}: ${spent.error.message}`);
+        else for (const use of spent.value) budget.push({ run: run.id, arm, point: point.id, use });
       }
     }
   }
@@ -381,13 +424,16 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
     }
   }
   const pairs: StartGatePair[] = [];
+  // Each look spends an equal share of one error budget, thus more looks give no more false verdicts (CAP-145).
+  const caseLevel = 1 - (1 - START_PAIRED_LEVEL) / looks;
+  const undecided = new Set<StartGateFinding>();
   if (read.length >= need) {
     for (const [id, limit] of Object.entries(START_PAIRED_LIMITS)) {
       const measure = START_LIMIT_MEASURES.find((each) => each.id === id)!;
-      const records = read.map(({ run, record }, place) => pairedRecordsOf(record, run.id, limits.arm, measure, place * value.rounds));
+      const records = [...earlierRead, ...read].map(({ run, record }, place) => pairedRecordsOf(record, run.id, limits.arm, measure, place * value.rounds));
       let verdict: PooledLimitVerdict;
       try {
-        verdict = pooledLimitVerdict(records, { limit, aaFrom: "rounds" });
+        verdict = pooledLimitVerdict(records, { limit, caseLevel, aaFrom: "rounds" });
       } catch (error) {
         add("no-read", null, null, `The paired claim of ${id} cannot read the records: ${errorMessage(error)}`);
         continue;
@@ -395,12 +441,32 @@ export const startGateOf = (limits: StartLimits, plan: Plan, jobs: readonly LawJ
       const points = verdict.pooled.cases.map((each): StartGatePairPoint => ({ point: each.case, ratio: each.ratio, bound: each.bound, outcome: each.outcome }));
       pairs.push({ measure: id, limit, outcome: verdict.outcome, reason: verdict.reason, points });
       if (verdict.outcome === "beyond") add(accept ? "accepted" : "block", null, null, `The head passes the paired limit ${limit} of ${id} against its base. ${verdict.reason}`);
-      if (verdict.outcome === "cannot decide") add("no-read", null, null, `The paired claim of ${id} cannot decide. ${verdict.reason}`);
+      if (verdict.outcome === "cannot decide") {
+        add("no-read", null, null, `The paired claim of ${id} cannot decide. ${verdict.reason}`);
+        undecided.add(findings.at(-1)!);
+      }
     }
   }
-  const runs = read.map((each) => each.run).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const runsOf = (list: typeof read): readonly StartLimitRun[] => list.map((each) => each.run).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const outcome: StartGateOutcome = findings.some((each) => each.kind === "block") ? "block" : findings.some((each) => each.kind === "no-read") ? "no-read" : "pass";
-  return { case: limits.case, arm: limits.arm, commit: options.commit, base: baseCommit, limitsCommit: limits.commit, outcome, accept, runs, uses, budget, pairs, findings };
+  // New runs decide only a claim with too much noise. They do not correct a record that is absent, incorrect or of another commit.
+  const again = outcome === "no-read" && before.length + 1 < looks && findings.every((each) => each.kind !== "no-read" || undecided.has(each));
+  return {
+    case: limits.case,
+    arm: limits.arm,
+    commit: options.commit,
+    base: baseCommit,
+    limitsCommit: limits.commit,
+    outcome,
+    accept,
+    runs: runsOf(read),
+    ...(before.length > 0 ? { earlier: runsOf(earlierRead) } : {}),
+    ...(again ? { again: true as const } : {}),
+    uses,
+    budget,
+    pairs,
+    findings,
+  };
 };
 
 /**
@@ -448,6 +514,8 @@ export const startGateSummaryOf = (gate: StartGate): string => {
     "",
   ];
   for (const finding of gate.findings.filter((each) => each.kind === "earlier")) lines.push(`**${FINDING_WORDS.earlier}:** ${escapeMarkdown(finding.message)}`, "");
+  if (gate.earlier !== undefined) lines.push(`This look is a later look. Its paired claims also read the ${gate.earlier.length} runs of the earlier looks.`, "");
+  if (gate.again) lines.push("Only the noise of the paired claims stops the decision. The next look measures new runs, and it decides the gate.", "");
   if (gate.accept) lines.push("The app accepts a change of its start in this head. Thus a limit that the head passes does not block.", "");
   if (gate.pairs.length > 0) {
     lines.push("| Measure | Point | Head / base | Bound | Limit | Outcome |", "| --- | --- | --- | --- | --- | --- |");
