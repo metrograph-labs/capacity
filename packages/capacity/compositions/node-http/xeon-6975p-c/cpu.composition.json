@@ -12,6 +12,11 @@
       "law": "node-http/rate/xeon-6975p-c/cpu.request",
       "over": "each",
       "load": "total"
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/cpu.request",
+      "over": "instance",
+      "idle": "cpu.rate"
     }
   ]
 }

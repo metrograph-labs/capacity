@@ -15,6 +15,17 @@
       "law": "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead",
       "over": "each",
       "load": "total"
+    },
+    {
+      "law": "node-http-service/overhead/xeon-6975p-c/cpu.request.overhead",
+      "over": "instance",
+      "idle": "cpu.rate"
+    },
+    {
+      "law": "node-http/rate/xeon-6975p-c/cpu.request",
+      "over": "instance",
+      "idle": "cpu.rate",
+      "factor": -1
     }
   ]
 }

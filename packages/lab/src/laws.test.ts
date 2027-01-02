@@ -10,7 +10,7 @@ import { escapeMarkdown } from "@mark1russell7/text";
 import { describe, expect, it } from "vitest";
 import { caseLevel, type Case } from "./case.ts";
 import { loadOf, type JobIdleBase } from "./idle.ts";
-import { AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawDifferences, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
+import { HELD_OUT_LIMIT, heldOutError, AGE_VARIABLE, CPU_IDS, NET_MEASURES, OVERHEAD_SUFFIX, POOL_VARIABLE, ageOf, conditionsOf, lawDifferences, lawIdleOf, lawPointOf, lawSetProblems, lawsOf, lawsSummaryOf, loadConditionsOf, netValueOf, runPointsOf, servedShare, tailNeed, type KnownMark, type Laws, type LawSet } from "./laws.ts";
 import { readPlans } from "./plan.ts";
 import type { CaseRecord, RunRecord } from "./record.ts";
 import { readPrediction } from "./prediction.ts";
@@ -233,6 +233,21 @@ describe("the laws of a plan", () => {
     expect(laws.map(({ law }) => [law.id, law.noise.floor])).toEqual([["node-http/rate/epyc-7763/cpu.request", 0.02]]);
     expect(problems).toEqual([{ code: "noise", path: "node-http/rate/epyc-7763/memory", message: "No floor job with no problem has a noise floor of memory." }]);
     expect(skipped.map((each) => each.code)).toEqual(["noise"]);
+  });
+
+  it("gives no law whose held-out error is at the limit or above it, and the laws of the other measures", () => {
+    // In the other half of the loads, the memory is 1000 times as large. No form of one variable tells the value of a load that it did not see.
+    const jobs = jobsOf(runOf(1), EPYC, 1).map((job) => ({
+      ...job,
+      records: job.records.map((record, index) =>
+        index % 2 === 0 ? record : { ...record, runs: record.runs.map((run): RunRecord => ({ ...run, measures: { ...run.measures, memory: { ...run.measures["memory"]!, value: run.measures["memory"]!.value * 1000 } } })) },
+      ),
+    }));
+    const { laws, problems } = lawsOf(FAST_PLAN, jobs, FLOORS, OPTIONS);
+    expect(laws.map(({ law }) => law.id)).toEqual(["node-http/rate/epyc-7763/cpu.request"]);
+    expect(problems.map((each) => [each.code, each.path])).toEqual([["fit", "node-http/rate/epyc-7763/memory"]]);
+    expect(problems[0]!.message).toMatch(/^The held-out residuals have a root mean square of [\d.e+]+, and the limit is 1\. /);
+    expect(heldOutError(laws[0]!.law)).toBeLessThan(HELD_OUT_LIMIT);
   });
 
   it("gives no law when two cases differ in a condition", () => {
@@ -795,7 +810,7 @@ describe("the laws net of the idle base", () => {
       const measures = Object.fromEntries(Object.entries(base.measures).map(([name, amount]) => [name, { ...amount, value: amount.value * scale }]));
       return { ...base, job, measures: measures as JobIdleBase["measures"] };
     };
-    const bases = [scaled("i1", EPYC, 1), scaled("i2", EPYC, 2), scaled("i3", EPYC, 4), scaled("i4", XEON, 100), scaled("i5", EPYC, 100, "node-http-service")];
+    const bases = [scaled("i1", EPYC, 0.5), scaled("i2", EPYC, 1), scaled("i3", EPYC, 2), scaled("i4", XEON, 100), scaled("i5", EPYC, 100, "node-http-service")];
     const net = lawsOf(NET_PLAN, JOBS, FLOORS, { ...OPTIONS, idle: bases });
     expect(net.problems).toEqual([]);
     for (const { law } of net.laws) {

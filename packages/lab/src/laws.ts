@@ -829,9 +829,39 @@ export const runPointsOf = (input: Pick<LawInput, "variable" | "x" | "y" | "jobs
   });
 
 /**
+ * This number is the largest held-out error of a law. Before the cut, the latency laws had 1.60, 1.25 and 0.70.
+ * Thus a law of 1 or more does not tell the value of a new run.
+ */
+export const HELD_OUT_LIMIT = 1;
+
+/**
+ * This function gives the held-out error of a law: the root mean square of its held-out residuals.
+ * For absolute residuals, it is the part of the largest value of the law at an end of its range.
+ */
+export const heldOutError = (law: Law): number => {
+  const { residual, residuals } = law.fit;
+  const rms = Math.sqrt(residuals.reduce((sum, each) => sum + each * each, 0) / residuals.length);
+  if (residual === "relative") return rms;
+  const variable = law.variables[0]!;
+  const ends = [variable.min, variable.max].map((load) => lawValue(law, { [variable.id]: load }));
+  return rms / Math.max(...ends.map((end) => (end.tag === "ok" ? Math.abs(end.value.value) : 0)));
+};
+
+/**
+ * This function gives the problem of a law whose held-out error is at `HELD_OUT_LIMIT` or above it, or undefined.
+ * The fit of the plan `gc-heap` gave a law with an error of 1275, because the ranks only compare the forms.
+ * An overhead has absolute residuals. Its value can be 0 within its noise, and that is a good result, not a bad fit.
+ */
+const heldOutProblem = (law: Law): LawsProblem | undefined => {
+  const error = heldOutError(law);
+  if (law.fit.residual !== "relative" || error < HELD_OUT_LIMIT) return undefined;
+  return { code: "fit", path: law.id, message: `The held-out residuals have a root mean square of ${error.toPrecision(3)}, and the limit is ${HELD_OUT_LIMIT}. The law does not tell the value of a new run.` };
+};
+
+/**
  * This function gives the law of one input with `fitLaw` of `@mark1russell7/capacity`, and the rank of each form that competed.
  * The law keeps each form that lost, and each point of the fit (`runPointsOf`). `checkLaw` examines the law, and each problem
- * that it finds is a problem with the code `law`.
+ * that it finds is a problem with the code `law`. A law with a large held-out error is a problem with the code `fit` (`heldOutProblem`).
  *
  * The fit reads each point of `bounds` as a lower bound (`atLeast`), and the law keeps these points in its own field `bounds`.
  * The range of the variable is the range of the measured points, because a bound does not tell the value at its load.
@@ -873,7 +903,9 @@ export const fitLawFrom = (input: LawInput, options: LawsOptions = {}): { readon
     ...(input.idle === undefined ? {} : { idle: input.idle }),
   };
   const found = checkLaw(law);
-  return found.length > 0 ? found.map((each) => ({ code: "law" as const, check: each.code, path: input.id, message: `${each.path}: ${each.message}` })) : { law, ranks };
+  if (found.length > 0) return found.map((each) => ({ code: "law" as const, check: each.code, path: input.id, message: `${each.path}: ${each.message}` }));
+  const heldOut = heldOutProblem(law);
+  return heldOut === undefined ? { law, ranks } : [heldOut];
 };
 
 /**

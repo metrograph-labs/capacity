@@ -73,12 +73,20 @@ describe("the real compositions past their measures", () => {
     return Math.max(...lawsIn(parts).map((id) => laws.find((law) => law.id === id)?.variables.find((each) => each.id === "rate")?.max ?? Infinity));
   };
 
+  /** This function gives the sum of the idle parts of a composition value: one amount for each instance, which no request adds to. */
+  const idleOf = (parts: CompositionValue["parts"]): number =>
+    parts.reduce((sum, part) => sum + (part.kind !== "law" ? idleOf(part.parts) : part.idle === undefined ? 0 : part.value), 0);
+
+  // The idle base of an instance does not grow with the rate, thus its share of one request becomes smaller. The cost that the requests add does not.
   it.each(cpus.map((composition) => [composition.id, composition] as const))(
-    "never gives a cost of one request below its cost at the end of all the measures for %s",
+    "never gives a cost of one request, less the idle base, below its cost at the end of all the measures for %s",
     (_, composition) => {
       const top = measuredTop(composition);
       expect(Number.isFinite(top)).toBe(true);
-      const perRequest = (rate: number): number => must(compositionValue(composition, catalog, demandAt(rate))).value / rate;
+      const perRequest = (rate: number): number => {
+        const { value, parts } = must(compositionValue(composition, catalog, demandAt(rate)));
+        return (value - idleOf(parts)) / rate;
+      };
       for (const times of [2, 10, 100, 1000]) expect(perRequest(top * times), `${times} times the top`).toBeGreaterThanOrEqual(perRequest(top) * (1 - 1e-12));
     },
   );

@@ -332,7 +332,7 @@ The Lab run 52347290868 is the first run of the two plans, on the Intel Xeon 697
 - `gc.pause.max` has a law too. Do not read it below 256 KiB. At 128 KiB it gives -0.36 ms, and the jobs measured 0.43 to 0.57 ms. The error is smaller than the noise floor of 13 ms.
 - `latency.p90` has no law. The shape of its form is at an end of its search in 27 of 1000 replicates, and the rule permits 25.
 
-**The live heap has no law at this time.** 4 jobs of 24 got the CPU model, and a law needs 5. Thus no interval of the knee exists. This table has the median `gc.share` of the 3 runs of each case, in %:
+**The live heap got no law from this run.** 4 jobs of 24 got the CPU model, and a law needs 5. Thus no interval of the knee exists. This table has the median `gc.share` of the 3 runs of each case, in %:
 
 | Live heap | Job 1 | Job 3 | Job 12 | Job 22 | Median |
 | --- | --- | --- | --- | --- | --- |
@@ -351,11 +351,34 @@ The Lab run 52347290868 is the first run of the two plans, on the Intel Xeon 697
 - **One number of the prediction is wrong.** The prediction used a heap limit of 268 MiB. V8 gave 259 MiB in each run (`gc.heap.limit`).
 - **Two cases did not recover.** In one job at 192 MiB and in one job at 216 MiB, the collector took half of the time in all 3 runs. The median latency was 112 to 146 ms and 1651 to 1718 ms, against 0.6 ms in the other jobs. Thus a live heap of 192 MiB is already not safe in a container of 512 MiB.
 
-The law needs more jobs of `gc-heap` with the same harness. Start the command, then give the ids of the two Lab runs to `laws.yml`:
+#### The second run of the collector
 
-```sh
-node src/laws.main.ts waiting --plan gc-heap
-```
+The Lab runs 52631422863 and 53171429553 measured the plans again, with the current harness. `gc-alloc` has 5 jobs on the Intel Xeon 6975P-C, and `gc-heap` has 8.
+
+| Plan | `gc.share` | `gc.pause.max` | `latency.p90` |
+| --- | --- | --- | --- |
+| `gc-alloc` | a law | a law | no law |
+| `gc-heap` | no law | a law | no law |
+
+This table has `gc.share` of `gc-heap` in %. Each job has 3 runs of each case, and the table uses their median:
+
+| Live heap | Median of the 8 jobs | Lowest job | Highest job |
+| --- | --- | --- | --- |
+| 8 MiB | 1.40 | 1.20 | 1.77 |
+| 64 MiB | 1.60 | 1.43 | 2.58 |
+| 112 MiB | 1.58 | 1.41 | 1.98 |
+| 144 MiB | 1.69 | 1.51 | 2.00 |
+| 176 MiB | 1.72 | 1.52 | **22.0** |
+| 192 MiB | 1.84 | 1.54 | **48.1** |
+| 208 MiB | 2.04 | 1.61 | **54.7** |
+| 216 MiB | 3.80 | 1.76 | 4.27 |
+| 224 MiB | 4.52 | 1.70 | 5.48 |
+| 232 MiB | 5.30 | 4.69 | **58.4** |
+
+- **The two runs agree.** The median share is two times its value at 8 MiB between 208 and 216 MiB. The first case at that share is at 176 to 224 MiB in the 8 jobs, thus each job is below the prediction.
+- **A case has two states.** Four cases of three jobs did not recover. There, the collector took 18 to 59 % of the time in all 3 runs, and the median latency was 3.9 ms to 7.5 s. In the other jobs, the same cases have a median latency below 1 ms.
+- **One curve does not tell two states.** Thus the shape of `gc.share` was at an end of its search in 410 of 1000 replicates, and the rule permits 25. The held-out error of `latency.p90` was 1275. The fit refuses a law with an error of 1 or more (`HELD_OUT_LIMIT`).
+- **The law that is left needs two parts.** One part is the share of the jobs that do not recover, over the live heap. The other part is the law of the jobs that recover.
 
 ### The variables together
 
@@ -514,7 +537,7 @@ The same summary examines the sum of the parts against [the overhead of the runn
 - The first cost comes from the parts: the request with no part, less the law of `cpu.request` of the bare server.
 - The second cost comes from the pairs of the plan `overhead`. The two costs agree when their intervals have a value in common.
 - The two costs need runs with the same conditions, for example the duration and the harness (`unlikeConditions`). A longer run divides its fixed CPU time by more requests. When a condition is different, the summary names it and gives no verdict.
-- The ladders and the plan `rate` have runs of 4 s, and the plan `overhead` has runs of 1 s. Thus this row has no verdict until the plans have one duration, or until each law is net of its idle base.
+- The ladders and the plans `rate` and `overhead` have runs of 4 s. The laws of an older run with 1 s give no verdict in this row.
 - The row also gives the cost of the one loop of the service subject. The rest of the cost is not a part, because this service has no limiter and no retry.
 
 ### The runs of a workflow runner
@@ -561,7 +584,7 @@ The plan `overhead` measures the cost of the service runner (CAP-29). Each pair 
 | --- | --- | --- |
 | The pairs | 10 rates: 100, 500, 1000, 1500, 2000, 2500, 3000, 4000, 6000 and 8000 requests each second | The rates stay below the knee of the bare subject, at approximately 12000 requests each second. A law needs 40 points from 5 jobs, thus 8 points in each job. The pairs 1500 and 2500 give the gate of the 99th percentile 4 points (CAP-121). |
 | The order | The two cases of a pair are next to each other. The bare case is first in the pairs 100, 1000, 2000, 3000 and 6000. The service case is first in the other pairs. | A drift of the runner in a job adds to the case that comes later. The alternate order puts the drift on the two sides equally. |
-| The load | The load of the plan `rate`, with runs of 1 s: the bare request, Poisson arrivals with the seed `rate`, a pool of 64 connections, 3 runs after one warm-up run, one core and 512 MiB | The bare side has the load of the plan `rate`, but the plan `rate` has runs of 4 s. An overhead is the difference of two cases with one duration, thus the cost of the start of a run is on its two sides. |
+| The load | The load of the plan `rate`, with runs of 4 s: the bare request, Poisson arrivals with the seed `rate`, a pool of 64 connections, 3 runs after one warm-up run, one core and 512 MiB | The bare side has the load and the duration of the plan `rate`. A composition adds the two laws, thus their runs must have one duration. |
 
 The check `overhead` (`overheadCheck`) gives each value and each problem of the check `rate`. It also gives these values:
 

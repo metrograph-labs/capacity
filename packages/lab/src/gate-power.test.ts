@@ -20,6 +20,10 @@ const atRates = (gate: Plan, rates: readonly number[]): Plan => {
   return { ...gate, cases: [...gate.cases.filter((value) => FLOOR_IDS.includes(value.id)), ...loads] };
 };
 
+/** This function gives the cases with runs of 1 s, the run length of the overhead pairs before the plan `rate` got runs of 4 s. */
+const inOneSecond = <Each extends Plan["cases"][number]>(cases: readonly Each[]): readonly Each[] =>
+  cases.map((value) => ({ ...value, duration: { value: 1, unit: "s" } }));
+
 describe("the power of a gate plan", () => {
   it("gives each law of each gate plan enough points in each job to decide it", () => {
     const gates = plans.filter((each) => each.gate !== undefined);
@@ -28,7 +32,8 @@ describe("the power of a gate plan", () => {
   });
 
   it("refuses the old points of the overhead gate: the law of p99 reads 2 of them, and a job needs 3 (CAP-121)", () => {
-    const old = atRates(planOf("gate-overhead"), [500, 1000, 2000, 4000]);
+    const wide = atRates(planOf("gate-overhead"), [500, 1000, 2000, 4000]);
+    const old = { ...wide, cases: inOneSecond(wide.cases) };
     const problems = gatePowerProblems(old, plans, LAWS);
     expect(problems.map((each) => each.message.split(" ")[2])).toEqual([P99]);
     expect(problems[0]!.message).toContain("reads 2 points");
@@ -40,7 +45,7 @@ describe("the power of a gate plan", () => {
   it("keeps a point whose planned arrivals less the margin reach the tail need, and cuts a point at the need", () => {
     const set = planOf("overhead").laws!;
     const law = LAWS.find((each) => each.id === P99)!;
-    const sides = planOf("overhead").cases.filter((value): value is Case => value.id.endsWith("/service"));
+    const sides = inOneSecond(planOf("overhead").cases.filter((value): value is Case => value.id.endsWith("/service")));
     const { read, cut } = lawPointsOf(set, law, sides);
     expect(read).toEqual(expect.arrayContaining(["overhead/1500/service", "overhead/2000/service"]));
     expect(read).not.toContain("overhead/1000/service");

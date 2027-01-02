@@ -562,26 +562,8 @@
       ]
     },
     {
-      "law": "node-http-gc/gc-alloc/xeon-6975p-c/latency.p90",
-      "title": "The 90th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
-      "unit": "ms",
-      "state": "new",
-      "packages": [],
-      "conditions": [],
-      "points": []
-    },
-    {
       "law": "node-http-gc/gc-heap/xeon-6975p-c/gc.pause.max",
       "title": "The longest pause of the garbage collector in a run, on the CPU Intel(R) Xeon(R) 6975P-C",
-      "unit": "ms",
-      "state": "new",
-      "packages": [],
-      "conditions": [],
-      "points": []
-    },
-    {
-      "law": "node-http-gc/gc-heap/xeon-6975p-c/latency.p90",
-      "title": "The 90th percentile of the latency of a request, on the CPU Intel(R) Xeon(R) 6975P-C",
       "unit": "ms",
       "state": "new",
       "packages": [],
