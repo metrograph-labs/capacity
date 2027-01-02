@@ -210,7 +210,14 @@ Each limit is the worst floor plus the spread of the floors, rounded outward. Th
 
 The floor holds for the load of `control/base` and for the cases of one job on one runner. Two runners can have more noise than the cases of one job. The gate of the laws (CAP-26) compares runs on two runners, thus it measures that noise too. `cpuFactor` of `@mark1russell7/capacity` gives a factor for each CPU model from two laws.
 
-The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live heap of 64 MiB and 1 MiB of allocation for each request. Its check gives the noise floor of `gc.share` and of `gc.pause.max`. The two floors have no limit at this time, because a limit comes from the first 5 runs. A person starts this plan.
+The plan `floor-gc` has 5 A/A pairs of the subject `node-http-gc`, with a live heap of 64 MiB and 1 MiB of allocation for each request. Its check gives the noise floor of `gc.share` and of `gc.pause.max`. A person starts this plan.
+
+| Measure | Limit | The floors of 7 jobs |
+| --- | --- | --- |
+| `gc.share` | 3.552 % | 0.263 to 1.908 % |
+| `gc.pause.max` | 23.437 ms | 2.522 to 12.980 ms |
+
+The jobs are the jobs of the Lab run 52347290868. Each job used the Intel Xeon 6975P-C, thus the limits hold only for that model (`FLOOR_LIMIT_CPUS`). On another model the check has no limit, and a gate gives no read. The level of `gc.share` in these jobs is 1.5 to 2.0 %. The worst floor is as large as the level. Thus one job can miss a share that becomes two times larger.
 
 The summary of the workflow `laws.yml` gives the limits that are not in `FLOOR_LIMITS` (`floorLimitsOf`). Each limit is the worst floor plus the spread of the floors, from 5 jobs or more. With fewer jobs, the summary tells the count of jobs and gives no limit. The command `laws.main.ts waiting` names the measures with no limit.
 
@@ -313,6 +320,42 @@ The plans `gc-heap` and `gc-alloc` give the laws of the garbage collector (CAP-2
 - The noise of the first two laws comes from the plan `floor-gc`. The noise of the latency comes from the plan `floor`.
 - The plans have no trigger. A person starts each one with [24 runs on one CPU model](#the-runs-of-a-law). Then the workflow `laws.yml` fits the laws.
 
+#### The first run of the collector
+
+The Lab run 52347290868 is the first run of the two plans, on the Intel Xeon 6975P-C.
+
+**The allocation has its law.** 7 jobs gave the law of `gc.share` over `alloc`:
+
+- The share is 0.25 % at 128 KiB for each request, and 12.4 % at 16 MiB. The interval at 16 MiB is 11.6 to 13.1 %.
+- The share leaves its floor at 237 KiB for each request. The interval is 148 to 411 KiB.
+- `gc.pause.max` has a law too. Do not read it below 256 KiB. At 128 KiB it gives -0.36 ms, and the jobs measured 0.43 to 0.57 ms. The error is smaller than the noise floor of 13 ms.
+- `latency.p90` has no law. The shape of its form is at an end of its search in 27 of 1000 replicates, and the rule permits 25.
+
+**The live heap has no law at this time.** 4 jobs of 24 got the CPU model, and a law needs 5. Thus no interval of the knee exists. This table has the median `gc.share` of the 3 runs of each case, in %:
+
+| Live heap | Job 1 | Job 3 | Job 12 | Job 22 | Median |
+| --- | --- | --- | --- | --- | --- |
+| 8 MiB | 1.39 | 1.72 | 1.75 | 1.24 | 1.56 |
+| 64 MiB | 1.37 | 1.76 | 1.72 | 1.64 | 1.68 |
+| 112 MiB | 1.48 | 1.86 | 2.10 | 1.65 | 1.76 |
+| 144 MiB | 1.72 | 2.03 | 1.93 | 1.55 | 1.83 |
+| 176 MiB | 1.85 | 1.96 | 2.29 | 1.59 | 1.90 |
+| 192 MiB | 1.82 | **50.93** | 1.81 | 1.79 | 1.82 |
+| 208 MiB | 1.90 | 2.97 | 1.84 | 2.15 | 2.03 |
+| 216 MiB | 3.60 | 4.38 | 3.39 | **53.73** | 3.99 |
+| 224 MiB | 4.62 | 5.34 | 5.31 | 4.19 | 4.96 |
+| 232 MiB | 5.51 | 6.38 | 2.11 | 5.05 | 5.28 |
+
+- **The prediction looks wrong.** It put the knee at 236 to 248 MiB, past the last case. The median share is two times its value at 8 MiB between 208 and 216 MiB. Each job goes above two times its own floor at 192 to 224 MiB. These numbers are a read of the table, not the knee of a law. Only the law can refute the prediction.
+- **One number of the prediction is wrong.** The prediction used a heap limit of 268 MiB. V8 gave 259 MiB in each run (`gc.heap.limit`).
+- **Two cases did not recover.** In one job at 192 MiB and in one job at 216 MiB, the collector took half of the time in all 3 runs. The median latency was 112 to 146 ms and 1651 to 1718 ms, against 0.6 ms in the other jobs. Thus a live heap of 192 MiB is already not safe in a container of 512 MiB.
+
+The law needs more jobs of `gc-heap` with the same harness. Start the command, then give the ids of the two Lab runs to `laws.yml`:
+
+```sh
+node src/laws.main.ts waiting --plan gc-heap
+```
+
 ### The variables together
 
 The plan `together` moves 8 load variables at the same time (CAP-25). Each ladder moves one variable, and its laws know no other variable. The points of the plan `together` are held out: no law uses them. They tell if the sum of the ladders is correct.
@@ -334,16 +377,63 @@ The plan `together` moves 8 load variables at the same time (CAP-25). Each ladde
 
 The workflow `laws.yml` does the check when its runs have jobs of the plan `together` (`togetherOf`). It gives a result for `cpu.request`, `memory.high` and `latency.p50` on each CPU model:
 
-1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law is a problem that names the law.
+1. It makes the composition of the ladders. It reads the laws from the law files and from the same fit. A missing law, or a law of another harness, is a problem that names the law. Jobs of two designs or of two harness versions are a problem too. Then the measure has no verdict.
 2. `heldOutCheck` counts the demands with a measured value in the range of one more run. The composition holds when the count is not too small.
 3. Where the composition does not hold, `pairLaw` finds the two variables with a cost together. It writes the law of that pair with the id `node-http/together/<cpu>/<measure>`.
-4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares.
+4. `variableRanking` gives the share of the variance of each variable. The summary of the workflow shows the shares with the id of the run (`togetherSharesOf`).
+5. The summary compares each result with its prediction (`TOGETHER_PREDICTIONS`).
 
-The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. Add it as a term. Then examine the new composition with a new seed. The points of the old seed are no longer held out.
+The files `*.composition.json` of the artifact go into `packages/capacity/compositions`. The job `pull` of the workflow puts them there. The law of a pair is not in the composition at first. When it is a law file on `main`, the next check takes it as a term. The law keeps the seed of its design in the condition `design`. The points of that design are not held out from the law, thus the check gives no verdict of them. Do these steps:
+
+1. Merge the law of the pair and the compositions.
+2. Change the seed of `TOGETHER_DESIGN` to `together-2`. Write the plan file again from `designCases(TOGETHER_BASE, TOGETHER_DESIGN, TOGETHER_GRID)`. A test compares the two.
+3. Start the plan `together` again, then start `laws.yml` with only that Lab run.
+
+A pair that is not sufficient gives a second law. Its id has the end `.2`.
 
 The plan `block-work` has no law of `memory.high`, thus the composition of the memory has no term for the work.
 
-Start the plans `base-rate`, `heap`, `alloc` and `together` with [24 runs on one CPU model](#the-runs-of-a-law) each. The other ladders also need their laws on the same CPU model.
+#### The laws of the ladders that exist
+
+The command `node src/laws.main.ts waiting --plan together` prints this table. A test compares it with the law files.
+
+The check needs 23 laws on xeon-6975p-c. 0 of them are ready.
+
+| Variable | Ladder | `cpu.request` | `memory.high` | `latency.p50` |
+| --- | --- | --- | --- | --- |
+| rate | `base-rate` | missing | missing | missing |
+| body | `size-body` | missing | missing | missing |
+| alloc | `alloc` | missing | missing | missing |
+| work | `block-work` | missing | no term | missing |
+| wait | `inflight` | missing | missing | missing |
+| reply | `size-reply` | missing | missing | missing |
+| concurrency | `connections` | missing | missing | missing |
+| heap | `heap` | missing | missing | missing |
+
+The laws of the plan `rate` are no part of the check, because its request has no work, no body and no heap. The laws of the collector are no part of it too.
+
+#### The runs of the plan `together`
+
+Start the 8 ladders with [24 runs on one CPU model](#the-runs-of-a-law) each. When their laws are on `main`, start the plan `together`. All these runs must have the same version of the harness.
+
+```sh
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=base-rate,size-body,alloc,block-work,inflight,size-reply,connections,heap,floor -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the ladders>'
+gh workflow run lab.yml -R metrograph-labs/capacity --ref main -f plans=together -f runs=24 -f models=xeon-6975p-c -f bench=none
+gh workflow run laws.yml -R metrograph-labs/capacity --ref main -f runs='<Lab run of the plan together>'
+```
+
+These predictions are from before the first run:
+
+| Measure | The composed laws | The first variable | Why |
+| --- | --- | --- | --- |
+| `cpu.request` | hold | `work` | The work is CPU time of the main thread, and it adds to each other part. |
+| `memory.high` | do not hold, with the pair `alloc` and `heap` | `heap` | V8 lets the garbage grow with the live heap before it collects. The noise floor is only 1.7 MB. |
+| `latency.p50` | hold | `wait` | The wait is up to 250 ms. Few of the 40 points have a high rate and a long work, which make a queue. |
+
+#### The share of each variable
+
+No run of the plan `together` has a result. Thus the share of each of the 8 variables is not known.
 
 ### The parts of the runner
 

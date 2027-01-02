@@ -103,6 +103,9 @@ describe("the dispatches", () => {
     expect(text).toContain("| `gc-heap` | No law | 0 |");
     expect(text).toContain(dispatchOf(["gc-heap", "rate", "floor", "floor-gc"]));
     expect(waitingSummaryOf(waiting, LAW_CPU, ["gc.share"])).toContain("The noise floor of `gc.share` has no limit.");
+    // the limits of the collector hold on the CPU model of the laws only
+    expect(waitingSummaryOf(waiting)).not.toContain("has no limit");
+    expect(waitingSummaryOf(waiting, "epyc-7763")).toContain("The noise floor of `gc.share` and `gc.pause.max` has no limit.");
     expect(waitingSummaryOf(waiting, LAW_CPU, [])).not.toContain("has no limit");
     expect(waitingSummaryOf([])).toBe(`Each plan with laws has its laws on ${LAW_CPU}.\n`);
   });
@@ -130,6 +133,8 @@ describe("the dispatches", () => {
     // the option --plan reaches the command: no other plan is in the table
     const one = spawnSync(process.execPath, [command, "waiting", "--cpu", "epyc-7763", "--plan", "together"], { encoding: "utf8" });
     expect(one.stdout.match(/^\| `[^`]+` \|/gm)).toEqual(["| `together` |"]);
+    expect(one.stdout).toContain("The check needs 23 laws on epyc-7763. 0 of them are ready.");
+    expect(result.stdout).toContain("### The laws of the ladders");
     const refused = spawnSync(process.execPath, [command, "waiting", "--plan", "no-plan"], { encoding: "utf8" });
     expect(refused.status).toBe(1);
     expect(refused.stderr).toContain("These plans do not wait for runs: no-plan.");
